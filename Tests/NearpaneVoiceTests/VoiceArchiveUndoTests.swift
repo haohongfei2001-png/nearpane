@@ -30,7 +30,7 @@ import SaytileKit
             editor.allowsUndo = true
             editor.delegate = editor
             editor.onEdit = { buffer.submit($0, module: module, change: $1) }
-            editor.receive(row.document, buffer: buffer, query: query, first: true)
+            editor.receive(row.document, buffer: buffer, query: query)
             return editor
         }
         let row = try #require(try await module.archivePage(.latest, query: "天津").rows.first)

@@ -592,7 +592,9 @@ struct SidebarVisualV2RenderTests {
         let scroll = try #require(field.enclosingScrollView)
         // The first hit is deep in a long paragraph. Reveal it without
         // changing focus, then repeat the request while it is already visible.
-        field.revealArchiveMatch(range)
+        for _ in 0..<50 where scroll.documentVisibleRect.minY <= 0 {
+            try await Task.sleep(for: .milliseconds(20))
+        }
         let reached = scroll.documentVisibleRect.minY
         #expect(reached > 0)
         let manager = try #require(field.layoutManager)

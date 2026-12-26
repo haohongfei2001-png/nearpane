@@ -363,6 +363,7 @@ struct VoiceArchiveRefresh {
 struct VoiceArchiveHit: Equatable {
     let id: Int64
     let range: NSRange
+    var initial = false
 
     // Search only the text visible in the editor. A hit in a past revision
     // cannot position the caret or take precedence over current writing.
@@ -467,7 +468,9 @@ private struct VoiceArchiveBrowser: View {
             }
             if editing == nil || !result.rows.isEmpty { module.archiveLocation.reconcile(result) }
             if page == nil {
-                currentHit = VoiceArchiveHit.next(in: result, after: nil, backwards: false)
+                var hit = VoiceArchiveHit.next(in: result, after: nil, backwards: false)
+                hit?.initial = true
+                currentHit = hit
             }
             if page != result { page = result }
             failed = false
@@ -732,7 +735,7 @@ private struct VoiceParagraphRow: View {
                     .frame(width: 40, height: 30, alignment: .leading)
                     .accessibilityHidden(item.timeTitle == nil)
                 VoiceArchiveInlineEditor(module: module, row: item, buffer: buffer, query: query,
-                                         first: hit != nil, pasteboard: pasteboard) { active in
+                                         pasteboard: pasteboard) { active in
                     editing = active
                     focusChanged(active)
                 }
@@ -800,8 +803,15 @@ private struct VoiceParagraphRow: View {
                   NSMaxRange(hit.range) <= view.string.utf16.count,
                   VoiceArchiveTextSearch.searchable((view.string as NSString).substring(with: hit.range))
                     .compare(query, options: VoiceArchiveTextSearch.options) == .orderedSame else { return }
-            view.revealArchiveMatch(hit.range)
-            view.showFindIndicator(for: hit.range)
+            // Only the row chooses a scroll target. Highlighting a query in
+            // NSTextView must not enqueue a second, competing scroll.
+            if hit.initial {
+                guard module.archiveLocation.anchor == nil else { return }
+                view.revealArchiveMatch(hit.range, fromTop: true)
+            } else {
+                view.revealArchiveMatch(hit.range)
+                view.showFindIndicator(for: hit.range)
+            }
         }
         .alert("收藏状态未能更新，请重试。", isPresented: $pinFailed) { Button("好") {} }
         .task(id: copyNotice) {
@@ -1022,6 +1032,13 @@ private struct VoiceListPosition: NSViewRepresentable {
                     clip.scroll(to: CGPoint(x: clip.bounds.minX, y: y))
                     scroll.reflectScrolledClipView(clip)
                     guard abs(scroll.documentVisibleRect.minY - y) <= 1 else { return }
+                } else if scroll.documentVisibleRect.minY != 0 {
+                    // A newly mounted clip can inherit a nonzero origin while
+                    // SwiftUI measures its rows. Never turn it into a bookmark.
+                    restoring = true
+                    defer { restoring = false }
+                    clip.scroll(to: CGPoint(x: clip.bounds.minX, y: 0))
+                    scroll.reflectScrolledClipView(clip)
                 }
                 restored = true
             }

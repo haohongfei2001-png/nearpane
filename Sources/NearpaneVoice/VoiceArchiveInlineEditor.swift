@@ -299,7 +299,6 @@ struct VoiceArchiveInlineEditor: NSViewRepresentable {
     let row: VoiceArchiveRow
     let buffer: VoiceArchiveBuffer
     let query: String
-    let first: Bool
     let pasteboard: NSPasteboard
     let focusChanged: (Bool) -> Void
 
@@ -335,7 +334,7 @@ struct VoiceArchiveInlineEditor: NSViewRepresentable {
             else if module.focusedArchiveEditor === view { module.focusedArchiveEditor = nil }
             focusChanged(active)
         }
-        view.receive(row.document, buffer: buffer, query: query, first: first)
+        view.receive(row.document, buffer: buffer, query: query)
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: VoiceArchiveTextView, context: Context) -> CGSize? {
@@ -390,11 +389,11 @@ final class VoiceArchiveTextView: NSTextView, NSTextViewDelegate {
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    func receive(_ document: VoiceArchiveDocument, buffer: VoiceArchiveBuffer, query: String, first: Bool) {
+    func receive(_ document: VoiceArchiveDocument, buffer: VoiceArchiveBuffer, query: String) {
         if displayedBuffer !== buffer { displayedBuffer = buffer }
         guard !focused, !hasMarkedText(), !composing else { return }
         buffer.accept(document)
-        present(buffer.text, query: query, first: first)
+        present(buffer.text, query: query)
     }
 
     // A click on a SwiftUI button need not resign the native editor. Apply
@@ -404,17 +403,17 @@ final class VoiceArchiveTextView: NSTextView, NSTextViewDelegate {
     }
 
     func showAdoptedText(_ text: String) {
-        present(text, query: search, first: false)
+        present(text, query: search)
     }
 
     func showReplay(_ text: String, selection: NSRange) {
-        present(text, query: search, first: false)
+        present(text, query: search)
         let start = min(selection.location, text.utf16.count)
         setSelectedRange(NSRange(location: start, length: min(selection.length, text.utf16.count - start)))
         if window?.firstResponder === self { scrollRangeToVisible(selectedRange()) }
     }
 
-    private func present(_ text: String, query: String, first: Bool) {
+    private func present(_ text: String, query: String) {
         let replaced = !string.utf16.elementsEqual(text.utf16)
         if replaced {
             changingModel = true
@@ -423,40 +422,30 @@ final class VoiceArchiveTextView: NSTextView, NSTextViewDelegate {
             string = text
             invalidateIntrinsicContentSize()
         }
-        let locate = search != query
-        guard locate || replaced else { return }
+        guard search != query || replaced else { return }
         search = query
-        highlight(locate: locate && first)
+        highlight()
     }
 
-    private func highlight(locate: Bool) {
+    private func highlight() {
         guard let manager = layoutManager else { return }
         let source = VoiceArchiveTextSearch.searchable(string) as NSString
         var remaining = NSRange(location: 0, length: source.length)
         manager.removeTemporaryAttribute(.backgroundColor, forCharacterRange: remaining)
         guard !search.isEmpty else { return }
-        var firstHit: NSRange?
         while remaining.length > 0 {
             let hit = source.range(of: search, options: VoiceArchiveTextSearch.options, range: remaining)
             guard hit.location != NSNotFound, hit.length > 0 else { break }
-            if firstHit == nil { firstHit = hit }
             manager.addTemporaryAttribute(.backgroundColor, value: NSColor.findHighlightColor.withAlphaComponent(0.45),
                                           forCharacterRange: hit)
             remaining = NSRange(location: NSMaxRange(hit), length: source.length - NSMaxRange(hit))
-        }
-        if locate, let hit = firstHit {
-            DispatchQueue.main.async { [weak self, search] in
-                guard let self, window != nil, !focused, search == self.search,
-                      NSMaxRange(hit) <= string.utf16.count else { return }
-                revealArchiveMatch(hit)
-            }
         }
     }
 
     /// NSTextView adds its own context margin when asked to scroll even a
     /// visible match. In a short row that can move the whole outer archive.
     /// Compare glyphs in the document's coordinates before requesting motion.
-    func revealArchiveMatch(_ range: NSRange) {
+    func revealArchiveMatch(_ range: NSRange, fromTop: Bool = false) {
         guard range.location != NSNotFound, range.length > 0,
               NSMaxRange(range) <= string.utf16.count, !hasMarkedText() else { return }
         if let manager = layoutManager, let container = textContainer,
@@ -465,7 +454,20 @@ final class VoiceArchiveTextView: NSTextView, NSTextViewDelegate {
             let origin = textContainerOrigin
             let rect = manager.boundingRect(forGlyphRange: glyphs, in: container)
                 .offsetBy(dx: origin.x, dy: origin.y)
-            if !rect.isEmpty, scroll.documentVisibleRect.contains(convert(rect, to: document)) { return }
+            let target = convert(rect, to: document)
+            let visible = scroll.documentVisibleRect
+            if !target.isEmpty {
+                // New, unbookmarked results start at the document origin
+                // when the entire match fits in the first viewport.
+                if fromTop && target.minY >= 0 && target.maxY <= visible.height {
+                    if visible.minY != 0 {
+                        scroll.contentView.scroll(to: CGPoint(x: visible.minX, y: 0))
+                        scroll.reflectScrolledClipView(scroll.contentView)
+                    }
+                    return
+                }
+                if visible.contains(target) { return }
+            }
         }
         scrollRangeToVisible(range)
     }
@@ -529,7 +531,7 @@ final class VoiceArchiveTextView: NSTextView, NSTextViewDelegate {
         guard !changingModel, !composing, !hasMarkedText() else { return }
         onEdit?(string, replacement)
         replacement = nil
-        if !search.isEmpty { highlight(locate: false) }
+        if !search.isEmpty { highlight() }
     }
 
     override func setMarkedText(_ value: Any, selectedRange: NSRange, replacementRange: NSRange) {

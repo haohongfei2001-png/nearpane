@@ -182,7 +182,7 @@ import Foundation
         await editor.compareVersions(module: module)
         #expect(editor.conflicts.map(\.current) == ["上周"])
         let view = VoiceArchiveTextView(frame: NSRect(x: 0, y: 0, width: 360, height: 80))
-        view.receive(row.document, buffer: editor, query: "", first: true)
+        view.receive(row.document, buffer: editor, query: "")
         #expect(view.string == "明天去看海。")
         let count = try await store.revisions(recordingID: ids[0]).count
         await editor.adoptReviewedVersion(module: module)
