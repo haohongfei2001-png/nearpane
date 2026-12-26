@@ -124,15 +124,21 @@ struct PublicBoundarySettings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if showsBehaviorToggle {
-                PlacementSwitch("让其他窗口避开侧栏", isOn: Binding(get: { boundary.enabled }, set: { boundary.setEnabled($0) }))
-                    .frame(minHeight: 55)
-                    .accessibilityIdentifier("settings-public-boundary-enabled")
+                if boundary.spaceManagementEnabled {
+                    Text("窗口避让由「空间管理」模块控制")
+                        .frame(minHeight: 55)
+                        .accessibilityIdentifier("settings-space-management-avoidance")
+                } else {
+                    PlacementSwitch("让其他窗口避开侧栏", isOn: Binding(get: { boundary.enabled }, set: { boundary.setEnabled($0) }))
+                        .frame(minHeight: 55)
+                        .accessibilityIdentifier("settings-public-boundary-enabled")
+                }
             }
             if let issue = boundary.settingsIssue {
                 Text(issue).font(.caption).foregroundStyle(.secondary)
                     .accessibilityIdentifier("settings-public-boundary-save-issue")
             }
-            if boundary.enabled && boundary.needsPermission {
+            if boundary.effectiveAvoidanceEnabled && boundary.needsPermission {
                 HStack {
                     Text("需要辅助功能权限").foregroundStyle(.secondary)
                     Spacer()

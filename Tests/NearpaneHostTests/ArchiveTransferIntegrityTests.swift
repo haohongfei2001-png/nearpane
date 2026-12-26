@@ -628,10 +628,13 @@ struct ArchiveTransferIntegrityTests {
             let archive = PersonalArchive(root: source.appendingPathComponent("Nearpane"))
             let settings = [
                 "Nearpane/PublicBoundary/preferences.json": #"{"format":1,"enabled":false}"#,
+                "Nearpane/PublicBoundary/split-ratios.json":
+                    #"{"format":1,"entries":[{"pair":{"first":"test.one","second":"test.two"},"ratio":0.63}]}"#,
                 "Riftlet/tray-display-settings.json": #"{"version":1,"screenshotSeconds":300,"fileSeconds":null}"#,
                 "Riftlet/capture-entry-settings.json": #"{"version":1,"defaultMode":"region","builtInScreenshotEnabled":false}"#
             ]
-            let excluded = ["Nearpane/PublicBoundary/recovery.json", "Nearpane/Dot/session",
+            let excluded = ["Nearpane/PublicBoundary/recovery.json", "Nearpane/PublicBoundary/unknown.json",
+                            "Nearpane/PublicBoundary/split-ratios.json.tmp", "Nearpane/Dot/session",
                             "Riftlet/nearpane-capture-source.json", "Riftlet/.private-capture-periods.json",
                             "Riftlet/instance.lock", "Nearpane/Usage/events", "Nearpane/Permissions/state"]
             for path in Array(settings.keys) + excluded {
@@ -639,7 +642,7 @@ struct ArchiveTransferIntegrityTests {
                 try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try Data((settings[path] ?? "local-only").utf8).write(to: url)
             }
-            #expect(try archive.report().count(.settings) == 3)
+            #expect(try archive.report().count(.settings) == settings.count)
             let backup = try archive.backup(to: target)
             let restored = try archive.recover(backup, to: target)
             for folder in [backup, restored] {

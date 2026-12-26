@@ -153,7 +153,7 @@ struct PersonalArchive: Sendable {
         // Whitelist individual preferences. Adjacent files include window geometry,
         // directory grants and device-specific capture state, none of which travel.
         for (parent, names) in [
-            ("Nearpane/PublicBoundary", ["preferences.json"]),
+            ("Nearpane/PublicBoundary", ["preferences.json", "split-ratios.json"]),
             ("Riftlet", ["tray-display-settings.json", "capture-entry-settings.json"])
         ] {
             guard let info = try Self.metadata(support.appendingPathComponent(parent)) else { continue }

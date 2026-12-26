@@ -169,6 +169,50 @@ struct SidebarVisualV2RenderTests {
     }
 
     @Test(arguments: [false, true])
+    func spaceManagementCardTogglesWithoutCreatingAButtonOrDetailPage(dark: Bool) async throws {
+        let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let installation = OfficialModuleStore(root: root.appendingPathComponent("Modules"), catalog: nil,
+            hostBuild: PublicReleasePreset.build)
+        let modules = EmbeddedModules(support: root, testSession: root, installation: installation)
+        var config = HostConfiguration()
+        config.modules = [.init(id: BuiltinCatalog.memo, enabled: true)]
+        // No presenter is attached, so the switch cannot act on desktop windows.
+        let host = modules.makeHost(store: MemoryConfigurationStore(config))
+        await host.start()
+        defer { host.stop() }
+        let navigation = SettingsNavigation()
+        navigation.showModules()
+        let settings = SettingsView(host: host, inventory: SettingsScreenInventory(),
+            previewExposure: SettingsPreviewExposure(), navigation: navigation, domains: modules, placementChanged: {})
+        let (panel, view) = try await mounted(settings, size: .init(width: dark ? 920 : 740, height: 800),
+                                              dark: dark, publishAccessibility: true)
+        defer { panel.close() }
+        let id = BuiltinCatalog.spaceManagement
+        let toggleID = "module-enabled-" + id
+        for enabled in [true, false] {
+            let nodes = try await accessibility(in: panel, requiring: [toggleID])
+            let toggle = try #require(nodes.first { $0.accessibilityIdentifier() == toggleID })
+            let rect = toggle.accessibilityFrame()
+            #expect(panel.frame.contains(rect) && !rect.isEmpty)
+            #expect(!nodes.contains { $0.accessibilityIdentifier() == "module-open-" + id })
+            #expect(!nodes.contains { $0.accessibilityIdentifier() == "module-order-" + id })
+            _ = try bitmap(view, name: "space-management-" + (dark ? "dark-" : "light-") + (enabled ? "off" : "on"))
+            try #require(toggle.accessibilityPerformPress(roles: ["AXButton", "AXCheckBox", "AXSwitch"]))
+            let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+            while !host.hasSavedModuleState(id, enabled: enabled), ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            try #require(host.hasSavedModuleState(id, enabled: enabled))
+            #expect(modules.boundary?.spaceManagementEnabled == enabled)
+            #expect(DualSurfacePolicy.buttons(host.registry.preferences).map(\.id) == [BuiltinCatalog.memo])
+            try await Task.sleep(for: .milliseconds(80))
+            view.layoutSubtreeIfNeeded()
+        }
+    }
+
+    @Test(arguments: [false, true])
     func moduleVoicePreparationUsesTheDescriptionColumnAndIndependentNativeAction(dark: Bool) async throws {
         let ids = [BuiltinCatalog.voice, BuiltinCatalog.memo, BuiltinCatalog.screenshots]
         var config = HostConfiguration()
@@ -1266,12 +1310,12 @@ struct SidebarVisualV2RenderTests {
             ?? Self.legacyValue(object, "AXEnabled") as? Bool
     }
 
-    func accessibilityPerformPress() -> Bool {
+    func accessibilityPerformPress(roles: Set<String> = [NSAccessibility.Role.button.rawValue]) -> Bool {
         let native = object as? any NSAccessibilityProtocol
         let role = native?.accessibilityRole()?.rawValue
             ?? Self.objectValue(object, "accessibilityRole") as? String
             ?? Self.legacyValue(object, "AXRole") as? String
-        guard role == NSAccessibility.Role.button.rawValue, accessibilityEnabled == true else { return false }
+        guard let role, roles.contains(role), accessibilityEnabled == true else { return false }
         return native?.accessibilityPerformPress()
             ?? Self.booleanValue(object, "accessibilityPerformPress") ?? false
     }

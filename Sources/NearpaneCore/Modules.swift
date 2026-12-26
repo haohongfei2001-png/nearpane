@@ -31,6 +31,7 @@ public enum BuiltinCatalog {
     public static let voice = "com.holdsnow.nearpane.saytile"
     public static let screenshots = "com.holdsnow.nearpane.riftlet"
     public static let desktop = "com.holdsnow.nearpane.desktop"
+    public static let spaceManagement = "com.holdsnow.nearpane.space-management"
     /// Retired preference identity only. Do not register a board or access historical media.
     public static let files = "com.holdsnow.nearpane.files"
     /// Keep the existing notebook identity and every saved placement preference.
@@ -51,13 +52,16 @@ public enum BuiltinCatalog {
         .init(id: tasks, name: "待办板", symbol: "checklist", actions: [:]),
         .init(id: clock, name: "时钟", symbol: "clock"),
         .init(id: desktop, name: "Spaces", symbol: "rectangle.on.rectangle", kind: .core, actions: [:]),
+        .init(id: spaceManagement, name: "空间管理", symbol: "rectangle.split.2x1", actions: [:]),
         .init(id: notes, name: "Notes sample", symbol: "note.text"),
         .init(id: "com.holdsnow.nearpane.tasks-sample", name: "Tasks sample", symbol: "checklist"),
         .init(id: calendar, name: "Calendar sample", symbol: "calendar", permissions: [.calendarRead], actions: [.refresh: [.calendarRead]]),
         .init(id: "com.holdsnow.nearpane.weather-sample", name: "Weather sample", symbol: "cloud.sun")
     ]
 
-    public static let productManifests = manifests.filter { $0.kind == .core || $0.id == clock || sidebarTools.contains($0.id) }
+    public static let productManifests = manifests.filter {
+        $0.kind == .core || $0.id == spaceManagement || sidebarTools.contains($0.id)
+    }
 }
 
 /// Trusted, bundled adapters only. Throwing failures are isolated; process crashes require a future helper/XPC boundary.
@@ -153,7 +157,7 @@ public final class ModuleRegistry {
 
     public var pinnedModules: [ModuleManifest] {
         preferences.filter { $0.enabled && $0.pinned && !BuiltinCatalog.sidebarTools.contains($0.id) }.compactMap { pref in
-            manifests.first { $0.id == pref.id && $0.kind == .builtin }
+            manifests.first { $0.id == pref.id && $0.kind == .builtin && $0.capabilities.sidebar }
         }
     }
 
@@ -224,7 +228,7 @@ public final class ModuleRegistry {
     }
 
     public func expand(_ id: String) throws {
-        guard manifests.contains(where: { $0.id == id && $0.kind == .builtin }),
+        guard manifests.contains(where: { $0.id == id && $0.kind == .builtin && $0.capabilities.sidebar }),
               preferences.contains(where: { $0.id == id && $0.enabled }),
               states[id] == .resident || states[id] == .expanded else { throw RegistryError.notRunning }
         collapse()

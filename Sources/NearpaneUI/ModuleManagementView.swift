@@ -68,7 +68,7 @@ struct ModuleManagementInventory {
                 automatic.append(item)
             }
         }
-        // Music follows playback. It is never an insertion point between buttons.
+        // Automatic modules never become insertion points between buttons.
         enabled = active + automatic
         disabled = inactive
         available = installable
@@ -352,6 +352,13 @@ struct ModuleManagementRow: View {
                     if movable, let index = orderedEnabledIDs.firstIndex(of: manifest.id) {
                         handle(index: index)
                     }
+                    if manifest.id == BuiltinCatalog.spaceManagement, let modules,
+                       modules.boundary?.needsPermission == true {
+                        Button("授权辅助功能…") { modules.permissions.guide(.accessibility) }
+                            .buttonStyle(.plain).font(.callout)
+                            .foregroundStyle(host.configuration.accent.color)
+                            .accessibilityIdentifier("module-space-management-accessibility")
+                    }
                     if host.registry.states[manifest.id] == .degraded {
                         Button("重试") { Task { await switches.setEnabled(manifest.id, true, host: host, modules: modules) } }
                             .controlSize(.small).accessibilityIdentifier("module-retry-" + manifest.id)
@@ -457,7 +464,7 @@ struct ModuleManagementRow: View {
             }
         }
         .help(movable ? (hasDestination ? destinationHelp + "；" : "") + "按 ⌘⌥↑ 或 ⌘⌥↓ 调整顺序"
-                     : (hasDestination ? destinationHelp : ""))
+                     : (hasDestination ? destinationHelp : (manifest.id == BuiltinCatalog.spaceManagement ? manifest.summary : "")))
         .contextMenu {
             if movable {
                 Button("上移") { move(.up) }.disabled(!canMove(.up))
@@ -504,7 +511,10 @@ struct ModuleManagementRow: View {
                         Text("更多").font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
                     }
                 }
-                if manifest.id == BuiltinCatalog.tasks {
+                if manifest.id == BuiltinCatalog.spaceManagement {
+                    Text(enabled ? "双窗自动分屏" : "窗口避开侧栏，双窗自动分屏并记住比例")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                } else if manifest.id == BuiltinCatalog.tasks {
                     Text("添加和处理待办").font(.caption).foregroundStyle(.secondary)
                 } else if manifest.id == BuiltinCatalog.memo {
                     Text("跨日连续书写").font(.caption).foregroundStyle(.secondary)
@@ -568,6 +578,11 @@ private struct ModuleCardMark: Shape {
                     p.addRoundedRect(in: CGRect(x: x, y: y, width: 36, height: 10),
                                      cornerSize: CGSize(width: 3, height: 3))
                 }
+            }
+        case BuiltinCatalog.spaceManagement:
+            for (x, width): (CGFloat, CGFloat) in [(1, 39), (43, 25), (71, 6)] {
+                p.addRoundedRect(in: CGRect(x: x, y: 2, width: width, height: 24),
+                                 cornerSize: CGSize(width: 3, height: 3))
             }
         case BuiltinCatalog.memo:
             bar(2, 4, 66); bar(2, 12, 74); bar(2, 20, 40)

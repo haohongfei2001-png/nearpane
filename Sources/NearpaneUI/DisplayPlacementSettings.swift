@@ -32,7 +32,7 @@ struct DisplayPlacementSettings: View {
                         let edge = settings.edge ?? host.configuration.edge
                         SidebarThicknessSetting(host: host, screen: screen, stillCurrent: stillCurrent,
                             previewHeight: max(100, min(158, bounds.size.height - 354)),
-                            avoids: boundary?.enabled == true && screen.id == primaryID,
+                            avoids: boundary?.effectiveAvoidanceEnabled == true && screen.id == primaryID,
                             select: { value in update(screen) { $0.edge = value } })
                             .id(screen.id + edge.rawValue)
                         if settings.compactRailFraction != nil || settings.dockedBoardFraction != nil {

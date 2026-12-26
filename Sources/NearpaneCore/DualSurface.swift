@@ -122,7 +122,7 @@ public enum DualSurfacePolicy {
     /// Playing music is eligible content, never a selector or a saved shortcut.
     /// Retain old pin metadata on disk without spending an interaction slot on it.
     public static func hasButton(_ id: String) -> Bool {
-        id != BuiltinCatalog.lyrics && id != BuiltinCatalog.files
+        id != BuiltinCatalog.lyrics && id != BuiltinCatalog.files && id != BuiltinCatalog.spaceManagement
     }
     public static func buttons(_ preferences: [ModulePreference], content: PanelContent = .full,
                                fullscreen: Bool = false) -> [ModulePreference] {
@@ -158,7 +158,7 @@ public enum DualSurfacePolicy {
     public static func allows(_ moduleID: String, content: PanelContent, fullscreen: Bool = false) -> Bool {
         // Legacy profiles can retain this ID for rollback. Never let it
         // reappear as an unknown sample adapter in a restored workspace.
-        if moduleID == BuiltinCatalog.files { return false }
+        if moduleID == BuiltinCatalog.files || moduleID == BuiltinCatalog.spaceManagement { return false }
         if fullscreen && moduleID == BuiltinCatalog.desktop { return false }
         switch content {
         case .full: return true
