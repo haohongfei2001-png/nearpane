@@ -111,14 +111,21 @@ def ordinary_exit(runner, probe):
         runner.overview_cycle("appexpose")
         runner.overview_cycle("mc")
         runner.normal_quit("ordinary-after-overviews")
-        assert runner.journal()["windows"] == []
+        # Match the candidate's ordinary-window contract. Build 141 retired
+        # layout restoration, including creation of the recovery journal.
+        preserve = int(runner.args.build) >= 141
+        expected = runner.applied if preserve else runner.original
+        if not preserve:
+            assert runner.journal()["windows"] == []
         for _ in range(2):
-            readback = runner.observe()
-            probe["observed_frames"](readback, runner.original)
+            if preserve:
+                runner.assert_no_legacy_layout()
+            probe["observed_frames"](runner.observe(), expected)
             time.sleep(.65)
         assert runner.initial_hashes == {"binary": probe["digest"](runner.binary),
                                          "info": probe["digest"](runner.app / "Contents/Info.plist")}
-        runner.passed("normal-exit-restored-both-original-frames-and-emptied-the-journal")
+        runner.passed("normal-exit-preserved-both-current-frames-without-journal" if preserve else
+                      "normal-exit-restored-both-original-frames-and-emptied-the-journal")
         runner.receipt.update(status="PASS", original=runner.original, managed=runner.applied)
         print("Ordinary exit after overviews", runner.original, runner.applied, flush=True)
     except Exception as error:
