@@ -52,7 +52,8 @@ struct ModuleManagementInventory {
     let available: [ModuleManifest]
     let buttons: [String]
 
-    init(manifests: [ModuleManifest], preferences: [ModulePreference], missing: Set<String>) {
+    init(manifests: [ModuleManifest], preferences: [ModulePreference], missing: Set<String>,
+         removalOrigins: [String: ModuleManagementSection] = [:]) {
         let catalog = Dictionary(uniqueKeysWithValues: manifests.map { ($0.id, $0) })
         var active: [ModuleManifest] = [], automatic: [ModuleManifest] = []
         var inactive: [ModuleManifest] = [], installable: [ModuleManifest] = []
@@ -60,7 +61,7 @@ struct ModuleManagementInventory {
             guard let item = catalog[preference.id] else { continue }
             if missing.contains(item.id) && PublicReleasePreset.moduleIDs.contains(item.id) {
                 installable.append(item)
-            } else if !preference.enabled {
+            } else if !preference.enabled && removalOrigins[item.id] != .enabled {
                 inactive.append(item)
             } else if DualSurfacePolicy.hasButton(item.id) {
                 active.append(item)
@@ -72,7 +73,7 @@ struct ModuleManagementInventory {
         enabled = active + automatic
         disabled = inactive
         available = installable
-        buttons = active.map(\.id)
+        buttons = active.filter { removalOrigins[$0.id] == nil }.map(\.id)
     }
 }
 
@@ -135,7 +136,8 @@ struct ModuleManagementView: View {
     private var inventory: ModuleManagementInventory {
         let missing = Set(PublicReleasePreset.moduleIDs.filter { modules?.installation?.isInstalled($0) == false })
         return ModuleManagementInventory(manifests: host.registry.manifests,
-                                         preferences: host.registry.preferences, missing: missing)
+                                         preferences: host.registry.preferences, missing: missing,
+                                         removalOrigins: switches.removalOrigins)
     }
 
     var enabled: [ModuleManifest] { inventory.enabled }
@@ -245,7 +247,10 @@ struct ModuleManagementView: View {
             ModuleManagementRow(host: host, modules: modules, switches: switches, manifest: manifest,
                 enabled: enabled, movable: movable, open: open, canOpen: canOpen,
                 openHistory: hasHistory ? { history = manifest } : nil, prepareVoice: preparation)
-            ModuleSwitchNotice(switches: switches, id: manifest.id, host: host, modules: modules)
+                .disabled(switches.removalOrigins[manifest.id] != nil)
+            if switches.removalOrigins[manifest.id] == nil {
+                ModuleSwitchNotice(switches: switches, id: manifest.id, host: host, modules: modules)
+            }
         }
         .id(manifest.id)
     }
@@ -290,7 +295,8 @@ struct ModuleManagementRow: View {
     }
     private var orderedEnabledIDs: [String] {
         host.registry.preferences.filter {
-            $0.enabled && DualSurfacePolicy.hasButton($0.id) && (!PublicReleasePreset.moduleIDs.contains($0.id) ||
+            $0.enabled && switches.removalOrigins[$0.id] == nil && DualSurfacePolicy.hasButton($0.id) &&
+                (!PublicReleasePreset.moduleIDs.contains($0.id) ||
                 (modules?.installation?.isInstalled($0.id) ?? true))
         }.map(\.id)
     }
@@ -366,14 +372,16 @@ struct ModuleManagementRow: View {
                     Spacer(minLength: 0)
                     if showsFavoriteChoice { favorite }
                     ModuleCardMark(id: manifest.id)
+                        .stroke(style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
                         .foregroundStyle(.secondary)
-                        .opacity(contrast == .increased ? 1 : 0.62)
+                        .opacity(contrast == .increased ? 1 : 0.74)
                         .frame(width: 78, height: 28)
                         .allowsHitTesting(false).accessibilityHidden(true)
                 }
+                .frame(maxHeight: .infinity, alignment: .bottom)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: enabled ? .infinity : nil, alignment: .topLeading)
         .padding(.horizontal, compact ? 14 : 17)
         .padding(.vertical, enabled ? (compact ? 13 : 17) : 12)
         .modifier(ModuleCardFinish(enabled: enabled, targeted: targeted, accent: host.configuration.accent.color))
@@ -409,7 +417,12 @@ struct ModuleManagementRow: View {
     }
 
     @ViewBuilder private var controls: some View {
-        if let installation = modules?.installation, packaged {
+        if let origin = switches.removalOrigins[manifest.id] {
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small)
+                Text(origin == .available ? "正在清理" : "正在卸载").font(.caption)
+            }.accessibilityIdentifier("module-changing-" + manifest.id)
+        } else if let installation = modules?.installation, packaged {
             OfficialModuleControls(host: host, modules: modules, switches: switches, installation: installation,
                 id: manifest.id, moduleTitle: ModulePresentation.title(manifest),
                 orderActions: movable ? AnyView(orderActions) : nil)
@@ -566,35 +579,50 @@ private struct ModuleCardMark: Shape {
 
     func path(in rect: CGRect) -> Path {
         var p = Path()
-        func bar(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat = 2.5) {
-            let r = min(w, h) / 2
-            p.addRoundedRect(in: CGRect(x: x, y: y, width: w, height: h),
-                             cornerSize: CGSize(width: r, height: r))
+        func line(_ x: CGFloat, _ y: CGFloat, to endX: CGFloat, _ endY: CGFloat) {
+            p.move(to: CGPoint(x: x, y: y))
+            p.addLine(to: CGPoint(x: endX, y: endY))
+        }
+        func circle(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) {
+            p.addEllipse(in: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
         }
         switch id {
-        case BuiltinCatalog.screenshots:
-            for x in [0, 40] {
-                for y in [2, 15] {
-                    p.addRoundedRect(in: CGRect(x: x, y: y, width: 36, height: 10),
-                                     cornerSize: CGSize(width: 3, height: 3))
-                }
-            }
         case BuiltinCatalog.spaceManagement:
             for (x, width): (CGFloat, CGFloat) in [(1, 39), (43, 25), (71, 6)] {
                 p.addRoundedRect(in: CGRect(x: x, y: 2, width: width, height: 24),
                                  cornerSize: CGSize(width: 3, height: 3))
             }
+        case BuiltinCatalog.screenshots:
+            line(64, 2, to: 33, 2)
+            p.addQuadCurve(to: CGPoint(x: 29, y: 6), control: CGPoint(x: 29, y: 2))
+            p.addLine(to: CGPoint(x: 29, y: 21))
+            p.addRoundedRect(in: CGRect(x: 34, y: 6, width: 38, height: 20), cornerSize: CGSize(width: 4, height: 4))
+            circle(63, 12, 2)
+            line(37, 23, to: 46, 14)
+            p.addLine(to: CGPoint(x: 54, y: 22))
+            p.addLine(to: CGPoint(x: 58, y: 18))
+            p.addLine(to: CGPoint(x: 63, y: 23))
         case BuiltinCatalog.memo:
-            bar(2, 4, 66); bar(2, 12, 74); bar(2, 20, 40)
+            line(14, 6, to: 52, 6); line(14, 14, to: 44, 14); line(14, 22, to: 36, 22)
+            line(51, 23, to: 52, 18)
+            p.addLine(to: CGPoint(x: 67, y: 3))
+            p.addLine(to: CGPoint(x: 71, y: 7))
+            p.addLine(to: CGPoint(x: 56, y: 22))
+            p.closeSubpath()
+            line(64, 6, to: 68, 10)
         case BuiltinCatalog.tasks:
-            bar(4, 4, 6, 6); bar(17, 6, 59)
-            bar(4, 17, 6, 6); bar(17, 19, 36)
+            circle(20, 7, 5); circle(20, 21, 5)
+            line(17.5, 7, to: 19.5, 9); p.addLine(to: CGPoint(x: 22.5, y: 5.5))
+            line(32, 7, to: 72, 7); line(32, 21, to: 58, 21)
         case BuiltinCatalog.lyrics:
-            p.addEllipse(in: CGRect(x: 0, y: 2, width: 24, height: 24))
-            bar(32, 5, 34); bar(32, 13, 44); bar(32, 21, 23)
+            circle(23, 14, 12); circle(23, 14, 3)
+            p.move(to: CGPoint(x: 15, y: 14))
+            p.addQuadCurve(to: CGPoint(x: 23, y: 6), control: CGPoint(x: 15, y: 6))
+            line(43, 7, to: 66, 7); line(43, 14, to: 73, 14); line(43, 21, to: 60, 21)
         case BuiltinCatalog.voice:
-            for (i, h) in [4, 9, 16, 10, 23, 15, 11, 20, 26, 18, 10, 6, 13, 8, 4].enumerated() {
-                bar(CGFloat(i * 5 + 3), 14 - CGFloat(h) / 2, 2.5, CGFloat(h))
+            for (i, h) in [4, 9, 16, 10, 23, 15, 11, 20, 25, 18, 10, 6, 13, 8, 4].enumerated() {
+                let x = CGFloat(i * 5 + 3)
+                line(x, 14 - CGFloat(h) / 2, to: x, 14 + CGFloat(h) / 2)
             }
         default: break
         }

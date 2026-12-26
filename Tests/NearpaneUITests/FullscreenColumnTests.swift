@@ -284,6 +284,26 @@ struct FullscreenColumnTests {
         controller.hide()
         show(nil)
         #expect(controller.window?.frame == moved)
+        // Alternate a collapsed rail and expanded panel in fresh sessions.
+        // Inspect the very first layout, before a run-loop turn could conceal
+        // a stale frame. Never switch the user's Space or focus another app.
+        let displays = SystemScreens.geometry()
+        for pass in 0..<3 {
+            for target in displays {
+                let expanded: FullscreenToolKind? = pass == 1 ? nil : .notes
+                controller.show(on: target, expanded: expanded, presentationID: UUID(),
+                    concealedForCapture: true, open: { _ in }, close: {})
+                let current = try #require(controller.window)
+                let rootView = try #require(current.contentView)
+                let hosted = try #require(rootView.subviews.first { !($0 is ColumnDragMargin) })
+                #expect(current.isVisible && current.alphaValue == 0 && current.ignoresMouseEvents)
+                #expect(rootView.frame.size == current.frame.size)
+                #expect(hosted.frame == rootView.bounds)
+                #expect(current.frame.height == 240)
+                #expect(current.frame.width == (expanded == nil ? 68 : 316))
+                #expect(!current.isKeyWindow)
+            }
+        }
         controller.hide()
         host.stop()
         await modules.finishStopping()

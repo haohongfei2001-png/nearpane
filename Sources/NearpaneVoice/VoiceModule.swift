@@ -474,6 +474,14 @@ public final class VoiceModule: HostModule {
         archiveNavigation.remember(anchor, inset: inset)
     }
 
+    // A pending paragraph belongs to its profile even if the browser is
+    // dismissed or the module retires while an asynchronous lease is opening.
+    @ObservationIgnored var archiveWrites = [Int64: VoiceArchiveBuffer]()
+    @ObservationIgnored weak var focusedArchiveEditor: VoiceArchiveTextView?
+    func archiveEditDidCommit() {
+        if active { didPublish(generation) }
+        else { archiveRevision &+= 1 }
+    }
     private(set) var archiveRevision = 0
     private(set) var archivePlaybackParagraph: Int64?
     private(set) var archivePlaybackIssue: String?
@@ -609,6 +617,7 @@ public final class VoiceModule: HostModule {
     public func waitForTransition() async { await transition?.value }
 
     public func stop() {
+        _ = focusedArchiveEditor?.finishMarkedText()
         guard active else { return }
         let endingPlayback = archivePlaybackTask
         let endingPause = boundaryPause
@@ -633,6 +642,7 @@ public final class VoiceModule: HostModule {
         notificationBatch = VoiceRecognitionRefreshBatch()
         let closingGeneration = generation
         let previous = transition, oldInput = input, oldStore = store, writes = draftWrite
+        let pendingParagraphs = Array(archiveWrites.values)
         input = nil; store = nil; audioRecoveryReady = false; rows = []; boardParagraphs = []; capture = .paused; control = .init(.paused, 0)
         busy = false; hasEarlier = false; issue = nil; limit = 60; archiveRetry = nil; archiveRetryFailure = nil
         hiddenThrough = 0; lastSeenPosition = 0; voiceCopyIntent = nil
@@ -647,6 +657,12 @@ public final class VoiceModule: HostModule {
             // Cancelling a view refresh does not cancel an already admitted SQLite read.
             // Keep the old store open across all awaits until that reader has left.
             if panelReads != 0 { await withCheckedContinuation { waitingForPanelReads = $0 } }
+            if let oldStore {
+                for paragraph in pendingParagraphs {
+                    do { try paragraph.commit(to: oldStore, module: self) }
+                    catch { paragraph.retain(error) }
+                }
+            }
             do { try await oldStore?.close() }
             catch { if generation == closingGeneration { issue = "语音资料库未能正常关闭。" } }
         }
@@ -1228,7 +1244,12 @@ public final class VoiceModule: HostModule {
     /// No store access for an idle module. A failed edit survives board changes,
     /// module retirement and a refused quit. Never restart capture to save it.
     public func finishDraftSaving() async -> Bool {
+        guard focusedArchiveEditor?.finishMarkedText() != false else { return false }
         await drainEdits()
+        for writer in Array(archiveWrites.values) {
+            await writer.flush(module: self)
+        }
+        guard archiveWrites.isEmpty, focusedArchiveEditor?.hasMarkedText() != true else { return false }
         guard !failedDrafts.isEmpty else { return true }
         if active && store == nil { await transition?.value }
         if active {

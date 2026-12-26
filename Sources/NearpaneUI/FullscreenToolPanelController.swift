@@ -193,8 +193,7 @@ struct FullscreenMenuScreenMeasurement: Equatable {
         }
         let panel = window ?? makePanel()
         window = panel
-        if newSession || panel.contentView == nil { install(in: panel, domains: domains) }
-        guard refit() else { hide(); return }
+        guard refit(installContent: newSession || panel.contentView == nil) else { hide(); return }
         panel.alphaValue = concealedForCapture ? 0 : 1
         panel.ignoresMouseEvents = concealedForCapture
         if !panel.isVisible { panel.orderFront(nil) }
@@ -204,9 +203,10 @@ struct FullscreenMenuScreenMeasurement: Equatable {
 
     private func install(in panel: NSPanel, domains: EmbeddedModules) {
         let binding = generation
-        let container = NSView()
+        let container = NSView(frame: NSRect(origin: .zero, size: panel.frame.size))
         let content = ToolHostingView(rootView: EdgeSurfaceView(host: host, modules: domains, display: display))
         content.sizingOptions = []
+        content.frame = container.bounds
         content.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(content)
         container.addSubview(dragMargin)
@@ -255,7 +255,7 @@ struct FullscreenMenuScreenMeasurement: Equatable {
         return settings
     }
 
-    @discardableResult private func refit() -> Bool {
+    @discardableResult private func refit(installContent: Bool = false) -> Bool {
         guard let screen, let window, let domains, let state else { return false }
         let settings = settings(on: screen.id)
         let source = WorkbenchComposition(host: host, modules: domains, display: display, selection: domainSelection)
@@ -289,7 +289,14 @@ struct FullscreenMenuScreenMeasurement: Equatable {
         if display.viewport != viewport { display.viewport = viewport }
         let layout = source.measure(in: viewport, settings: settings, edge: state.edge).0
         let frame = column.frame(for: layout, at: fraction)
-        if window.frame != frame { window.setFrame(frame, display: false) }
+        let frameChanged = window.frame != frame
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        if frameChanged { window.setFrame(frame, display: false) }
+        // A fresh host must first see the final size, never the zero-sized
+        // construction frame or the preceding Space's expanded width.
+        if installContent { install(in: window, domains: domains) }
         dragMargin.isHidden = buttons == 0 || column.travel <= 0 || layout.overflowBoard != nil
         dragMargin.frame = CGRect(x: column.side == .left ? 0 : frame.width - 6, y: 0,
                                  width: 6, height: frame.height)
@@ -301,7 +308,10 @@ struct FullscreenMenuScreenMeasurement: Equatable {
         } else {
             gesture?.configure(board: nil, buttons: 0)
         }
-        window.contentView?.layoutSubtreeIfNeeded()
+        if installContent || frameChanged || window.contentView?.needsLayout == true {
+            window.contentView?.layoutSubtreeIfNeeded()
+        }
+        if installContent { window.contentView?.displayIfNeeded() }
         return true
     }
 

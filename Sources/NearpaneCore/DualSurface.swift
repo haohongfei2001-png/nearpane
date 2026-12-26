@@ -298,8 +298,12 @@ public struct DualSurfaceLayout: Equatable, Sendable {
             let rail = column != nil
             let length = horizontal ? WorkbenchVisualPolicy.width(in: w, settings: settings) : w
             let axis = rail ? viewport.selectorLength : nil
-            let manual = viewport.fittedHorizontalHeight == nil ? settings.notebookHeight
-                : settings.measures[.panelHeight].map { _ in viewport.fittedHorizontalHeight ?? h }
+            let manual: Double?
+            if let dock = viewport.fittedHorizontalHeight {
+                manual = settings.measures[.panelHeight] == nil ? nil : dock
+            } else {
+                manual = settings.notebookHeight
+            }
             let railHeight = rail ? WorkbenchButtonGrid.railLength(available: h, manual: manual) : nil
             func strip(_ count: Int, camera: Int? = nil) -> WorkbenchButtonGrid {
                 WorkbenchButtonGrid(count: count, horizontal: false, thickness: length,

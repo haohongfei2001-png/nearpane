@@ -125,7 +125,7 @@ struct FullscreenColumn {
     }
 
     func viewport(at fraction: Double?) -> WorkbenchViewport {
-        .init(width: workspaceWidth, height: top(fraction) - bounds.minY, column: side)
+        .init(width: workspaceWidth, height: railHeight > 0 ? railHeight : top(fraction) - bounds.minY, column: side)
     }
 
     func frame(for layout: DualSurfaceLayout, at fraction: Double?) -> CGRect {

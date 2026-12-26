@@ -13,7 +13,7 @@ import Foundation
         let changed = OSAllocatedUnfairLock(initialState: false)
         withObservationTracking {
             _ = module.archiveLocation.query
-            _ = module.archiveLocation.selectedID
+            _ = module.archiveLocation.pinnedOnly
         } onChange: { changed.withLock { $0 = true } }
         for tick in 1...600 { module.rememberArchivePosition(84, inset: CGFloat(tick) / 32) }
         #expect(!changed.withLock { $0 })
@@ -58,6 +58,126 @@ import Foundation
             #expect(filtered.rows.compactMap(\.dayTitle) == page.rows.compactMap(\.dayTitle))
             #expect(filtered.rows.map(\.timeTitle) == ["01:00", "23:57"])
         }
+    }
+
+    @Test func inlineCorrectionsKeepOriginalOwnersAndRefuseConflictingHumanEdits() async throws {
+        let dir = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try SaytileStore(directory: dir)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, notify in
+            Issue.record("An archive edit must never activate capture")
+            return ScriptedInput(notify)
+        })
+        try module.start()
+        await module.waitForTransition()
+        var recordings: [UUID] = []
+        for (index, text) in ["春天", "去看海", "。"].enumerated() {
+            let row = try await store.createRecording(createdAt: Date(timeIntervalSince1970: Double(100 + index)))
+            let ticket = try await store.beginRecognition(recordingID: row.id)
+            _ = try await store.applyRecognition(ticket: ticket, text: text, isFinal: true)
+            try await store.finishRecording(id: row.id)
+            recordings.append(row.id)
+        }
+        let row = try #require(try await module.archivePage(.latest, query: "").rows.first)
+        let editor = VoiceArchiveBuffer(row)
+        editor.submit("春天去看山。", module: module)
+        #expect(await module.finishDraftSaving())
+        #expect(editor.failure == nil && editor.document.text == "春天去看山。")
+        #expect(try await store.recording(id: recordings[0])?.text == "春天")
+        #expect(try await store.recording(id: recordings[1])?.text == "去看山")
+        #expect(try await store.recording(id: recordings[2])?.text == "。")
+        let versions = try await store.revisions(recordingID: recordings[1])
+        #expect(versions.contains { $0.text == "去看海" && $0.origin == .final })
+        _ = try await store.saveEdit(recordingID: recordings[1], text: "去看花")
+        editor.submit("春天去看云。", module: module)
+        await editor.flush(module: module)
+        #expect(editor.failure != nil && editor.text == "春天去看云。")
+        #expect(module.archiveWrites[row.id] === editor)
+        #expect(try await store.recording(id: recordings[1])?.text == "去看花")
+        #expect(await module.finishDraftSaving() == false)
+        _ = try await store.saveEdit(recordingID: recordings[1], text: "去看山")
+        await editor.flush(module: module)
+        #expect(editor.failure == nil && module.archiveWrites.isEmpty)
+        module.stop()
+        await module.waitForTransition()
+        let reopened = VoiceModule(directory: dir)
+        let saved = try await reopened.archivePage(.latest, query: "")
+        #expect(saved.rows.first?.document.text == "春天去看云。")
+        #expect(!reopened.isListening)
+    }
+
+    @Test func reviewedConflictMustStillMatchAndPreserveTheIndependentDraft() async throws {
+        let dir = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try SaytileStore(directory: dir)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, notify in
+            Issue.record("Reviewing a conflict cannot open audio input")
+            return ScriptedInput(notify)
+        })
+        try module.start()
+        await module.waitForTransition()
+        let recording = try await store.createRecording()
+        let ticket = try await store.beginRecognition(recordingID: recording.id)
+        _ = try await store.applyRecognition(ticket: ticket, text: "初稿", isFinal: true)
+        try await store.finishRecording(id: recording.id)
+        let row = try #require(try await module.archivePage(.latest, query: "").rows.first)
+        let editor = VoiceArchiveBuffer(row)
+        _ = try await store.saveEdit(recordingID: recording.id, text: "另一处的修订")
+        try await store.saveDraft(recordingID: recording.id, text: "独立草稿")
+        editor.submit("本次校订", module: module)
+        #expect(await module.finishDraftSaving() == false)
+        await editor.compareVersions(module: module)
+        #expect(editor.conflicts.first?.current == "另一处的修订")
+        _ = try store.editArchiveParagraph(id: row.id, edits: [
+            .init(id: recording.id, before: "另一处的修订", after: "核对后又发生的修订")
+        ])
+        await editor.saveReviewedCorrection(module: module)
+        #expect(editor.failure != nil && editor.text == "本次校订")
+        #expect(try await store.recording(id: recording.id)?.text == "核对后又发生的修订")
+        await editor.compareVersions(module: module)
+        #expect(editor.conflicts.first?.current == "核对后又发生的修订")
+        await editor.saveReviewedCorrection(module: module)
+        #expect(editor.failure == nil && module.archiveWrites.isEmpty)
+        #expect(try await store.recording(id: recording.id)?.text == "本次校订")
+        let history = try await store.revisions(recordingID: recording.id)
+        #expect(Set(history.map(\.text)).isSuperset(of: ["初稿", "另一处的修订", "核对后又发生的修订", "本次校订"]))
+        #expect(try await store.loadDraft(recordingID: recording.id) == "独立草稿")
+        module.stop()
+        await module.waitForTransition()
+    }
+
+    @Test func retirementDrainsRapidEditsWithoutMergingOwnersOrReplacingSeparateDrafts() async throws {
+        let dir = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try SaytileStore(directory: dir)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, notify in
+            Issue.record("Saving the archive cannot open audio input")
+            return ScriptedInput(notify)
+        })
+        try module.start()
+        await module.waitForTransition()
+        var ids: [UUID] = []
+        for (index, text) in ["今天", "去看", "山。"].enumerated() {
+            let row = try await store.createRecording(createdAt: Date(timeIntervalSince1970: Double(index)))
+            let ticket = try await store.beginRecognition(recordingID: row.id)
+            _ = try await store.applyRecognition(ticket: ticket, text: text, isFinal: true)
+            try await store.finishRecording(id: row.id)
+            ids.append(row.id)
+        }
+        try await store.saveDraft(recordingID: ids[0], text: "已有草稿")
+        let row = try #require(try await module.archivePage(.latest, query: "").rows.first)
+        let buffer = VoiceArchiveBuffer(row)
+        buffer.submit("明天去看山。", module: module)
+        buffer.submit("明天去看海。", module: module)
+        module.stop()
+        await module.waitForTransition()
+        #expect(module.archiveWrites.isEmpty && buffer.failure == nil)
+        let reopened = try SaytileStore(directory: dir)
+        #expect(try await reopened.recording(id: ids[0])?.text == "明天")
+        #expect(try await reopened.recording(id: ids[1])?.text == "去看")
+        #expect(try await reopened.recording(id: ids[2])?.text == "海。")
+        #expect(try await reopened.loadDraft(recordingID: ids[0]) == "已有草稿")
+        try await reopened.close()
     }
 
     @Test func sustainedArchiveRevisionsCoalesceWithoutStarvingUserNavigation() {
@@ -110,7 +230,7 @@ import Foundation
         let latest = try await module.archivePage(.latest, query: "测试终点")
         let latestElapsed = latestStart.duration(to: clock.now)
         #expect(latest.rows.count == 24 && latest.hasOlder)
-        #expect(latest.rows.allSatisfy { $0.preview.contains("测试终点") && !$0.matchedHistoricalText })
+        #expect(latest.rows.allSatisfy { $0.document.text.contains("测试终点") && !$0.matchedHistoricalText })
         let oldest = try #require(latest.rows.last)
         let earlierStart = clock.now
         let earlier = try await module.archivePage(.ending(at: oldest.id - 1), query: "测试终点")
@@ -351,7 +471,7 @@ import Foundation
         #expect(module.archiveRevision > archiveBeforeEdit)
         let found = try await module.archivePage(.latest, query: "修改🪴")
         #expect(found.rows.first?.matchedHistoricalText == false)
-        #expect(found.rows.first?.preview == "修改🪴")
+        #expect(found.rows.first?.document.text == expected)
         let missing = UUID()
         #expect(await module.saveEdit(missing, text: "不可新建") == false)
         #expect(try await store.recording(id: missing) == nil)
@@ -394,7 +514,7 @@ import Foundation
         #expect(module.archiveRevision > initial)
         let results = try await module.archivePage(.latest, query: term)
         #expect(results.rows.first?.matchedHistoricalText == true)
-        #expect(results.rows.first?.preview == "已存原文")
+        #expect(results.rows.first?.document.text == "已存原文")
         let beforeDiscard = module.archiveRevision
         #expect(await module.discardDraft(recording.id))
         #expect(module.archiveRevision > beforeDiscard)
@@ -404,7 +524,7 @@ import Foundation
         await module.waitForTransition()
     }
 
-    @Test func archivePreviewFindsSavedTextPastSilentMembersAndShowsRealSearchContext() async throws {
+    @Test func archiveReadsTheCompleteParagraphAndLocatesCurrentAndPastMatches() async throws {
         let root = VoiceTests().directory()
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try SaytileStore(directory: root)
@@ -426,7 +546,7 @@ import Foundation
             }
             return row.id
         }
-        // Force preview to cross the 64-member page without loading the whole
+        // Force the editor to cross the 64-member page without loading the whole
         // archive. These are explicitly text-only synthetic failures.
         for second in 100..<165 { _ = try await append(second, text: "") }
         _ = try await append(165, text: "首句真实文字")
@@ -436,38 +556,33 @@ import Foundation
         _ = try await append(300, text: "")
         let all = try await module.archivePage(.latest, query: "")
         try #require(all.rows.count == 2)
-        #expect(all.rows.first?.preview == "")
+        #expect(all.rows.first?.document.text == "")
         let paragraph = try #require(all.rows.last)
-        #expect(paragraph.preview == "首句真实文字")
+        let complete = "首句真实文字" + String(repeating: "前文", count: 120) + "寻找目标后文当前已修订"
+        #expect(paragraph.document.text == complete)
         #expect(!paragraph.matchedHistoricalText)
         let found = try await module.archivePage(.latest, query: "寻找目标")
         try #require(found.rows.count == 1)
         let hit = try #require(found.rows.first)
         #expect(hit.id == paragraph.id)
-        #expect(hit.preview.contains("寻找目标") && hit.preview.hasPrefix("…"))
-        #expect(hit.preview.count <= 182 && !hit.matchedHistoricalText)
+        #expect(hit.document.text == complete && !hit.matchedHistoricalText)
+        #expect(hit.document.entries.count == 68)
         let historical = try await module.archivePage(.latest, query: "仅旧修订的关键词")
         try #require(historical.rows.count == 1)
         #expect(historical.rows.first?.id == paragraph.id)
-        #expect(historical.rows.first?.preview == "首句真实文字")
+        #expect(historical.rows.first?.document.text == complete)
         #expect(historical.rows.first?.matchedHistoricalText == true)
-        #expect(historical.rows.first?.preview.contains("旧修订") == false)
+        #expect(historical.rows.first?.document.text.contains("旧修订") == false)
         try await store.saveDraft(recordingID: target, text: "草稿_%关键词")
         let draft = try await module.archivePage(.latest, query: "_%关键词")
         for (page, expected) in [(found, target), (historical, edited), (draft, target)] {
             module.archiveLocation.query = page.query
-            module.archiveLocation.select(paragraph.id, in: page)
-            let detail = try await module.archiveMembers(of: paragraph.id, window: module.archiveLocation.detail)
-            #expect(detail.entries.first?.id == expected)
-            #expect(detail.hasOlder)
-            let first = try #require(detail.entries.first)
-            let before = try await module.archiveMembers(of: paragraph.id, window: .ending(at: first.position - 1))
-            #expect(before.entries.last?.position == first.position - 1)
-            #expect(try await module.archiveParagraphText(paragraph.id).hasPrefix("首句真实文字"))
+            let original = try #require(page.rows.first)
+            #expect(original.document.text == complete)
+            #expect(original.document.entries.first { $0.position == original.matchPosition }?.id == expected)
+            #expect(try await module.archiveParagraphText(paragraph.id) == complete)
         }
         module.archiveLocation.query = ""
-        module.archiveLocation.select(paragraph.id, in: all)
-        #expect(module.archiveLocation.detail == .starting(at: 0))
         #expect(module.capture == .paused)
         module.stop(); await module.waitForTransition()
     }
@@ -500,7 +615,7 @@ import Foundation
         await module.refresh()
         let originalPanel = module.transcript
         let first = try await module.archivePage(.latest, query: "", limit: 2)
-        #expect(first.rows.map(\.preview) == ["原文 300", "原文 200"])
+        #expect(first.rows.map(\.document.text) == ["原文 300", "原文 200"])
         #expect(first.hasOlder && !first.hasNewer)
         let oldest = try #require(first.rows.last)
         let next = try await module.archivePage(.ending(at: oldest.id - 1), query: "", limit: 2)
@@ -529,19 +644,17 @@ import Foundation
         #expect(module.transcript == originalPanel && module.capture == .paused)
         module.archiveLocation.query = "待核对"
         let result = try await module.archivePage(.latest, query: module.archiveLocation.query)
-        module.archiveLocation.select(paragraph.id, in: result)
-        module.archiveLocation.detail = .starting(at: entry.position + 1)
+        #expect(result.rows.first?.matchPosition == entry.position + 1)
+        module.rememberArchivePosition(paragraph.id, inset: 6.5)
         module.stop(); await module.waitForTransition()
         try module.start(); await module.waitForTransition()
         let restored = module.archiveLocation
-        #expect(restored.query == "待核对" && restored.selectedID == paragraph.id)
+        #expect(restored.query == "待核对" && restored.anchor == paragraph.id && restored.inset == 6.5)
         let matching = try await module.archivePage(restored.window, query: restored.query)
         #expect(matching.rows.map(\.id) == [paragraph.id])
-        let detail = try await module.archiveMembers(of: paragraph.id, window: restored.detail)
-        #expect(detail.entries.map(\.id) == [ids[1]])
+        #expect(matching.rows.first?.document.entries.map(\.id) == ids.prefix(2).map { $0 })
         module.archiveLocation.reconcile(.init(rows: [], hasOlder: false, hasNewer: false))
-        #expect(module.archiveLocation.selectedID == nil && module.archiveLocation.window == .latest)
-        module.archiveLocation.select(paragraph.id, in: result)
+        #expect(module.archiveLocation.anchor == nil && module.archiveLocation.window == .latest)
         module.archiveLocation.query = ""
         #expect(module.archiveLocation == VoiceArchiveLocation())
         module.stop(); await module.waitForTransition()
@@ -598,7 +711,7 @@ import Foundation
         #expect(try await store.loadDraft(recordingID: row.id) == "保留草稿")
         let pinned = try await module.archivePage(.latest, query: "", pinnedOnly: true)
         #expect(pinned.rows.map(\.id) == [id])
-        #expect(pinned.rows.first?.preview == "旧段")
+        #expect(pinned.rows.first?.document.text == "旧段")
         module.clearReadingSurface()
         await module.refresh()
         #expect(await module.copiedParagraph(nil) == nil)

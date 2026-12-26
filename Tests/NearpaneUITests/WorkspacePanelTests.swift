@@ -414,7 +414,8 @@ import Testing
             controller.presentIfNeeded()
             let panel = try #require(controller.window)
             let rail = try #require(controller.requestedFrame)
-            let grid = WorkbenchButtonGrid(count: count, horizontal: false, thickness: 68)
+            let grid = WorkbenchButtonGrid(count: count, horizontal: false, thickness: 68,
+                                             transposedLength: 240, railViewportHeight: rail.height)
             let original = NSPoint(x: rail.minX + grid.frames[0].x + 28, y: rail.maxY - grid.frames[0].y - 28)
             for open in [true, false] {
                 panel.contentView?.layoutSubtreeIfNeeded()
@@ -549,9 +550,9 @@ import Testing
             let frame = try #require(controller.requestedFrame)
             let count = DualSurfacePolicy.buttons(host.registry.preferences).count
             let naturalHeight = WorkbenchVisualPolicy.panelWidth
-            // The ordinary horizontal strip is not a height limit for the
-            // minimized vertical controls. This fixture has room for every key.
-            #expect(frame.width == 68 && frame.height == naturalHeight)
+            // A saved horizontal thickness of 192 selects three complete
+            // keys on the vertical rail. The ordinary value remains 192.
+            #expect(frame.width == 68 && frame.height == (edge.isHorizontal ? 182 : naturalHeight))
             if edge.isHorizontal {
                 let storedHeight = settings.committedPanelThickness(in: rect.height, edge: edge)
                 #expect(storedHeight < naturalHeight)
@@ -560,7 +561,7 @@ import Testing
                 controller.ordinaryWindowThicknessLimit = 170
                 controller.place(on: screen, primary: screen.id, content: .full)
                 let limited = try #require(controller.requestedFrame)
-                #expect(limited.width == 68 && limited.height == 170)
+                #expect(limited.width == 68 && limited.height == 124)
                 controller.ordinaryWindowThicknessLimit = nil
                 controller.place(on: screen, primary: screen.id, content: .full)
                 #expect(controller.requestedFrame == frame)
@@ -708,7 +709,7 @@ import Testing
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
         let saved = store.value
         let column = try #require(controller.requestedFrame)
-        #expect(column.width == 128 && column.height == frame.height)
+        #expect(column.width == 128 && column.height == 182)
         #expect(controller.domainSelection.activeModuleID == nil)
         controller.domainSelection.toggle(BuiltinCatalog.screenshots, favoriteIDs: favorites)
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)

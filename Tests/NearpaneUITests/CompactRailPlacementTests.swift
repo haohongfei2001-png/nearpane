@@ -256,7 +256,7 @@ struct CompactRailPlacementTests {
         panel.contentView?.layoutSubtreeIfNeeded()
         panel.displayIfNeeded()
         try await Task.sleep(for: .milliseconds(60))
-        let tap = NSPoint(x: panel.frame.minX + 6, y: panel.frame.maxY - 60)
+        let tap = NSPoint(x: panel.frame.minX + 6, y: panel.frame.maxY - 91)
         let topID = try #require(config.modules.first(where: { $0.enabled })?.id)
         panel.sendEvent(try event(.leftMouseDown, panel: panel, point: tap))
         #expect(controller.domainSelection.activeModuleID == nil)

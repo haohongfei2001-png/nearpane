@@ -195,6 +195,24 @@ import RiftletCore
         #expect(paged.firstVisible(in: []) == nil)
         #expect(paged.orderedIDs == all.map(\.id))
         #expect(paged.index(of: selected.id) == 199)
+        // An overlapping page must merge a split civil day, ignore repeated
+        // IDs and preserve offsets already handed to the visible grid.
+        let split = try #require(all.indices.dropFirst().first { index in
+            utc.isDate(all[index - 1].date, inSameDayAs: all[index].date)
+        })
+        var incremental = ScreenshotArchiveGridSnapshot(Array(all.prefix(split)), calendar: utc)
+        incremental.append(Array(all.dropFirst(split - 1)) + Array(all.suffix(1)), calendar: utc)
+        #expect(incremental.entries == all)
+        #expect(incremental.orderedIDs == paged.orderedIDs)
+        #expect(incremental.index(of: selected.id) == paged.index(of: selected.id))
+        #expect(incremental.sections(calendar: utc).map(\.entries) == paged.sections(calendar: utc).map(\.entries))
+        var changedZone = initial
+        changedZone.append(older.entries, calendar: pacific)
+        #expect(changedZone.sections(calendar: pacific).map(\.entries) == paged.sections(calendar: pacific).map(\.entries))
+        var reordered = ScreenshotArchiveGridSnapshot(older.entries, calendar: utc)
+        reordered.append(firstAgain.entries, calendar: utc)
+        #expect(reordered.sections(calendar: utc).map(\.entries) ==
+            ScreenshotArchiveDay.sections(older.entries + firstAgain.entries, calendar: utc).map(\.entries))
         let expectedPacific = ScreenshotArchiveDay.sections(all, calendar: pacific)
         #expect(paged.sections(calendar: pacific).map(\.date) == expectedPacific.map(\.date))
         #expect(paged.sections(calendar: pacific).map(\.entries) == expectedPacific.map(\.entries))

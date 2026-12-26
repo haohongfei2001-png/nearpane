@@ -1,0 +1,392 @@
+import AppKit
+import Observation
+import SwiftUI
+import SaytileKit
+import SaytileVoiceUI
+
+/// Stage edits per recording. Two quick changes in different fragments must
+/// not collapse every intervening fragment into the first recording.
+struct VoiceArchiveEntry: VoiceTranscriptEntry, Identifiable {
+    let value: TimelineEntry
+    var id: UUID { value.id }
+    var position: Int64 { value.position }
+    var paragraphID: Int64 { value.paragraphID }
+    var paragraphBreakHidden: Bool { value.paragraphBreakHidden }
+    var displayText: String
+    init(_ value: TimelineEntry) {
+        self.value = value
+        displayText = value.recording.text
+    }
+}
+
+typealias VoiceArchiveDocument = PanelTimelineDocument<VoiceArchiveEntry>
+
+/// A native paragraph keeps the text actually under the cursor. Only pending
+/// writes outlive the editor, owned by the same profile as the original audio.
+@MainActor @Observable
+final class VoiceArchiveBuffer {
+    let id: Int64
+    @ObservationIgnored private(set) var document: VoiceArchiveDocument
+    @ObservationIgnored private(set) var text: String
+    @ObservationIgnored private var lastRead: VoiceArchiveDocument
+    @ObservationIgnored private var writer: Task<Void, Never>?
+    @ObservationIgnored private var delay: Task<Void, Never>?
+    private(set) var failure: String?
+    struct Conflict: Equatable, Identifiable {
+        let id: UUID
+        let current: String
+        let local: String
+    }
+    private(set) var conflicts = [Conflict]()
+
+    init(_ row: VoiceArchiveRow) {
+        id = row.id
+        document = row.document
+        lastRead = row.document
+        text = row.document.text
+    }
+
+    func accept(_ incoming: VoiceArchiveDocument) {
+        guard writer == nil, failure == nil, incoming != lastRead else { return }
+        lastRead = incoming
+        document = incoming
+        text = incoming.text
+    }
+
+    func submit(_ value: String, module: VoiceModule, change: (NSRange, String)? = nil) {
+        guard !text.utf16.elementsEqual(value.utf16) else { return }
+        module.archiveWrites[id] = self
+        if !conflicts.isEmpty { conflicts = [] }
+        text = value
+        // Prefer the actual AppKit replacement. Undo and IME commits can
+        // report a replacement in the temporary marked range, so only use it
+        // if applying it to the last accepted document yields the new text.
+        let previous = document.text as NSString
+        let mapped: [VoicePanelEdit]?
+        if let (range, inserted) = change, range.location != NSNotFound, range.location >= 0,
+           range.location <= previous.length, range.length >= 0, range.length <= previous.length - range.location,
+           previous.replacingCharacters(in: range, with: inserted).utf16.elementsEqual(value.utf16),
+           !document.spans.isEmpty {
+            mapped = document.edits(for: range, replacement: inserted)
+        } else {
+            mapped = document.edits(replacingDisplayedText: value)
+        }
+        guard let mapped else { failure = "无法确定修改所在的录音，文字已保留。"; return }
+        let replacements = Dictionary(uniqueKeysWithValues: mapped.map { ($0.id, $0.after) })
+        let updated = VoiceArchiveDocument(entries: document.entries.map { original in
+            guard let replacement = replacements[original.id] else { return original }
+            var entry = original
+            entry.displayText = replacement
+            return entry
+        })
+        guard updated.text.utf16.elementsEqual(value.utf16) else {
+            failure = "无法确定修改所在的录音，文字已保留。"
+            return
+        }
+        document = updated
+        write(module, coalesce: true)
+    }
+
+    func flush(module: VoiceModule) async {
+        if writer == nil, failure != nil { write(module, coalesce: false) }
+        delay?.cancel()
+        while let pending = writer { await pending.value }
+    }
+
+    // Reveal only the recordings this correction would change. A normal
+    // retry, an automatic save, or a quit never approves a different baseline.
+    func compareVersions(module: VoiceModule) async {
+        guard failure != nil, writer == nil else { return }
+        let snapshot = document
+        do {
+            let changes = try await module.withArchiveRead { store in
+                var result = [Conflict]()
+                for entry in snapshot.entries where !entry.displayText.utf16.elementsEqual(entry.value.recording.text.utf16) {
+                    guard let saved = try await store.recording(id: entry.id) else { throw StoreError.missingRecording }
+                    if !saved.text.utf16.elementsEqual(entry.value.recording.text.utf16) {
+                        result.append(Conflict(id: entry.id, current: saved.text, local: entry.displayText))
+                    }
+                }
+                return result
+            }
+            guard failure != nil, writer == nil, snapshot == document else { return }
+            conflicts = changes
+            if changes.isEmpty { failure = "正文没有新的修改，请重试保存。" }
+        } catch {
+            if failure != nil, writer == nil { retain(error) }
+        }
+    }
+
+    func saveReviewedCorrection(module: VoiceModule) async {
+        guard failure != nil, writer == nil, !conflicts.isEmpty else { return }
+        write(module, coalesce: false, reviewed: conflicts)
+        await flush(module: module)
+    }
+
+    // The profile's stop barrier drains accepted edits before it closes the
+    // store. It does not race a passive reopen or borrow a microphone session.
+    func commit(to store: SaytileStore, module: VoiceModule, reviewed: [Conflict] = []) throws {
+        guard module.archiveWrites[id] === self else { return }
+        guard document.text.utf16.elementsEqual(text.utf16) else { throw StoreError.invalidBoundary }
+        let approved = reviewed == conflicts ? Dictionary(uniqueKeysWithValues: reviewed.map { ($0.id, $0.current) }) : [:]
+        let edits = document.entries.compactMap { entry -> PanelRowEdit? in
+            let original = entry.value.recording.text
+            guard !original.utf16.elementsEqual(entry.displayText.utf16) else { return nil }
+            return PanelRowEdit(id: entry.id, before: approved[entry.id] ?? original, after: entry.displayText)
+        }
+        if !edits.isEmpty {
+            // The store validates the human baseline and appends revisions
+            // atomically. It never clears drafts or replaces original audio.
+            let stored = try store.editArchiveParagraph(id: id, edits: edits)
+            let committed = Dictionary(uniqueKeysWithValues: stored.map { ($0.id, VoiceArchiveEntry($0)) })
+            document = VoiceArchiveDocument(entries: document.entries.map { committed[$0.id] ?? $0 })
+        }
+        if !conflicts.isEmpty { conflicts = [] }
+        failure = nil
+        module.archiveWrites[id] = nil
+        if !edits.isEmpty { module.archiveEditDidCommit() }
+    }
+
+    func retain(_ error: Error) {
+        conflicts = []
+        failure = "这段修改尚未保存。" + error.localizedDescription
+    }
+
+    private func write(_ module: VoiceModule, coalesce: Bool, reviewed: [Conflict] = []) {
+        guard writer == nil else { return }
+        if coalesce {
+            delay = Task { do { try await Task.sleep(for: .milliseconds(160)) } catch {} }
+        }
+        writer = Task { [self] in
+            defer { writer = nil }
+            await delay?.value
+            delay = nil
+            do {
+                while module.archiveWrites[id] === self {
+                    try await module.withArchiveRead { store in
+                        try self.commit(to: store, module: module, reviewed: reviewed)
+                    }
+                }
+            } catch {
+                if module.archiveWrites[id] === self { retain(error) }
+            }
+        }
+    }
+}
+
+struct VoiceArchiveInlineEditor: NSViewRepresentable {
+    let module: VoiceModule
+    let row: VoiceArchiveRow
+    let buffer: VoiceArchiveBuffer
+    let query: String
+    let first: Bool
+    let pasteboard: NSPasteboard
+    let focusChanged: (Bool) -> Void
+
+    func makeNSView(context: Context) -> VoiceArchiveTextView {
+        let view = VoiceArchiveTextView(frame: .zero)
+        view.drawsBackground = false
+        view.isRichText = false
+        view.isEditable = true
+        view.isSelectable = true
+        view.allowsUndo = true
+        view.isHorizontallyResizable = false
+        view.isVerticallyResizable = false
+        view.textContainerInset = NSSize(width: 0, height: 5)
+        view.textContainer?.lineFragmentPadding = 0
+        view.textContainer?.widthTracksTextView = true
+        view.font = .systemFont(ofSize: 14)
+        view.textColor = .labelColor
+        let style = NSMutableParagraphStyle()
+        style.lineSpacing = 3
+        view.defaultParagraphStyle = style
+        view.setAccessibilityIdentifier("voice-archive-row-" + String(row.id))
+        view.setAccessibilityLabel("语音转写")
+        view.delegate = view
+        return view
+    }
+
+    func updateNSView(_ view: VoiceArchiveTextView, context: Context) {
+        view.isEditable = context.environment.isEnabled
+        view.clipboard = pasteboard
+        view.onEdit = { buffer.submit($0, module: module, change: $1) }
+        view.onFocus = { [weak view] active in
+            if active { module.focusedArchiveEditor = view }
+            else if module.focusedArchiveEditor === view { module.focusedArchiveEditor = nil }
+            focusChanged(active)
+        }
+        view.receive(row.document, buffer: buffer, query: query, first: first)
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: VoiceArchiveTextView, context: Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite, width > 0 else { return nil }
+        return .init(width: width, height: nsView.height(for: width))
+    }
+
+    static func dismantleNSView(_ view: VoiceArchiveTextView, coordinator: ()) {
+        view.onFocus = nil
+        _ = view.finishMarkedText()
+        view.endEditingSession()
+        view.onEdit = nil
+        view.delegate = nil
+    }
+}
+
+@MainActor
+final class VoiceArchiveTextView: NSTextView, NSTextViewDelegate {
+    private let history = UndoManager()
+    private var focused = false
+    private var composing = false
+    private var search = ""
+    private var changingModel = false
+    var onFocus: ((Bool) -> Void)?
+    private var replacement: (NSRange, String)?
+    var onEdit: ((String, (NSRange, String)?) -> Void)?
+    var clipboard: NSPasteboard?
+
+    override var undoManager: UndoManager? { history }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    func receive(_ document: VoiceArchiveDocument, buffer: VoiceArchiveBuffer, query: String, first: Bool) {
+        guard !focused, !hasMarkedText(), !composing else { return }
+        buffer.accept(document)
+        let replaced = !string.utf16.elementsEqual(buffer.text.utf16)
+        if replaced {
+            changingModel = true
+            defer { changingModel = false }
+            history.removeAllActions()
+            string = buffer.text
+            invalidateIntrinsicContentSize()
+        }
+        let locate = search != query
+        guard locate || replaced else { return }
+        search = query
+        highlight(locate: locate && first)
+    }
+
+    private func highlight(locate: Bool) {
+        guard let manager = layoutManager else { return }
+        let source = string as NSString
+        var remaining = NSRange(location: 0, length: source.length)
+        manager.removeTemporaryAttribute(.backgroundColor, forCharacterRange: remaining)
+        guard !search.isEmpty else { return }
+        var firstHit: NSRange?
+        while remaining.length > 0 {
+            let hit = source.range(of: search, options: .caseInsensitive, range: remaining)
+            guard hit.location != NSNotFound, hit.length > 0 else { break }
+            if firstHit == nil { firstHit = hit }
+            manager.addTemporaryAttribute(.backgroundColor, value: NSColor.findHighlightColor.withAlphaComponent(0.45),
+                                          forCharacterRange: hit)
+            remaining = NSRange(location: NSMaxRange(hit), length: source.length - NSMaxRange(hit))
+        }
+        if locate, let hit = firstHit {
+            DispatchQueue.main.async { [weak self, search] in
+                guard let self, window != nil, !focused, search == self.search,
+                      NSMaxRange(hit) <= string.utf16.count else { return }
+                scrollRangeToVisible(hit)
+            }
+        }
+    }
+
+    func height(for width: CGFloat) -> CGFloat {
+        guard let container = textContainer, let manager = layoutManager else { return 30 }
+        if abs(container.size.width - width) > 0.01 {
+            container.containerSize = .init(width: width, height: .greatestFiniteMagnitude)
+        }
+        manager.ensureLayout(for: container)
+        let bottom = max(manager.usedRect(for: container).maxY, manager.extraLineFragmentRect.maxY)
+        return max(30, ceil(bottom) + 2 * textContainerInset.height)
+    }
+
+    override func draw(_ rect: NSRect) {
+        super.draw(rect)
+        guard string.isEmpty, !focused else { return }
+        ("无转写文字" as NSString).draw(at: .init(x: 0, y: textContainerInset.height),
+            withAttributes: [.font: NSFont.systemFont(ofSize: 14), .foregroundColor: NSColor.secondaryLabelColor])
+    }
+
+    override func becomeFirstResponder() -> Bool {
+        guard super.becomeFirstResponder() else { return false }
+        if !focused { focused = true; needsDisplay = true; onFocus?(true) }
+        return true
+    }
+
+    override func resignFirstResponder() -> Bool {
+        guard super.resignFirstResponder() else { return false }
+        endEditingSession()
+        return true
+    }
+
+    // End the input method's real client session before the profile is
+    // released. Its final insertText can differ from the provisional display.
+    func finishMarkedText() -> Bool {
+        guard hasMarkedText() else { return true }
+        guard let window, window.firstResponder === self, window.makeFirstResponder(nil),
+              !hasMarkedText() else { return false }
+        persist()
+        return true
+    }
+
+    func endEditingSession() {
+        guard focused else { return }
+        if hasMarkedText() { unmarkText() }
+        focused = false
+        needsDisplay = true
+        onFocus?(false)
+    }
+
+    override func shouldChangeText(in affectedCharRange: NSRange, replacementString: String?) -> Bool {
+        let accepted = super.shouldChangeText(in: affectedCharRange, replacementString: replacementString)
+        replacement = accepted ? replacementString.map { (affectedCharRange, $0) } : nil
+        return accepted
+    }
+
+    func textDidChange(_ notification: Notification) { persist() }
+    private func persist() {
+        invalidateIntrinsicContentSize()
+        guard !changingModel, !composing, !hasMarkedText() else { return }
+        onEdit?(string, replacement)
+        replacement = nil
+        if !search.isEmpty { highlight(locate: false) }
+    }
+
+    override func setMarkedText(_ value: Any, selectedRange: NSRange, replacementRange: NSRange) {
+        composing = true
+        super.setMarkedText(value, selectedRange: selectedRange, replacementRange: replacementRange)
+        composing = false
+    }
+    override func insertText(_ value: Any, replacementRange: NSRange) {
+        composing = true
+        super.insertText(value, replacementRange: replacementRange)
+        composing = false
+        persist()
+    }
+    override func unmarkText() {
+        super.unmarkText()
+        persist()
+    }
+    override func doCommand(by selector: Selector) {
+        switch selector {
+        case #selector(insertTab(_:)): window?.selectNextKeyView(self)
+        case #selector(insertBacktab(_:)): window?.selectPreviousKeyView(self)
+        default: super.doCommand(by: selector)
+        }
+    }
+
+    override func copy(_ sender: Any?) {
+        guard let clipboard else { super.copy(sender); return }
+        let range = selectedRange(), source = string as NSString
+        guard range.location != NSNotFound, range.length > 0, NSMaxRange(range) <= source.length else { return }
+        clipboard.clearContents()
+        clipboard.setString(source.substring(with: range), forType: .string)
+    }
+    override func cut(_ sender: Any?) {
+        guard selectedRange().length > 0 else { return }
+        copy(sender)
+        deleteBackward(sender)
+    }
+    override func paste(_ sender: Any?) {
+        guard let text = clipboard?.string(forType: .string) else { return }
+        insertText(text, replacementRange: selectedRange())
+    }
+}

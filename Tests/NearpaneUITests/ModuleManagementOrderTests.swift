@@ -33,6 +33,30 @@ import NearpaneCore
         }
     }
 
+    @Test func uninstallSkipsTheIntermediateOffSectionUntilRemovalOrFailure() {
+        let camera = BuiltinCatalog.screenshots, memo = BuiltinCatalog.memo
+        let ids = [camera, memo]
+        let manifests = BuiltinCatalog.manifests.filter { ids.contains($0.id) }
+        func state(_ origin: ModuleManagementSection?, removed: Bool = false) -> ModuleManagementInventory {
+            ModuleManagementInventory(manifests: manifests,
+                preferences: [.init(id: camera, enabled: false), .init(id: memo, enabled: true)],
+                missing: removed ? [camera] : [], removalOrigins: origin.map { [camera: $0] } ?? [:])
+        }
+        // Stop and disk cleanup are separate commits. A failed deletion must
+        // reveal the true saved state once the pending operation is retired.
+        #expect(state(.enabled).enabled.map(\.id) == ids)
+        #expect(state(.enabled).disabled.isEmpty)
+        #expect(state(.enabled).buttons == [memo])
+        #expect(state(.disabled).disabled.map(\.id) == [camera])
+        #expect(state(nil).disabled.map(\.id) == [camera])
+        let origins: [ModuleManagementSection?] = [.enabled, .disabled, .available, nil]
+        for origin in origins {
+            let page = state(origin, removed: true)
+            #expect(page.available.map(\.id) == [camera])
+            #expect(page.disabled.isEmpty && page.buttons == [memo])
+        }
+    }
+
     @Test func cardGridUsesWholeRowsAtEveryCountAndAllowsLongNotices() {
         for count in 0...6 {
             for width: CGFloat in [320, 507, 508, 534, 665, 912] {

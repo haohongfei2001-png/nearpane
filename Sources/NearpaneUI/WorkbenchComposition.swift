@@ -310,7 +310,11 @@ struct WorkbenchPlacement {
             let changedTracks = WorkbenchButtonGrid(count: source.visibleButtonCount, horizontal: false,
                                                      thickness: width).height != railWidth
             let axis = resizing != nil && !changedTracks ? width : rotatedLength
-            viewport = .init(width: width, height: min(safe.height, height),
+            // Feed a stable capacity into the observable surface. Distinct
+            // thumbnail gaps within one step must not relayout live text.
+            let capacity = WorkbenchButtonGrid.railLength(available: min(safe.height, height),
+                manual: DisplaySettings.notebookHeightRange.upperBound)
+            viewport = .init(width: width, height: capacity,
                              column: anchorRight ? .right : .left, workspaceSuppressed: workspaceSuppressed,
                              selectorLength: axis, fittedHorizontalHeight: edge.isHorizontal ? stripHeight : nil)
         } else {

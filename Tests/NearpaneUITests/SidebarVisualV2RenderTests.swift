@@ -132,6 +132,36 @@ struct SidebarVisualV2RenderTests {
             green: Double(channels[start + 1]) / maximum, blue: Double(channels[start + 2]) / maximum, alpha: alpha)
     }
 
+    @Test func steppedRailsRenderTheNativeButtonsBesideOneAlignedBoard() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let modules = EmbeddedModules(support: root.appendingPathComponent("Nearpane"), testSession: root)
+        let host = HostSession(store: MemoryConfigurationStore(), provider: UnavailableDesktopProvider(),
+            includeSampleModules: false, coreFactories: modules.factories, publicRelease: true)
+        let ids = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.tasks]
+        host.registry.restore(ids.map { ModulePreference(id: $0, enabled: true) })
+        let display = SurfaceDisplay()
+        display.presentationEdge = .right
+        display.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: Set(ids))
+        for available in [172.0, 220, 460] {
+            let viewport = WorkbenchViewport(width: 240, height: available, column: .right)
+            display.viewport = viewport
+            let source = WorkbenchComposition(host: host, modules: modules, display: display,
+                                              selection: display.domainSelection)
+            let layout = source.measure(in: viewport, settings: .init(), edge: .right).0
+            let board = try #require(layout.buttonBoard)
+            let paper = try #require(layout.workspaceViewport)
+            #expect(board.height == paper.height && board.y == paper.y)
+            #expect(board.height == (available < 182 ? 124 : available < 240 ? 182 : 240))
+            let size = CGSize(width: layout.width, height: layout.height)
+            let (panel, view) = try await mounted(EdgeSurfaceView(host: host, modules: modules, display: display),
+                                                   size: size, publishAccessibility: true)
+            defer { panel.close() }
+            _ = try bitmap(view, name: "aligned-pair-\(Int(board.height))")
+            #expect(!modules.voice.isListening && !host.isRunning)
+        }
+    }
+
     @Test(arguments: [false, true], ["all", "mixed", "none"])
     func moduleManagementLayout(compact: Bool, profile: String) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -168,52 +198,8 @@ struct SidebarVisualV2RenderTests {
         _ = try bitmap(view, name: "modules-" + (compact ? "compact-" : "regular-") + profile)
     }
 
-    @Test(arguments: [false, true])
-    func spaceManagementCardTogglesWithoutCreatingAButtonOrDetailPage(dark: Bool) async throws {
-        let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-        let installation = OfficialModuleStore(root: root.appendingPathComponent("Modules"), catalog: nil,
-            hostBuild: PublicReleasePreset.build)
-        let modules = EmbeddedModules(support: root, testSession: root, installation: installation)
-        var config = HostConfiguration()
-        config.modules = [.init(id: BuiltinCatalog.memo, enabled: true)]
-        // No presenter is attached, so the switch cannot act on desktop windows.
-        let host = modules.makeHost(store: MemoryConfigurationStore(config))
-        await host.start()
-        defer { host.stop() }
-        let navigation = SettingsNavigation()
-        navigation.showModules()
-        let settings = SettingsView(host: host, inventory: SettingsScreenInventory(),
-            previewExposure: SettingsPreviewExposure(), navigation: navigation, domains: modules, placementChanged: {})
-        let (panel, view) = try await mounted(settings, size: .init(width: dark ? 920 : 740, height: 800),
-                                              dark: dark, publishAccessibility: true)
-        defer { panel.close() }
-        let id = BuiltinCatalog.spaceManagement
-        let toggleID = "module-enabled-" + id
-        for enabled in [true, false] {
-            let nodes = try await accessibility(in: panel, requiring: [toggleID])
-            let toggle = try #require(nodes.first { $0.accessibilityIdentifier() == toggleID })
-            let rect = toggle.accessibilityFrame()
-            #expect(panel.frame.contains(rect) && !rect.isEmpty)
-            #expect(!nodes.contains { $0.accessibilityIdentifier() == "module-open-" + id })
-            #expect(!nodes.contains { $0.accessibilityIdentifier() == "module-order-" + id })
-            _ = try bitmap(view, name: "space-management-" + (dark ? "dark-" : "light-") + (enabled ? "off" : "on"))
-            try #require(toggle.accessibilityPerformPress(roles: ["AXButton", "AXCheckBox", "AXSwitch"]))
-            let deadline = ContinuousClock.now.advanced(by: .seconds(2))
-            while !host.hasSavedModuleState(id, enabled: enabled), ContinuousClock.now < deadline {
-                try await Task.sleep(for: .milliseconds(20))
-            }
-            try #require(host.hasSavedModuleState(id, enabled: enabled))
-            #expect(modules.boundary?.spaceManagementEnabled == enabled)
-            #expect(DualSurfacePolicy.buttons(host.registry.preferences).map(\.id) == [BuiltinCatalog.memo])
-            try await Task.sleep(for: .milliseconds(80))
-            view.layoutSubtreeIfNeeded()
-        }
-    }
-
-    @Test(arguments: [false, true])
-    func moduleVoicePreparationUsesTheDescriptionColumnAndIndependentNativeAction(dark: Bool) async throws {
+    @Test(arguments: [false, true], [261.0, 460.0])
+    func moduleVoicePreparationUsesTheDescriptionColumnAndIndependentNativeAction(dark: Bool, width: Double) async throws {
         let ids = [BuiltinCatalog.voice, BuiltinCatalog.memo, BuiltinCatalog.screenshots]
         var config = HostConfiguration()
         config.modules = ids.map { ModulePreference(id: $0, enabled: true) }
@@ -232,7 +218,7 @@ struct SidebarVisualV2RenderTests {
         let row = ModuleManagementRow(host: host, modules: nil, switches: ModuleSwitchCoordinator(),
             manifest: manifest, enabled: true, movable: true, open: { opened.append($0) },
             canOpen: { _ in true }, openHistory: nil, prepareVoice: { prepares += 1 })
-        let (panel, view) = try await mounted(row, size: .init(width: 460, height: 80), dark: dark,
+        let (panel, view) = try await mounted(row, size: .init(width: width, height: 150), dark: dark,
                                               publishAccessibility: true)
         defer { panel.close() }
         let openID = "module-open-" + BuiltinCatalog.voice
@@ -247,7 +233,7 @@ struct SidebarVisualV2RenderTests {
         #expect(prepares == 1 && opened.isEmpty)
         try #require(archive.accessibilityPerformPress())
         #expect(prepares == 1 && opened == [BuiltinCatalog.voice])
-        _ = try bitmap(view, name: "voice-module-setup-" + (dark ? "dark" : "light"))
+        _ = try bitmap(view, name: "voice-module-setup-" + (width < 300 ? "compact-" : "") + (dark ? "dark" : "light"))
     }
 
     @Test(arguments: [false, true])
@@ -316,7 +302,7 @@ struct SidebarVisualV2RenderTests {
         let rowID = "voice-archive-row-" + String(page.rows[2].id)
         let nodes = try await accessibility(in: panel, requiring: dayIDs.union([pinID, rowID]))
         let days = Set(nodes.compactMap { $0.accessibilityIdentifier() }.filter { $0.hasPrefix("voice-archive-day-") })
-        #expect(days == dayIDs)
+        #expect(days == dayIDs, "found \(days), expected \(dayIDs)")
         let star = try #require(nodes.first { $0.accessibilityIdentifier() == pinID })
         let open = try #require(nodes.first { $0.accessibilityIdentifier() == rowID })
         #expect(!open.accessibilityFrame().intersects(star.accessibilityFrame()))
@@ -327,7 +313,7 @@ struct SidebarVisualV2RenderTests {
             try await Task.sleep(for: .milliseconds(20))
         }
         let stars = try await module.archivePage(.latest, query: "", pinnedOnly: true)
-        #expect(stars.rows.isEmpty && module.archiveLocation.selectedID == nil)
+        #expect(stars.rows.isEmpty && module.archiveLocation.query.isEmpty)
         #expect(!settingsOpened && !module.isListening)
         let current = try await accessibility(in: panel, requiring: ["archive-voice-settings"])
         try #require(current.first { $0.accessibilityIdentifier() == "archive-voice-settings" }?.accessibilityPerformPress() == true)
@@ -400,7 +386,7 @@ struct SidebarVisualV2RenderTests {
     }
 
     @Test(arguments: [510, 850])
-    func voiceArchiveRestoresTheReadingPositionAfterDetailAndSearch(width: Int) async throws {
+    func voiceArchiveRestoresTheReadingPositionAfterInlineFocusAndSearch(width: Int) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try SaytileStore(directory: root)
@@ -449,17 +435,16 @@ struct SidebarVisualV2RenderTests {
         let start = scroll.documentVisibleRect.minY
         try #require(start > 250)
         let savedID = try #require(module.archiveLocation.anchor)
-        let key = "voice-archive-row-" + String(rows.rows[10].id)
-        let nodes = try await accessibility(in: panel, requiring: [key])
-        try #require(nodes.first { $0.accessibilityIdentifier() == key }?.accessibilityPerformPress() == true)
-        let detail = try await accessibility(in: panel, requiring: ["voice-archive-back"])
+        let visible = try #require(nativeViews(in: host).compactMap { $0 as? VoiceArchiveTextView }.first {
+            $0.visibleRect.height > 20 && $0.visibleRect.height >= $0.bounds.height - 1
+        })
+        try #require(panel.makeFirstResponder(visible))
+        try await Task.sleep(for: .milliseconds(80))
         #expect(module.archiveLocation.anchor == savedID)
-        try #require(detail.first { $0.accessibilityIdentifier() == "voice-archive-back" }?.accessibilityPerformPress() == true)
-        let afterDetail = try await list().documentVisibleRect.minY
-        #expect(abs(afterDetail - start) < 50)
-        // Preserve the intra-row offset as well as the paragraph; a
-        // variable-height row must not jump to its leading edge.
-        #expect(abs(afterDetail - start) <= 1)
+        #expect(abs(scroll.documentVisibleRect.minY - start) <= 1)
+        try #require(panel.makeFirstResponder(nil))
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(abs(scroll.documentVisibleRect.minY - start) <= 1)
         #expect(module.archiveLocation.anchor == savedID)
         let bookmark = module.archiveLocation.window
         module.archiveLocation.query = "样本"
@@ -501,10 +486,11 @@ struct SidebarVisualV2RenderTests {
         module.archiveLocation.query = ""
         try await Task.sleep(for: .milliseconds(80))
         let again = try await list().documentVisibleRect.minY
-        #expect(abs(again - next) <= 1)
+        #expect(abs(again - next) <= 1, "restored \(again), expected \(next), bookmark \(module.archiveLocation)")
     }
 
-    @Test func voiceArchiveDetailPaginationStartsAtTheFirstFragment() async throws {
+    @Test(arguments: [510, 850])
+    func voiceArchiveEditsLongSearchHitsInlineAcrossWidths(width: Int) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try SaytileStore(directory: root)
@@ -524,33 +510,76 @@ struct SidebarVisualV2RenderTests {
         let page = try await module.archivePage(.latest, query: "")
         let paragraph = try #require(page.rows.first)
         try #require(paragraph.paragraph.memberCount == 92)
-        module.archiveLocation.select(paragraph.id, in: page)
+        let next = try await store.createRecording(createdAt: Date(timeIntervalSince1970: 300))
+        let nextTicket = try await store.beginRecognition(recordingID: next.id)
+        _ = try await store.applyRecognition(ticket: nextTicket, text: "另一段文字", isFinal: true)
+        try await store.finishRecording(id: next.id)
+        let term = "第 89 个片段"
+        module.archiveLocation.query = term
         let browser = VoiceArchiveView(module: module, openSettings: {})
-        let (panel, host) = try await mounted(browser, size: CGSize(width: 510, height: 400), publishAccessibility: true)
+        let (panel, host) = try await mounted(browser, size: CGSize(width: width, height: 400), publishAccessibility: true)
         defer { panel.close() }
-        func scroller() throws -> NSScrollView {
-            try #require(nativeViews(in: host).compactMap { $0 as? NSScrollView }
-                .first { ($0.documentView?.frame.height ?? 0) > 850 })
-        }
-        for direction in ["next", "previous"] {
-            let key = "voice-detail-" + direction
-            let nodes = try await accessibility(in: panel, requiring: [key, "voice-library-export"])
-            try #require(nodes.contains { $0.accessibilityIdentifier() == "voice-library-export" })
-            let scroll = try scroller()
-            scroll.contentView.scroll(to: NSPoint(x: 0, y: 520))
-            scroll.reflectScrolledClipView(scroll.contentView)
-            try await Task.sleep(for: .milliseconds(100))
-            try #require(scroll.documentVisibleRect.minY > 400)
-            let before = module.archiveLocation.detail
-            try #require(nodes.first { $0.accessibilityIdentifier() == key }?.accessibilityPerformPress() == true)
-            try await Task.sleep(for: .milliseconds(210))
-            #expect(module.archiveLocation.detail != before)
-            let offset = try scroller().documentVisibleRect.minY
-            #expect(offset < 1)
-        }
+        let key = "voice-archive-row-" + String(paragraph.id)
+        let nodes = try await accessibility(in: panel, requiring: [key])
+        #expect(!nodes.contains { $0.accessibilityIdentifier() == "voice-archive-back" })
+        let field = try #require(nativeViews(in: host).compactMap { $0 as? VoiceArchiveTextView }
+            .first { $0.accessibilityIdentifier() == key })
+        #expect(field.string == paragraph.document.text && field.string.hasSuffix("第 92 个片段"))
+        #expect(field.isEditable && field.isSelectable && field.allowsUndo)
+        let range = (field.string as NSString).range(of: term)
+        try #require(range.location != NSNotFound)
+        let scroll = try #require(field.enclosingScrollView)
+        try #require(panel.makeFirstResponder(field))
+        let word = field.selectionRange(forProposedRange: .init(location: range.location + 2, length: 0),
+                                        granularity: .selectByWord)
+        #expect((field.string as NSString).substring(with: word) == "89")
+        field.setSelectedRange(word)
+        field.scrollRangeToVisible(word)
+        let before = scroll.documentVisibleRect.minY
+        field.setMarkedText("jin", selectedRange: .init(location: 3, length: 0), replacementRange: word)
+        try #require(field.hasMarkedText())
+        NotificationCenter.default.post(name: .init("SaytileRecognitionUpdated"), object: nil)
+        try await Task.sleep(for: .milliseconds(180))
+        #expect(field.hasMarkedText() && module.archiveWrites.isEmpty)
+        field.insertText("九十", replacementRange: field.markedRange())
+        field.breakUndoCoalescing()
+        #expect(await module.finishDraftSaving())
+        let selection = field.selectedRange()
+        try await Task.sleep(for: .milliseconds(220))
+        #expect(field.window === panel && panel.firstResponder === field)
+        #expect(field.selectedRange() == selection && !field.string.contains(term))
+        #expect(abs(scroll.documentVisibleRect.minY - before) < 32)
+        try #require(field.undoManager?.canUndo == true)
+        field.undoManager?.undo()
+        #expect(field.string == paragraph.document.text)
+        let target = (field.string as NSString).range(of: "89")
+        try #require(target.location != NSNotFound)
+        field.insertText("八十九", replacementRange: target)
+        #expect(await module.finishDraftSaving())
+        let expected = field.string
+        _ = try bitmap(host, name: "voice-archive-edit-" + String(width))
+        module.archiveLocation.query = ""
+        try await Task.sleep(for: .milliseconds(300))
+        let visible = nativeViews(in: host).compactMap { $0 as? VoiceArchiveTextView }
+        let following = try #require(visible.first { $0.string == "另一段文字" })
+        #expect(visible.contains { $0.string == expected })
+        try #require(panel.makeFirstResponder(following))
+        let end = NSRange(location: following.string.utf16.count, length: 0)
+        following.setMarkedText("上的校订", selectedRange: .init(location: 4, length: 0), replacementRange: end)
+        try #require(following.hasMarkedText() && module.focusedArchiveEditor === following)
+        if width == 510 { #expect(await module.finishDraftSaving()) }
+        module.stop()
+        #expect(!following.hasMarkedText())
+        await module.waitForTransition()
+        let reopened = VoiceModule(directory: root)
+        let finished = try await reopened.archivePage(.latest, query: "另一段文字")
+        #expect(finished.rows.first?.document.text == "另一段文字上的校订")
+        let result = try await reopened.archivePage(.latest, query: "八十九")
+        #expect(result.rows.first?.document.text == expected)
+        #expect(result.rows.first?.document.entries.count == 92)
     }
 
-    @Test func voiceArchiveRestoresTheDetailAcrossWidthsAndHonorsClipboardOwnership() async throws {
+    @Test func voiceArchiveInlineActionsHonorClipboardOwnershipAcrossWidths() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try SaytileStore(directory: root)
@@ -568,7 +597,6 @@ struct SidebarVisualV2RenderTests {
         try await store.finishRecording(id: row.id)
         await module.refresh()
         let paragraph = try #require(module.boardParagraphs.first)
-        let position = try #require(paragraph.last)
         module.archiveLocation.query = "看海"
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
@@ -584,26 +612,20 @@ struct SidebarVisualV2RenderTests {
             })
             let (window, _) = try await mounted(browser, size: CGSize(width: width, height: 460), publishAccessibility: true)
             defer { window.close() }
-            if width == 510 {
-                let key = "voice-archive-row-" + String(paragraph.id)
-                let list = try await accessibility(in: window, requiring: [key])
-                let item = try #require(list.first { $0.accessibilityIdentifier() == key })
-                try #require(item.accessibilityPerformPress())
-            }
-            let fragment = "voice-archive-fragment-" + String(position)
-            let detail = try await accessibility(in: window, requiring: [fragment, "voice-library-copy-paragraph", "voice-library-export"])
-            let export = try #require(detail.first { $0.accessibilityIdentifier() == "voice-library-export" })
-            #expect(export.accessibilityFrame().width > 12)
-            try #require(detail.contains { $0.accessibilityIdentifier() == fragment })
-            #expect(module.archiveLocation.query == "看海" && module.archiveLocation.selectedID == paragraph.id)
-            let button = try #require(detail.first { $0.accessibilityIdentifier() == "voice-library-copy-paragraph" })
+            let fieldID = "voice-archive-row-" + String(paragraph.id)
+            let copyID = "voice-library-copy-" + String(paragraph.id)
+            let menuID = "voice-library-more-" + String(paragraph.id)
+            let tools = try await accessibility(in: window, requiring: [fieldID, copyID, menuID])
+            let menu = try #require(tools.first { $0.accessibilityIdentifier() == menuID })
+            #expect(menu.accessibilityFrame().width > 12)
+            #expect(tools.contains { $0.accessibilityIdentifier() == fieldID })
+            #expect(module.archiveLocation.query == "看海")
+            let button = try #require(tools.first { $0.accessibilityIdentifier() == copyID })
             let count = board.changeCount
             try #require(button.accessibilityPerformPress())
             for _ in 0..<100 where board.changeCount == count { try await Task.sleep(for: .milliseconds(10)) }
             #expect(board.changeCount != count && board.string(forType: .string) == sample)
             if width == 850 {
-                let back = try #require(detail.first { $0.accessibilityIdentifier() == "voice-archive-back" })
-                try #require(back.accessibilityPerformPress())
                 let list = try await accessibility(in: window, requiring: ["voice-archive-clear-search"])
                 let clear = try #require(list.first { $0.accessibilityIdentifier() == "voice-archive-clear-search" })
                 let content = try #require(window.contentView)
@@ -903,7 +925,7 @@ struct SidebarVisualV2RenderTests {
         #expect(await voice.copiedParagraph(nil) == nil)
         let page = try await voice.archivePage(.latest, query: "")
         let paragraph = try #require(page.rows.first)
-        voice.archiveLocation.select(paragraph.id, in: page)
+        #expect(paragraph.document.text.isEmpty && paragraph.paragraph.hasAudio)
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
         let browser = VoiceArchiveView(module: voice, pasteboard: board, openSettings: {})
@@ -968,15 +990,17 @@ struct SidebarVisualV2RenderTests {
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
         for dark in [false, true] {
+            let height = WorkbenchButtonGrid.railLength(available: 480)
             let panel = HStack(alignment: .top, spacing: 8) {
                 VoiceSurface(voice, pasteboard: board, settings: .init())
-                    .frame(width: 256, height: 207)
-                    .surfaceCard(width: 256, settings: .init(), moduleID: BuiltinCatalog.voice)
+                    .frame(width: 240, height: height)
+                    .surfaceCard(width: 240, settings: .init(), moduleID: BuiltinCatalog.voice)
                 DomainButtonBoard(host: host, selection: selection, preferences: config.modules,
-                    edge: .right, thickness: 72, settings: .init(), modules: nil, captureSessionActive: false)
-                    .frame(width: 72, height: 264)
+                    edge: .right, thickness: 68, settings: .init(), modules: nil, captureSessionActive: false,
+                    transposedLength: 240)
+                    .frame(width: 68, height: height)
             }.padding(12)
-            let (window, surface) = try await mounted(panel, size: CGSize(width: 360, height: 288),
+            let (window, surface) = try await mounted(panel, size: CGSize(width: 340, height: height + 24),
                                                        dark: dark, publishAccessibility: true)
             defer { window.close() }
             let name = dark ? "Voice-History-Dark" : "Voice-History-Light"
@@ -1364,5 +1388,51 @@ struct SidebarVisualV2RenderTests {
     func revokeCloud() {}
     func configure(_ value: RecognitionConfiguration) async {}
     func shutdown() async {}
+}
+
+extension SidebarVisualV2RenderTests {
+    @Test(arguments: [false, true])
+    func spaceManagementCardTogglesWithoutCreatingAButtonOrDetailPage(dark: Bool) async throws {
+        let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let installation = OfficialModuleStore(root: root.appendingPathComponent("Modules"), catalog: nil,
+            hostBuild: PublicReleasePreset.build)
+        let modules = EmbeddedModules(support: root, testSession: root, installation: installation)
+        var config = HostConfiguration()
+        config.modules = [.init(id: BuiltinCatalog.memo, enabled: true)]
+        // No presenter is attached, so the switch cannot act on desktop windows.
+        let host = modules.makeHost(store: MemoryConfigurationStore(config))
+        await host.start()
+        defer { host.stop() }
+        let navigation = SettingsNavigation()
+        navigation.showModules()
+        let settings = SettingsView(host: host, inventory: SettingsScreenInventory(),
+            previewExposure: SettingsPreviewExposure(), navigation: navigation, domains: modules, placementChanged: {})
+        let (panel, view) = try await mounted(settings, size: .init(width: dark ? 920 : 740, height: 800),
+                                              dark: dark, publishAccessibility: true)
+        defer { panel.close() }
+        let id = BuiltinCatalog.spaceManagement
+        let toggleID = "module-enabled-" + id
+        for enabled in [true, false] {
+            let nodes = try await accessibility(in: panel, requiring: [toggleID])
+            let toggle = try #require(nodes.first { $0.accessibilityIdentifier() == toggleID })
+            let rect = toggle.accessibilityFrame()
+            #expect(panel.frame.contains(rect) && !rect.isEmpty)
+            #expect(!nodes.contains { $0.accessibilityIdentifier() == "module-open-" + id })
+            #expect(!nodes.contains { $0.accessibilityIdentifier() == "module-order-" + id })
+            _ = try bitmap(view, name: "space-management-" + (dark ? "dark-" : "light-") + (enabled ? "off" : "on"))
+            try #require(toggle.accessibilityPerformPress(roles: ["AXButton", "AXCheckBox", "AXSwitch"]))
+            let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+            while !host.hasSavedModuleState(id, enabled: enabled), ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            try #require(host.hasSavedModuleState(id, enabled: enabled))
+            #expect(modules.boundary?.spaceManagementEnabled == enabled)
+            #expect(DualSurfacePolicy.buttons(host.registry.preferences).map(\.id) == [BuiltinCatalog.memo])
+            try await Task.sleep(for: .milliseconds(80))
+            view.layoutSubtreeIfNeeded()
+        }
+    }
 }
 #endif
