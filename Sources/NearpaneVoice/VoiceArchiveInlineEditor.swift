@@ -21,13 +21,37 @@ struct VoiceArchiveEntry: VoiceTranscriptEntry, Identifiable {
 
 typealias VoiceArchiveDocument = PanelTimelineDocument<VoiceArchiveEntry>
 
-/// A native paragraph keeps the text actually under the cursor. Only pending
-/// writes outlive the editor, owned by the same profile as the original audio.
+/// A query can unmount an editor. Keep recent edited paragraphs on the owning
+/// profile, independently of pending writes. Never retain native views or audio.
+@MainActor final class VoiceArchiveEditingHistory {
+    private var recent = [VoiceArchiveBuffer]()
+
+    func buffer(for row: VoiceArchiveRow) -> VoiceArchiveBuffer {
+        recent.first { $0.id == row.id } ?? VoiceArchiveBuffer(row)
+    }
+
+    func remember(_ buffer: VoiceArchiveBuffer) {
+        recent.removeAll { $0.id == buffer.id }
+        recent.append(buffer)
+        if recent.count > 12 { recent.removeFirst() }
+    }
+}
+
 @MainActor @Observable
 final class VoiceArchiveBuffer {
     let id: Int64
+    let sourceRow: VoiceArchiveRow
+    // Only committed input belongs in this manager. AppKit's string-only
+    // inverses (including provisional IME changes) cannot recover ownership.
+    @ObservationIgnored let history: UndoManager = {
+        let manager = UndoManager()
+        manager.groupsByEvent = false
+        manager.levelsOfUndo = 96
+        manager.disableUndoRegistration()
+        return manager
+    }()
     @ObservationIgnored private(set) var document: VoiceArchiveDocument
-    @ObservationIgnored private(set) var text: String
+    private(set) var text: String
     @ObservationIgnored private var lastRead: VoiceArchiveDocument
     @ObservationIgnored weak var editor: VoiceArchiveTextView?
     @ObservationIgnored private var writer: Task<Void, Never>?
@@ -42,6 +66,7 @@ final class VoiceArchiveBuffer {
 
     init(_ row: VoiceArchiveRow) {
         id = row.id
+        sourceRow = row
         document = row.document
         lastRead = row.document
         text = row.document.text
@@ -49,6 +74,11 @@ final class VoiceArchiveBuffer {
 
     func accept(_ incoming: VoiceArchiveDocument) {
         guard writer == nil, failure == nil, incoming != lastRead else { return }
+        // Our own write changes revision IDs. Only invalidate inverses when
+        // the underlying text or its mapping actually changed on another surface.
+        if !document.entries.elementsEqual(incoming.entries, by: {
+            $0.id == $1.id && $0.displayText.utf16.elementsEqual($1.displayText.utf16)
+        }) { history.removeAllActions() }
         lastRead = incoming
         document = incoming
         text = incoming.text
@@ -56,7 +86,7 @@ final class VoiceArchiveBuffer {
 
     func submit(_ value: String, module: VoiceModule, change: (NSRange, String)? = nil) {
         guard !text.utf16.elementsEqual(value.utf16) else { return }
-        module.archiveWrites[id] = self
+        if module.archiveWrites[id] !== self { module.archiveWrites[id] = self }
         if !conflicts.isEmpty { conflicts = [] }
         text = value
         // Prefer the actual AppKit replacement. Undo and IME commits can
@@ -84,12 +114,56 @@ final class VoiceArchiveBuffer {
             failure = "无法确定修改所在的录音，文字已保留。"
             return
         }
+        let caret = editor?.selectedRange() ?? NSRange(location: value.utf16.count, length: 0)
+        let selection = change?.0 ?? NSRange(location: caret.location, length: 0)
         document = updated
+        record(mapped, undo: true, selection: selection, caret: caret, module: module)
+        write(module, coalesce: true)
+    }
+
+    private func record(_ edits: [VoicePanelEdit], undo: Bool, selection: NSRange, caret: NSRange, module: VoiceModule) {
+        guard !edits.isEmpty else { return }
+        module.archiveEditingHistory.remember(self)
+        history.enableUndoRegistration()
+        defer { history.disableUndoRegistration() }
+        let ownGroup = history.groupingLevel == 0
+        if ownGroup { history.beginUndoGrouping() }
+        history.registerUndo(withTarget: self) { [weak module] buffer in
+            MainActor.assumeIsolated {
+                guard let module else { return }
+                buffer.replay(edits, undo: undo, selection: selection, caret: caret, module: module)
+            }
+        }
+        history.setActionName("编辑语音转写")
+        if ownGroup { history.endUndoGrouping() }
+    }
+
+    private func replay(_ edits: [VoicePanelEdit], undo: Bool, selection: NSRange, caret: NSRange, module: VoiceModule) {
+        guard document.text.utf16.elementsEqual(text.utf16), editor?.canAdopt(replacing: text) != false,
+              module.archiveWrites[id].map({ $0 === self }) ?? true else { return }
+        // A range is ambiguous after deletion: the original span may have
+        // disappeared entirely. Restore just the affected owners, keeping the
+        // latest persisted baseline for conflict checks and revision append.
+        var patches = Dictionary(uniqueKeysWithValues: edits.map { ($0.id, $0) })
+        var entries = document.entries
+        for index in entries.indices {
+            guard let patch = patches.removeValue(forKey: entries[index].id) else { continue }
+            guard let before = patch.before,
+                  entries[index].displayText.utf16.elementsEqual((undo ? patch.after : before).utf16) else { return }
+            entries[index].displayText = undo ? before : patch.after
+        }
+        guard patches.isEmpty else { return }
+        if module.archiveWrites[id] !== self { module.archiveWrites[id] = self }
+        conflicts = []
+        document = VoiceArchiveDocument(entries: entries)
+        text = document.text
+        editor?.showReplay(text, selection: undo ? selection : caret)
+        record(edits, undo: !undo, selection: selection, caret: caret, module: module)
         write(module, coalesce: true)
     }
 
     func flush(module: VoiceModule) async {
-        if writer == nil, failure != nil { write(module, coalesce: false) }
+        if writer == nil, failure != nil, conflicts.isEmpty { write(module, coalesce: false) }
         delay?.cancel()
         while let pending = writer { await pending.value }
     }
@@ -160,6 +234,7 @@ final class VoiceArchiveBuffer {
         if !edits.isEmpty || !saved.isEmpty {
             document = VoiceArchiveDocument(entries: entries)
             text = document.text
+            if !saved.isEmpty { history.removeAllActions() }
             adopting?.showAdoptedText(text)
         }
         if !conflicts.isEmpty { conflicts = [] }
@@ -269,7 +344,6 @@ struct VoiceArchiveInlineEditor: NSViewRepresentable {
 
 @MainActor
 final class VoiceArchiveTextView: NSTextView, NSTextViewDelegate {
-    private let history = UndoManager()
     weak var displayedBuffer: VoiceArchiveBuffer? {
         didSet {
             if oldValue?.editor === self { oldValue?.editor = nil }
@@ -285,7 +359,24 @@ final class VoiceArchiveTextView: NSTextView, NSTextViewDelegate {
     var onEdit: ((String, (NSRange, String)?) -> Void)?
     var clipboard: NSPasteboard?
 
-    override var undoManager: UndoManager? { history }
+    override var undoManager: UndoManager? { displayedBuffer?.history }
+
+    @objc func undo(_ sender: Any?) {
+        guard isEditable, !hasMarkedText(), undoManager?.canUndo == true else { return }
+        undoManager?.undo()
+    }
+
+    @objc func redo(_ sender: Any?) {
+        guard isEditable, !hasMarkedText(), undoManager?.canRedo == true else { return }
+        undoManager?.redo()
+    }
+
+    override func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(undo(_:)) { return isEditable && !hasMarkedText() && undoManager?.canUndo == true }
+        if item.action == #selector(redo(_:)) { return isEditable && !hasMarkedText() && undoManager?.canRedo == true }
+        return super.validateMenuItem(item)
+    }
+
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     func receive(_ document: VoiceArchiveDocument, buffer: VoiceArchiveBuffer, query: String, first: Bool) {
@@ -305,12 +396,18 @@ final class VoiceArchiveTextView: NSTextView, NSTextViewDelegate {
         present(text, query: search, first: false)
     }
 
+    func showReplay(_ text: String, selection: NSRange) {
+        present(text, query: search, first: false)
+        let start = min(selection.location, text.utf16.count)
+        setSelectedRange(NSRange(location: start, length: min(selection.length, text.utf16.count - start)))
+        if window?.firstResponder === self { scrollRangeToVisible(selectedRange()) }
+    }
+
     private func present(_ text: String, query: String, first: Bool) {
         let replaced = !string.utf16.elementsEqual(text.utf16)
         if replaced {
             changingModel = true
             defer { changingModel = false }
-            history.removeAllActions()
             replacement = nil
             string = text
             invalidateIntrinsicContentSize()

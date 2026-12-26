@@ -487,6 +487,7 @@ public final class VoiceModule: HostModule {
 
     // A pending paragraph belongs to its profile even if the browser is
     // dismissed or the module retires while an asynchronous lease is opening.
+    @ObservationIgnored let archiveEditingHistory = VoiceArchiveEditingHistory()
     var archiveWrites = [Int64: VoiceArchiveBuffer]()
     @ObservationIgnored weak var focusedArchiveEditor: VoiceArchiveTextView?
     func archiveEditDidCommit() {
