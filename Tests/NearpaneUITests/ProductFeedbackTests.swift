@@ -579,6 +579,7 @@ struct ProductFeedbackUITests {
         #expect(payload["appVersion"] as? String == "5.9")
         #expect(controller.records.count == 1)
         #expect(controller.records.first?.state == .received)
+        #expect(controller.submissionStatus == "服务已收到反馈。")
         #expect(controller.content.text.isEmpty)
         #expect(await controller.prepareForTermination())
     }
@@ -592,6 +593,7 @@ struct ProductFeedbackUITests {
         controller.preparePreview()
         await controller.sendPreview()
         #expect(controller.records.first?.state == .queued)
+        #expect(controller.submissionStatus?.contains("等待服务确认") == true)
         #expect(controller.records.first?.attempts == 1)
         #expect(await transport.requests.count == 1)
         #expect(await controller.prepareForTermination())
@@ -685,6 +687,7 @@ struct ProductFeedbackUITests {
         #expect(await controller.prepareForTermination())
         await controller.resumeAfterDeferredUpdate()
         controller.edit { $0.text = "延后安装时继续编辑" }
+        #expect(controller.submissionStatus == nil)
         #expect(controller.content.text == "延后安装时继续编辑")
         await transport.release()
         await sending.value
@@ -693,9 +696,35 @@ struct ProductFeedbackUITests {
         }
         #expect(controller.records.map(\.id) == [id])
         #expect(controller.records.first?.state == .received)
+        #expect(controller.submissionStatus == nil)
         #expect(await transport.attempts == [.submit])
         #expect(await controller.prepareForTermination())
         #expect(try persistedDraft(in: root).text.hasSuffix("延后安装时继续编辑"))
+    }
+
+    @Test func refreshDuringDeliveryWaitsForItsReceiptWithoutDuplicatingThePost() async throws {
+        let transport = FeedbackGate()
+        let (root, controller) = try fixture(transport: transport)
+        defer { try? FileManager.default.removeItem(at: root) }
+        await controller.start()
+        controller.edit { $0.text = "模拟投递中的状态查询" }
+        controller.preparePreview()
+        let sending = Task { await controller.sendPreview() }
+        for _ in 0..<100 where !(await transport.started) { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(await transport.started)
+        let id = try #require(controller.records.first?.id)
+        let refresh = Task { await controller.refresh(id: id) }
+        for _ in 0..<100 where controller.refreshingID == nil { await Task.yield() }
+        #expect(controller.refreshingID == id && !controller.busy)
+        await controller.refresh(id: id)
+        #expect(await transport.attempts == [.submit])
+        await transport.release()
+        await sending.value
+        await refresh.value
+        #expect(controller.refreshingID == nil)
+        #expect(controller.submissionStatus == "服务已收到反馈。")
+        #expect(await transport.attempts == [.submit, .status])
+        #expect(await controller.prepareForTermination())
     }
 
     @Test func statusRefreshDoesNotBlockUpdateOrDraftSave() async throws {
@@ -711,10 +740,12 @@ struct ProductFeedbackUITests {
         for _ in 0..<100 where !(await transport.started) { try await Task.sleep(for: .milliseconds(10)) }
         try #require(await transport.started)
         #expect(!controller.busy)
+        #expect(controller.refreshingID == id)
         controller.edit { $0.text = "查询期间的新草稿" }
         try await requireExitBeforeReceipt(controller, transport)
         await transport.release()
         await query.value
+        #expect(controller.refreshingID == nil)
         #expect(try persistedDraft(in: root).text.hasSuffix("查询期间的新草稿"))
         #expect(await transport.attempts == [.submit, .status])
     }

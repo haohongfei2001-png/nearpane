@@ -51,7 +51,20 @@ public final class ProductFeedbackController: ObservableObject {
     private var revision: Int64 = 0
     private var savedDraftRevision: Int64 = 0
     private var starting = false
-    private var refreshing = false
+    @Published private(set) var refreshingID: String?
+    @Published private var submittedID: String?
+
+    // Read from the very same receipt as the history row, including after
+    // retries. An unrelated older delivery never describes the next draft.
+    var submissionStatus: String? {
+        guard let submittedID, let record = records.first(where: { $0.id == submittedID }) else { return nil }
+        switch record.state {
+        case .queued: return "反馈已保存在本机，等待服务确认。"
+        case .received: return "服务已收到反馈。"
+        case .delivered: return "反馈已送达。"
+        default: return record.label
+        }
+    }
     private var priorFlight: Task<Void, Never>?
     private var saveTask: Task<Void, Never>?
 
@@ -121,6 +134,7 @@ public final class ProductFeedbackController: ObservableObject {
         change(&updated)
         guard updated != content else { return }
         content = updated
+        submittedID = nil
         revision += 1
         preview = nil
         notice = nil
@@ -210,14 +224,15 @@ public final class ProductFeedbackController: ObservableObject {
             acceptedSave?.cancel()
             await acceptedSave?.value
             let draft = FeedbackDraft(kind: FeedbackKind(rawValue: preview.kind.rawValue)!, text: preview.body, revision: preview.revision)
-            _ = try await engine.enqueue(draft, appVersion: preview.appVersion)
+            let id = try await engine.enqueue(draft, appVersion: preview.appVersion)
             let fresh = try await engine.store.draft()
             revision = fresh.revision
             savedDraftRevision = fresh.revision
             draftSaveIssue = nil
             content = ProductFeedbackContent()
             self.preview = nil
-            notice = "已保存在本机反馈记录中。"
+            submittedID = id
+            notice = nil
         } catch {
             notice = "反馈未完成提交，文字已保留。请检查本机记录后重试。"
             // Enqueue may have failed before its local draft write. Resume only
@@ -238,12 +253,16 @@ public final class ProductFeedbackController: ObservableObject {
     }
 
     public func refresh(id: String) async {
-        guard !busy, !stopping, !refreshing, let engine else { return }
-        refreshing = true
-        defer { refreshing = false }
+        guard networkAllowed, !busy, !stopping, refreshingID == nil, let engine else { return }
+        refreshingID = id
+        defer { refreshingID = nil }
         let requestedRevision = revision
         await priorFlight?.value
         guard !stopping, self.engine === engine else { return }
+        // A GET offered while the engine is posting a different record
+        // would otherwise return without querying the service.
+        await Task { await engine.finishCurrentFlight() }.value
+        guard !stopping, self.engine === engine, !Task.isCancelled else { return }
         let unavailable = "暂时无法取得最新回执，本机记录已保留。"
         do {
             try await engine.refresh(id: id)
@@ -462,7 +481,7 @@ public struct ProductFeedbackSettings: View {
                     .background(FeedbackPreviewReveal(request: revealPreview))
             }
             if !controller.networkAllowed { Text("当前隔离环境只保存本机草稿。反馈发送已停用。").font(.caption) }
-            if let notice = controller.notice {
+            if let notice = controller.notice ?? controller.submissionStatus {
                 Text(notice).font(.callout).foregroundStyle(.secondary)
                     .background(FeedbackPreviewReveal(request: controller.preview == nil ? revealPreview : 0))
             }
@@ -485,7 +504,9 @@ public struct ProductFeedbackSettings: View {
                                 if record.state == .cancelled || record.state == .deleted {
                                     Button("移除本机记录") { Task { await controller.forget(id: record.id) } }
                                 } else {
-                                    Button("刷新状态") { Task { await controller.refresh(id: record.id) } }.disabled(!controller.networkAllowed)
+                                    Button(controller.refreshingID == record.id ? "正在查询…" : "刷新状态") {
+                                        Task { await controller.refresh(id: record.id) }
+                                    }.disabled(!controller.networkAllowed || controller.refreshingID != nil)
                                     if record.attempts == 0 && (record.state == .queued || record.state == .blocked) {
                                         Button("取消投递") { Task { await controller.cancelUnsent(id: record.id) } }
                                     } else if record.state != .deletionPending && record.state != .deletionQueued {
