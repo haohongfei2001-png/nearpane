@@ -74,6 +74,29 @@ class UpdateNavigationTests(unittest.TestCase):
             "0.0.20", publication["sourceRevision"], asset["assetID"], asset["byteCount"],
             asset["sha256"], package["executableSHA256"]))
 
+    def test_baseline_143_is_the_public_release_and_matches_the_frozen_host(self):
+        folder = Path(__file__).resolve().parents[2] / "docs/release/0.0.21"
+        publication = json.loads((folder / "PUBLICATION.json").read_bytes())
+        package = json.loads((folder / "UPDATE-RELEASE.json").read_bytes())
+        asset = publication["publicHostReadback"]
+        self.assertEqual(upgrade.BASELINES["143"], (
+            "0.0.21", publication["sourceRevision"], asset["assetID"], asset["byteCount"],
+            asset["sha256"], package["executableSHA256"]))
+
+    def test_upgrade_only_allows_the_new_disabled_space_preference(self):
+        memo = {"id": upgrade.install.NOTEBOOK, "enabled": True, "pinned": False}
+        space = {"id": upgrade.install.SPACE_MANAGEMENT, "enabled": False, "pinned": False}
+        same = lambda items: upgrade.preserved_choices([memo], items, "143", "145")
+        self.assertTrue(same([memo]))
+        self.assertTrue(same([memo, space]))
+        for invalid in ([space], [memo, space, space], [memo, dict(space, enabled=True)],
+                        [memo, dict(space, pinned=True)], [memo, dict(space, id="new")],
+                        [dict(memo, pinned=True), space], [memo, dict(space, enabled=0)],
+                        [dict(memo, enabled=1)], [memo, dict(space, extra=False)], [memo, memo, space]):
+            self.assertFalse(same(invalid))
+        self.assertFalse(upgrade.preserved_choices([memo], [memo, space], "145", "146"))
+        self.assertFalse(upgrade.preserved_choices([memo], [memo, space], "141", "143"))
+
 
 class RecoveryTransportTests(unittest.TestCase):
     def setUp(self):

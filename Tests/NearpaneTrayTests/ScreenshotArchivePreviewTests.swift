@@ -78,3 +78,75 @@ struct ScreenshotArchivePreviewTests {
         #expect(await reader.originalBytes(asset, root: root) == bytes)
     }
 }
+
+private actor PreviewReadGate {
+    private var first: CheckedContinuation<Void, Never>?
+    private var opened = false
+    private(set) var files: [String] = []
+
+    func read(_ asset: ImportedAsset, root: URL) async -> Data? {
+        files.append(asset.fileName)
+        if files.count == 1 && !opened {
+            await withCheckedContinuation { first = $0 }
+        }
+        return try? Data(contentsOf: root.appendingPathComponent("media").appendingPathComponent(asset.fileName))
+    }
+
+    func release() {
+        opened = true
+        first?.resume()
+        first = nil
+    }
+}
+
+extension ScreenshotArchivePreviewTests {
+    @Test func cancelledThumbnailsLeaveRoomForTheCurrentDetailAndSharedRequests() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-queue-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let media = root.appendingPathComponent("media", isDirectory: true)
+        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        let context = try #require(CGContext(data: nil, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        let original = media.appendingPathComponent("source.png")
+        let output = try #require(CGImageDestinationCreateWithURL(original as CFURL, UTType.png.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(output, try #require(context.makeImage()), nil)
+        try #require(CGImageDestinationFinalize(output))
+        let bytes = try Data(contentsOf: original)
+        let hash = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+        let images = try (0...51).map { index in
+            let file = "\(index).png"
+            try bytes.write(to: media.appendingPathComponent(file))
+            return ImportedAsset(sourceKey: file, fileName: file, sha256: hash, byteCount: Int64(bytes.count),
+                                 pixelWidth: 64, pixelHeight: 64, mediaType: "image/png", origin: .synthetic)
+        }
+        let gate = PreviewReadGate()
+        let reader = ScreenshotArchiveMedia(readPreview: { image, root in await gate.read(image, root: root) })
+        func request(_ index: Int, detail: Bool = false) -> Task<Bool, Never> {
+            Task { await reader.preview(images[index], root: root, pixels: detail ? 64 : 32, detail: detail) != nil }
+        }
+        func waitForCount(_ count: Int) async throws {
+            for _ in 0..<500 {
+                if await reader.previewWaiterCount == count { return }
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            await gate.release()
+            throw CocoaError(.fileReadUnknown)
+        }
+        let first = request(0)
+        try await waitForCount(1)
+        let thumbnails = (1...50).map { request($0) }
+        try await waitForCount(51)
+        let detail = request(51, detail: true)
+        let shared = request(50)
+        try await waitForCount(53)
+        for task in thumbnails { task.cancel() }
+        try await waitForCount(3)
+        await gate.release()
+        #expect(await first.value)
+        #expect(await detail.value)
+        #expect(await shared.value)
+        for task in thumbnails { #expect(await task.value == false) }
+        #expect(await gate.files == ["0.png", "51.png", "50.png"])
+        #expect(await reader.previewWaiterCount == 0)
+    }
+}

@@ -195,9 +195,7 @@ import RiftletCore
         var selected: [AssetRecord] = []
         for index in 0..<3 {
             let imported = index == 0 ? base.addingTimeInterval(-20) : base
-            let image = ImportedAsset(sourceKey: "restore-\(index)", fileName: "restore-\(index).png",
-                sha256: String(repeating: "a", count: 64), byteCount: 10, pixelWidth: 10, pixelHeight: 10,
-                mediaType: "image/png", firstSeenAt: imported, importedAt: imported, origin: .synthetic)
+            let image = try restorationFixture(root: root, key: "restore-\(index)", imported: imported)
             let row = try await store.importAsset(image)
             let ticket = try await store.beginTraySelection(assetID: row.id, expectedRevision: row.visibilityRevision, fromHistory: false)
             await store.endTraySelection(ticket)

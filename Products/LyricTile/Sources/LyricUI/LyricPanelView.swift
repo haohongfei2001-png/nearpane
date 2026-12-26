@@ -164,7 +164,7 @@ public struct LyricPanelView: View {
         let supplement = feedback?.summary ?? model.translationText ?? model.backgroundText
             ?? (model.document?.timingLevel == .some(.none) ? LyricLocalization.text("未同步歌词", "Unsynced lyrics") : nil)
         let hasSupplement = supplement != nil
-        let font: CGFloat = model.settings.largeText ? 22 : width <= 184 || inheritsHostAppearance ? 18 : 20
+        let font = LyricPanelLayout.currentLineFontSize(width: width, largeText: model.settings.largeText)
         let layout = LyricPanelLayout.readingLayout(for: model.currentCue?.text,
             fontSize: font, availableWidth: width - 28, hasSupplement: hasSupplement,
             controlsVisible: model.controlsVisible, height: height)
@@ -378,7 +378,7 @@ public struct LyricPanelView: View {
                 .accessibilityIdentifier("lyric-previous-track")
             transportButton(model.snapshot.state == .playing ? "pause.fill" : "play.fill", compact: compact,
                             label: model.snapshot.state == .playing ? LyricLocalization.text("暂停", "Pause") : LyricLocalization.text("播放", "Play"),
-                            enabled: model.snapshot.state == .playing ? model.snapshot.capabilities.canPause : model.snapshot.capabilities.canPlay,
+                            enabled: model.canTogglePlayback,
                             primaryButton: true) { model.togglePlayback() }
                 .accessibilityIdentifier("lyric-playback-toggle")
             transportButton("forward.end.fill", compact: compact, label: LyricLocalization.text("下一首", "Next track"), enabled: model.snapshot.capabilities.canNext) { model.perform(.next) }

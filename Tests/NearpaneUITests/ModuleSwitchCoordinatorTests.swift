@@ -24,6 +24,36 @@ struct ModuleSwitchCoordinatorTests {
         NativeSidebarNavigation(beginUserActivity: { {} })
     }
 
+    @Test func protectedHostsRejectBeforeDispatchAndExplainWhyEvenWhenPreferencesAgree() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        var future = HostConfiguration()
+        future.version += 1
+        let file = root.appendingPathComponent("host-configuration.json")
+        for bytes in [Data("{".utf8), try JSONEncoder().encode(future)] {
+            for production in [false, true] {
+                try bytes.write(to: file)
+                let host = HostSession(store: FileConfigurationStore(url: file, activeProfile: true),
+                                       includeSampleModules: false, publicRelease: production)
+                await host.start()
+                defer { host.stop() }
+                try #require(host.configurationProtected)
+                let switches = ModuleSwitchCoordinator(navigation: lane())
+                #expect(!switches.canSetEnabled(true, host: host))
+                #expect(switches.canSetEnabled(false, host: host) == production)
+                let preferences = host.registry.preferences
+                for id in [BuiltinCatalog.memo, BuiltinCatalog.screenshots] {
+                    await switches.setEnabled(id, true, host: host, modules: nil)
+                    #expect(switches.visibleIssue(id, host: host) == ModuleSwitchCoordinator.protectedMessage)
+                }
+                #expect(switches.changing.isEmpty)
+                #expect(host.registry.preferences == preferences)
+                #expect(try Data(contentsOf: file) == bytes)
+            }
+        }
+    }
+
     @Test func offWaitsForReturnProofAndCanBeEnabledAgain() async {
         let host = await host()
         defer { host.stop() }

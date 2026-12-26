@@ -4,6 +4,43 @@ import SaytileKit
 @testable import NearpaneVoice
 
 @MainActor @Suite struct VoiceFavoriteSearchTests {
+    @Test func combiningMarksCannotConsumeAnEntireSearchPage() async throws {
+        let root = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SaytileStore(directory: root)
+        func append(_ index: Int, _ text: String) async throws -> UUID {
+            let row = try await store.createRecording(createdAt: Date(timeIntervalSince1970: Double(index * 180)))
+            let ticket = try await store.beginRecognition(recordingID: row.id)
+            _ = try await store.applyRecognition(ticket: ticket, text: text, isFinal: true)
+            try await store.finishRecording(id: row.id)
+            try await store.setPinned(recordingID: row.id, pinned: true)
+            return row.id
+        }
+        let first = try await append(1, "cafe")
+        for index in 2...35 { _ = try await append(index, "cafe\u{0301}") }
+        let old = try await append(36, "cafe")
+        _ = try await store.saveEdit(recordingID: old, text: "新版本")
+        let last = try await append(37, "CAFE")
+        try await store.close()
+        let module = VoiceModule(directory: root)
+        let page = try await module.archivePage(.latest, query: "cafe", pinnedOnly: true, includeHistory: false)
+        #expect(page.rows.map(\.paragraph.firstRecordingID) == [last, first])
+        #expect(!page.hasOlder && !page.hasNewer)
+        let newer = try #require(page.rows.first)
+        let older = try #require(page.rows.last)
+        let before = try await module.archivePage(.ending(at: newer.id - 1), query: "cafe", limit: 1,
+                                                  pinnedOnly: true, includeHistory: false)
+        #expect(before.rows.map(\.id) == [older.id] && before.hasNewer && !before.hasOlder)
+        let after = try await module.archivePage(.starting(at: older.id + 1), query: "cafe", limit: 1,
+                                                 pinnedOnly: true, includeHistory: false)
+        #expect(after.rows.map(\.id) == [newer.id] && after.hasOlder && !after.hasNewer)
+        let historical = try await module.archivePage(.latest, query: "cafe", includeHistory: true)
+        #expect(historical.rows.map(\.paragraph.firstRecordingID) == [last, old, first])
+        #expect(historical.rows.map(\.matchedHistoricalText) == [false, true, false])
+        let accented = try await module.archivePage(.latest, query: "café", limit: 48, includeHistory: false)
+        #expect(accented.rows.count == 34)
+    }
+
     @Test func partialStarsFilterParagraphsBeforeSearchingAndPaging() async throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

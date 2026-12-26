@@ -137,6 +137,10 @@ struct PublicBoundarySettings: View {
             if let issue = boundary.settingsIssue {
                 Text(issue).font(.caption).foregroundStyle(.secondary)
                     .accessibilityIdentifier("settings-public-boundary-save-issue")
+                if boundary.needsDisableRetry {
+                    Button("重试保存关闭设置") { boundary.retryDisableSave() }
+                        .accessibilityIdentifier("settings-public-boundary-retry-disable")
+                }
             }
             if boundary.effectiveAvoidanceEnabled && boundary.needsPermission {
                 HStack {

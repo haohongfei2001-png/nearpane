@@ -716,6 +716,62 @@ struct LyricMultiSourceRecoveryTests {
         #expect(await timed.lookupCalls() == ["exact"])
     }
 
+    @Test @MainActor
+    func workbenchReadingDefersAutomaticReplacementBeforeAndDuringLookup() async throws {
+        let root = temporaryRoot()
+        let suite = "nearpane-workbench-reader-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            defaults.removePersistentDomain(forName: suite)
+        }
+        var settings = LyricSettings()
+        settings.onlineLyrics = true
+        settings.save(to: defaults)
+        let plain = MultisourceFixtureProvider("fixture.plain", format: .plainText, text: "第一句\n第二句")
+        let timed = MultisourceFixtureProvider("fixture.timed", response: .transportFailure,
+            text: "[00:00.00]First test cue\n[00:05.00]Second test cue")
+        let repository = LyricRepository(storageURL: root, sources: [plain, timed],
+            cachePolicy: .init(maximumAgeSeconds: 0))
+        var uptime: TimeInterval = 0
+        let model = LyricAppModel(repository: repository, defaults: defaults, lookupUptime: { uptime })
+        defer { model.receive(.empty) }
+        let song = selection()
+        let snapshot = PlaybackSnapshot(player: .appleMusic, selection: song, anchor: nil, state: .paused)
+        model.receive(snapshot)
+        await model.lyricTask?.value
+        let original = try #require(model.document)
+        try #require(original.timingLevel == .none)
+        await timed.setResponse(.available)
+        uptime = 60
+        model.isWorkbenchReaderVisible = true
+        model.receive(snapshot)
+        #expect(!model.isResolving && model.document?.id == original.id)
+        #expect(await timed.lookupCalls() == ["exact"])
+
+        model.isWorkbenchReaderVisible = false
+        await timed.suspendNextLookup()
+        model.receive(snapshot)
+        let request = model.lyricTask
+        for _ in 0..<100 {
+            if await timed.hasSuspendedLookup() { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(await timed.hasSuspendedLookup())
+        model.isWorkbenchReaderVisible = true
+        await timed.resumeLookup()
+        await request?.value
+        #expect(model.document?.id == original.id && !model.isResolving)
+        model.setFullLyricsVisible(true)
+        model.isWorkbenchReaderVisible = false
+        model.receive(snapshot)
+        #expect(!model.isResolving && model.document?.id == original.id)
+        model.setFullLyricsVisible(false)
+        model.receive(snapshot)
+        await model.lyricTask?.value
+        #expect(model.document?.timingLevel == .line)
+    }
+
     @Test(arguments: [false, true]) @MainActor
     func currentSongUsesExistingHeartbeatToPromotePlainWordsWithoutFlickerOrIgnoringOfflineChoice(
         optOutDuringRefresh: Bool

@@ -1,11 +1,39 @@
 import AppKit
+import CryptoKit
 import SwiftUI
 import NearpaneCore
 import Testing
 import RiftletCore
 @testable import NearpaneTray
 
+@MainActor
+func restorationFixture(root: URL, key: String, imported: Date) throws -> ImportedAsset {
+    let media = root.appendingPathComponent("media", isDirectory: true)
+    try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+    let context = try #require(CGContext(data: nil, width: 40, height: 17, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+    let bitmap = NSBitmapImageRep(cgImage: try #require(context.makeImage()))
+    let bytes = try #require(bitmap.representation(using: .png, properties: [:]))
+    let fileName = key + ".png"
+    try bytes.write(to: media.appendingPathComponent(fileName))
+    return ImportedAsset(sourceKey: key, fileName: fileName,
+        sha256: SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined(),
+        byteCount: Int64(bytes.count), pixelWidth: 40, pixelHeight: 17, mediaType: "image/png",
+        firstSeenAt: imported, importedAt: imported, origin: .synthetic)
+}
+
 @MainActor struct ScreenshotArchiveBrowsingTests {
+    @Test func successfulPageRetryClearsOnlyItsOwnFailure() {
+        var feedback: ArchiveBrowserFeedback? = .pageFailure
+        feedback = .pageFailure
+        #expect(feedback?.afterPageSuccess == nil)
+        for text in ["已导出图片", "已复制原图", "原图暂时不可用"] {
+            feedback = .action(text)
+            #expect(feedback?.afterPageSuccess?.message == text)
+        }
+    }
+
+
     @Test func archiveCompositionPreservesSelectionAndAnchorUntilCommit() async throws {
         _ = NSApplication.shared
         @Bindable var nav = ScreenshotArchiveNavigationState()
@@ -148,9 +176,7 @@ import RiftletCore
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
-        let image = ImportedAsset(sourceKey: "pending-delete", fileName: "sample.png",
-            sha256: String(repeating: "a", count: 64), byteCount: 3, pixelWidth: 40, pixelHeight: 20,
-            mediaType: "image/png", capturedAt: Date(), origin: .synthetic)
+        let image = try restorationFixture(root: root, key: "pending-delete", imported: Date())
         let row = try await store.importAsset(image)
         let module = TrayModule { changed, report in
             TrayOwner(store: store, root: root, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
@@ -162,6 +188,27 @@ import RiftletCore
         let shelved = try #require(module.displayedRow(row.id))
         let offer = await module.archiveRestoration(shelved, session: session)
         try #require(offer == "恢复到托盘")
+
+        let media = root.appendingPathComponent("media", isDirectory: true)
+        let file = media.appendingPathComponent(image.fileName)
+        let original = try Data(contentsOf: file)
+        let saved = root.appendingPathComponent("original.png")
+        try FileManager.default.moveItem(at: file, to: saved)
+        #expect(await module.archiveRestoration(shelved, session: session) == nil)
+        #expect(await module.archiveRestorationState(shelved, session: session)?.failure == .missing)
+        #expect(!(await module.restoreArchiveImage(shelved, session: session, confirmedRecovery: false)))
+        try Data(repeating: 0, count: original.count).write(to: file)
+        #expect(await module.archiveRestorationState(shelved, session: session)?.failure == .replaced)
+        #expect(!(await module.restoreArchiveImage(shelved, session: session, confirmedRecovery: true)))
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.moveItem(at: saved, to: file)
+        let hidden = root.appendingPathComponent("unmounted", isDirectory: true)
+        try FileManager.default.moveItem(at: media, to: hidden)
+        #expect(await module.archiveRestorationState(shelved, session: session)?.failure == .unreadable)
+        #expect(!(await module.restoreArchiveImage(shelved, session: session, confirmedRecovery: false)))
+        #expect(try await store.asset(id: row.id)?.visibilityRevision == shelved.visibilityRevision)
+        try FileManager.default.moveItem(at: hidden, to: media)
+        #expect(await module.archiveRestoration(shelved, session: session) == "恢复到托盘")
 
         // Hold the original so that deletion has reserved the ID without
         // retiring the store row. Both entry points must reject a stale tap.
@@ -182,6 +229,47 @@ import RiftletCore
         #expect(restored)
         #expect(module.displayedRow(row.id)?.visibility == .visible)
         module.stop(); await module.finishStopping()
+    }
+
+    @Test func oneBatchKeepsFailuresAndAdvancesToNextSurvivingAnchor() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let now = Date()
+        for index in 0..<1600 {
+            let image = ImportedAsset(sourceKey: "batch-\(index)", fileName: "sample-\(index).png",
+                sha256: String(repeating: "a", count: 64), byteCount: 3, pixelWidth: 40, pixelHeight: 20,
+                mediaType: "image/png", capturedAt: now.addingTimeInterval(Double(index - 1600) * 3600),
+                firstSeenAt: now, origin: .synthetic)
+            _ = try await store.importAsset(image)
+        }
+        var all = [ScreenshotArchiveEntry]()
+        for offset in stride(from: 0, to: 1600, by: 200) {
+            let page = try await store.historySnapshot(limit: 200, offset: offset)
+            all += page.map { ScreenshotArchiveEntry($0, policy: .init(), mode: .simulation) }
+        }
+        try #require(all.count == 1600)
+        for count in [400, 800, 1600] {
+            var grid = ScreenshotArchiveGridSnapshot(Array(all.prefix(count)))
+            let ids = grid.orderedIDs
+            let kept = [ids[1], ids[4], ids[count - 2]]
+            let removed = Set(ids).subtracting(kept)
+            let nav = ScreenshotArchiveNavigationState()
+            nav.selection.ids = Set(ids)
+            nav.selection.anchor = ids[3]
+            let start = ContinuousClock.now
+            nav.forget(removed)
+            let next = grid.removeCommitted(removed, anchor: ids[3])
+            print("Archive batch \(count), partial commit and selection: \(start.duration(to: .now))")
+            #expect(next == ids[4] && nav.selection.anchor == nil)
+            #expect(nav.selection.ids == Set(kept) && grid.orderedIDs == kept)
+            #expect(grid.index(of: ids[4]) == 1 && grid.index(of: ids[3]) == nil)
+            #expect(grid.sections().flatMap(\.entries) == grid.entries)
+            #expect(grid.removeCommitted(removed, anchor: next) == next)
+            #expect(grid.removeCommitted([ids[count-2]], anchor: ids[count-2]) == ids[4])
+            #expect(grid.removeCommitted(Set(kept), anchor: next) == nil)
+            #expect(grid.entries.isEmpty && grid.sections().isEmpty)
+        }
     }
 
     @Test func continuousHistoryKeepsItsCursorAndSelectedIdentityWhenNewCapturesArrive() async throws {

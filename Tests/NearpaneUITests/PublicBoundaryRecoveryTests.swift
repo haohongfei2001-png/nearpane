@@ -261,19 +261,37 @@ struct PublicBoundaryRecoveryTests {
     @Test func failedPreferenceSaveRemainsVisibleAcrossWindowUpdatesAndCanBeRetried() async throws {
         let support = try temporarySupport()
         defer { try? FileManager.default.removeItem(at: support) }
-        let boundary = PublicBoundaryAvoidance(support: support, worker: CountingBoundaryWorker())
+        let worker = PermissionFenceBoundaryWorker()
+        let boundary = PublicBoundaryAvoidance(support: support, worker: worker)
         let preference = support.appendingPathComponent("PublicBoundary/preferences.json")
         try FileManager.default.createDirectory(at: preference, withIntermediateDirectories: false)
+        await worker.suspendNext()
+        let tick = Task { await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true) }
+        while !(await worker.started) { await Task.yield() }
+        let last = await worker.latestRevision
+        let revision = try #require(last)
+        #expect(worker.signal.permits(revision))
 
         boundary.setEnabled(false)
         let issue = try #require(boundary.settingsIssue)
-        #expect(boundary.enabled)
+        #expect(issue.contains("重启") && boundary.needsDisableRetry)
+        #expect(!boundary.enabled && !boundary.effectiveAvoidanceEnabled && !worker.signal.permits(revision))
+        await worker.release()
+        await tick.value
         await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
-        #expect(boundary.settingsIssue == issue)
-
+        #expect(await worker.count == 1)
+        #expect(boundary.settingsIssue == issue && boundary.status == issue)
+        boundary.setSpaceManagementEnabled(true)
+        #expect(!boundary.enabled && boundary.effectiveAvoidanceEnabled)
+        #expect(boundary.settingsIssue?.contains("空间管理") == true)
+        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
+        #expect(await worker.count == 2)
+        boundary.setSpaceManagementEnabled(false)
+        #expect(!boundary.effectiveAvoidanceEnabled && boundary.needsDisableRetry)
         try FileManager.default.removeItem(at: preference)
-        boundary.setEnabled(false)
-        #expect(!boundary.enabled && boundary.settingsIssue == nil)
+        boundary.retryDisableSave()
+        #expect(!boundary.enabled && boundary.settingsIssue == nil && !boundary.needsDisableRetry)
+        #expect(!PublicBoundaryAvoidance(support: support, worker: CountingBoundaryWorker()).enabled)
         let persisted = try JSONSerialization.jsonObject(with: Data(contentsOf: preference))
         let saved = try #require(persisted as? [String: Any])
         #expect(saved["enabled"] as? Bool == false)

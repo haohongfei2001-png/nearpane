@@ -31,7 +31,7 @@ import NearpaneCore
     func configure(board rect: CGRect?, buttons: Int, captureIndex: Int? = nil,
                    liveVoiceIndex: Int? = nil, alignment: PanelAnchor = .top,
                    column: Bool = true, thickness: Double? = nil, transposedLength: Double? = nil,
-                   reservesCamera: Bool = true, in panel: NSWindow? = nil) {
+                   reservesCamera: Bool = true, collapseButton: CGRect? = nil, in panel: NSWindow? = nil) {
         guard let rect, !rect.isEmpty, buttons > 0 else {
             board = .null
             centres = []
@@ -49,7 +49,7 @@ import NearpaneCore
         let left = rect.midX - grid.width / 2
         let modes = grid.captureSlots(reserving: liveVoiceIndex)
         let occupied = grid.frames.indices.filter { grid.captureSlot == nil || $0 == liveVoiceIndex || modes.contains($0) }
-        let regions = occupied.map { index -> CGRect in
+        var regions = occupied.map { index -> CGRect in
             let key = grid.frames[index]
             let x = left + key.x + key.width / 2 - 16
             if grid.height > rect.height {
@@ -58,6 +58,10 @@ import NearpaneCore
                 return CGRect(x: x, y: rect.minY, width: 32, height: rect.height)
             }
             return CGRect(x: x, y: top - key.y - key.height / 2 - 16, width: 32, height: 32)
+        }
+        if let collapseButton, collapseButton.intersects(rect) {
+            // Part of the native gutter button sits on the draggable rim.
+            regions.append(collapseButton.intersection(rect))
         }
         // Never complete a click against a different key after a layout change.
         // A running drag can resize an expanded workspace on every frame.

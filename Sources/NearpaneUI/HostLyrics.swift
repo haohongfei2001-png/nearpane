@@ -171,14 +171,14 @@ final class HostLyrics: HostModule {
     }
     #endif
 
-    @ObservationIgnored private var readerVisible = false
     func showReader(_ visible: Bool) {
-        readerVisible = visible
+        module.model.isWorkbenchReaderVisible = visible
         updateVisibility()
     }
 
     private func updateVisibility() {
-        let visible = requested && (readerVisible || (height > 0 && mounted)) && !hostHidden && module.isPresented
+        let visible = requested && (module.model.isWorkbenchReaderVisible || (height > 0 && mounted))
+            && !hostHidden && module.isPresented
         guard module.model.isVisible != visible else { return }
         // A pause or stop can withdraw a visible card before SwiftUI unmounts
         // it. A rapid resume must not revive its interrupted gesture.
@@ -465,7 +465,8 @@ private struct SongTransport: View {
         Button { model.togglePlayback() } label: {
             Image(systemName: model.snapshot.state == .playing ? "pause.fill" : "play.fill")
                 .frame(width: 30, height: 30).background(.primary.opacity(0.065), in: Circle())
-        }.buttonStyle(.plain).disabled(!model.ownsSession || model.isPerformingCommand)
+        }.buttonStyle(.plain).disabled(!model.canTogglePlayback)
+            .accessibilityIdentifier("lyrics-reader-playback-toggle")
             .accessibilityLabel(model.snapshot.state == .playing ? "暂停" : "播放")
     }
 }
@@ -627,6 +628,13 @@ struct WorkbenchLyricsReader: View {
                 }
                 Spacer()
                 SongTransport(model: model)
+            }
+            if let feedback = model.playbackFeedback {
+                // The model announces this result once, even when both surfaces are visible.
+                Text(feedback.detail).font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(feedback.detail)
+                    .accessibilityIdentifier("lyrics-reader-playback-feedback")
             }
             if let current = currentID, !position.following || !position.query.isEmpty {
                 Button("回到当前句") {

@@ -142,7 +142,7 @@ public final class OfficialModuleStore {
         // Only the specific engineering copy enrolled by the native test
         // harness may use the two pinned, unmodified 132 archives.
         if build == PublicReleasePreset.build,
-           bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String == (PublicReleasePreset.localPreview ? "0.0.21" : PublicReleasePreset.version),
+           bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String == PublicReleasePreset.version,
            let enrolled = ProcessInfo.processInfo.environment["NEARPANE_DEVELOPMENT_APP"], !enrolled.isEmpty,
            URL(fileURLWithPath: enrolled).standardizedFileURL.path == bundle.bundleURL.standardizedFileURL.path,
            let directory = bundle.resourceURL?.appendingPathComponent("DevelopmentModules"),
@@ -473,6 +473,8 @@ public final class OfficialModuleStore {
             // for today's 141 catalogue, and exact signature/manifest checks
             // still apply when a future Host carries these reviewed resources.
             (141, "0.0.20", 284_775, "e63eba51f948a73df7af9ea57317dbb2e1f8af90d022885fca8dda519322dd4f"),
+            // Public 143 receipt. Its adapter resources match 141 byte-for-byte.
+            (143, "0.0.21", 284_773, "865bb7753075a7b8239b837b28acd9db2521b6f36904c3040d897aa5347572db"),
         ]
         guard let pin = reviewed.first(where: {
             $0.build < hostBuild && $0.sha256 == receipt.archiveSHA256 && $0.version == receipt.version

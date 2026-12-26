@@ -470,26 +470,32 @@ final class NotebookPersistence: @unchecked Sendable {
             var checkpoint = contents
             checkpoint.clearJournalExclusions()
             var preservedExternalEdit = pendingExternalEdit || contents.preservedExternalEdit
-            if failure != nil || current != previous || !contents.excludedJournalDigests.isEmpty {
-                // Both log generations can carry unseen bytes. Preserve the
-                // exact current log even when a damaged copy from an earlier
-                // read is already queued, unless the bytes are identical.
-                for (source, stamp) in [(legacyJournalFile, current.legacy), (journalFile, current.delta)] {
-                    guard stamp != nil else { continue }
-                    let data = try NotebookPersistence.read(source)
-                    let foreign = source == legacyJournalFile ? externalLegacy : externalDelta
-                    let digest = Data(SHA256.hash(data: data))
-                    let excluded = foreign || Self.isExcluded(data, from: contents, digest: digest)
-                    guard excluded || failure != nil || current != previous else { continue }
+            // A structural undo can restore an older block timestamp. Even
+            // a matching, locally written journal can then apply an undone
+            // deletion to this exact checkpoint. Check both logs on the
+            // snapshot queue, never on the normal incremental input path.
+            for (source, stamp) in [(legacyJournalFile, current.legacy), (journalFile, current.delta)] {
+                guard stamp != nil else { continue }
+                let data = try NotebookPersistence.read(source)
+                let digest = Data(SHA256.hash(data: data))
+                let excluded = Self.isExcluded(data, from: contents, digest: digest)
+                // A writer may have completed a quarantined partial line
+                // while the app was closed. On restart the file stamp is
+                // already current. An unchanged local undo is still ours.
+                let changedExclusion = excluded && !contents.excludedJournalDigests.contains(digest)
+                let foreign = changedExclusion || (source == legacyJournalFile ? externalLegacy : externalDelta)
+                var candidate = checkpoint
+                candidate.clearJournalExclusions()
+                let wouldReplay = Self.replay(data, into: &candidate).applied
+                if foreign || failure != nil || current != previous || (excluded && preservedExternalEdit) {
                     try preserveJournal(data, digest: digest)
-                    if excluded && !data.isEmpty {
-                        var candidate = checkpoint
-                        candidate.clearJournalExclusions()
-                        if Self.replay(data, into: &candidate).applied { preservedExternalEdit = true }
-                        checkpoint.excludedJournalDigests.append(digest)
-                        checkpoint.excludedJournalLengths.append(data.count)
-                    }
                 }
+                // Preserve an external truncation byte for byte above,
+                // but never exclude an empty prefix from future journals.
+                guard !data.isEmpty, foreign || excluded || wouldReplay else { continue }
+                if foreign && wouldReplay { preservedExternalEdit = true }
+                checkpoint.excludedJournalDigests.append(digest)
+                checkpoint.excludedJournalLengths.append(data.count)
             }
             // Commit the replay exclusion together with the authoritative
             // bytes. A crash before mirror repair leaves the original logs in
@@ -518,12 +524,12 @@ final class NotebookPersistence: @unchecked Sendable {
                 recoveryWarning = nil
                 result.warning = nil
             } catch {
-                // A changed external log may override the primary on reopen.
-                // Do not report a successful save until that log can be safely
-                // retired after both durable copies. Ordinary mirror failures
-                // still keep the original recovery behavior.
+                // Later deltas must never append to an excluded prefix:
+                // reopening would skip those edits along with the old log.
                 if !checkpoint.excludedJournalDigests.isEmpty {
-                    result.error = "外部增量记录已保留，但恢复副本尚未更新，当前内容需要重试保存。"
+                    result.error = preservedExternalEdit
+                        ? "外部增量记录已保留，但恢复副本尚未更新，当前内容需要重试保存。"
+                        : "旧增量记录已隔离，但恢复副本尚未更新，当前内容需要重试保存。"
                     failure = result.error
                 }
                 recoveryWarning = "记录已保存，但恢复副本暂时无法更新。"
@@ -623,28 +629,84 @@ final class NotebookPersistence: @unchecked Sendable {
     // chain, including its new tail, for both cold reads and the next save.
     private static func isExcluded(_ data: Data, from snapshot: SidebarNotebook.Contents,
                                    digest: Data? = nil) -> Bool {
+        matchingExclusion(data, from: snapshot, digest: digest) != nil
+    }
+
+    // Keep the original boundary in the recovery offer. Substituting the
+    // current digest here would disguise a newly completed external edit as
+    // an unchanged local journal before the writer can preserve its bytes.
+    private static func matchingExclusion(_ data: Data, from snapshot: SidebarNotebook.Contents,
+                                          digest: Data? = nil) -> (digest: Data, length: Int)? {
         let originals = snapshot.excludedJournalDigests
-        guard !originals.isEmpty else { return false }
-        if originals.contains(digest ?? Data(SHA256.hash(data: data))) { return true }
-        if !snapshot.excludedJournalLengths.isEmpty {
-            for (length, original) in zip(snapshot.excludedJournalLengths, originals)
-                where length > 0 && length < data.count {
-                if Data(SHA256.hash(data: data.prefix(length))) == original { return true }
-            }
-            return false
+        guard !originals.isEmpty else { return nil }
+        let whole = digest ?? Data(SHA256.hash(data: data))
+        if originals.contains(whole) { return (whole, data.count) }
+        let lengths = snapshot.excludedJournalLengths
+        // Keep the exact prefix check even when the old log stopped mid-line.
+        for (length, original) in zip(lengths, originals) where length > 0 && length < data.count {
+            if Data(SHA256.hash(data: data.prefix(length))) == original { return (original, length) }
         }
-        // Earlier development snapshots saved only digests. Check complete
-        // JSONL boundaries with one streaming pass, including a missing final LF.
+        // JSONL permits a final record with LF, CRLF or no terminator. A sync
+        // editor can change just that ending before the mirror is repaired.
+        // Match only at a real record boundary, without changing any JSON bytes.
+        // A digest-only v6 checkpoint also needs every complete prefix checked.
         var hash = SHA256()
-        var start = data.startIndex
-        for end in data.indices where data[end] == 0x0A {
-            hash.update(data: data[start..<end])
-            if end > data.startIndex, originals.contains(Data(hash.finalize())) { return true }
-            start = data.index(after: end)
-            hash.update(data: data[end..<start])
-            if originals.contains(Data(hash.finalize())) { return true }
+        var cursor = data.startIndex
+        func matchesBoundary(_ end: Data.Index) -> (digest: Data, length: Int)? {
+            guard end > data.startIndex else { return nil }
+            let count = end - data.startIndex
+            guard lengths.isEmpty || lengths.contains(count + 1) || lengths.contains(count + 2)
+            else { return nil }
+            hash.update(data: data[cursor..<end])
+            cursor = end
+            if lengths.isEmpty {
+                let raw = Data(hash.finalize())
+                if originals.contains(raw) { return (raw, count) }
+            }
+            for ending in [Data([0x0A]), Data([0x0D]), Data([0x0D, 0x0A])] {
+                var candidate = hash
+                candidate.update(data: ending)
+                let value = Data(candidate.finalize())
+                if originals.contains(value) { return (value, count + ending.count) }
+            }
+            return nil
         }
-        return false
+        for newline in data.indices where data[newline] == 0x0A {
+            let hasCR = newline > data.startIndex && data[newline - 1] == 0x0D
+            if let match = matchesBoundary(hasCR ? newline - 1 : newline) { return match }
+        }
+        return matchesBoundary(data.endIndex)
+    }
+
+    // A recovery mirror can predate the primary's quarantine. Read only the
+    // independently valid replay rules, never any payload from the damaged file.
+    private struct JournalHeader: Decodable {
+        private enum Key: CodingKey { case schemaVersion, preservedExternalEdit }
+        var rules = SidebarNotebook.Contents()
+        init(from decoder: Decoder) throws {
+            let fields = try decoder.container(keyedBy: Key.self)
+            let version = try fields.decode(Int.self, forKey: .schemaVersion)
+            guard version == 6 || version == 7 else { throw NotebookStorageError.unsupportedVersion(version) }
+            try rules.decodeJournalExclusions(from: decoder, version: version)
+            rules.preservedExternalEdit = (try? fields.decode(Bool.self, forKey: .preservedExternalEdit)) == true
+            try rules.validate()
+        }
+    }
+
+    static func retainExclusions(from primary: Data?, journals: [URL: Data],
+                                 in mirror: inout SidebarNotebook.Contents) {
+        guard !journals.isEmpty, let primary,
+              let header = try? JSONDecoder().decode(JournalHeader.self, from: primary),
+              !header.rules.excludedJournalDigests.isEmpty else { return }
+        // Restrict the union to the exact files in the recovery offer. There
+        // are at most two, and both are checked again before committing it.
+        let excluded = journals.values.filter { !$0.isEmpty }.compactMap {
+            matchingExclusion($0, from: header.rules) ?? matchingExclusion($0, from: mirror)
+        }
+        guard !excluded.isEmpty else { return }
+        mirror.excludedJournalDigests = excluded.map { $0.digest }
+        mirror.excludedJournalLengths = excluded.map { $0.length }
+        mirror.preservedExternalEdit = mirror.preservedExternalEdit || header.rules.preservedExternalEdit
     }
 
     static func replay(_ bytes: Data, into contents: inout SidebarNotebook.Contents) -> ReplayResult {

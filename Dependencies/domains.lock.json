@@ -386,6 +386,10 @@
         },
         "compiledSHA256": "f562790c1c511e6229fd2893c148b17e16df070c8fe5b5809a5bda48e80cdeb2"
       },
+      "feedbackRetry": {
+        "patchSHA256": "ed9705b47ad9668f41110f391254aa5165cbd7bb01d3f0eaade22625288d9ee5",
+        "compiledSHA256": "8e75f220ab22462cbde5369651a8299437ead808c3c0ff94f75e053a6b5af934"
+      },
       "warehouseCore": {
         "patchSHA256": "e1033405e599344650b8249ce357d31d0e2490501bc90b408148be2908f1fe6e",
         "compiledSHA256": "1660a0afd381ca0a1a57b30d1c2a7f2aadfac8c270502fbef479c9acc303f27b"

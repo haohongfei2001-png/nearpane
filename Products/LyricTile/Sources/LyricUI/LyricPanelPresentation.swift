@@ -25,6 +25,11 @@ public enum LyricPanelLayout {
         + progressHeight + lineHeight(for: 22)
     public static let maximumHeight: CGFloat = lyricsHeight
 
+    static func currentLineFontSize(width: CGFloat, largeText: Bool) -> CGFloat {
+        if largeText { return 22 }
+        return width <= 184 ? 18 : 20
+    }
+
     static func lineHeight(for fontSize: CGFloat) -> CGFloat {
         fontSize >= 22 ? 29 : fontSize <= 18 ? 25 : 27
     }

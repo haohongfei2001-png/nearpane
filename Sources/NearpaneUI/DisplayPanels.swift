@@ -526,7 +526,15 @@ import NearpaneCore
         let frame = presentation.frame
         boundary?.updatePresentationFrame(
             .init(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height),
-            on: presentation.display, screens: SystemScreens.geometry())
+            on: presentation.display, screens: SystemScreens.geometry(), displacedRail: controller.displacedRailFrame)
+    }
+
+    var committedRailFrames: [String: SurfaceRect] {
+        var frames = [String: SurfaceRect]()
+        for panel in [primary] + Array(secondary.values) where panel.window?.isVisible == true {
+            if let id = panel.committedPresentation?.display { frames[id] = panel.displacedRailFrame }
+        }
+        return frames
     }
 
     var committedPresentationFrames: [String: SurfaceRect] {
@@ -878,7 +886,7 @@ import NearpaneCore
         let unavailable = Set(([primary] + Array(secondary.values)).filter { !$0.hasPlacement }
             .compactMap(\.unavailablePlacementDisplayID))
         boundary?.setPresentationFrames(committedPresentationFrames, screens: screens,
-            fullscreenDisplays: boundaryFullscreen, unavailableDisplays: unavailable)
+            fullscreenDisplays: boundaryFullscreen, unavailableDisplays: unavailable, displacedRails: committedRailFrames)
         observeClicksIfNeeded()
         if let screen = screens.first(where: { $0.id == main.id }),
            displayID == nil || main.id == displayID {

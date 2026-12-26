@@ -563,6 +563,7 @@ import SwiftUI
     private func findRecoveryCopy() {
         guard let inputs = try? recoveryInputs(),
               var recovered = try? JSONDecoder().decode(Contents.self, from: inputs.backup) else { return }
+        NotebookPersistence.retainExclusions(from: inputs.primary, journals: inputs.journals, in: &recovered)
         guard applyJournal(to: &recovered, snapshots: inputs.journals) != nil,
               (try? recovered.validate()) != nil else { return }
         if !pendingDamagedJournals.isEmpty {

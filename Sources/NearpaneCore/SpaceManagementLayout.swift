@@ -25,6 +25,29 @@ public struct SpaceManagementLayout: Equatable, Sendable {
                          y: slot.y + floor((slot.height - size.height) / 2),
                          width: size.width, height: size.height)
         }
+
+        /// Trim only the affected slot. A small obstruction beside the divider
+        /// should not make both windows surrender an entire row of the desktop.
+        fileprivate func placed(in slot: SurfaceRect, avoiding rail: SurfaceRect?) -> SurfaceRect? {
+            let original = placed(in: slot)
+            guard let rail else { return original }
+            let gap = DesktopWorkArea.avoidanceClearance
+            let clear = SurfaceRect(x: rail.x - gap, y: rail.y - gap,
+                                    width: rail.width + 2 * gap, height: rail.height + 2 * gap)
+            guard clear.geometry.intersection(original.geometry) != nil else { return original }
+            let left = floor(clear.x), right = ceil(clear.geometry.maxX)
+            let top = floor(clear.y), bottom = ceil(clear.geometry.maxY)
+            let candidates: [SurfaceRect] = [
+                .init(x: slot.x, y: slot.y, width: left - slot.x, height: slot.height),
+                .init(x: right, y: slot.y, width: slot.geometry.maxX - right, height: slot.height),
+                .init(x: slot.x, y: slot.y, width: slot.width, height: top - slot.y),
+                .init(x: slot.x, y: bottom, width: slot.width, height: slot.geometry.maxY - bottom)
+            ]
+            let size = minimum
+            let best = candidates.filter { $0.width >= size.width && $0.height >= size.height }
+                .max { $0.width * $0.height < $1.width * $1.height }
+            return best.map { placed(in: $0) }
+        }
     }
 
     public enum Axis: Equatable, Sendable {
@@ -45,7 +68,8 @@ public struct SpaceManagementLayout: Equatable, Sendable {
     private let firstFlexible, secondFlexible: Bool
     private let cuts: ClosedRange<Double>
 
-    public init?(workArea: SurfaceRect, first: Size, second: Size, ratio: Double = 0.5) {
+    public init?(workArea: SurfaceRect, first: Size, second: Size, ratio: Double = 0.5,
+                 avoiding rail: SurfaceRect? = nil) {
         let area = workArea.integralInterior
         let a = first.minimum, b = second.minimum
         guard area.geometry.isValid, a.geometry.isValid, b.geometry.isValid,
@@ -67,8 +91,10 @@ public struct SpaceManagementLayout: Equatable, Sendable {
         self.workArea = workArea
         self.axis = axis
         self.ratio = cut / span
-        self.first = first.placed(in: axis.orient(left))
-        self.second = second.placed(in: axis.orient(right))
+        guard let aFrame = first.placed(in: axis.orient(left), avoiding: rail),
+              let bFrame = second.placed(in: axis.orient(right), avoiding: rail) else { return nil }
+        self.first = aFrame
+        self.second = bFrame
         firstFlexible = first.canResize
         secondFlexible = second.canResize
         cuts = lower...upper
@@ -82,8 +108,9 @@ public struct SpaceManagementLayout: Equatable, Sendable {
         let row = axis.orient(workArea.integralInterior)
         guard tolerance.isFinite, tolerance >= 0, across >= row.y, across < row.geometry.maxY,
               along >= row.x, along < row.geometry.maxX else { return false }
-        return (firstFlexible && abs(along - axis.orient(first).geometry.maxX) <= tolerance)
-            || (secondFlexible && abs(along - axis.orient(second).x) <= tolerance)
+        let a = axis.orient(first), b = axis.orient(second)
+        return (firstFlexible && across >= a.y && across < a.geometry.maxY && abs(along - a.geometry.maxX) <= tolerance)
+            || (secondFlexible && across >= b.y && across < b.geometry.maxY && abs(along - b.x) <= tolerance)
     }
 
     /// Called only after a user drag. Accept one moving inner edge or a
@@ -97,19 +124,23 @@ public struct SpaceManagementLayout: Equatable, Sendable {
         let aChanged = !PublicBoundaryPolicy.close(first, self.first)
         let bChanged = !PublicBoundaryPolicy.close(second, self.second)
         guard aChanged || bChanged else { return nil }
+        // Measure the displacement from the actual inner edges. A rail may
+        // temporarily shorten either slot without moving the logical divider.
+        let oldA = axis.orient(self.first), oldB = axis.orient(self.second)
         if aChanged {
-            var expected = row
+            var expected = oldA
             expected.width = a.width
             guard firstFlexible, PublicBoundaryPolicy.close(a, expected) else { return nil }
         }
         if bChanged {
-            var expected = row
-            expected.x += row.width - b.width
+            var expected = oldB
+            expected.x += oldB.width - b.width
             expected.width = b.width
             guard secondFlexible, PublicBoundaryPolicy.close(b, expected) else { return nil }
         }
-        if aChanged && bChanged && abs(a.width + b.width - span) > 1 { return nil }
-        let proposed = aChanged ? a.width : span - b.width
+        let deltaA = a.width - oldA.width, deltaB = oldB.width - b.width
+        if aChanged && bChanged && abs(deltaA - deltaB) > 1 { return nil }
+        let proposed = (ratio * span).rounded() + (aChanged ? deltaA : deltaB)
         guard proposed > 0, proposed < span else { return nil }
         let cut = min(cuts.upperBound, max(cuts.lowerBound, proposed.rounded()))
         guard abs(cut - ratio * span) > 1 else { return nil }

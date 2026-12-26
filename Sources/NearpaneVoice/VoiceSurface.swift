@@ -36,6 +36,9 @@ public struct VoiceSurface: View {
     @ViewState private var editing: BoardEntry?
     @ViewState private var loadingEdit: Task<Void, Never>?
     @ViewState private var draft = ""
+    @ViewState private var draftSelection: TextSelection?
+    @ViewState private var editBase: VoiceModule.BoardEditBase?
+    @ViewState private var reviewing: VoiceModule.BoardEditConflict?
     @ViewState private var copied = false
     @ViewState private var copyNotice: String?
     @ViewState private var textSelection = TranscriptSelection()
@@ -49,13 +52,17 @@ public struct VoiceSurface: View {
     @FocusState private var captureFocused: Bool
     private let pasteboard: NSPasteboard
     private let settings: DisplaySettings
+    private let microphoneSettings: VoiceMicrophoneSettings
+    @ViewState private var openingIssue: String?
 
     public init(_ module: VoiceModule, pasteboard: NSPasteboard = .general) {
         self.init(module, pasteboard: pasteboard, settings: .init())
     }
 
-    public init(_ module: VoiceModule, pasteboard: NSPasteboard, settings: DisplaySettings) {
+    public init(_ module: VoiceModule, pasteboard: NSPasteboard, settings: DisplaySettings,
+                microphoneSettings: VoiceMicrophoneSettings = .init()) {
         self.settings = settings
+        self.microphoneSettings = microphoneSettings
         self.module = module
         self.pasteboard = pasteboard
     }
@@ -66,6 +73,7 @@ public struct VoiceSurface: View {
         }
         .modifier(VoiceRouteObserver(route: $route))
         .modifier(VoiceGrantObserver(microphone: $microphone))
+        .onChange(of: microphone) { _, grant in if grant != .denied { openingIssue = nil } }
         .onChange(of: module.busy) { _, busy in
             if !busy { microphone = AVCaptureDevice.authorizationStatus(for: .audio) }
         }
@@ -91,23 +99,46 @@ public struct VoiceSurface: View {
         return VStack(alignment: .leading, spacing: DisplaySettings.voiceFooterGap) {
             VStack(alignment: .leading, spacing: DisplaySettings.voiceFooterGap) {
                 if let id = editing?.id {
-                    TranscriptEditor(text: Binding(get: { draft }, set: { draft = $0; module.stageDraft(id, text: $0) }),
-                                     fontSize: fontSize, lineSpacing: lineSpacing)
+                    TranscriptEditor(text: Binding(get: { draft }, set: {
+                        draft = $0
+                        module.stageDraft(id, text: $0, base: editBase)
+                    }),
+                                     fontSize: fontSize, lineSpacing: lineSpacing, selection: $draftSelection)
                         .disabled(settling)
                         .onDisappear {
                             releaseEditorFocus?()
                             releaseEditorFocus = nil
                         }
                     HStack {
-                        Button("取消") {
-                            settling = true
-                            Task { if await module.discardDraft(id) { editing = nil }; settling = false }
-                        }.accessibilityIdentifier("voice-edit-cancel")
-                        Button("保存") {
-                            settling = true
-                            Task { if await module.saveEdit(id, text: draft) { editing = nil }; settling = false }
-                        }.accessibilityIdentifier("voice-edit-save")
-                    }.controlSize(.small).disabled(settling)
+                        if let conflict = module.boardEditConflicts[id] {
+                            Button("核对两稿") { reviewing = conflict }
+                                .accessibilityIdentifier("voice-edit-review")
+                        } else {
+                            Button("取消") { discardEdit(id) }
+                                .accessibilityIdentifier("voice-edit-cancel")
+                            Button("保存") { submitEdit(id) }
+                                .accessibilityIdentifier("voice-edit-save")
+                        }
+                    }
+                    .controlSize(.small).disabled(settling)
+                    .popover(item: $reviewing) { conflict in
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("这段转写已在别处修改").font(.headline)
+                            ScrollView {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Text("已保存").foregroundStyle(.secondary)
+                                    Text(conflict.saved.text.isEmpty ? "（空白）" : conflict.saved.text)
+                                    Text("本次修改").foregroundStyle(.secondary)
+                                    Text(conflict.local.isEmpty ? "（空白）" : conflict.local)
+                                }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
+                            }.frame(maxHeight: 220)
+                            HStack {
+                                Button("继续编辑") { reviewing = nil }
+                                Button("采用已存版本") { discardEdit(id, reviewed: conflict) }
+                                Button("保存本次修改") { submitEdit(id, reviewed: conflict) }
+                            }.controlSize(.small).disabled(module.boardEditConflicts[id]?.id != conflict.id)
+                        }.padding(14).frame(width: 342)
+                    }
                 } else {
                     ScrollViewReader { proxy in
                         ScrollView {
@@ -232,37 +263,71 @@ public struct VoiceSurface: View {
         selectedParagraph = paragraph.id
         loadingEdit?.cancel()
         loadingEdit = Task { [weak window] in
-            guard let text = await module.editText(owner.id), !Task.isCancelled else { return }
+            guard let edit = await module.boardEdit(owner.id), !Task.isCancelled else { return }
             releaseEditorFocus = { [weak window] in
                 guard let window, window.isKeyWindow, window.styleMask.contains(.nonactivatingPanel) else { return }
                 window.makeFirstResponder(nil)
                 NSApp.deactivate()
             }
-            draft = text
+            textSelection.owner = nil
+            draftSelection = nil
+            editBase = edit.base
+            draft = edit.text
             editing = owner
+        }
+    }
+
+    private func discardEdit(_ id: UUID, reviewed: VoiceModule.BoardEditConflict? = nil) {
+        reviewing = nil
+        settling = true
+        Task {
+            if await module.discardDraft(id, reviewed: reviewed) {
+                editing = nil
+            } else if editing?.id == id {
+                reviewing = module.boardEditConflicts[id]
+            }
+            settling = false
+        }
+    }
+
+    private func submitEdit(_ id: UUID, reviewed: VoiceModule.BoardEditConflict? = nil) {
+        reviewing = nil
+        settling = true
+        Task {
+            if await module.saveEdit(id, text: draft, base: editBase, reviewed: reviewed) {
+                editing = nil
+            } else if editing?.id == id {
+                reviewing = module.boardEditConflicts[id]
+            }
+            settling = false
         }
     }
 
     private var copyControl: some View {
         Button {
             guard module.active else { return }
-            let token = module.beginVoiceCopyIntent()
+            let token = module.beginVoiceCopyIntent(pasteboard)
             copied = false
             copyNotice = nil
-            if editing == nil, let selected = textSelection.text {
+            let selected = editing == nil ? textSelection.text : TranscriptEditor.selectedText(draft, draftSelection)
+            if let selected {
+                guard token.intent.finish(changeCount: pasteboard.changeCount) else { return }
                 copied = copy(selected, to: pasteboard)
+                if !copied { copyNotice = "未能复制选区，请重新选择。" }
                 copySequence &+= 1
                 return
             }
             guard let request = module.prepareBoardCopy(selectedParagraph, editing: editing, draft: draft,
-                                                        intent: token) else { return }
-            let clipboard = pasteboard.changeCount
+                                                        intent: token) else {
+                token.intent.finish(changeCount: pasteboard.changeCount)
+                return
+            }
             Task { @MainActor in
                 let result = await module.copiedParagraph(request)
-                guard module.active, module.isCurrentVoiceCopy(token) else { return }
-                // A new copy in another app, or from another voice surface,
-                // supersedes this asynchronous read. Never overwrite it.
-                guard pasteboard.changeCount == clipboard else {
+                let current = module.active && module.isCurrentVoiceCopy(token)
+                let allowed = token.intent.finish(changeCount: pasteboard.changeCount)
+                guard current, !Task.isCancelled else { return }
+                guard allowed else {
                     copyNotice = "剪贴板已有新内容，未覆盖。"
                     return
                 }
@@ -323,7 +388,7 @@ public struct VoiceSurface: View {
     private var captureCaption: String? {
         switch captureAction {
         case .noDevice: route.action
-        case .settings: "麦克风未授权"
+        case .settings: openingIssue ?? "麦克风未授权"
         case .restricted: "麦克风受限"
         case .stopReconnect: "收音中断"
         case .start: module.needsLocalSetup ? "需准备识别模型" : nil
@@ -353,9 +418,9 @@ public struct VoiceSurface: View {
             case .pause, .stopReconnect:
                 Task { await module.pauseFromButtonBoard() }
             case .settings:
-                if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") {
-                    NSWorkspace.shared.open(url)
-                }
+                let grant = AVCaptureDevice.authorizationStatus(for: .audio)
+                microphone = grant
+                openingIssue = microphoneSettings.openingIssue(for: grant)
             case .start:
                 Task {
                     microphone = AVCaptureDevice.authorizationStatus(for: .audio)
@@ -459,24 +524,72 @@ struct TranscriptEditor: View {
     let fontSize: Double?
     let lineSpacing: Double?
 
+    var selection: Binding<TextSelection?> = .constant(nil)
+
+    // Only an insertion point or an absent selection permits a whole-paragraph
+    // copy. An unusable selection must never expand into other recordings.
+    static func selectedText(_ text: String, _ selection: TextSelection?) -> String? {
+        guard let selection else { return nil }
+        let ranges: [Range<String.Index>]
+        switch selection.indices {
+        case .selection(let range): ranges = range.isEmpty ? [] : [range]
+        case .multiSelection(let set): ranges = Array(set.ranges)
+        @unknown default: return ""
+        }
+        guard !ranges.isEmpty else { return nil }
+        var pieces = [String]()
+        for range in ranges {
+            guard range.lowerBound >= text.startIndex, range.upperBound <= text.endIndex,
+                  let start = range.lowerBound.samePosition(in: text),
+                  let end = range.upperBound.samePosition(in: text) else { return "" }
+            pieces.append(String(text[start..<end]))
+        }
+        return pieces.joined(separator: "\n")
+    }
+
     var body: some View {
-        TextEditor(text: $text)
+        TextEditor(text: $text, selection: selection)
             .font(Font(transcriptFont(fontSize)))
             .lineSpacing(lineSpacing ?? 0)
             .scrollContentBackground(.hidden)
     }
 }
 
-/// AppKit supplies the selection menu for selectable text. Add the row's edit action to that same menu.
+/// Snapshot all nonempty AppKit selections in document order, using the
+/// same UTF-16 ranges for the pasteboard and any subsequent removal.
+struct TranscriptRanges {
+    let source: String
+    let ranges: [NSRange]
+    let text: String
+
+    @MainActor init?(_ view: NSTextView) {
+        let value = view.string
+        let selected = view.selectedRanges.map(\.rangeValue).filter { $0.length > 0 }
+            .sorted { $0.location < $1.location }
+        guard !selected.isEmpty else { return nil }
+        var end = 0
+        var pieces = [String]()
+        let length = value.utf16.count
+        for range in selected {
+            guard range.location != NSNotFound, range.location >= end, range.location <= length,
+                  range.length <= length - range.location,
+                  let indices = Range(range, in: value) else { return nil }
+            pieces.append(String(value[indices]))
+            end = NSMaxRange(range)
+        }
+        source = value
+        ranges = selected
+        text = pieces.joined(separator: "\n")
+    }
+}
+
 @MainActor final class TranscriptSelection {
     weak var owner: NSTextView?
     var text: String? {
         guard let owner, owner.window != nil else { return nil }
-        let range = owner.selectedRange()
-        let source = owner.string as NSString
-        guard range.location != NSNotFound, range.length > 0,
-              NSMaxRange(range) <= source.length else { return nil }
-        return source.substring(with: range)
+        if let selection = TranscriptRanges(owner) { return selection.text }
+        // Invalid native ranges must never expand to a whole paragraph.
+        return owner.selectedRanges.contains { $0.rangeValue.length > 0 } ? "" : nil
     }
 }
 

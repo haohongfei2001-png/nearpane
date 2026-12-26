@@ -50,6 +50,10 @@ BASELINES = {
     "141": ("0.0.20", "8d70b9f5cd4596e24b132b10025a7959ce36a592", 924955888, 138173464,
             "c957635dbfa1cc504e19170f26bee8aa19c869947cd40f5caf36aef90708880a",
             "6e5620598c13668a14a1747ac3abd876ae0ad3004fad76e7486ab040afab876f"),
+    # Published predecessor, verified against both 0.0.21 release receipts.
+    "143": ("0.0.21", "5ecb8d326ba75dd38e5a5fded5836beb21ffce99", 945202525, 188659628,
+            "e203d4567fa60b995e755904d22983aa5cf3ac2d8381384eb2a3c37c89880781",
+            "ee3bffd0f506dca1d6a667a63546cbb5938f4eaaba93353f6255aff4b3acc9e0"),
 }
 # The predecessor is a frozen public release. Bind the target independently
 # to the expected product revision, checked-in product identity and two caller-
@@ -57,6 +61,27 @@ BASELINES = {
 # Never infer the target from "latest".
 TARGET_VERSION, TARGET_BUILD = install.VERSION, install.BUILD
 TARGET_NAME = f"Nearpane-{TARGET_VERSION}-{TARGET_BUILD}-arm64.zip"
+
+
+def preserved_choices(before, after, source, target):
+    # A fresh registered module is added on the next save. A read-only
+    # restart may still have the exact predecessor list on disk.
+    for choices in (before, after):
+        if not all(set(i) == {"enabled", "id", "pinned"} and type(i["id"]) is str
+                   and type(i["enabled"]) is bool and type(i["pinned"]) is bool for i in choices):
+            return False
+        if len({i["id"] for i in choices}) != len(choices):
+            return False
+    if after == before:
+        return True
+    if not (int(source) < 145 <= int(target)):
+        return False
+    space = install.SPACE_MANAGEMENT
+    added = [item for item in after if item["id"] == space]
+    return (not any(item["id"] == space for item in before)
+            and len(added) == 1 and added[0].get("enabled") is False
+            and added[0].get("pinned") is False
+            and [item for item in after if item["id"] != space] == before)
 
 
 def select_baseline(build):
@@ -804,7 +829,8 @@ class Upgrade(install.Smoke):
         require(index["active"]==self.baseline_profile["active"],"Active profile generation changed")
         cfg=self.read_json(root/"generations"/index["active"]/"Nearpane/host-configuration.json")
         modules=sorted(cfg["modules"],key=lambda x:x["id"])
-        require(modules==self.baseline_profile["moduleChoices"],"Module choices changed across update")
+        require(preserved_choices(self.baseline_profile["moduleChoices"], modules, BASE_BUILD, TARGET_BUILD),
+                "Module choices changed across update")
         return {"root":str(root),"active":index["active"],"moduleChoices":modules}
 
     def install_immediately(self):

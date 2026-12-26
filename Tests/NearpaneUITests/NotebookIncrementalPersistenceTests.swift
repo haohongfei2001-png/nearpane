@@ -237,6 +237,101 @@ import Testing
         #expect(reopened.record(taskID)?.isCompleted == editTask)
     }
 
+    @Test(arguments: [false, true])
+    func restoringAnOlderMirrorHonorsTheDamagedPrimarysQuarantine(independent: Bool) async throws {
+        let root = directory(), fm = FileManager.default
+        defer { try? fm.removeItem(at: root) }
+        let book = SidebarNotebook(directory: root)
+        try #require(book.updateContinuousText("正文"))
+        let task = try #require(book.appendTaskBlock(body: "待办"))
+        let record = try #require(book.activeRecord)
+        let primary = root.appendingPathComponent("sidebar-notebook.json")
+        let mirror = root.appendingPathComponent("sidebar-notebook.recovery.json")
+        let journal = root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
+        let previous = try Data(contentsOf: mirror)
+        func delta(_ text: String) throws -> Data {
+            try JSONEncoder().encode(NotebookJournalEntry(blockID: record.id,
+                change: .init(range: NSRange(location: 0, length: 2), replacement: text),
+                previousUpdatedAt: record.updatedAt, previousLength: 2,
+                updatedAt: record.updatedAt.addingTimeInterval(20)))
+        }
+        let foreign = try delta("外部稿")
+        try foreign.write(to: journal)
+        try fm.removeItem(at: mirror)
+        try fm.createDirectory(at: mirror, withIntermediateDirectories: false)
+        try #require(book.setCompleted(task, completed: true, asynchronously: true))
+        try #require(!(await book.finishSaving()))
+        var damaged = try readSnapshot(at: primary)
+        try #require(damaged["schemaVersion"] as? Int == 7)
+        damaged["calculation"] = 42
+        let original = try JSONSerialization.data(withJSONObject: damaged)
+        try original.write(to: primary, options: .atomic)
+        try fm.removeItem(at: mirror)
+        try previous.write(to: mirror)
+        if independent { try delta("新修改").write(to: journal, options: .atomic) }
+
+        let restored = SidebarNotebook(directory: root)
+        let expected = independent ? "新修改" : "正文"
+        try #require(!restored.readable && restored.recoveryAvailable)
+        #expect(restored.isolatedNotes?.body == expected)
+        #expect(try Data(contentsOf: primary) == original)
+        try #require(restored.recoverLastSavedCopy())
+        #expect(restored.continuousText == expected)
+        #expect(SidebarNotebook(directory: root).continuousText == expected)
+        if !independent { #expect(restored.hasPreservedExternalEdit) }
+        #expect(!fm.fileExists(atPath: journal.path))
+    }
+
+    @Test(arguments: [false, true])
+    func recoveringOlderMirrorPreservesCompletedPartialJournal(applicable: Bool) async throws {
+        let root = directory(), fm = FileManager.default
+        defer { try? fm.removeItem(at: root) }
+        let book = SidebarNotebook(directory: root)
+        try #require(book.updateContinuousText("正文"))
+        let task = try #require(book.appendTaskBlock(body: "待办"))
+        let record = try #require(book.activeRecord)
+        let primary = root.appendingPathComponent("sidebar-notebook.json")
+        let mirror = root.appendingPathComponent("sidebar-notebook.recovery.json")
+        let journal = root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
+        let previous = try Data(contentsOf: mirror)
+        func delta(_ text: String) throws -> Data {
+            try JSONEncoder().encode(NotebookJournalEntry(blockID: record.id,
+                change: .init(range: NSRange(location: 0, length: 2), replacement: text),
+                previousUpdatedAt: record.updatedAt, previousLength: applicable ? 2 : 3,
+                updatedAt: record.updatedAt.addingTimeInterval(20)))
+        }
+        let foreign = try delta("外部稿")
+        let partial = Data(foreign.dropLast(3))
+        try partial.write(to: journal)
+        try fm.removeItem(at: mirror)
+        try fm.createDirectory(at: mirror, withIntermediateDirectories: false)
+        try #require(book.setCompleted(task, completed: true, asynchronously: true))
+        try #require(!(await book.finishSaving()))
+        var damaged = try readSnapshot(at: primary)
+        try #require(damaged["schemaVersion"] as? Int == 7)
+        damaged["calculation"] = 42
+        let original = try JSONSerialization.data(withJSONObject: damaged)
+        try original.write(to: primary, options: .atomic)
+        try fm.removeItem(at: mirror)
+        try previous.write(to: mirror)
+        try foreign.write(to: journal, options: .atomic)
+
+        let restored = SidebarNotebook(directory: root)
+        let expected = "正文"
+        try #require(!restored.readable && restored.recoveryAvailable)
+        #expect(restored.isolatedNotes?.body == expected)
+        #expect(try Data(contentsOf: primary) == original)
+        try #require(restored.recoverLastSavedCopy())
+        #expect(restored.continuousText == expected)
+        #expect(SidebarNotebook(directory: root).continuousText == expected)
+        #expect(restored.hasPreservedExternalEdit == applicable)
+        let copies = try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("sidebar-notebook.journal-preserved-") }
+        #expect(try copies.contains { try Data(contentsOf: $0) == partial })
+        #expect(try copies.contains { try Data(contentsOf: $0) == foreign })
+        #expect(!fm.fileExists(atPath: journal.path))
+    }
+
     @Test(arguments: ["missing", "digestOnly", "malformed", "short", "empty", "mismatch", "excess", "future"])
     func unsupportedProtectedSnapshotCannotFallBackToAnOlderMirror(_ mode: String) throws {
         let root = directory()
@@ -455,7 +550,7 @@ import Testing
         #expect(reopened.record(task)?.body == (otherWriterEdited ? "修改" : "初始"))
     }
 
-    @Test(arguments: [false, true], ["追加", "无换行", "半行"])
+    @Test(arguments: [false, true], ["追加", "无换行", "半行", "移除换行", "换成CRLF并追加", "移除CRLF"])
     func interruptedForeignJournalCannotReenterAfterAppend(editTask: Bool, mode: String) async throws {
         let root = directory(), fm = FileManager.default
         defer { try? fm.removeItem(at: root) }
@@ -472,7 +567,8 @@ import Testing
             updatedAt: record.updatedAt.addingTimeInterval(20))
         let line = try JSONEncoder().encode(delta)
         var initial = line
-        if mode == "追加" { initial.append(0x0A) }
+        if ["追加", "移除换行", "换成CRLF并追加"].contains(mode) { initial.append(0x0A) }
+        if mode == "移除CRLF" { initial.append(contentsOf: [0x0D, 0x0A]) }
         if mode == "半行" { initial.removeLast(3) }
         try initial.write(to: journal, options: .atomic)
         try fm.removeItem(at: mirror)
@@ -484,7 +580,12 @@ import Testing
         }
         try #require(!(await book.finishSaving()))
         let snapshot = try Data(contentsOf: primary)
-        let extended = line + Data([0x0A]) + line + Data([0x0A])
+        let extended: Data
+        switch mode {
+        case "移除换行", "移除CRLF": extended = line
+        case "换成CRLF并追加": extended = line + Data([0x0D, 0x0A]) + line + Data([0x0A])
+        default: extended = line + Data([0x0A]) + line + Data([0x0A])
+        }
         try extended.write(to: journal, options: .atomic)
         let cold = try SidebarNotebook.retainedContents(in: root)
         #expect(cold.records == book.contents.records)
@@ -617,6 +718,65 @@ import Testing
         let restored = SidebarNotebook(directory: root).continuousText
         #expect(restored == text)
         #expect(restored.utf8.elementsEqual(text.utf8))
+    }
+
+    @Test(arguments: ["blocked", "interrupted", "editOtherDay", "editSameDay"])
+    func undoneDeletionAtJoinedDayCannotReplayAfterCheckpoint(_ mode: String) async throws {
+        let root = directory(), fm = FileManager.default
+        defer { try? fm.removeItem(at: root) }
+        let book = SidebarNotebook(directory: root)
+        let primary = root.appendingPathComponent("sidebar-notebook.json")
+        let mirror = root.appendingPathComponent("sidebar-notebook.recovery.json")
+        let journal = root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
+        let day = Date(timeIntervalSinceReferenceDate: 700_000_000)
+        let zone = try #require(TimeZone(secondsFromGMT: 0))
+        try #require(book.updateContinuousText("甲乙", at: day, timeZone: zone))
+        try #require(book.updateContinuousText("甲乙丙", at: day.addingTimeInterval(86_400), timeZone: zone))
+        let before = book.notebookRecords
+        try #require(before.map(\.body) == ["甲乙", "丙"])
+        if mode != "interrupted" {
+            try fm.removeItem(at: mirror)
+            try fm.createDirectory(at: mirror, withIntermediateDirectories: false)
+        }
+        let deletion = NotebookTextChange(range: NSRange(location: 1, length: 1), replacement: "")
+        let undo = try #require(book.acceptContinuousEdit(deletion, text: "甲丙")?.undo)
+        try #require(await book.finishSaving())
+        let original = try Data(contentsOf: journal)
+        undo.undo("甲乙丙")
+        let saved = await book.finishSaving()
+        #expect(book.notebookRecords == before)
+        #expect(!book.hasPreservedExternalEdit)
+        if mode == "interrupted" {
+            try #require(saved && !fm.fileExists(atPath: journal.path))
+            // Recreate the crash point after both renames but before unlink.
+            try original.write(to: journal)
+        } else {
+            #expect(!saved && book.hasUnsavedChanges)
+            #expect(try Data(contentsOf: journal) == original)
+        }
+        var snapshot = try JSONDecoder().decode(SidebarNotebook.Contents.self, from: Data(contentsOf: primary))
+        #expect(NotebookPersistence.replay(original, into: &snapshot).excluded)
+        snapshot.clearJournalExclusions()
+        #expect(NotebookPersistence.replay(original, into: &snapshot).applied)
+        var expected = "甲乙丙"
+        if mode == "editOtherDay" || mode == "editSameDay" {
+            expected = mode == "editOtherDay" ? "甲乙丁" : "甲丁丙"
+            try #require(book.updateContinuousText(expected, asynchronously: true))
+            _ = await book.finishSaving()
+        }
+        let cold = try SidebarNotebook.retainedContents(in: root)
+        #expect(cold.records == book.contents.records)
+        let isolated = try #require(try NotebookExport.isolated(from: primary, journals: [journal]))
+        #expect(isolated.notesVerified && isolated.notes?.body == expected)
+        let reopened = SidebarNotebook(directory: root)
+        #expect(reopened.continuousText == expected)
+        #expect(!reopened.hasPreservedExternalEdit && !reopened.hasPartialJournalRecovery)
+        if mode != "interrupted" { try fm.removeItem(at: mirror) }
+        try #require(reopened.retrySave())
+        #expect(!fm.fileExists(atPath: journal.path))
+        #expect(try Data(contentsOf: primary) == Data(contentsOf: mirror))
+        #expect(reopened.updateContinuousText(expected + "戊"))
+        #expect(SidebarNotebook(directory: root).continuousText == expected + "戊")
     }
 
     @Test func queuedRangeEditsKeepOrderAcrossUnicodeUndoAndStructuralSave() async throws {

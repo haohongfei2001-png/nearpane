@@ -4,6 +4,72 @@ import SaytileKit
 @testable import NearpaneVoice
 
 @MainActor @Suite(.serialized) struct VoiceArchiveUndoTests {
+    @Test func cutCopiesExactlyTheDeletedRangesAndPreservesRecordingOwnership() async throws {
+        _ = NSApplication.shared
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let directory = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try SaytileStore(directory: directory)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, update in
+            Issue.record("Editing cannot start capture.")
+            return ScriptedInput(update)
+        })
+        try module.start()
+        await module.waitForTransition()
+        let originals = ["甲乙", "丙", "丁戊己"]
+        for (index, text) in originals.enumerated() {
+            let row = try await store.createRecording(createdAt: Date(timeIntervalSince1970: Double(100 + index)))
+            let ticket = try await store.beginRecognition(recordingID: row.id)
+            _ = try await store.applyRecognition(ticket: ticket, text: text, isFinal: true)
+            try await store.finishRecording(id: row.id)
+        }
+        let row = try #require(try await module.archivePage(.latest, query: "").rows.first)
+        let buffer = VoiceArchiveBuffer(row)
+        let editor = VoiceArchiveTextView(frame: NSRect(x: 0, y: 0, width: 360, height: 80))
+        editor.isRichText = false
+        editor.allowsUndo = true
+        editor.delegate = editor
+        editor.clipboard = board
+        editor.onEdit = { buffer.submit($0, module: module, change: $1) }
+        editor.receive(row.document, buffer: buffer, query: "")
+        try #require(editor.string == "甲乙丙丁戊己")
+        let first = NSRange(location: 0, length: 1)
+        editor.selectedRanges = [NSValue(range: first), NSValue(range: NSRange(location: 3, length: 2))]
+        editor.copy(nil)
+        #expect(board.string(forType: .string) == "甲\n丁戊")
+        editor.performCut { text in
+            #expect(text == "甲\n丁戊")
+            return false
+        }
+        #expect(editor.string == row.document.text && !buffer.history.canUndo)
+        editor.performCut { _ in editor.setSelectedRange(first); return true }
+        #expect(editor.string == row.document.text && !buffer.history.canUndo)
+        editor.isEditable = false
+        editor.performCut { _ in Issue.record("Read-only cut attempted a write"); return true }
+        editor.isEditable = true
+        editor.setSelectedRange(first)
+        editor.cut(nil)
+        #expect(board.string(forType: .string) == "甲" && editor.string == "乙丙丁戊己")
+        editor.undo(nil)
+        #expect(editor.string == row.document.text)
+        editor.selectedRanges = [NSValue(range: first), NSValue(range: NSRange(location: 3, length: 2))]
+        editor.cut(nil)
+        #expect(board.string(forType: .string) == "甲\n丁戊" && editor.string == "乙丙己")
+        #expect(buffer.document.entries.map(\.displayText) == ["乙", "丙", "己"])
+        #expect(await module.finishDraftSaving())
+        editor.undo(nil)
+        #expect(buffer.document.entries.map(\.displayText) == originals)
+        #expect(await module.finishDraftSaving())
+        editor.redo(nil)
+        #expect(await module.finishDraftSaving())
+        module.stop()
+        await module.waitForTransition()
+        let page = try await VoiceModule(directory: directory).archivePage(.latest, query: "")
+        #expect(page.rows.first?.document.entries.map(\.id) == row.document.entries.map(\.id))
+        #expect(page.rows.first?.document.entries.map(\.displayText) == ["乙", "丙", "己"])
+    }
+
     @Test(arguments: [false, true])
     func undoAndRedoRespectEveryRecordingAfterSearchAndSave(entire: Bool) async throws {
         _ = NSApplication.shared

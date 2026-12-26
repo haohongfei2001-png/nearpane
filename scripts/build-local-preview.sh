@@ -2,13 +2,13 @@
 # Private Mac preview only. Never publish, install, or modify the running app.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-name='Nearpane 0.0.21 预览版'
+name='Nearpane 0.0.22 预览版'
 installed="$HOME/Applications/$name.app"
-stage=$(mktemp -d "$PWD/.build/preview-021.XXXXXXXX")
+stage=$(mktemp -d "$PWD/.build/preview-022.XXXXXXXX")
 app="$stage/$name.app"
 identity=$(security find-identity -v -p codesigning | awk '/Developer ID Application: .*\(ZB9D4T66QB\)/ {print $2;exit}')
 test -n "$identity" || { echo 'Missing Nearpane signing identity' >&2; exit 1; }
-# Use the engineering recipe for the frozen 141 module catalog, not an update build.
+# Use the engineering recipe for the development module catalog, not an update build.
 bash scripts/build-app.sh debug
 python3 scripts/public-release.py prepare build/debug/Nearpane.app "$stage/engineering" --identity - > "$stage/engineering.log"
 mv "$stage/engineering/Nearpane.app" "$app"
@@ -35,9 +35,9 @@ from pathlib import Path
 app, installed, name, stage = sys.argv[1:]
 p = Path(app)/'Contents/Info.plist'
 meta = plistlib.loads(p.read_bytes())
-assert meta['NearpaneReleasePreset'] == '0.0.21' and meta['CFBundleVersion'] == '143'
+assert meta['NearpaneReleasePreset'] == '0.0.22' and meta['CFBundleVersion'] == '145'
 meta.update(CFBundleIdentifier='com.holdsnow.nearpane.preview020', CFBundleName=name,
-            CFBundleDisplayName=name, CFBundleShortVersionString='0.0.21',
+            CFBundleDisplayName=name, CFBundleShortVersionString='0.0.22',
             LSEnvironment={'NEARPANE_DEVELOPMENT_APP':installed},
             SUEnableAutomaticChecks=False, SUAutomaticallyUpdate=False)
 meta.pop('NearpaneUsageChannel',None)

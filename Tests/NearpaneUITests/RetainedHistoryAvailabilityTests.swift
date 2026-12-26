@@ -4,6 +4,37 @@ import NearpaneCore
 @testable import NearpaneUI
 
 @MainActor struct RetainedHistoryAvailabilityTests {
+    @Test(arguments: ["", "\n", "\r\n", "\u{2028}"])
+    func disabledNotesSeparateDaysForReadingCopyAndSearch(_ ending: String) throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        var contents = SidebarNotebook.Contents()
+        let first = Date(timeIntervalSinceReferenceDate: 700_000_000)
+        let zone = try #require(TimeZone(secondsFromGMT: 0))
+        contents.records = ["到款 10" + ending, "", "20 元待核"].enumerated().map { index, text in
+            let date = first.addingTimeInterval(Double(index) * 86_400)
+            return SidebarNotebook.Record(body: text, createdAt: date,
+                localDayKey: SidebarNotebook.localDayKey(for: date, timeZone: zone),
+                timeZoneIdentifier: zone.identifier, joinsPrevious: true)
+        }
+        let primary = root.appendingPathComponent("sidebar-notebook.json")
+        let bytes = try JSONEncoder().encode(contents)
+        try bytes.write(to: primary)
+        let ordinary = RetainedWritingReadback(contents: contents, tasks: false)
+        let isolated = try RetainedWritingReadback(isolated: NotebookExport.isolated(from: primary, journals: []),
+                                                    tasks: false)
+        for item in [ordinary, isolated] {
+            #expect(item.text == "到款 10" + (ending.isEmpty ? "\n" : ending) + "20 元待核")
+            #expect(NotebookTextSearch.ranges(in: item.text, query: "1020")?.isEmpty == true)
+            if ending != "\u{2028}" {
+                #expect(NotebookTextSearch.ranges(in: item.text, query: "10\n20")?.count == 1)
+            }
+        }
+        #expect(try Data(contentsOf: primary) == bytes)
+    }
+
     @Test(arguments: ["clean", "badTasks", "badNotes", "retiredField", "ambiguous", "verifiedEmptyNotes"], [false, true])
     func disabledWritingHistoryShowsOnlyTheCompleteHealthyCollection(_ damage: String, alreadyLoaded: Bool) async throws {
         let fm = FileManager.default

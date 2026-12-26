@@ -240,6 +240,7 @@ function shellFixture(flushStore, voice = false, board = false, name = 'nearpane
       const wc = new (require('node:events').EventEmitter)()
       this.webContents = Object.assign(wc, {
         loadURL: loadStatus, setWindowOpenHandler() {}, send() {},
+        setAudioMuted() {}, get session() { return context.sessionStub },
         isDestroyed: () => false, close: () => calls.push('controls closed')
       })
     }
@@ -248,7 +249,7 @@ function shellFixture(flushStore, voice = false, board = false, name = 'nearpane
     setBounds() {}
   }
   const context = vm.createContext({
-    __dirname, process: { argv: board ? ['--nearpane-board'] : [] }, setImmediate,
+    __dirname, URL, process: { argv: board ? ['--nearpane-board'] : [] }, setImmediate,
     require: id => id === 'electron' ? { app, dialog, Menu, powerMonitor, WebContentsView: LocalControls,
         screen: { getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1280, height: 800 } }) } } :
       id === './package.json' ? { name } :
@@ -311,6 +312,77 @@ test('active login panes get native editing without relaxing voice eligibility o
   run("popup = undefined; rootURL = 'https://chatgpt.com/dots'; root.login = null")
   assert.equal(!!run("isActiveChat(root.webContents)"), true)
   assert.equal(run("!!editMenu(root.webContents,{...params,frameURL:rootURL})"), true)
+})
+
+test('stopped navigation retires only its slow notice without replacing the painted draft', () => {
+  const { context, timers } = shellFixture(async () => {})
+  const run = code => require('node:vm').runInContext(code, context)
+  run(`panel.isVisible = () => true
+    panel.contentView.addChildView = () => {}
+    render = () => {}
+    createPage()
+    root.painted = root.draftAtRisk = true`)
+  const page = run('root')
+  const wc = page.webContents
+  let loading = false
+  wc.isLoadingMainFrame = () => loading
+  const start = () => wc.emit('did-start-navigation', { isMainFrame: true })
+  const fail = code => wc.emit('did-fail-load', {}, code, '', '', true)
+  for (const slow of [false, true]) {
+    start()
+    const timer = page.timer
+    assert.equal(timers.get(timer), 4000)
+    if (slow) timer()
+    fail(-3)
+    wc.emit('did-stop-loading')
+    assert.equal(timers.has(timer), false)
+    assert.equal(page.slow, '')
+    assert.equal(page.navigating, false)
+    assert.ok(page.painted && page.draftAtRisk)
+  }
+  start()
+  fail(-3)
+  loading = true
+  start()
+  wc.emit('did-stop-loading')
+  assert.ok(timers.has(page.timer) && page.navigating)
+  loading = false
+  fail(-105)
+  wc.emit('did-stop-loading')
+  assert.ok(page.stalled && page.draftAtRisk && page.painted)
+})
+
+test('same-page navigation retires downloads across Dot IDs but not message anchors', () => {
+  const { context } = shellFixture(async () => {})
+  const run = code => require('node:vm').runInContext(code, context)
+  run(`panel.isVisible = () => true
+    panel.contentView.addChildView = () => {}
+    render = () => {}
+    createPage()
+    root.painted = root.draftAtRisk = true`)
+  const page = run('root')
+  const wc = page.webContents
+  const visit = id => wc.emit('did-navigate-in-page', {}, 'https://chatgpt.com/dots?id=' + id, true)
+  const start = () => {
+    const item = new (require('node:events').EventEmitter)()
+    context.item = item
+    run('watchDownload(item,root.webContents)')
+    return item
+  }
+  const a = '12345678-1234-1234-1234-123456789abc'
+  const b = '12345678-1234-1234-1234-123456789abd'
+  visit(a)
+  const old = start(), other = start()
+  visit(b)
+  old.emit('done', {}, 'interrupted')
+  assert.equal(run('message'), '')
+  visit(a)
+  other.emit('done', {}, 'completed')
+  assert.equal(run('message'), '')
+  const fresh = start()
+  visit(a + '&message_id=12345678-1234-1234-1234-123456789abe')
+  fresh.emit('done', {}, 'completed')
+  assert.equal(run('message'), '附件已保存')
 })
 
 function powerFixture(voice) {

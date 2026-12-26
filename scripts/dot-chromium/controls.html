@@ -46,7 +46,7 @@ progress {width:min(42vw,96px);height:4px;accent-color:#3785eb}
 }
 /* A one-key rail leaves room for two lines beside the action. Keep
    longer notices readable by scrolling the text, never the button. */
-@media (max-height:35px), (max-width:299px) and (max-height:55px) {
+@media (max-height:35px), (max-width:299px) and (max-height:80px) {
   body:not(.full):not(.compact) aside {flex-direction:row;gap:3px;padding:0 4px}
   body:not(.full):not(.compact) span {display:block;flex:1;max-height:100%;line-height:13px;overflow:auto;text-align:left}
   body:not(.full):not(.compact) button {height:26px;padding:0 4px}
@@ -61,6 +61,8 @@ progress {width:min(42vw,96px);height:4px;accent-color:#3785eb}
   body.full span {flex:1;max-height:40px;line-height:13px;overflow:auto;text-align:left}
   body.full button {height:26px;padding:0 4px}
 }
+/* Keep the complete action available even if a larger font wraps. */
+body:not(.full):not(.compact) span {display:block;min-height:0;max-height:100%;overflow:auto}
 @media (prefers-reduced-motion:reduce) {progress {display:none}}
 [hidden] {display:none}
 </style>

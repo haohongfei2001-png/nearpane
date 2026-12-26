@@ -308,7 +308,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         let refreshUsage = diskUsage != nil
         let requestedUsage = usageEpoch
         diskUsage = nil
-        run("正在统计本机资料…", transferring: false, backupWritingFallback: true, work: {
+        run("正在统计本机资料…", transferring: false, keepResult: true, backupWritingFallback: true, work: {
             let report = try archive.report()
             let usage = refreshUsage ? try ProfileFootprint.read(root: archive.root) : nil
             return (report, usage)
@@ -329,6 +329,31 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         failure = warning
         canRecoverWritingOnly = false
         canBackupWritingOnly = false
+    }
+
+    private func finishTransfer(_ transfer: PersonalArchive.Transfer, _ summary: String) {
+        result = transfer.folder
+        let warnings = transfer.notices.warnings
+        message(([summary] + warnings).joined(separator: "\n"))
+    }
+
+    fileprivate func revealCaptures() {
+        do {
+            guard let folder = try archive?.capturesFolder(), NSWorkspace.shared.open(folder) else {
+                message("未找到截图原件目录，请刷新后再试。", warning: true)
+                return
+            }
+        } catch { message(error.localizedDescription, warning: true) }
+    }
+
+    fileprivate func revealResult() {
+        guard let result else { return }
+        guard let values = try? result.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+              values.isDirectory == true, values.isSymbolicLink != true else {
+            message("找不到上次的副本。若已移动，请从新位置重新选择备份。", warning: true)
+            return
+        }
+        NSWorkspace.shared.activateFileViewerSelecting([result])
     }
 
     private func offerWritingBackup(after reason: String) {
@@ -479,42 +504,39 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
             guard canBackupWritingOnly else { return }
             // The same backup action changes scope only after a full-backup
             // failure. The chooser repeats the limited scope before any write.
-            choose("仅备份笔记和待办。副本未经加密，不含截图、文件、歌词、语音或设置。", "仅备份笔记和待办", destination: true) { folder in
+            choose("只保存当前可读取的笔记和待办。副本未经加密，不含历史原件、计算草稿、生词或其他资料。", "仅备份笔记和待办", destination: true) { folder in
                 guard self.canBackupWritingOnly else { return }
                 self.run("正在核验并备份笔记和待办…", transferring: true, flush: true, flushConfiguration: false, work: {
-                    try archive.backup(to: folder, writingOnly: true)
+                    try archive.backupResult(to: folder, writingOnly: true)
                 }) { final in
-                    self.result = final
-                    self.message("已仅备份笔记和待办。截图、文件、歌词、语音及设置未备份。请保管此独立副本；修复后可重试完整备份。")
+                    self.finishTransfer(final, "已仅备份笔记和待办。历史原件、计算草稿、生词及其他资料未备份。")
                 }
             }
             return
         }
 #if canImport(NearpaneVoice)
         if let plan = voicePlan, let voice = writingModules?.voice {
-            choose("备份未经加密。\(plan.summary)。只含已保存的语音文字与所选原音，不含草稿和修订历史。", "创建备份", destination: true) { folder in
+            choose("备份含记事本原件及恢复文件，未经加密。\(plan.summary)。只含已保存的语音文字与所选原音，不含草稿和修订历史。", "创建备份", destination: true) { folder in
                 guard self.voicePlan == plan else { return }
                 self.voicePlan = nil
                 self.run("正在核验并复制语音和其他资料…", transferring: true, flush: true, backupWritingFallback: true, work: {
                     try archive.requireVoiceDatabase()
-                    return try await archive.backup(to: folder, voiceBytes: plan.bytes) { stage in
+                    return try await archive.backupResult(to: folder, voiceBytes: plan.bytes) { stage in
                         try await voice.stageVoiceBackup(plan, in: stage)
                     }
                 }) { final in
-                    self.result = final
-                    self.message("已备份。\(plan.summary)。语音副本可在 VoiceExport 中查看。")
+                    self.finishTransfer(final, "已备份。\(plan.summary)。语音副本可在 VoiceExport 中查看。")
                 }
             }
             return
         }
         guard voicePlan == nil else { message("语音资料暂不可用，请重新选择。", warning: true); return }
 #endif
-        choose("备份含私人资料，未经加密，不含语音板录音与转写。请选择可信位置。", "创建备份", destination: true) { folder in
+        choose("备份含记事本原件、恢复文件及其他私人资料，未经加密。不含语音板录音与转写。请选择可信位置。", "创建备份", destination: true) { folder in
             self.run("正在备份并校验，请暂停编辑和截图…", transferring: true, flush: true, backupWritingFallback: true, work: {
-                try archive.backup(to: folder)
+                try archive.backupResult(to: folder)
             }) { final in
-                self.result = final
-                self.message("备份完成。请妥善保管整个备份文件夹。")
+                self.finishTransfer(final, "备份完成。请妥善保管整个备份文件夹。")
             }
         }
     }
@@ -555,12 +577,14 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
 
     func confirmWriting() {
         guard !busy, let plan = writingPlan, plan.canAdd, let folder = recoveredWriting,
-              result == folder, let modules = writingModules, mayWrite() else { return }
+              result == folder, let archive, let modules = writingModules, mayWrite() else { return }
         writingPlan = nil
         // The selected data is already in memory. Once admitted, saving must
         // drain completely, just like keyboard input and pending text exports.
         committingWriting = true
         run("正在加入笔记和待办…", transferring: true, keepResult: true, work: {
+            // The review sheet may have stayed open while the copy moved.
+            try archive.verifiedWriting(in: folder) { _ in () }
             try await modules.addWriting(plan)
         }) { _ in
             self.result = folder
@@ -577,12 +601,11 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         guard let archive, let preview = recoveryPreview, !busy, mayWrite() else { return }
         recoveryPreview = nil
         run("正在校验并取回副本…", transferring: true, writingFallback: !preview.writingOnly, work: {
-            try archive.recover(preview)
+            try archive.recoverResult(preview)
         }) { final in
-            self.result = final
-            self.recoveredWriting = preview.report.items.contains { $0.path == "Nearpane/sidebar-notebook.json" } ? final : nil
+            self.recoveredWriting = final.notices.health == .ready ? final.folder : nil
             let speech = preview.report.count(.speech) > 0
-            self.message(speech ? "已取回独立副本。转写与所选原音在 VoiceExport 中，未导入当前资料库。" : "已取回独立副本。当前应用中的内容未改变。")
+            self.finishTransfer(final, speech ? "已取回独立副本。转写与所选原音在 VoiceExport 中，未导入当前资料库。" : "已取回独立副本。当前应用中的内容未改变。")
         }
     }
 }
@@ -623,22 +646,33 @@ private struct DataStorageView: View {
         } else if let preview = model.recoveryPreview {
             VStack(alignment: .leading, spacing: 16) {
                 Text(preview.writingOnly ? "仅取回笔记和待办" : "取回备份副本").font(.headline)
-                Text(preview.created.formatted(date: .abbreviated, time: .shortened))
-                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("原备份时间 · " + preview.created.formatted(date: .abbreviated, time: .shortened))
+                    if let date = preview.recovered {
+                        Text("上次取回 · " + date.formatted(date: .abbreviated, time: .shortened))
+                    }
+                }.foregroundStyle(.secondary)
+                if !preview.notices.warnings.isEmpty {
+                    Text(preview.notices.warnings.joined(separator: "\n"))
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if preview.notices.health == nil && preview.report.count(.notes) > 0 {
+                    Text("旧清单未记录笔记和待办能否加入，取回时将重新核对。")
+                }
                 GroupBox {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("来源 · " + preview.source.path).textSelection(.enabled)
                         Text("保存到 · " + preview.target.path).textSelection(.enabled)
                         Divider()
-                        Text("文件数 · " + preview.counts)
+                        Text((preview.writingOnly ? "来源文件 · " : "文件数 · ") + preview.counts)
                         let size = storageSize(preview.report.size)
                         let free = preview.report.free.map { storageSize($0) }
-                        Text("副本约 " + size + (free.map { "，目标磁盘可用 " + $0 } ?? ""))
+                        let prefix = preview.writingOnly ? "来源约 " : "副本约 "
+                        Text(prefix + size + (free.map { "，目标磁盘可用 " + $0 } ?? ""))
                             .monospacedDigit()
                     }.frame(maxWidth: .infinity, alignment: .leading).padding(10)
                 }
                 if preview.writingOnly {
-                    Text("只核对并取回记事本和待办，不检查其他模块、设置或语音。")
+                    Text("只取回当前可读取的笔记和待办，不复制历史原件、计算草稿或生词。")
                 } else {
                     Text(preview.report.count(.speech) > 0
                         ? "语音另存为独立文件，不含草稿和历史修订。"
@@ -692,6 +726,12 @@ private struct DataStorageView: View {
                         }
                     }
                 }.padding(10)
+            }
+            if let notice = model.report?.captureNotice {
+                HStack {
+                    Text(notice).fixedSize(horizontal: false, vertical: true)
+                    Button("查看截图原件") { model.revealCaptures() }.disabled(model.busy)
+                }.font(.callout)
             }
             DisclosureGroup(isExpanded: $showingDisk) {
                 if let usage = model.diskUsage {
@@ -804,8 +844,8 @@ private struct DataStorageView: View {
                     .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                 Spacer()
                 if model.canCancelTransfer { Button("取消") { model.stop() } }
-                if let result = model.result {
-                    Button("在访达中查看") { NSWorkspace.shared.activateFileViewerSelecting([result]) }
+                if model.result != nil {
+                    Button("在访达中查看") { model.revealResult() }
                 }
             }.font(.callout).frame(minHeight: 36)
         }.padding(.horizontal, 26).padding(.bottom, 22)

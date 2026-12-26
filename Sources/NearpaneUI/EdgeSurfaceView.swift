@@ -310,12 +310,7 @@ public struct EdgeSurfaceView: View {
                     .allowsHitTesting(!showsOverflow)
                     .accessibilityHidden(showsOverflow)
             }
-            if activeID == BuiltinCatalog.screenshots, !captureActive, !showsOverflow,
-               let board = composition.buttonBoard {
-                // The camera always starts capture. Only an idle image tray
-                // offers a separate way back to the buttons, at the seam.
-                let seam = TrayCollapsePlacement(board: board, column: composition.column,
-                                                  horizontal: layout.isHorizontal)
+            if let seam = composition.trayCollapse(capturing: captureActive) {
                 TrayCollapseControl(symbol: seam.symbol) {
                     guard !captureActive, domainSelection.activeModuleID == BuiltinCatalog.screenshots else { return false }
                     modules?.retireScreenshotBoardPresentation()
@@ -463,7 +458,8 @@ public struct EdgeSurfaceView: View {
     @ViewBuilder private var voice: some View {
         #if canImport(NearpaneVoice)
         if let modules, host.registry.states[BuiltinCatalog.voice] == .resident {
-            VoiceSurface(modules.voice, pasteboard: modules.workbenchPasteboard, settings: settings)
+            VoiceSurface(modules.voice, pasteboard: modules.workbenchPasteboard, settings: settings,
+                         microphoneSettings: modules.permissions.microphoneSettings())
         } else { unavailableVoice }
         #else
         unavailableVoice
@@ -570,10 +566,22 @@ private struct TrayCollapseControl: View {
     }
 }
 
+extension DualSurfaceLayout {
+    func trayCollapse(capturing: Bool) -> TrayCollapsePlacement? {
+        guard activeModuleID == BuiltinCatalog.screenshots, !capturing,
+              overflowBoard == nil, let buttonBoard else { return nil }
+        return TrayCollapsePlacement(board: buttonBoard, column: column, horizontal: content.isHorizontal)
+    }
+}
+
 /// Use the gutter and adjacent six-point insets, never a thumbnail or camera.
 struct TrayCollapsePlacement {
     let rect: SurfaceRect
     let symbol: String
+
+    func windowRect(height: CGFloat) -> CGRect {
+        CGRect(x: rect.x, y: height - rect.y - rect.height, width: rect.width, height: rect.height)
+    }
 
     init(board: SurfaceRect, column: SurfaceEdge?, horizontal: Bool) {
         let gap = DualSurfacePolicy.boardGap

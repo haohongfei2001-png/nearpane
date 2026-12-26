@@ -4,6 +4,60 @@ import Testing
 @testable import NearpaneUI
 
 @MainActor struct SpaceManagementModuleTests {
+    @Test func splitOnlyReleasesTheLastPanelButKeepsTransientWithdrawals() async throws {
+        let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let installation = OfficialModuleStore(root: root.appendingPathComponent("Modules"),
+            catalog: nil, hostBuild: PublicReleasePreset.build)
+        let modules = EmbeddedModules(support: root, testSession: root, installation: installation)
+        let boundary = try #require(modules.boundary)
+        var saved = HostConfiguration()
+        saved.showsDotShortcut = false
+        saved.modules = [.init(id: BuiltinCatalog.spaceManagement, enabled: true),
+                         .init(id: BuiltinCatalog.tasks, enabled: false)]
+        let host = modules.makeHost(store: MemoryConfigurationStore(saved))
+        await host.start()
+        defer { host.stop() }
+        try #require(boundary.spaceManagementEnabled)
+        let bounds = SurfaceRect(width: 1440, height: 900)
+        let screen = ScreenGeometry(id: "main", frame: bounds, visibleFrame: bounds)
+        var presentation = PublicBoundaryPresentation()
+        let frames = [screen.id: SurfaceRect(x: 1200, y: 330, width: 240, height: 240)]
+        func reservations() throws -> [PublicBoundaryReservation] {
+            try presentation.reservations(host: host, screens: [screen],
+                                          spaceManagementEnabled: boundary.spaceManagementEnabled)
+        }
+        func width() throws -> Double {
+            let reservation = try #require(reservations().first)
+            let size = SpaceManagementLayout.Size.flexible(minimum: .init(width: 240, height: 160))
+            let plan = try #require(SpaceManagementLayout(workArea: reservation.ordinary, first: size, second: size))
+            return plan.first.width
+        }
+        #expect(try width() == 716)
+        await modules.moduleSwitches.setEnabled(BuiltinCatalog.tasks, true, host: host, modules: modules)
+        presentation.commit(frames, screens: [screen], configuration: host.configuration, fullscreenDisplays: [])
+        #expect(try width() == 592)
+        presentation.commit([:], screens: [screen], configuration: host.configuration, fullscreenDisplays: [])
+        #expect(try width() == 592)
+        await modules.moduleSwitches.setEnabled(BuiltinCatalog.tasks, false, host: host, modules: modules)
+        for _ in 0..<2 {
+            presentation.commit([:], screens: [screen], configuration: host.configuration, fullscreenDisplays: [])
+            #expect(try width() == 716)
+        }
+        let only = try #require(reservations().first)
+        #expect(!only.overlapsReservedStrip(bounds))
+        #expect(PublicBoundaryThicknessConstraint(reservation: only, minimumWindowThickness: 500) == nil)
+        presentation.commit([:], screens: [screen], configuration: host.configuration, fullscreenDisplays: [screen.id])
+        #expect(try reservations().isEmpty)
+        presentation.commit([:], screens: [screen], configuration: host.configuration, fullscreenDisplays: [])
+        #expect(try width() == 716)
+        try #require(await host.setShowsDotShortcut(true))
+        presentation.commit(frames, screens: [screen], configuration: host.configuration, fullscreenDisplays: [])
+        #expect(try width() == 592)
+    }
+
     // Exercise the production registry without attaching a presenter, AX
     // observer or live desktop. No test may move another application's windows.
     @Test(arguments: [false, true])

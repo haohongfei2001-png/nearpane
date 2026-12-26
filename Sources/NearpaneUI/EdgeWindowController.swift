@@ -129,6 +129,13 @@ public final class EdgeWindowController: NSWindowController {
         if let dockedRailOriginY { presentation.frame.origin.y = dockedRailOriginY }
         return presentation
     }
+    /// The edge strip stays docked. Split windows must additionally clear the
+    /// settled rail itself, never the path swept by a drag preview.
+    var displacedRailFrame: SurfaceRect? {
+        guard let dockedRailOriginY, let frame = committedPresentation?.frame,
+              frame.minY != dockedRailOriginY else { return nil }
+        return .init(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height)
+    }
     var temporaryRailMinimized: Bool? {
         guard hasPlacement, presentationAllowed, display.viewport?.column != nil else { return nil }
         return !temporarilyExpanded
@@ -498,7 +505,9 @@ public final class EdgeWindowController: NSWindowController {
                                           liveVoiceIndex: source.reservedVoiceIndex, alignment: alignment,
                                           column: column, thickness: board.width,
                                           transposedLength: column ? presentation.viewport.selectorLength : nil,
-                                          reservesCamera: source.selectorIDs.contains(BuiltinCatalog.screenshots), in: panel)
+                                          reservesCamera: source.selectorIDs.contains(BuiltinCatalog.screenshots),
+                                          collapseButton: layout.trayCollapse(capturing: source.captureActive)?
+                                              .windowRect(height: frame.height), in: panel)
             } else { panel.boardDrag.configure(board: nil, buttons: 0) }
         }
         temporarilyExpanded = column && layout.activeModuleID != nil

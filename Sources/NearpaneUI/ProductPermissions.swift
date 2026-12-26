@@ -224,7 +224,14 @@ public final class ProductPermissions {
     }
 
     public func authorizationActionTitle(for permission: ProductPermission) -> String {
-        state(for: permission) == .denied || requested.contains(permission) ? "打开系统设置" : "允许…"
+        shouldOpenSettings(permission, state: state(for: permission)) ? "打开系统设置" : "允许…"
+    }
+
+    private func shouldOpenSettings(_ permission: ProductPermission, state: ProductPermissionState) -> Bool {
+        // Automation has an explicit "never asked" state. A target that quit
+        // before macOS could present the prompt has not declined it.
+        if case .automation = permission, state == .notRequested { return false }
+        return state == .denied || requested.contains(permission)
     }
 
     func needsSettingsCheck(_ permission: ProductPermission) -> Bool {
@@ -515,7 +522,7 @@ public final class ProductPermissions {
         guard !Task.isCancelled, lifecycle == currentLifecycle, page == guidanceGeneration,
               let requirement = actionableRequirement(permission) else { return }
         guard live.needsAuthorization else { await refresh(); return }
-        let useSettings = live == .denied || requested.contains(permission)
+        let useSettings = shouldOpenSettings(permission, state: live)
         if useSettings {
             // The actual open result owns the pending handoff. If the system
             // refuses the URL, never hide our sidebar on a later unrelated

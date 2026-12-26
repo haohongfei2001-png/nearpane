@@ -13,7 +13,15 @@ final class ApplicationUpdater: NSObject, ObservableObject {
     @Published private(set) var canCheck = false
     @Published private(set) var automaticChecks = false
     @Published private(set) var automaticDownloads = false
-    @Published private(set) var status: String
+    @Published private var resultMessage: String?
+    private(set) var status: String {
+        get { Self.displayStatus(result: resultMessage, summary: automaticUpdateSummary) }
+        set { resultMessage = newValue }
+    }
+
+    // Idle state follows the live Sparkle preferences. A delivery, error or
+    // prepared installer remains independent of subsequent toggle changes.
+    static func displayStatus(result: String?, summary: String) -> String { result ?? summary }
     @Published private(set) var offeredVersion: String?
     @Published private(set) var installationDeferred = false
     @Published private(set) var sessionInProgress = false
@@ -50,7 +58,7 @@ final class ApplicationUpdater: NSObject, ObservableObject {
         self.installationBlock = installationBlock
         self.activityBlock = activityBlock
         self.relaunchCheckTimeout = relaunchCheckTimeout
-        status = allowNetwork ? "更新尚未开始检查。" : "隔离验收期间不连接更新服务。"
+        resultMessage = allowNetwork ? "更新尚未开始检查。" : "隔离验收期间不连接更新服务。"
         super.init()
         #if canImport(Sparkle)
         userDriver.requestManagement = { [weak self] in self?.openManagement?() }
@@ -109,7 +117,7 @@ final class ApplicationUpdater: NSObject, ObservableObject {
             try engine.start()
             engineReady = true
             if userDriver.phase == .idle && !installOnQuit {
-                status = automaticUpdateSummary
+                resultMessage = nil
             }
         } catch {
             status = "更新暂不可用。" + error.localizedDescription
@@ -146,6 +154,8 @@ final class ApplicationUpdater: NSObject, ObservableObject {
     }
 
     var mayChangePreference: Bool { allowNetwork && engineReady && !stopped && !manualUpdates }
+
+    var hasUpdateResult: Bool { resultMessage != nil }
 
     var automaticUpdateSummary: String {
         if !automaticChecks { return "自动检查已关闭，你仍可随时手动检查更新。" }
@@ -590,7 +600,7 @@ struct ApplicationUpdateSettings: View {
                     .accessibilityIdentifier("np.update.automatic-download")
             }
             Section("更新") {
-                if updater.status != updater.automaticUpdateSummary {
+                if updater.hasUpdateResult {
                     Text(statusText).font(.callout).foregroundStyle(.secondary)
                         .accessibilityIdentifier("np.update.status")
                 }

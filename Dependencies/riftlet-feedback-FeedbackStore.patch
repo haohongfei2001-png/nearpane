@@ -1,0 +1,10 @@
+--- a/FeedbackStore.swift
++++ b/FeedbackStore.swift
+@@ -191,0 +192,7 @@
++    /// Explicit retry of an already confirmed report. Never revive a
++    /// cancellation, a deletion or a delivery with an uncertain outcome.
++    public func retryUnattempted(id: String) throws -> Bool {
++        try execute("UPDATE reports SET state='queued',next_attempt=0 WHERE id=? AND state='blocked' AND attempts=0", [id])
++        return sqlite3_changes(db) == 1
++    }
++

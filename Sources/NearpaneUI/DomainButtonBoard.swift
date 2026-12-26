@@ -88,6 +88,23 @@ enum ModuleRecoveryRoute: Equatable {
     }
 }
 
+#if canImport(NearpaneVoice)
+/// The capture modes need three keys. On smaller boards, or when the voice
+/// key lives in overflow, keep the pause action on the capture menu itself.
+struct CaptureVoiceControl {
+    let reservedSlot: Int?
+    let stopTitle: String?
+
+    @MainActor init(voice: VoiceModule, slot: Int?, keyCount: Int) {
+        let live = voice.isListening
+        let canStop = voice.canPauseFromButtonBoard
+        reservedSlot = keyCount >= 4 && (live || canStop)
+            ? slot.flatMap { (0..<keyCount).contains($0) ? $0 : nil } : nil
+        stopTitle = canStop ? (live ? "暂停收音" : "停止自动恢复收音") : nil
+    }
+}
+#endif
+
 private struct DomainButtons: View {
     let host: HostSession
     let selection: DualSurfaceSelection
@@ -120,11 +137,6 @@ private struct DomainButtons: View {
     private var hasOverflow: Bool { buttons.count > directEntries.count }
     private var showsModes: Bool {
         captureSessionActive && selection.activeModuleID == BuiltinCatalog.screenshots
-    }
-
-    private var voiceSlot: Int? {
-        guard modules?.voiceKeyLive == true else { return nil }
-        return manifests.firstIndex { $0.id == BuiltinCatalog.voice }
     }
 
     var body: some View {
@@ -246,17 +258,17 @@ private struct DomainButtons: View {
         if showsModes, grid.captureSlot != nil, let modules {
             // Replace rather than overlay the original controls: no hidden keys
             // can take a click, focus, or accessibility action during capture.
+            let control = CaptureVoiceControl(voice: modules.voice,
+                slot: manifests.firstIndex { $0.id == BuiltinCatalog.voice }, keyCount: grid.frames.count)
             ZStack(alignment: .topLeading) {
                 TrayCaptureModeBoard(module: modules.tray, grid: grid, accent: host.configuration.accent.color,
-                                     reservedSlot: grid.frames.count >= 4 ? voiceSlot : nil)
-                    #if canImport(NearpaneVoice)
+                                     reservedSlot: control.reservedSlot)
                     .contextMenu {
-                        if grid.frames.count < 4, voiceSlot != nil, modules.voice.canPauseFromButtonBoard {
-                            Button("暂停收音") { Task { await modules.voice.pauseFromButtonBoard() } }
+                        if control.reservedSlot == nil, let title = control.stopTitle {
+                            Button(title) { Task { await modules.voice.pauseFromButtonBoard() } }
                         }
                     }
-                    #endif
-                if grid.frames.count >= 4, let index = voiceSlot, grid.frames.indices.contains(index) {
+                if let index = control.reservedSlot {
                     let frame = grid.frames[index]
                     domainButton(manifests[index])
                         .frame(width: frame.width, height: frame.height)
@@ -436,7 +448,9 @@ private struct DomainButtonCell: View {
         .accessibilityValue(announcesCapture ? "正在收音" : "")
         .contextMenu {
             if manifest.id == BuiltinCatalog.voice, let modules, modules.voice.canPauseFromButtonBoard {
-                Button("暂停收音") { Task { await modules.voice.pauseFromButtonBoard() } }
+                Button(modules.voiceKeyLive ? "暂停收音" : "停止自动恢复收音") {
+                    Task { await modules.voice.pauseFromButtonBoard() }
+                }
             }
         }
         #endif

@@ -1132,6 +1132,93 @@ struct SidebarVisualV2RenderTests {
         }
     }
 
+    @Test func captureModesRetainAnInterruptedVoiceStopWithoutALiveMark() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SaytileStore(directory: root)
+        var input: V2RenderVoiceInput?
+        let voice = VoiceModule(openStore: { store }, makeInput: { _, changed in
+            let device = V2RenderVoiceInput(changed)
+            input = device
+            return device
+        })
+        try voice.start()
+        await voice.waitForTransition()
+        defer { voice.stop() }
+        for count in 2...5 {
+            let grid = WorkbenchButtonGrid(count: count, horizontal: false, thickness: 68, captureIndex: 0)
+            let keyCount = grid.frames.count
+            await voice.toggle(requestPermission: false)
+            let device = try #require(input)
+            let live = CaptureVoiceControl(voice: voice, slot: 1, keyCount: keyCount)
+            #expect(live.stopTitle == "暂停收音" && voice.isListening)
+            device.changed(.interrupted("设备断开"), 0, nil)
+            let paused = CaptureVoiceControl(voice: voice, slot: 1, keyCount: keyCount)
+            #expect(paused.stopTitle == "停止自动恢复收音" && !voice.isListening)
+            #expect(paused.reservedSlot == (keyCount >= 4 ? 1 : nil))
+            #expect(paused.reservedSlot == live.reservedSlot)
+            let overflow = CaptureVoiceControl(voice: voice, slot: nil, keyCount: keyCount)
+            #expect(overflow.reservedSlot == nil && overflow.stopTitle == paused.stopTitle)
+            await voice.pauseFromButtonBoard()
+            device.changed(.listening, 0, nil)
+            #expect(voice.capture == .paused && !voice.isListening)
+            let stopped = CaptureVoiceControl(voice: voice, slot: 1, keyCount: keyCount)
+            #expect(stopped.stopTitle == nil && stopped.reservedSlot == nil)
+            #expect(device.pauseCount == count - 1)
+        }
+    }
+
+    @Test func failedAndBriefArchivePlaybackNoticesStayVisibleAfterStopping() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SaytileStore(directory: root)
+        let device = V2RenderVoiceInput { _, _, _ in Issue.record("Listening must remain off") }
+        let voice = VoiceModule(openStore: { store }, makeInput: { _, _ in device })
+        try voice.start()
+        await voice.waitForTransition()
+        defer { voice.stop() }
+        let row = try await store.createRecording()
+        try await store.registerAudioChunk(recordingID: row.id, relativePath: row.id.uuidString + "/0001.caf", frames: 1600)
+        try await store.finishRecording(id: row.id)
+        let paragraph = try #require(try await voice.archivePage(.latest, query: "").rows.first?.paragraph)
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let browser = VoiceArchiveView(module: voice, pasteboard: board, openSettings: {})
+        let (window, _) = try await mounted(browser, size: CGSize(width: 510, height: 460), publishAccessibility: true)
+        defer { window.close() }
+        let noticeID = "voice-archive-playback-notice-" + String(paragraph.id)
+        let playID = "voice-library-play-" + String(paragraph.id)
+        for (index, message) in ["原音文件已丢失", "原音无法解码", "有 1 段原音已删除或不可用，已跳过"].enumerated() {
+            device.playbackFailure = index == 0 ? message : nil
+            device.decoderFailure = index == 1 ? message : nil
+            device.partialResult = index == 2 ? message : nil
+            let actions = try await accessibility(in: window, requiring: [playID])
+            let button = try #require(actions.first { $0.accessibilityIdentifier() == playID })
+            try #require(button.accessibilityPerformPress())
+            let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+            if index == 1 {
+                while device.reportDecodeFailure == nil && ContinuousClock.now < deadline {
+                    try await Task.sleep(for: .milliseconds(20))
+                }
+                let report = try #require(device.reportDecodeFailure)
+                device.reportDecodeFailure = nil
+                report()
+            }
+            while voice.playbackNotice(for: paragraph.id) != message && ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            #expect(voice.archivePlaybackParagraph == nil && voice.playbackNotice(for: paragraph.id) == message)
+            try await Task.sleep(for: .milliseconds(100))
+            let nodes = try await accessibility(in: window, requiring: [noticeID])
+            let result = try #require(nodes.first { $0.accessibilityIdentifier() == noticeID })
+            let value = V2AccessibilityNode.objectValue(result.object, "accessibilityValue") as? String
+            #expect(result.accessibilityLabel() == message || value == message)
+            #expect(result.accessibilityFrame().intersects(window.frame))
+        }
+        voice.stopArchivePlayback()
+        #expect(voice.playbackNotice(for: paragraph.id) == nil)
+    }
+
     @Test func interruptedVoiceCanBeStoppedInPlaceWithoutRequestingInputAgain() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -1739,8 +1826,20 @@ struct SidebarVisualV2RenderTests {
     func start(requestPermission: Bool) async throws { changed(.listening, 0, nil) }
     func pause() async { pauseCount += 1; changed(.paused, 0, nil) }
     func retry(_ id: UUID) async throws { retried = id }
+    var playbackFailure: String?
+    var decoderFailure: String?
+    var reportDecodeFailure: (() -> Void)?
+    var partialResult: String?
     func playArchive(_ members: [UUID], id: UUID, notice: @escaping (String?) -> Void,
-                     ended: @escaping () -> Void) async throws {}
+                     ended: @escaping () -> Void) async throws {
+        if let playbackFailure {
+            throw NSError(domain: "test.playback", code: 1, userInfo: [NSLocalizedDescriptionKey: playbackFailure])
+        }
+        if let decoderFailure {
+            reportDecodeFailure = { notice(decoderFailure); ended() }
+        }
+        if let partialResult { notice(partialResult); ended(); notice(nil) }
+    }
     func stopArchivePlayback() {}
     func revokeCloud() {}
     func configure(_ value: RecognitionConfiguration) async {}

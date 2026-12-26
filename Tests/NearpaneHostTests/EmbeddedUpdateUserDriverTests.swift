@@ -5,6 +5,15 @@ import Testing
 @testable import NearpaneHost
 
 @MainActor @Suite struct EmbeddedUpdateUserDriverTests {
+    @Test func idleSummaryTracksPreferencesWithoutReplacingResults() {
+        for summary in ["每天检查", "已关闭", "每天检查并下载", "已关闭"] {
+            #expect(ApplicationUpdater.displayStatus(result: nil, summary: summary) == summary)
+            for result in ["正在下载", "已暂存", "已是最新版本"] {
+                #expect(ApplicationUpdater.displayStatus(result: result, summary: summary) == result)
+            }
+        }
+    }
+
     @Test func actionsFromAnOldOfferCannotApproveOrDismissANewerBuild() {
         let driver = EmbeddedUpdateUserDriver()
         var choices = [SPUUserUpdateChoice]()

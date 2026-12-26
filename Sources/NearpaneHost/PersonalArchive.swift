@@ -36,6 +36,7 @@ struct PersonalArchive: Sendable {
     struct Report: Sendable {
         let items: [Item]
         let free: Int64?
+        var captureNotice: String? = nil
         var size: Int64 { items.reduce(0) { $0 + $1.size } }
         func count(_ group: Group) -> Int { items.filter { $0.group == group }.count }
         func bytes(_ group: Group) -> Int64 { items.filter { $0.group == group }.reduce(0) { $0 + $1.size } }
@@ -51,17 +52,52 @@ struct PersonalArchive: Sendable {
         case missingAssets = "截图索引缺少资料表，未生成副本。请保留原目录，先另存截图原图，或选择另一份完整备份。"
         case previousFolder = "旧版文件板的 files 目录被文件占用。请先在访达中保留并移开该文件，再重试。"
         case empty = "还没有可备份的资料。"
+        case pendingOnly = "未找到可备份的已入库资料。请检查 Riftlet/captures 文件夹，确认并另存需要的截图原件。"
         case voiceUnavailable = "未找到可读取的语音记录。其他资料仍可单独备份。"
         var errorDescription: String? { rawValue }
     }
     private struct Manifest: Codable {
         let version: Int
         let created: Date
+        let recovered: Date?
+        let writingHealth: String?
+        let omittedCaptures: Int?
         let files: [String: String]
         // Optional for compatibility with pre-021 backups. Never present a
         // deliberately limited copy as a complete profile backup.
         let writingOnly: Bool?
     }
+    struct Notices: Sendable {
+        var health: RecoveredWriting.Health?
+        var omittedCaptures: Int?
+
+        var writingNotice: String? {
+            switch health {
+            case .unreadable: "笔记或待办原件已保留，但无法读取，暂不能加入。请保留整个副本，包括恢复文件。"
+            case .newer: "笔记或待办原件已保留，格式不受支持。请使用支持该格式的版本打开。"
+            case .partial: "部分增量记录无法核对。原件已保留，暂不能直接加入笔记和待办。"
+            case .empty: "副本中没有可加入的笔记或待办。"
+            case .ready, nil: nil
+            }
+        }
+
+        var captureNotice: String? {
+            guard let count = omittedCaptures, count != 0 else { return nil }
+            let detail = count > 0 ? "有 " + String(count) + " 张截图原件未包含在备份中。" : "未能核对未收录截图。"
+            return detail + "请在原设备的 Riftlet/captures 文件夹中确认并另存需要的图片。"
+        }
+
+        var warnings: [String] { [writingNotice, captureNotice].compactMap { $0 } }
+    }
+
+    // A limited transfer reads only the inputs needed by retainedContents.
+    // No directory enumeration or copying of old revisions into the target.
+    private static let writingInputs = ["sidebar-notebook.json", "sidebar-notebook.v1-backup.json",
+                                        "sidebar-notebook.journal-v1.jsonl", "sidebar-notebook.journal-v2.jsonl"]
+    private static func isWritingInput(_ path: String) -> Bool {
+        writingInputs.contains { path == "Nearpane/" + $0 }
+    }
+
     // Root is the active profile's Nearpane directory, never guessed from HOME.
     let root: URL
     private let capacity: @Sendable (URL) throws -> Int64?
@@ -122,7 +158,50 @@ struct PersonalArchive: Sendable {
         return url
     }
 
-    func report(writingOnly: Bool = false) throws -> Report {
+    // Capture failures and cancelled selections can leave PNGs here. Never
+    // copy them or their names. Compare only with media of equal length,
+    // since a successful import may have renamed the same original.
+    func capturesFolder() throws -> URL? {
+        var url = support
+        for name in ["Riftlet", "captures"] {
+            url.appendPathComponent(name, isDirectory: true)
+            guard let info = try Self.metadata(url) else { return nil }
+            guard info.st_mode & S_IFMT == S_IFDIR else { throw Failure.unsafe }
+        }
+        return url
+    }
+
+    private func omittedCaptures(in items: [Item], copied: [String: String] = [:]) throws -> Int {
+        do {
+            guard let folder = try capturesFolder() else { return 0 }
+            let names = try fm.contentsOfDirectory(atPath: folder.path).filter { $0.lowercased().hasSuffix(".png") }
+            guard !names.isEmpty else { return 0 }
+            let media = Dictionary(grouping: items.filter { $0.path.hasPrefix("Riftlet/media/") }, by: \.size)
+            var hashes = [Int64: Set<String>]()
+            var count = 0
+            for name in names {
+                try Task.checkCancellation()
+                let url = folder.appendingPathComponent(name)
+                guard let info = try Self.metadata(url), info.st_mode & S_IFMT == S_IFREG else { throw Failure.unsafe }
+                let entry = Item(group: .pictures, path: "Riftlet/captures/" + name, info: info)
+                if let candidates = media[entry.size] {
+                    if hashes[entry.size] == nil {
+                        hashes[entry.size] = try Set(candidates.map { item -> String in
+                            if let hash = copied[item.path] { return hash }
+                            return try Self.digest(support.appendingPathComponent(item.path), entry: item).hash
+                        })
+                    }
+                    let value = try Self.digest(url, entry: entry)
+                    if value.item == entry && hashes[entry.size]?.contains(value.hash) == true { continue }
+                }
+                count += 1
+            }
+            return count
+        } catch is CancellationError { throw CancellationError() }
+        catch { return -1 }
+    }
+
+    func report(writingOnly: Bool = false, inspectCaptures: Bool = true) throws -> Report {
         var items: [Item] = []
         func collect(_ path: String, _ group: Group, tree: Bool = false) throws {
             try Task.checkCancellation()
@@ -138,7 +217,9 @@ struct PersonalArchive: Sendable {
             }
         }
         if let folder = try folder(.notes) {
-            for name in try fm.contentsOfDirectory(atPath: folder.path) {
+            let names = try writingOnly ? Self.writingInputs : fm.contentsOfDirectory(atPath: folder.path)
+            for name in names {
+                if writingOnly, try Self.metadata(folder.appendingPathComponent(name)) == nil { continue }
                 if name.hasPrefix("sidebar-notebook.") && (name.hasSuffix(".json") || name.hasSuffix(".jsonl")) {
                     try collect("Nearpane/" + name, .notes)
                 } else if !writingOnly, name == "host-configuration.json" || name == "clock-time-zone.v1.json" {
@@ -169,7 +250,11 @@ struct PersonalArchive: Sendable {
         if try Self.metadata(support.appendingPathComponent(Self.database)) != nil {
             try collect(Self.database, .pictures)
         }
-        return Report(items: items.sorted { $0.path < $1.path }, free: Self.available(root))
+        var report = Report(items: items.sorted { $0.path < $1.path }, free: Self.available(root))
+        if inspectCaptures {
+            report.captureNotice = Notices(omittedCaptures: try omittedCaptures(in: items)).captureNotice
+        }
+        return report
     }
 
     private static func digest(_ url: URL, entry: Item) throws -> (hash: String, item: Item) {
@@ -292,11 +377,21 @@ struct PersonalArchive: Sendable {
               db.st_mode & S_IFMT == S_IFREG, db.st_nlink == 1, db.st_size > 0 else { throw Failure.voiceUnavailable }
     }
 
+    struct Transfer: Sendable {
+        let folder: URL
+        let notices: Notices
+    }
+
     func backup(to destination: URL, voiceBytes: Int64,
                 stageVoice: @Sendable (URL) async throws -> Void) async throws -> URL {
+        try await backupResult(to: destination, voiceBytes: voiceBytes, stageVoice: stageVoice).folder
+    }
+
+    func backupResult(to destination: URL, voiceBytes: Int64,
+                      stageVoice: @Sendable (URL) async throws -> Void) async throws -> Transfer {
         let target = destination.resolvingSymlinksInPath().standardizedFileURL
         try validateTarget(target, excluding: [])
-        let before = try report()
+        let before = try report(inspectCaptures: false)
         guard voiceBytes > 0, voiceBytes <= Int64.max - before.size else { throw Failure.invalid }
         try Self.checkSpace(required: before.size + voiceBytes, available: capacity(target))
         let temp = target.appendingPathComponent(".nearpane-speech-" + UUID().uuidString)
@@ -307,13 +402,15 @@ struct PersonalArchive: Sendable {
         try await stageVoice(supplemental)
         try Task.checkCancellation()
         let files = try Self.speechFiles(in: temp)
-        guard files.reduce(Int64(0), { $0 + $1.size }) == voiceBytes, try report().items == before.items
+        guard files.reduce(Int64(0), { $0 + $1.size }) == voiceBytes, try report(inspectCaptures: false).items == before.items
         else { throw Failure.changed }
         return try transfer(from: self, destination: target, expected: nil, speech: (supplemental, files))
     }
 
     private struct RecoverySource: Sendable {
         let created: Date
+        let recovered: Date?
+        let notices: Notices
         let version: Int
         let files: [String: String]
         let index: Item
@@ -321,6 +418,10 @@ struct PersonalArchive: Sendable {
     }
 
     func backup(to destination: URL, writingOnly: Bool = false) throws -> URL {
+        try backupResult(to: destination, writingOnly: writingOnly).folder
+    }
+
+    func backupResult(to destination: URL, writingOnly: Bool = false) throws -> Transfer {
         try transfer(from: self, destination: destination, expected: nil, writingOnly: writingOnly)
     }
 
@@ -342,20 +443,27 @@ struct PersonalArchive: Sendable {
               fstat(fd, &info) == 0, Item(group: .settings, path: Self.index, info: info) == stamp,
               let manifest = try? JSONDecoder().decode(Manifest.self, from: data),
               [1, 2].contains(manifest.version), !manifest.files.isEmpty,
-              manifest.created.timeIntervalSinceReferenceDate.isFinite else { throw Failure.invalid }
+              manifest.created.timeIntervalSinceReferenceDate.isFinite,
+              manifest.recovered?.timeIntervalSinceReferenceDate.isFinite != false else { throw Failure.invalid }
         // An explicit partial recovery has its own complete set of expected
         // files. Never infer it from what's left in a damaged directory.
         let limited = writingOnly || manifest.writingOnly == true
-        let files = limited ? manifest.files.filter { $0.key.hasPrefix("Nearpane/sidebar-notebook.") } : manifest.files
-        if manifest.writingOnly == true && (manifest.version != 1 || files != manifest.files) { throw Failure.invalid }
+        let files = limited ? manifest.files.filter { Self.isWritingInput($0.key) } : manifest.files
+        if manifest.writingOnly == true && (manifest.version != 1 ||
+            !manifest.files.keys.allSatisfy({ $0.hasPrefix("Nearpane/sidebar-notebook.") })) { throw Failure.invalid }
         if limited && files["Nearpane/sidebar-notebook.json"] == nil { throw Failure.invalid }
-        return RecoverySource(created: manifest.created, version: limited ? 1 : manifest.version,
+        let notices = Notices(health: manifest.writingHealth.flatMap(RecoveredWriting.Health.init(rawValue:)),
+                              omittedCaptures: limited ? nil : manifest.omittedCaptures)
+        return RecoverySource(created: manifest.created, recovered: manifest.recovered, notices: notices,
+                              version: limited ? 1 : manifest.version,
                               files: files, index: stamp, writingOnly: limited)
     }
 
     struct Preview: Sendable {
         let source, target: URL
         let created: Date
+        let recovered: Date?
+        let notices: Notices
         let report: Report
         let writingOnly: Bool
         fileprivate let index: Item
@@ -371,7 +479,7 @@ struct PersonalArchive: Sendable {
     }
 
     private func list(speech: Bool, writingOnly: Bool = false) throws -> [Item] {
-        try report(writingOnly: writingOnly).items + (speech ? Self.speechFiles(in: support) : [])
+        try report(writingOnly: writingOnly, inspectCaptures: false).items + (speech ? Self.speechFiles(in: support) : [])
     }
 
     /// Inspect only the index and metadata before confirmation. Re-read the
@@ -390,8 +498,12 @@ struct PersonalArchive: Sendable {
         guard sidecars.isEmpty || (index.files[Self.database] != nil && sidecars.allSatisfy({ $0.path == Self.database + "-shm" }))
         else { throw Failure.invalid }
         let report = Report(items: items, free: try capacity(target))
-        try Self.checkSpace(required: report.size, available: report.free)
-        return Preview(source: source, target: target, created: index.created, report: report,
+        // Limited copies are re-encoded. The input may contain large private
+        // stores that never reach the destination. Reserve the safety margin
+        // now and check the actual projected size before writing any bytes.
+        try Self.checkSpace(required: index.writingOnly ? 0 : report.size, available: report.free)
+        return Preview(source: source, target: target, created: index.created, recovered: index.recovered,
+                       notices: index.notices, report: report,
                        writingOnly: index.writingOnly, index: index.index,
                        device: directory.st_dev, inode: directory.st_ino)
     }
@@ -402,7 +514,7 @@ struct PersonalArchive: Sendable {
         let index = try Self.readIndex(copy)
         let recovered = Self(root: copy.appendingPathComponent("Nearpane"))
         let files = try recovered.report(writingOnly: true).items
-        let expected = index.files.keys.filter { $0.hasPrefix("Nearpane/sidebar-notebook.") }
+        let expected = index.files.keys.filter(Self.isWritingInput)
         guard expected.contains("Nearpane/sidebar-notebook.json"), Set(files.map(\.path)) == Set(expected)
         else { throw Failure.invalid }
         for entry in files {
@@ -417,6 +529,10 @@ struct PersonalArchive: Sendable {
     }
 
     func recover(_ preview: Preview) throws -> URL {
+        try recoverResult(preview).folder
+    }
+
+    func recoverResult(_ preview: Preview) throws -> Transfer {
         guard let dir = try Self.metadata(preview.target), dir.st_mode & S_IFMT == S_IFDIR,
               dir.st_dev == preview.device, dir.st_ino == preview.inode else { throw Failure.changed }
         let expected = try Self.readIndex(preview.source, writingOnly: preview.writingOnly)
@@ -427,7 +543,7 @@ struct PersonalArchive: Sendable {
 
     func recover(_ source: URL, to destination: URL) throws -> URL {
         try transfer(from: Self(root: source.appendingPathComponent("Nearpane")),
-                     destination: destination, expected: Self.readIndex(source))
+                     destination: destination, expected: Self.readIndex(source)).folder
     }
 
     // A live WAL can hold committed changes without touching the main file.
@@ -453,7 +569,7 @@ struct PersonalArchive: Sendable {
     }
 
     private func transfer(from original: Self, destination: URL, expected: RecoverySource?,
-                          speech: (URL, [Item])? = nil, writingOnly: Bool = false) throws -> URL {
+                          speech: (URL, [Item])? = nil, writingOnly: Bool = false) throws -> Transfer {
         do {
             return try copyVerified(from: original, destination: destination, expected: expected,
                                     speech: speech, writingOnly: writingOnly)
@@ -470,7 +586,7 @@ struct PersonalArchive: Sendable {
     }
 
     private func copyVerified(from original: Self, destination: URL, expected: RecoverySource?,
-                              speech: (URL, [Item])?, writingOnly requestedWritingOnly: Bool) throws -> URL {
+                              speech: (URL, [Item])?, writingOnly requestedWritingOnly: Bool) throws -> Transfer {
         let target = destination.resolvingSymlinksInPath().standardizedFileURL
         try validateTarget(target, excluding: expected == nil ? [] : [original.support])
         let restoresSpeech = expected?.version == 2
@@ -491,9 +607,12 @@ struct PersonalArchive: Sendable {
         if !live && journal.contains(where: { !hasDatabase || $0.path != Self.database + "-shm" }) {
             throw expected == nil ? Failure.database : Failure.invalid
         }
-        guard !before.items.isEmpty || speech != nil else { throw Failure.empty }
+        guard !before.items.isEmpty || speech != nil else {
+            if expected == nil, !writingOnly, try original.omittedCaptures(in: []) != 0 { throw Failure.pendingOnly }
+            throw Failure.empty
+        }
         if let expected, Set(expected.files.keys) != Set(before.items.map(\.path)) { throw Failure.invalid }
-        var remaining = before.size
+        var remaining = writingOnly ? 0 : before.size
         try Self.checkSpace(required: remaining, available: capacity(target))
         let id = UUID().uuidString
         let stage = target.appendingPathComponent(".nearpane-staging-" + id, isDirectory: true)
@@ -510,6 +629,12 @@ struct PersonalArchive: Sendable {
             }
             let input = original.support.appendingPathComponent(entry.path)
             let output = stage.appendingPathComponent(entry.path)
+            if writingOnly {
+                let source = try Self.digest(input, entry: entry)
+                guard source.item == entry else { throw Failure.changed }
+                if let expected, source.hash != expected.files[entry.path] { throw Failure.invalid }
+                continue
+            }
             try fm.createDirectory(at: output.deletingLastPathComponent(), withIntermediateDirectories: true)
             var sourceHash: String?
             if entry.path == Self.database && expected == nil {
@@ -541,12 +666,39 @@ struct PersonalArchive: Sendable {
                 verified.append(copy.item)
             }
         }
+        let notebook = stage.appendingPathComponent("Nearpane")
+        let primary = "Nearpane/sidebar-notebook.json"
         if writingOnly {
-            // Read only the isolated verified copy. Its actual notebook and
-            // task records must decode and replay before publishing a backup.
-            _ = try RecoveredWriting(directory: stage.appendingPathComponent("Nearpane"))
+            // Verify all selected inputs first. The only bytes ever written
+            // to the destination are a freshly projected, replayed snapshot.
+            try Task.checkCancellation()
+            let snapshot = try RecoveredWriting(directory: original.root).writingSnapshot()
+            try Self.checkSpace(required: Int64(snapshot.count), available: capacity(target))
+            try fm.createDirectory(at: notebook, withIntermediateDirectories: false)
+            let output = stage.appendingPathComponent(primary)
+            try snapshot.write(to: output, options: .withoutOverwriting)
+            guard let info = try Self.metadata(output) else { throw Failure.changed }
+            let entry = Item(group: .notes, path: primary, info: info)
+            let copy = try Self.digest(output, entry: entry)
+            guard copy.item == entry, copy.hash == Data(SHA256.hash(data: snapshot)).base64EncodedString()
+            else { throw Failure.changed }
+            digests[primary] = copy.hash
+            verified.append(copy.item)
         }
-        let manifest = Manifest(version: withSpeech ? 2 : 1, created: Date(), files: digests,
+        var health: RecoveredWriting.Health?
+        if verified.contains(where: { $0.group == .notes }) {
+            health = digests[primary] == nil ? .unreadable : RecoveredWriting.health(in: notebook)
+        }
+        if writingOnly && health != .ready { throw Failure.empty }
+        var omitted: Int?
+        if !writingOnly {
+            if let expected { omitted = expected.notices.omittedCaptures }
+            else { omitted = try original.omittedCaptures(in: before.items, copied: digests) }
+        }
+        let now = Date()
+        let manifest = Manifest(version: withSpeech ? 2 : 1, created: expected?.created ?? now,
+                                recovered: expected == nil ? nil : now, writingHealth: health?.rawValue,
+                                omittedCaptures: omitted == 0 ? nil : omitted, files: digests,
                                 writingOnly: writingOnly ? true : nil)
         let data = try JSONEncoder().encode(manifest)
         guard data.count <= 64 * 1024 * 1024 else { throw Failure.invalid }
@@ -570,7 +722,7 @@ struct PersonalArchive: Sendable {
         let name = (expected == nil ? backupName : recoveryName) + date + "-" + id.prefix(8)
         let final = target.appendingPathComponent(name, isDirectory: true)
         try fm.moveItem(at: stage, to: final)
-        return final
+        return Transfer(folder: final, notices: Notices(health: health, omittedCaptures: omitted))
     }
 
     /// Each profile can opt in independently. Only files carrying our exact

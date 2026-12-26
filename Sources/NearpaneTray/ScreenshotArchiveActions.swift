@@ -1,5 +1,6 @@
 import AppKit
 import ImageIO
+import NearpaneCore
 import RiftletCore
 import UniformTypeIdentifiers
 
@@ -32,23 +33,19 @@ private final class ArchiveImageWriter: NSObject, NSPasteboardWriting {
 /// Reserve the user's click before launching any asynchronous work. Another
 /// Nearpane copy wins even if it fails. An external copy wins via changeCount.
 @MainActor final class ArchiveCopyRequest {
-    private static var latest: [NSPasteboard.Name: UUID] = [:]
-    let id = UUID()
+    private let intent: ClipboardCopyIntent
+    var id: UUID { intent.id }
     let board: NSPasteboard
-    private let previousChange: Int
     private(set) var superseded = false
 
     init(_ board: NSPasteboard) {
         self.board = board
-        previousChange = board.changeCount
-        Self.latest[board.name] = id
+        intent = ClipboardCopyIntent(board: board.name.rawValue, changeCount: board.changeCount)
     }
 
     func commit(_ bytes: Data?) -> Bool {
         let image = bytes.flatMap { NSImage(data: $0) }
-        let current = Self.latest[board.name] == id
-        if current { Self.latest[board.name] = nil }
-        superseded = !current || board.changeCount != previousChange || Task.isCancelled
+        superseded = !intent.finish(changeCount: board.changeCount)
         guard !superseded, let image, let bytes else { return false }
         let writer: NSPasteboardWriting = ArchiveImageWriter(image: image, original: bytes) ?? image
         board.clearContents()

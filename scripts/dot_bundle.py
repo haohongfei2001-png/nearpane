@@ -13,9 +13,9 @@ BUNDLE_ID = "com.holdsnow.nearpane.dot-chromium"
 VERSION = "45.8.2"
 MICROPHONE_NOTICE = "仅当你允许 dot 使用语音时，麦克风音频才会发送给 ChatGPT。"
 SOURCES = ("main.cjs", "controls.cjs", "controls.html", "policy.cjs", "board-input.cjs")
-PACKAGE = b'{"main":"main.cjs","name":"nearpane-dot","version":"0.0.21"}'
-LOCAL_PACKAGE = b'{"main":"main.cjs","name":"nearpane-dot-local","version":"0.0.21"}'
-PREVIEW_PACKAGE = b'{"main":"main.cjs","name":"nearpane-dot-preview","version":"0.0.21"}'
+PACKAGE = b'{"main":"main.cjs","name":"nearpane-dot","version":"0.0.22"}'
+LOCAL_PACKAGE = b'{"main":"main.cjs","name":"nearpane-dot-local","version":"0.0.22"}'
+PREVIEW_PACKAGE = b'{"main":"main.cjs","name":"nearpane-dot-preview","version":"0.0.22"}'
 PREVIEW_ID = BUNDLE_ID + ".preview"
 LOCAL_ID = BUNDLE_ID + ".development"
 

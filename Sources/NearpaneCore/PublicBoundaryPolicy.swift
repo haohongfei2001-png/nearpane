@@ -9,12 +9,17 @@ public struct PublicBoundaryReservation: Equatable, Sendable {
     public let usable: SurfaceRect
     public let ordinary: SurfaceRect
 
-    public init(displayID: String, screen: SurfaceRect, usable: SurfaceRect, ordinary: SurfaceRect) {
+    /// Native compact rail in Quartz points, independent of the fixed strip.
+    public let displacedRail: SurfaceRect?
+
+    public init(displayID: String, screen: SurfaceRect, usable: SurfaceRect, ordinary: SurfaceRect,
+                displacedRail: SurfaceRect? = nil) {
+        self.displacedRail = displacedRail
         self.displayID = displayID; self.screen = screen; self.usable = usable; self.ordinary = ordinary
     }
 
     public func overlapsReservedStrip(_ frame: SurfaceRect) -> Bool {
-        frame.geometry.intersection(strip.geometry) != nil
+        ordinary != usable && frame.geometry.intersection(strip.geometry) != nil
     }
 
     public var edge: SurfaceEdge {
@@ -50,7 +55,8 @@ public struct PublicBoundaryThicknessConstraint: Equatable, Sendable {
     public fileprivate(set) var maximumThickness: Double
 
     public init?(reservation: PublicBoundaryReservation, minimumWindowThickness: Double) {
-        guard minimumWindowThickness.isFinite, minimumWindowThickness > 1 else { return nil }
+        guard reservation.ordinary != reservation.usable,
+              minimumWindowThickness.isFinite, minimumWindowThickness > 1 else { return nil }
         displayID = reservation.displayID; screen = reservation.screen; usable = reservation.usable
         edge = reservation.edge
         let available = edge.isHorizontal ? usable.height : usable.width
@@ -144,7 +150,9 @@ public enum PublicBoundaryPolicy {
     public static func reservations(configuration: HostConfiguration, screens: [ScreenGeometry],
                                     presentationFrames: [String: SurfaceRect]? = nil,
                                     fullscreenDisplays: Set<String> = [],
-                                    unavailableDisplays: Set<String> = []) throws -> [PublicBoundaryReservation] {
+                                    unavailableDisplays: Set<String> = [],
+                                    displacedRails: [String: SurfaceRect] = [:],
+                                    splitOnly: Bool = false) throws -> [PublicBoundaryReservation] {
         // Explicit withdrawal is different from a missing transient frame
         // during a capture or Space transition.
         guard !configuration.surfaceHidden, let first = screens.first else { return [] }
@@ -163,6 +171,12 @@ public enum PublicBoundaryPolicy {
             let edge = settings.edge ?? configuration.edge
             guard screen.geometry.isValid, usable.geometry.isValid,
                   screen.geometry.intersection(usable.geometry) == usable.geometry else { throw WorkspaceFailure.display }
+            // A layout-only module has no edge surface. Keep the primary
+            // work area for splitting without manufacturing a launch strip.
+            if splitOnly {
+                guard primary else { return nil }
+                return PublicBoundaryReservation(displayID: selected.id, screen: screen, usable: usable, ordinary: usable)
+            }
             // Use the inner edge AppKit actually accepted, including any outer
             // inset. The saved normal thickness is only a launch fallback.
             // Changes *along* the edge (scrolling, content height) are immaterial.
@@ -197,8 +211,13 @@ public enum PublicBoundaryPolicy {
             }
             let reserved = ordinary.integralInterior
             guard reserved.geometry.isValid else { throw WorkspaceFailure.minimumSize }
+            let rail = displacedRails[selected.id].flatMap { frame -> SurfaceRect? in
+                guard edge.isHorizontal, presentationFrames?[selected.id] != nil, frame.geometry.isValid,
+                      quartz(frame).geometry.intersection(usable.geometry) != nil else { return nil }
+                return quartz(frame)
+            }
             return PublicBoundaryReservation(displayID: selected.id, screen: screen, usable: usable,
-                                              ordinary: reserved)
+                                              ordinary: reserved, displacedRail: rail)
         }
         // Screen enumeration order is not a reservation identity. Keep the
         // worker's change comparison deterministic across display reordering.

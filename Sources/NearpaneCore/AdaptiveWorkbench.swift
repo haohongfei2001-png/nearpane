@@ -72,9 +72,14 @@ public struct WorkbenchButtonGrid: Equatable, Sendable {
                                 thickness: singleLane ? WorkbenchVisualPolicy.panelWidth : length,
                                 captureIndex: camera, reservesCamera: reservesCamera)
             width = singleLane && total > 0 ? length : original.height
-            captureSlot = original.captureSlot
             let visible = railViewportHeight ?? length
-            if total > 0, singleLane || (railViewportHeight != nil && original.width > visible) {
+            // In a two-row clip the centre lies in the gap on either page
+            // of a three-mode cover. Give a lone camera the first full row
+            // before and after takeover, without moving a lone non-camera.
+            let firstRowCamera = idle == 1 && (reservesCamera || camera != nil) && railViewportHeight == 124
+                && (singleLane || DualSurfacePolicy.buttonBoardTracks(horizontal: false, thickness: length) >= 3)
+            captureSlot = firstRowCamera && camera != nil ? 0 : original.captureSlot
+            if total > 0, firstRowCamera || singleLane || (railViewportHeight != nil && original.width > visible) {
                 // In a short opening, align every lane to the same rows. A
                 // staggered 3+2 group otherwise leaves half a key on screen.
                 let reserveMiddle = reservesCamera && total == 2 && (singleLane ? visible >= 182 : visible == 182 && length >= 188)
@@ -83,7 +88,7 @@ public struct WorkbenchButtonGrid: Equatable, Sendable {
                 let step = Self.railStep(in: visible)
                 let extent = Double(rows - 1) * step + 56
                 height = max(visible, Double(rows) * step + 8)
-                let inset = (height - extent) / 2
+                let inset = (height - extent - (firstRowCamera && total == 1 ? step : 0)) / 2
                 frames = original.frames.enumerated().map { index, key in
                     // If the middle slot will become the third capture mode,
                     // leave it free now. The cancel key must not move on press.

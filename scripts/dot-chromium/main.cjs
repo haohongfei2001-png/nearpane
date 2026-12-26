@@ -501,6 +501,14 @@ async function recoverPage(returnHome = false, back = false) {
   } else loadHome(destination)
 }
 const downloadInterrupted = '附件下载中断，请重新下载。'
+// A conversation may change inside one document. Message anchors do not
+// change ownership, but leaving and returning must retire the old transfer.
+function downloadContext(route) {
+  if (!route) return undefined
+  const url = new URL(route)
+  url.searchParams.delete('message_id')
+  return url.href
+}
 function watchDownload(item, wc) {
   // Only a result flag belongs to the current document. Never retain a name,
   // path or DownloadItem in the panel, or open a hidden controls renderer.
@@ -700,12 +708,14 @@ function createPage(options = {}, child = false) {
       const u = new URL(url)
       page.stalled = ''
       page.host = u.hostname
+      const previousRoute = page.resumeURL
       page.resumeURL = conversationReturnURL(url, home)
       const wasLogin = page.login
       page.login = loginInfo(u)
       if (!sameDocument) page.draftAtRisk = false
       else updateStyle()
-      if (!sameDocument || page.login) page.downloads = {}
+      if (!sameDocument || page.login || !page.resumeURL ||
+          downloadContext(previousRoute) !== downloadContext(page.resumeURL)) page.downloads = {}
       if (!page.login && u.origin === new URL(home).origin &&
           (wasLogin || (!sameDocument && page === root))) checkpoint()
       page.hint = page.login?.hint || ''
@@ -771,7 +781,16 @@ function createPage(options = {}, child = false) {
   })
   wc.on('did-finish-load', () => { if (page.reveal) reveal() })
   wc.on('did-stop-loading', () => {
-    if (page.painted && !wc.isDestroyed() && !wc.isLoadingMainFrame()) page.navigating = false
+    // A cancelled provisional load can leave the previous draft visible.
+    // A stop from an older load must not clear a new navigation or its reveal.
+    if (!page.painted || wc.isDestroyed() || wc.isLoadingMainFrame()) return
+    page.navigating = false
+    clearTimeout(page.timer)
+    page.timer = undefined
+    if (page.slow) {
+      page.slow = ''
+      if (page === active()) render()
+    }
   })
   wc.on('did-fail-load', (_, code, __, ___, main) => { if (main && code !== -3) failed() })
   // This lives in the local shell, separate from the provider renderer.

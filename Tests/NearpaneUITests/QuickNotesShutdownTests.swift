@@ -130,6 +130,18 @@ import SaytileKit
         #expect(liveDrafts[second] == nil)
         #expect(try await voice.archiveVersions(of: second).draft == nil)
         #expect(await modules.finishVoiceDraftSaving())
+        // The user presses Save without changing the rejected draft.
+        // Requiring another draft INSERT here would fail even though the
+        // revision transaction is healthy and the starting version is valid.
+        let editor = try #require(await voice.boardEdit(second))
+        voice.stageDraft(second, text: "先前成功写入的草稿", base: editor.base)
+        #expect(await modules.finishVoiceDraftSaving())
+        voice.stageDraft(second, text: "失败后原样提交", base: editor.base)
+        #expect(await !modules.finishVoiceDraftSaving())
+        #expect(await voice.saveEdit(second, text: "失败后原样提交", base: editor.base))
+        #expect(liveDrafts[second] == nil)
+        #expect(try await voice.archiveVersions(of: second).draft == nil)
+        #expect(await modules.finishVoiceDraftSaving())
         voice.stageDraft(first, text: "更早的磁盘草稿")
         #expect(await modules.finishVoiceDraftSaving())
         voice.stageDraft(first, text: "失败旧稿")

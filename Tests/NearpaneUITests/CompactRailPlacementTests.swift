@@ -178,11 +178,16 @@ struct CompactRailPlacementTests {
             panel.sendEvent(try event(.leftMouseDragged, panel: panel, point: to))
             #expect(controller.isResizing)
             #expect(controller.committedPresentation?.frame == before)
+            #expect(panels.committedRailFrames[id] == nil)
             #expect(try ordinary() == originalArea)
             #expect(store.value.displays[id]?.compactRailFraction == nil)
             #expect(abs(panel.frame.maxY - before.maxY - delta) <= 1 && panel.frame.minX == before.minX)
             let moved = panel.frame
             panel.sendEvent(try event(.leftMouseUp, panel: panel, point: to))
+            let settledRail = panels.committedRailFrames[id]
+            if edge.isHorizontal {
+                #expect(settledRail == SurfaceRect(x: moved.minX, y: moved.minY, width: moved.width, height: moved.height))
+            } else { #expect(settledRail == nil) }
             #expect(try ordinary() == originalArea)
             await Task.yield()
             #expect(await host.finishConfigurationSaving())
@@ -197,9 +202,11 @@ struct CompactRailPlacementTests {
             #expect(try ordinary() == originalArea)
             #expect(await host.setSurfaceMinimized(false))
             place()
+            #expect(panels.committedRailFrames[id] == nil)
             #expect(await host.setSurfaceMinimized(true))
             place()
             #expect(panel.frame == moved)
+            #expect(panels.committedRailFrames[id] == settledRail)
             #expect(try ordinary() == originalArea)
             if edge.isHorizontal {
                 #expect(await host.updateDisplaySettings(id: id) {

@@ -60,6 +60,42 @@ import Foundation
         }
     }
 
+    @Test func shutdownWaitsForADraftAdmittedDuringArchiveCommit() async throws {
+        let dir = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try SaytileStore(directory: dir)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, notify in
+            Issue.record("Saving drafts must not activate capture")
+            return ScriptedInput(notify)
+        })
+        try module.start()
+        await module.waitForTransition()
+        let id = try await store.createRecording().id
+        try await store.finishRecording(id: id)
+        _ = try await store.saveEdit(recordingID: id, text: "原文")
+        let row = try #require(try await module.archivePage(.latest, query: "").rows.first)
+        let editor = VoiceArchiveBuffer(row)
+        editor.submit("仓库修订", module: module)
+        try #require(module.archiveWrites[row.id] === editor)
+        // Admit a new board draft exactly when the archive writer retires,
+        // after the first draft drain. Keep its SQLite write queued.
+        withObservationTracking {
+            _ = module.archiveWrites.isEmpty
+        } onChange: {
+            MainActor.assumeIsolated {
+                _ = module.queueEdit(failure: nil) { _ in
+                    try await Task.sleep(for: .milliseconds(100))
+                }
+                module.stageDraft(id, text: "最后的草稿")
+            }
+        }
+        #expect(await module.finishDraftSaving())
+        #expect(try await store.loadDraft(recordingID: id) == "最后的草稿")
+        #expect(try await store.recording(id: id)?.text == "仓库修订")
+        module.stop()
+        await module.waitForTransition()
+    }
+
     @Test func inlineCorrectionsKeepOriginalOwnersAndRefuseConflictingHumanEdits() async throws {
         let dir = VoiceTests().directory()
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -493,14 +529,16 @@ import Foundation
         }
         let first = try await append(100, "原文字")
         await module.refresh()
-        let click = module.beginVoiceCopyIntent()
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let click = module.beginVoiceCopyIntent(board)
         let frozen = try #require(module.prepareBoardCopy(nil, intent: click))
         _ = try await store.saveEdit(recordingID: first, text: "修订")
         _ = try await append(102, "后来")
         await module.refresh()
         #expect(module.boardParagraphs.count == 1)
         #expect(await module.copiedParagraph(frozen) == "原文字")
-        let next = module.beginVoiceCopyIntent()
+        let next = module.beginVoiceCopyIntent(board)
         let newest = try #require(module.prepareBoardCopy(nil, intent: next))
         #expect(!module.isCurrentVoiceCopy(click))
         #expect(await module.copiedParagraph(frozen) == nil)
@@ -508,6 +546,70 @@ import Foundation
         module.stop(); await module.waitForTransition()
         #expect(!module.isCurrentVoiceCopy(next))
         #expect(await module.copiedParagraph(newest) == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func sidebarRejectsUnreviewedHumanChangesEvenAfterDraftRecovery(keepLocal: Bool) async throws {
+        let root = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SaytileStore(directory: root)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, changed in
+            Issue.record("Review must not use the microphone")
+            return ScriptedInput(changed)
+        })
+        try module.start()
+        await module.waitForTransition()
+        let id = try await store.createRecording().id
+        try await store.finishRecording(id: id)
+        let original = try await store.saveEdit(recordingID: id, text: "原始转写")
+        let edit = try #require(await module.boardEdit(id))
+        #expect(edit.base.revision == original.id && edit.text == "原始转写")
+        let row = try #require(try await module.archivePage(.latest, query: "").rows.first)
+        let buffer = VoiceArchiveBuffer(row)
+        buffer.submit("仓库新稿", module: module)
+        #expect(await module.finishDraftSaving())
+        // The first key arrives after the warehouse commit, before any
+        // previous draft existed. Its base must still be the opening revision.
+        let local = "原始转写侧栏"
+        module.stageDraft(id, text: local, base: edit.base)
+        #expect(await module.finishDraftSaving())
+        #expect(try await store.archiveDraft(recordingID: id)?.base == original.id)
+        #expect(await module.saveEdit(id, text: local, base: edit.base) == false)
+        #expect(module.boardEditConflicts[id]?.saved.text == "仓库新稿")
+        #expect(try await store.recording(id: id)?.text == "仓库新稿")
+        #expect(try await store.loadDraft(recordingID: id) == local)
+        module.stop()
+        await module.waitForTransition()
+
+        let reopened = try SaytileStore(directory: root)
+        let next = VoiceModule(openStore: { reopened }, makeInput: { _, changed in ScriptedInput(changed) })
+        try next.start()
+        await next.waitForTransition()
+        #expect(await next.editText(id) == local)
+        #expect(await next.saveEdit(id, text: local) == false)
+        let first = try #require(next.boardEditConflicts[id])
+        let current = try #require(try await next.archivePage(.latest, query: "").rows.first)
+        VoiceArchiveBuffer(current).submit("仓库再改", module: next)
+        #expect(await next.finishDraftSaving())
+        if keepLocal {
+            #expect(await next.saveEdit(id, text: local, reviewed: first) == false)
+        } else {
+            #expect(await next.discardDraft(id, reviewed: first) == false)
+        }
+        let second = try #require(next.boardEditConflicts[id])
+        #expect(second.saved.text == "仓库再改" && second.local == local && first.id != second.id)
+        #expect(try await reopened.loadDraft(recordingID: id) == local)
+        #expect(await next.saveEdit(id, text: local, reviewed: first) == false)
+        if keepLocal {
+            #expect(await next.saveEdit(id, text: local, reviewed: second))
+        } else {
+            #expect(await next.discardDraft(id, reviewed: second))
+        }
+        #expect(next.boardEditConflicts[id] == nil)
+        #expect(try await reopened.loadDraft(recordingID: id) == nil)
+        #expect(try await reopened.recording(id: id)?.text == (keepLocal ? local : "仓库再改"))
+        next.stop()
+        await next.waitForTransition()
     }
 
     @Test func editingKeepsItsRecordingWhenLiveSpeechRollsTheBoardForward() async throws {
@@ -954,8 +1056,17 @@ import Foundation
         #expect(module.archivePlaybackIssue == "有 1 段原音已删除或不可用，已跳过")
         firstEnded()
         #expect(module.archivePlaybackParagraph == nil)
-        // Natural completion keeps the real partial-result notice available.
-        #expect(module.archivePlaybackIssue != nil)
+        // Natural completion keeps the partial result on its original row.
+        let other = try #require(page.rows.first?.paragraph)
+        try #require(other.id != paragraph.id)
+        firstNotice(nil)
+        #expect(module.playbackNotice(for: paragraph.id) == "有 1 段原音已删除或不可用，已跳过")
+        #expect(module.playbackNotice(for: other.id) == nil)
+        let switched = try #require(module.playArchiveParagraph(other))
+        await switched.value
+        firstNotice("旧回调")
+        firstEnded()
+        #expect(module.archivePlaybackParagraph == other.id && module.archivePlaybackIssue == nil)
         module.stopArchivePlayback()
         #expect(module.archivePlaybackParagraph == nil && device.playbackID == nil)
         #expect(module.archivePlaybackIssue == nil)

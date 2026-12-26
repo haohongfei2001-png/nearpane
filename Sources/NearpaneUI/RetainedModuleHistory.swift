@@ -83,8 +83,12 @@ struct RetainedWritingReadback: Sendable {
     var incomplete: Bool { warning != nil }
 
     init(contents: SidebarNotebook.Contents, tasks: Bool) {
-        text = tasks ? Self.taskText(contents.taskRecords) :
-            NotebookTextProjection(contents.undatedBlocks + contents.days.flatMap(\.blocks)).text
+        if tasks {
+            text = Self.taskText(contents.taskRecords)
+        } else {
+            let projection = NotebookTextProjection(contents.undatedBlocks + contents.days.flatMap(\.blocks))
+            text = Self.noteText(projection.text, dayBreaks: projection.dayBreaks)
+        }
         warning = contents.partialJournalRecovery ? "部分记录暂时无法读取。" : nil
     }
 
@@ -92,8 +96,28 @@ struct RetainedWritingReadback: Sendable {
         guard let isolated, (tasks ? isolated.tasksVerified : isolated.notesVerified) else {
             throw NotebookStorageError.invalidContents
         }
-        text = tasks ? Self.taskText(isolated.taskRecords) : isolated.notes?.body ?? ""
+        if tasks {
+            text = Self.taskText(isolated.taskRecords)
+        } else if let notes = isolated.notes {
+            text = Self.noteText(notes.body, dayBreaks: notes.dateMarkers.map(\.offset))
+        } else {
+            text = ""
+        }
         warning = "当前内容已完整核验，其他资料暂时无法读取。"
+    }
+
+    // The read-only view, its search ranges and Copy all share the displayed
+    // string. Keep the editor's virtual day boundaries out of storage.
+    private static func noteText(_ text: String, dayBreaks: [Int]) -> String {
+        let source = text as NSString
+        var result = "", start = 0
+        for offset in dayBreaks where offset > start {
+            guard NotebookTextProjection.needsDaySeparator(at: offset, in: source) else { continue }
+            result += source.substring(with: NSRange(location: start, length: offset - start))
+            result += "\n"
+            start = offset
+        }
+        return start == 0 ? text : result + source.substring(from: start)
     }
 
     private static func taskText(_ records: [SidebarNotebook.Record]) -> String {

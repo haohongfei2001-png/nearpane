@@ -65,6 +65,12 @@ public enum NotebookRecoveryText {
 
     static func render(_ contents: SidebarNotebook.Contents) throws -> String {
         guard !contents.partialJournalRecovery else { throw CocoaError(.fileReadCorruptFile) }
+        return visibleCopy(contents)
+    }
+
+    // Only the explicit live-document export may include a partial recovery.
+    // Never turn a subset into a verified startup or history read.
+    static func visibleCopy(_ contents: SidebarNotebook.Contents) -> String {
         var output = ""
         var lastDate: String?
         for entry in contents.records where entry.kind == .note && !entry.body.isEmpty {
@@ -82,6 +88,9 @@ public enum NotebookRecoveryText {
                 output += (entry.isCompleted ? "[x] " : "[ ] ") + entry.body + "\n"
             }
         }
+        if contents.partialJournalRecovery, !output.isEmpty {
+            return "Nearpane 当前文字副本（不完整）\n部分增量记录无法读取。以下仅包含当前可见的记事本与待办，包括尚未保存的修改。\n\n" + output
+        }
         return output
     }
 }
@@ -92,7 +101,7 @@ extension EmbeddedModules {
     func exportPendingWriting(to url: URL, onFailure: @escaping @MainActor (Error) -> Void) throws {
         guard notebook.readable else { throw NotebookStorageError.invalidContents }
         try notebook.contents.validate()
-        let text = try NotebookRecoveryText.render(notebook.contents)
+        let text = NotebookRecoveryText.visibleCopy(notebook.contents)
         guard !text.isEmpty else { throw CocoaError(.fileReadUnknown) }
         notebook.exportWriter.enqueue(.init(body: text, dateMarkers: []), to: url,
                                       newFileOnly: true, onFailure: onFailure)
@@ -142,6 +151,10 @@ extension EmbeddedModules {
         panel.message = voiceDrafts
             ? "另存未保存的语音草稿和仓库修改，不含原音。请选新文件。另存后仍需核对或重试保存。"
             : "另存当前记事本和待办的文字，包括尚未保存的修改。请选择新文件。另存后仍需重试保存。"
+        if !voiceDrafts, notebook.hasPartialJournalRecovery {
+            panel.nameFieldStringValue = "Nearpane 记事本与待办（不完整）.txt"
+            panel.message = "部分增量记录无法读取。仅另存当前可见的文字，包括未保存的修改。请选择新文件。另存后仍需重试保存。"
+        }
         panel.beginSheetModal(for: window) { [weak self, weak window] response in
             guard response == .OK, let url = panel.url, let self else { return }
             let failed: @MainActor (Error) -> Void = { [weak window] error in

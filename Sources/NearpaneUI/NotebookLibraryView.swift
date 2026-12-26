@@ -57,15 +57,7 @@ struct NotebookLibraryView: View {
         navigation?.notebookEditorSession ?? localEditorSession
     }
 
-    private enum TaskFilter: String, CaseIterable {
-        case all, unfinished, completed
-        var title: String {
-            switch self { case .all: "全部"; case .unfinished: "未完成"; case .completed: "已完成" }
-        }
-        func includes(_ task: SidebarNotebook.Record) -> Bool {
-            self == .all || (self == .completed) == task.isCompleted
-        }
-    }
+    private typealias TaskFilter = NotebookTaskSearch.Filter
 
     private var searchRequest: NotebookTextSearch.Request {
         .init(query: NotebookTextSearch.normalizedQuery(query), revision: notebook.textRevision)
@@ -385,45 +377,55 @@ struct NotebookLibraryView: View {
         }
     }
 
-    private struct TaskMatches {
-        var ranges = [UUID: [NSRange]]()
-        var hits = [(id: UUID, range: NSRange)]()
+    private typealias TaskMatches = NotebookTaskSearch.Matches
+    @ViewState private var taskResults = TaskMatches()
+    @ViewState private var taskFindKey: NotebookTaskSearch.Request?
+    @ViewState private var pendingTaskStep: Int?
+    @ViewState private var restoredTaskScrollID: UUID?
 
-        func hit(at index: Int) -> (id: UUID, range: NSRange)? {
-            hits.isEmpty ? nil : hits[min(max(0, index), hits.count - 1)]
-        }
+    private var taskSearchRequest: NotebookTaskSearch.Request {
+        .init(owner: ObjectIdentifier(notebook), query: NotebookTextSearch.normalizedQuery(query),
+              revision: notebook.taskRevision, filter: taskFilter)
     }
 
-    // Do not rescan every task while scrolling or moving between matches.
-    @ViewState private var taskMatchCache = TaskMatchCache()
-    private final class TaskMatchCache {
-        weak var owner: SidebarNotebook?
-        var filter = TaskFilter.all
-        var request: NotebookTextSearch.Request?
-        var matches = TaskMatches()
-    }
-
-    private func taskMatches(_ term: String) -> TaskMatches {
-        let request = NotebookTextSearch.Request(query: term, revision: notebook.taskRevision)
-        let cache = taskMatchCache
-        if cache.owner === notebook, cache.filter == taskFilter, cache.request == request { return cache.matches }
-        var result = TaskMatches()
-        defer {
-            cache.owner = notebook
-            cache.filter = taskFilter
-            cache.request = request
-            cache.matches = result
+    private func updateTaskMatches(_ request: NotebookTaskSearch.Request) async {
+        guard !Task.isCancelled, request == taskSearchRequest else { return }
+        guard !request.query.isEmpty else {
+            taskResults = TaskMatches()
+            return
         }
-        guard !term.isEmpty else { return result }
-        for task in notebook.currentTasks + notebook.completedTasks where taskFilter.includes(task) {
-            guard let ranges = NotebookTextSearch.ranges(in: task.body, query: term), !ranges.isEmpty else { continue }
-            result.ranges[task.id] = ranges
-            result.hits.append(contentsOf: ranges.map { (task.id, $0) })
+        do { try await Task.sleep(for: .milliseconds(90)) } catch { return }
+        guard !Task.isCancelled, request == taskSearchRequest else { return }
+        let rows = notebook.visibleTaskRecords
+        let worker = Task.detached(priority: .userInitiated) {
+            NotebookTaskSearch.scan(rows, request: request, isCancelled: { Task.isCancelled })
         }
-        return result
+        let found = await withTaskCancellationHandler(operation: { await worker.value },
+            onCancel: { worker.cancel() })
+        guard !Task.isCancelled, request == taskSearchRequest, let found else { return }
+        let previous = taskResults.hit(at: selectedMatchIndex)
+        taskResults = found
+        if let step = pendingTaskStep {
+            pendingTaskStep = nil
+            selectTaskMatch(found, step: step)
+        } else {
+            // A revision from the other surface may insert earlier hits. Keep
+            // the same occurrence without moving the reader or their caret.
+            if let previous, let index = found.hits.firstIndex(where: {
+                $0.id == previous.id && $0.range == previous.range
+            }) { selectedMatchIndex = index }
+            else { selectedMatchIndex = min(selectedMatchIndex, max(0, found.hits.count - 1)) }
+            if let saved = restoredTaskScrollID, found.ranges[saved] != nil { taskScrollID = saved }
+        }
+        restoredTaskScrollID = nil
+        if let id = filteredAdditionID, notebook.record(id) == nil || found.ranges[id] != nil {
+            filteredAdditionID = nil
+        }
     }
 
     private func selectTaskMatch(_ result: TaskMatches, step: Int) {
+        guard result.request == taskSearchRequest else { return }
+        taskFindKey = result.request
         let count = result.hits.count
         selectedMatchIndex = count == 0 || step == 0 ? 0 : (min(selectedMatchIndex, count - 1) + step + count) % count
         let hit = result.hit(at: selectedMatchIndex)
@@ -431,12 +433,12 @@ struct NotebookLibraryView: View {
         taskFindRequest = hit.map { NotebookTextEditor.TaskFindRequest(id: $0.id, range: $0.range) }
     }
 
-    private var matchesTaskFilter: (SidebarNotebook.Record) -> Bool {
-        // Keep the field and its bookmark verbatim. A pasted trailing space
-        // or a whitespace-only query must not hide the user's tasks.
-        let term = NotebookTextSearch.normalizedQuery(query)
-        let filter = taskFilter
-        return { filter.includes($0) && (term.isEmpty || NotebookTextSearch.ranges(in: $0.body, query: term)?.isEmpty == false) }
+    private func resetTaskSelection(for term: String) {
+        taskFindRequest = nil
+        taskFindKey = nil
+        restoredTaskScrollID = nil
+        pendingTaskStep = term.isEmpty ? nil : 0
+        selectedMatchIndex = 0
     }
 
     // Only an edit from the native field starts a new search. Restoring a
@@ -449,13 +451,10 @@ struct NotebookLibraryView: View {
         filteredAdditionID = nil
         targetBlockID = nil
         if previous.isEmpty { unfilteredTask = taskScrollID }
+        resetTaskSelection(for: next)
         if next.isEmpty {
-            selectedMatchIndex = 0
-            taskFindRequest = nil
             taskScrollID = nil
             if unfilteredTask == nil { taskViewportRevision &+= 1 }
-        } else {
-            selectTaskMatch(taskMatches(next), step: 0)
         }
     }
 
@@ -464,15 +463,28 @@ struct NotebookLibraryView: View {
         if addedTaskID == id { addedTaskID = nil }
         guard newTaskID == id else { return }
         newTaskID = nil
-        if let task = notebook.record(id), !task.isEmpty, !matchesTaskFilter(task) {
+        guard let task = notebook.record(id), !task.isEmpty else { return }
+        let request = taskSearchRequest
+        if !request.filter.includes(task) || (!request.query.isEmpty &&
+            (taskResults.request != request || taskResults.ranges[id] == nil)) {
             filteredAdditionID = id
         }
     }
 
     private var tasks: some View {
-        let term = NotebookTextSearch.normalizedQuery(query)
-        let results = taskMatches(term)
+        let request = taskSearchRequest
+        let term = request.query
+        let pending = !term.isEmpty && taskResults.request != request
+        let results = !pending && !term.isEmpty ? taskResults : TaskMatches()
         let active = results.hit(at: selectedMatchIndex)
+        // Keep mounted editors during the debounce. Never paint stale ranges.
+        let previousList = taskResults.request?.owner == request.owner &&
+            taskResults.request?.filter == request.filter && taskResults.request?.query != nil
+        let noticeID = filteredAdditionID.flatMap { id -> UUID? in
+            guard notebook.issue == nil, let task = notebook.record(id), !task.isEmpty else { return nil }
+            if !request.filter.includes(task) { return id }
+            return !pending && !term.isEmpty && results.ranges[id] == nil ? id : nil
+        }
         return VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 8) {
                 Text("待办").font(.system(size: 23, weight: .semibold)).accessibilityAddTraits(.isHeader)
@@ -483,7 +495,9 @@ struct NotebookLibraryView: View {
                     LibrarySearchGlyph()
                     LibrarySearchField(text: Binding(get: { query }, set: { editTaskQuery($0) }),
                                        prompt: "搜索待办", identifier: "tasks-search") {
-                        selectTaskMatch(results, step: 1)
+                        guard !taskSearchRequest.query.isEmpty else { return }
+                        if taskResults.request == taskSearchRequest { selectTaskMatch(taskResults, step: 1) }
+                        else { pendingTaskStep = (pendingTaskStep ?? 0) + 1 }
                     }
                     if !query.isEmpty {
                         Button { editTaskQuery("") } label: {
@@ -519,7 +533,8 @@ struct NotebookLibraryView: View {
                     filteredAdditionID = nil
                     unfilteredTask = nil
                     taskViewportRevision &+= 1
-                    selectTaskMatch(taskMatches(term), step: 0)
+                    resetTaskSelection(for: term)
+                    taskScrollID = nil
                     targetBlockID = nil
                 })) {
                     ForEach(TaskFilter.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -528,15 +543,19 @@ struct NotebookLibraryView: View {
                 .accessibilityLabel("待办状态")
                 .accessibilityIdentifier("tasks-status-filter")
                 Spacer(minLength: 0)
-                if active != nil && filteredAdditionID == nil && notebook.issue == nil {
+                if pending && noticeID == nil {
+                    ProgressView().controlSize(.small).accessibilityLabel("正在搜索待办")
+                        .accessibilityIdentifier("tasks-search-pending")
+                }
+                if active != nil && noticeID == nil {
                     searchControls(prefix: "tasks", index: min(selectedMatchIndex, results.hits.count - 1),
                                    count: results.hits.count) {
+                        guard results.request == taskSearchRequest else { return false }
                         selectTaskMatch(results, step: $0)
                         return true
                     }
                 }
-                if let id = filteredAdditionID, let task = notebook.record(id),
-                   !matchesTaskFilter(task), notebook.issue == nil {
+                if let id = noticeID {
                     Text("已添加，不在当前结果中").font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     NativeActionButton(title: "查看", label: "查看刚添加的待办",
                         identifier: "tasks-show-filtered-addition", windowAction: { _ in
@@ -551,10 +570,6 @@ struct NotebookLibraryView: View {
                         return true
                     })
                     .frame(width: 36, height: 28)
-                    .task(id: id) {
-                        do { try await Task.sleep(for: .seconds(4)) } catch { return }
-                        if filteredAdditionID == id { filteredAdditionID = nil }
-                    }
                 }
                 TaskRecoveryNotice(notebook: notebook)
             }
@@ -564,10 +579,11 @@ struct NotebookLibraryView: View {
                     ScrollView {
                         let visible = (notebook.currentTasks + notebook.completedTasks).filter {
                             editingTaskID == $0.id || addedTaskID == $0.id ||
-                                (term.isEmpty ? taskFilter.includes($0) : results.ranges[$0.id] != nil)
+                                (term.isEmpty || (pending && !previousList) ? request.filter.includes($0)
+                                    : taskResults.ranges[$0.id] != nil)
                         }
                         LazyVStack(alignment: .leading, spacing: 4) {
-                            if visible.isEmpty {
+                            if visible.isEmpty && !pending {
                                 Text(term.isEmpty ? (taskFilter == .completed ? "还没有已完成的待办" : "没有待办") : "没有匹配的待办")
                                     .foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 48)
                             }
@@ -586,7 +602,7 @@ struct NotebookLibraryView: View {
                                     },
                                     searchHighlights: results.ranges[task.id] ?? [],
                                     activeHighlight: active?.id == task.id ? active?.range : nil,
-                                    findRequest: taskFindRequest?.id == task.id ? taskFindRequest : nil,
+                                    findRequest: taskFindKey == request && taskFindRequest?.id == task.id ? taskFindRequest : nil,
                                     editorSession: (navigation?.taskBoardSession ?? localTaskSession).editor(for: task.id))
                                 .id(task.id)
                             }
@@ -613,7 +629,7 @@ struct NotebookLibraryView: View {
                         guard !Task.isCancelled, saved == unfilteredTask,
                               NotebookTextSearch.normalizedQuery(query).isEmpty else { return }
                         unfilteredTask = nil
-                        if let row = notebook.record(saved), matchesTaskFilter(row) {
+                        if let row = notebook.record(saved), taskFilter.includes(row) {
                             taskScrollID = saved
                         } else {
                             taskViewportRevision &+= 1
@@ -628,6 +644,14 @@ struct NotebookLibraryView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tasks-library")
+        .task(id: request) { await updateTaskMatches(request) }
+        .task(id: filteredAdditionID) {
+            // A warning or another editor can remove the button at any time.
+            // Its lifetime must not own the timeout of the pending ID.
+            guard let id = filteredAdditionID else { return }
+            do { try await Task.sleep(for: .seconds(4)) } catch { return }
+            if filteredAdditionID == id { filteredAdditionID = nil }
+        }
         .background(TaskUndoContext(history: notebook.taskRecovery))
         .onAppear { _ = notebook.activate(asynchronously: true) }
     }
@@ -698,6 +722,9 @@ struct NotebookLibraryView: View {
             selectedMatchIndex = bookmark.searchMatchIndex
             taskFilter = TaskFilter(rawValue: bookmark.taskFilter) ?? .all
             taskScrollID = bookmark.taskScrollID
+            if kind == .tasks, !NotebookTextSearch.normalizedQuery(query).isEmpty {
+                restoredTaskScrollID = bookmark.taskScrollID
+            }
             unfilteredTask = bookmark.unfilteredTaskID
             // A date jump is a one-shot action. The retained native paper
             // already owns the reader's subsequent scrolling and selection.
@@ -724,6 +751,7 @@ struct NotebookLibraryView: View {
         handledLinkRevision = revision
         if kind == .tasks {
             taskFilter = TaskFilter(rawValue: navigation.notebookFilter) ?? .all
+            resetTaskSelection(for: "")
             taskScrollID = nil
             unfilteredTask = nil
             filteredAdditionID = nil
@@ -767,5 +795,55 @@ struct NotebookLibraryView: View {
         formatter.timeZone = .current
         formatter.dateFormat = "yyyy-MM-dd"
         return formatter.date(from: key)
+    }
+}
+
+/// MainActor snapshots only the value-typed records. The worker scans them in
+/// the same unfinished-first, newest-first order as the two visible lists.
+enum NotebookTaskSearch {
+    enum Filter: String, CaseIterable, Sendable {
+        case all, unfinished, completed
+        var title: String {
+            switch self { case .all: "全部"; case .unfinished: "未完成"; case .completed: "已完成" }
+        }
+        func includes(_ task: SidebarNotebook.Record) -> Bool {
+            self == .all || (self == .completed) == task.isCompleted
+        }
+    }
+
+    struct Request: Equatable, Sendable {
+        let owner: ObjectIdentifier
+        let query: String
+        let revision: UInt64
+        let filter: Filter
+    }
+
+    struct Matches: Sendable {
+        var request: Request?
+        var ranges = [UUID: [NSRange]]()
+        var hits = [(id: UUID, range: NSRange)]()
+
+        func hit(at index: Int) -> (id: UUID, range: NSRange)? {
+            hits.isEmpty ? nil : hits[min(max(0, index), hits.count - 1)]
+        }
+    }
+
+    static func scan(_ rows: [SidebarNotebook.Record], request: Request,
+                     isCancelled: () -> Bool = { false }) -> Matches? {
+        guard !isCancelled() else { return nil }
+        var result = Matches(request: request)
+        guard !request.query.isEmpty else { return result }
+        for completed in [false, true] {
+            for task in rows.reversed() {
+                guard !isCancelled() else { return nil }
+                guard task.isCompleted == completed, request.filter.includes(task) else { continue }
+                guard let ranges = NotebookTextSearch.ranges(in: task.body, query: request.query,
+                    isCancelled: isCancelled) else { return nil }
+                guard !ranges.isEmpty else { continue }
+                result.ranges[task.id] = ranges
+                result.hits.append(contentsOf: ranges.map { (task.id, $0) })
+            }
+        }
+        return isCancelled() ? nil : result
     }
 }

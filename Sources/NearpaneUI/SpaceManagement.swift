@@ -136,6 +136,7 @@ struct SpaceManagementSession {
     }
     private var order: [String] = []
     private var confirmed: SpaceManagementLayout?
+    private var displacedRail: SurfaceRect?
     private var confirmedRatio: Double?
     private var consumedDrag: TimeInterval?
     private var pending: (area: SurfaceRect, ratio: Double)?
@@ -147,7 +148,7 @@ struct SpaceManagementSession {
         refused = nil
     }
 
-    mutating func propose(_ members: [SpaceManagementMember], area: SurfaceRect,
+    mutating func propose(_ members: [SpaceManagementMember], area: SurfaceRect, displacedRail: SurfaceRect? = nil,
                           drag: SpaceManagementInput.Drag?, now: TimeInterval,
                           ratio: (SpaceManagementPair) -> Double) -> Decision {
         let ids = Set(members.map(\.id))
@@ -165,6 +166,14 @@ struct SpaceManagementSession {
         guard members.count == 2, ids.count == 2,
               let first = members.first(where: { $0.id == order.first }),
               let second = members.first(where: { $0.id == order.last }) else { return .edgesOnly }
+        if self.displacedRail != displacedRail {
+            // A moved rail changes the feasible slots, not the saved divider.
+            self.displacedRail = displacedRail
+            confirmed = nil
+            consumedDrag = drag?.uptime
+            pending = nil
+            refused = nil
+        }
         if let refused, refused.area == area, refused.members == [first, second] { return .refused }
         refused = nil
         if pending?.area != area { pending = nil }
@@ -176,7 +185,8 @@ struct SpaceManagementSession {
             pending = (area, value)
         }
         guard let layout = SpaceManagementLayout(workArea: area, first: first.size, second: second.size,
-                                                  ratio: pending?.ratio ?? confirmedRatio ?? ratio(pair)) else {
+                                                  ratio: pending?.ratio ?? confirmedRatio ?? ratio(pair),
+                                                  avoiding: displacedRail) else {
             pending = nil
             confirmed = nil
             return .noRoom

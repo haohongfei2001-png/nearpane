@@ -100,7 +100,9 @@ struct ScreenshotArchiveScrollTests {
         let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
-        let row = try await capture(1, at: .now, in: store)
+        let media = root.appendingPathComponent("media", isDirectory: true)
+        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        let row = try await capture(1, at: .now, in: store, media: media)
         let ticket = try await store.beginTraySelection(assetID: row.id, expectedRevision: row.visibilityRevision, fromHistory: false)
         await store.endTraySelection(ticket)
         let saved = try #require(try await store.asset(id: row.id))

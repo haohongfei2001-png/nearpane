@@ -20,6 +20,14 @@ final class ModuleSwitchCoordinator {
     @ObservationIgnored private var completionWatch: Task<Void, Never>?
     private static let unsavedPreferenceMessage = "模块状态已更改，但设置尚未保存。请检查资料目录。"
 
+    static let protectedMessage = "主设置只读，无法启用或卸载模块。请检查资料目录，并用兼容版本重新打开 Nearpane。"
+
+    func canSetEnabled(_ enabled: Bool, host: HostSession) -> Bool {
+        // HostSession still permits a public profile to stop a running
+        // module for safety, even when the configuration cannot be saved.
+        !host.configurationProtected || (host.isPublicRelease && !enabled)
+    }
+
     func visibleIssue(_ id: String, host: HostSession) -> String? {
         let issue = issues[id]
         if issue == Self.unsavedPreferenceMessage,
@@ -36,6 +44,10 @@ final class ModuleSwitchCoordinator {
 
     func setEnabled(_ id: String, _ enabled: Bool, host: HostSession, modules: EmbeddedModules?) async {
         guard !changing.contains(id) else { return }
+        guard canSetEnabled(enabled, host: host) else {
+            issues[id] = Self.protectedMessage
+            return
+        }
         issues[id] = nil
         if enabled, PublicReleasePreset.moduleIDs.contains(id),
            let installation = modules?.installation, !installation.isInstalled(id) {
@@ -160,7 +172,7 @@ final class ModuleSwitchCoordinator {
         let result = await host.handle(.setEnabled(id, enabled))
         guard result != .rejected(.superseded) else { return }
         if result == .rejected(.configurationWriteFailed) {
-            issues[id] = Self.unsavedPreferenceMessage
+            issues[id] = host.configurationProtected ? Self.protectedMessage : Self.unsavedPreferenceMessage
         } else if result != .accepted {
             issues[id] = "暂时无法更改模块状态，请稍后重试。"
         } else if host.configurationSaveFailed {
@@ -206,7 +218,7 @@ struct ModuleSwitchNotice: View {
             HStack(alignment: .top, spacing: 10) {
                 Text(issue).font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                if id == BuiltinCatalog.desktop,
+                if id == BuiltinCatalog.desktop, switches.canSetEnabled(false, host: host),
                    host.registry.preferences.contains(where: { $0.id == id && $0.enabled }) {
                     Button("重试停用") { Task { await switches.setEnabled(id, false, host: host, modules: modules) } }
                         .controlSize(.small).fixedSize()

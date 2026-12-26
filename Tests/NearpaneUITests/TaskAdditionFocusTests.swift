@@ -302,6 +302,60 @@ struct TaskAdditionFocusTests {
         #expect(reopened.record(id)?.body == "新任务" && reopened.taskRecords.count == 3)
     }
 
+    @Test(arguments: ["warning", "deleted", "nowMatching"])
+    func searchArrowsRecoverAfterAnAdditionDisappearsOrAMirrorWarning(_ mode: String) async throws {
+        _ = NSApplication.shared
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        _ = try #require(notebook.appendTaskBlock(body: "周报和另一份周报"))
+        if mode == "warning" {
+            let mirror = root.appendingPathComponent("sidebar-notebook.recovery.json")
+            try fm.removeItem(at: mirror)
+            try fm.createDirectory(at: mirror, withIntermediateDirectories: false)
+            try #require(notebook.retrySave() && notebook.issue != nil)
+        }
+        let navigation = SettingsNavigation()
+        navigation.page = .tasksArchive
+        navigation.rememberNotebookBookmark(.init(query: "周报", selectedDate: nil, targetBlockID: nil,
+            handledLinkRevision: nil, taskFilter: "all"), for: .tasksArchive)
+        let host = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .tasks,
+            navigation: navigation).environment(\.accessibilityEnabled, true))
+        let panel = makePanel(size: CGSize(width: 740, height: 420))
+        defer { panel.close() }
+        panel.contentView = host
+        panel.makeKeyAndOrderFront(nil)
+        func button(_ id: String) -> NativeActionButton.Button? {
+            presentedControl(NativeActionButton.Button.self, in: host, id: id)
+        }
+        try await settle(host) { button("tasks-search-next") != nil }
+        if mode != "warning" {
+            let add = try #require(accessibilityNode(host, identifier: "tasks-add"))
+            try #require(performPress(add))
+            try await settle(host) {
+                guard let id = notebook.taskDrafts.first?.id else { return false }
+                return (panel.firstResponder as? NSTextView)?.accessibilityIdentifier() == "task-board-editor-" + id.uuidString
+            }
+            let paper = try #require(panel.firstResponder as? NotebookTextEditor.TextView)
+            let id = try #require(notebook.taskDrafts.first?.id)
+            paper.insertText("另一个任务", replacementRange: paper.selectedRange())
+            try #require(panel.makeFirstResponder(nil))
+            try await settle(host) { button("tasks-show-filtered-addition") != nil }
+            if mode == "deleted" { try #require(notebook.deleteRecord(id)) }
+            else { try #require(notebook.updateRecord(id, body: "周报也在这里")) }
+        }
+        try await settle(host) {
+            button("tasks-show-filtered-addition") == nil && button("tasks-search-next") != nil &&
+                button("tasks-search-previous") != nil
+        }
+        let next = try #require(button("tasks-search-next"))
+        #expect(next.accessibilityPerformPress())
+        let search = try #require(presentedControl(NSTextField.self, in: host, id: "tasks-search"))
+        #expect(search.stringValue == "周报")
+        #expect(await notebook.finishSaving())
+    }
+
     @Test func filteredAdditionCancelsBlankDraftAndCommitsOnlyConfirmedInput() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

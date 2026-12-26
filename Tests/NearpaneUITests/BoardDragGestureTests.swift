@@ -67,6 +67,38 @@ struct BoardDragGestureTests {
         #expect(try !held(254, 36))
     }
 
+    @Test func traySeamReceivesDownAndUpOnBothSidesOfTheBoardEdge() async throws {
+        let panel = makePanel(width: 140, height: 140)
+        defer { panel.orderOut(nil); panel.close() }
+        let target = EventProbe(frame: CGRect(origin: .zero, size: panel.frame.size))
+        panel.contentView = target
+        try await presentClickTarget(panel)
+        let board = CGRect(x: 36, y: 36, width: 68, height: 68)
+        for column: SurfaceEdge? in [.left, .right, nil] {
+            let placement = TrayCollapsePlacement(board: .init(x: 36, y: 36, width: 68, height: 68),
+                                                   column: column, horizontal: false)
+            let button = placement.windowRect(height: panel.frame.height)
+            panel.boardDrag.configure(board: board, buttons: 1, column: column != nil,
+                                      collapseButton: button, in: panel)
+            let overlap = button.intersection(board)
+            #expect(min(overlap.width, overlap.height) == 6)
+            for p in [CGPoint(x: overlap.midX, y: overlap.midY), CGPoint(x: button.midX, y: button.midY),
+                      CGPoint(x: 2 * button.midX - overlap.midX, y: 2 * button.midY - overlap.midY)] {
+                let before = target.releases
+                panel.sendEvent(try mouse(.leftMouseDown, p.x, p.y, in: panel))
+                panel.sendEvent(try mouse(.leftMouseUp, p.x, p.y, in: panel))
+                #expect(target.downs.count == before + 1 && target.releases == before + 1)
+            }
+            panel.boardDrag.configure(board: board, buttons: 1, column: column != nil, in: panel)
+            // A short scrolling grid protects its entire central icon lane.
+            // Probe the genuine draggable rim beside that lane on a row.
+            let down = try mouse(.leftMouseDown, column == nil ? board.minX + 3 : overlap.midX,
+                                 overlap.midY, in: panel)
+            #expect(panel.boardDrag.receive(down, in: panel), "Rim after clearing the collapse placement: \(down.locationInWindow)")
+            panel.boardDrag.cancel()
+        }
+    }
+
     @Test func everyUnusedCaptureSlotCanStartADragWithoutTakingTheThreeModeButtons() throws {
         for count in 4...5 {
             let grid = WorkbenchButtonGrid(count: count, horizontal: false, thickness: 68)

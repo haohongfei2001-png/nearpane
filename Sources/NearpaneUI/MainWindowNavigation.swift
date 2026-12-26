@@ -139,7 +139,9 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     @ObservationIgnored private var originHistory: [BackStep] = []
     @ObservationIgnored weak var workWindow: NSWindow?
     @ObservationIgnored private weak var editor: NSView?
-    @ObservationIgnored private var selection: NSRange?
+    // Only a shared field editor is detached and reused. The retained document
+    // view owns its live selections, including ranges rebased by peer edits.
+    @ObservationIgnored private var fieldSelection: (value: String, ranges: [NSValue])?
     @ObservationIgnored private var focusRevision: UInt64 = 0
     var workspacePage: SettingsPage { origin?.page ?? (section == .settings ? lastLibrary.page : page) }
     var returnLabel: String { workspacePage.navigationLabel }
@@ -153,19 +155,20 @@ enum SettingsPage: String, CaseIterable, Identifiable {
             if let text = workWindow?.firstResponder as? NSTextView {
                 NotebookTextEditor.finishMarkedText()
                 if workspace == nil {
-                    selection = text.selectedRange()
                     editor = text.isFieldEditor ? text.delegate as? NSView : text
+                    fieldSelection = text.isFieldEditor && !(editor is NSSecureTextField) && !text.hasMarkedText()
+                        ? (text.string, text.selectedRanges) : nil
                 }
                 workWindow?.makeFirstResponder(nil)
             }
         } else if next.page.section != .settings, section == .settings {
             let target = editor
-            let range = selection
+            let field = fieldSelection
             let restore = origin == next
             origin = nil
             originHistory.removeAll()
             editor = nil
-            selection = nil
+            fieldSelection = nil
             guard restore, let target else { return }
             // Layout may reattach the editor on the next turn. A newer navigation
             // or explicit focus (even a fresh click in the same editor) wins.
@@ -177,10 +180,16 @@ enum SettingsPage: String, CaseIterable, Identifiable {
                       window.firstResponder == nil || window.firstResponder === window ||
                           window.firstResponder === exitingResponder,
                       target.window === window, !target.isHiddenOrHasHiddenAncestor,
-                      window.attachedSheet == nil, window.makeFirstResponder(target),
-                      let range, let text = window.firstResponder as? NSTextView,
-                      !text.hasMarkedText(), NSMaxRange(range) <= (text.string as NSString).length else { return }
-                text.setSelectedRange(range)
+                      window.attachedSheet == nil,
+                      (window.firstResponder as? NSTextView)?.hasMarkedText() != true,
+                      window.makeFirstResponder(target) else { return }
+                // Becoming first responder may itself synchronize the notebook.
+                // Never replay a pre-navigation range onto that document.
+                guard let field, let text = window.firstResponder as? NSTextView,
+                      text.isFieldEditor, (text.delegate as? NSView) === target,
+                      !text.hasMarkedText(), field.value.utf16.elementsEqual(text.string.utf16),
+                      text.selectedRanges != field.ranges else { return }
+                text.selectedRanges = field.ranges
             }
         }
     }

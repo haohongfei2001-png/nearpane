@@ -517,6 +517,7 @@ struct HostLyricsPresentationTests {
         }
         let view = try #require(glyph(host))
         view.layout()
+        #expect(view.verificationFontSize == (model.settings.largeText ? 22 : 20))
         let scroll = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .pixel,
             wheelCount: 1, wheel1: -60, wheel2: 0, wheel3: 0).flatMap(NSEvent.init(cgEvent:)))
         view.scrollWheel(with: scroll)
@@ -557,6 +558,52 @@ struct HostLyricsPresentationTests {
         #expect(model.currentCue?.id == "5" && model.browsedCueIndex == nil)
     }
 
+    @Test func readerExposesCommandFailureWhileThePausedCardIsWithdrawn() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let lyrics = HostLyrics(directory: directory, verificationOnly: true)
+        try lyrics.start()
+        defer { lyrics.stop() }
+        let selection = try #require(playingSnapshot().selection)
+        let model = lyrics.module.model
+        let paused = PlaybackSnapshot(player: .appleMusic, selection: selection, anchor: nil,
+                                      state: .paused, capabilities: .init(canPlay: true))
+        try #require(lyrics.installVerificationSnapshot(paused, document: readingDocument(selection.recording)))
+        lyrics.setHostHidden(false)
+        let panel = NSPanel(contentRect: NSRect(x: 30000, y: 30000, width: 740, height: 520),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        defer { panel.orderOut(nil); panel.close() }
+        let root = WorkbenchLyricsReader(lyrics: lyrics, model: model, position: LyricReadingPosition())
+        let view = NSHostingView(rootView: root.frame(width: 740, height: 520)
+            .environment(\.accessibilityEnabled, true))
+        panel.contentView = view
+        panel.orderFront(nil)
+        for _ in 0..<100 where !model.isVisible {
+            view.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try #require(lyrics.height == 0 && model.isVisible && model.supportsPlaybackToggle)
+        model.recordPlaybackFailure(PlaybackError.timeout, for: selection)
+        let feedback = try #require(model.playbackFeedback)
+        func findFeedback() -> NSObject? {
+            view.layoutSubtreeIfNeeded()
+            view.displayIfNeeded()
+            return findAction("lyrics-reader-playback-feedback", labels: [feedback.detail], in: panel,
+                              role: .staticText)
+        }
+        for _ in 0..<100 where findFeedback() == nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(findFeedback() != nil)
+        model.expirePlaybackFeedback(feedback.id)
+        for _ in 0..<100 where findFeedback() != nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(findFeedback() == nil)
+    }
+
     @Test func readerRevealsCurrentLineWhenNewDocumentReusesItsCueID() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -593,6 +640,7 @@ struct HostLyricsPresentationTests {
         }
         let scroll = try #require(readerScroll(host))
         try #require(scroll.contentView.bounds.origin.y > 500)
+        #expect(lyrics.module.model.isWorkbenchReaderVisible)
         // A hand-read bookmark is valid only within this original document.
         position.following = false
         position.top = "0"
@@ -655,7 +703,7 @@ struct HostLyricsPresentationTests {
     }
 
     private func findAction(_ identifier: String, labels: Set<String>, in panel: NSPanel,
-                            reportAccessibility: Bool = false) -> NSObject? {
+                            role expectedRole: NSAccessibility.Role = .button, reportAccessibility: Bool = false) -> NSObject? {
         var pending: [AnyObject] = [panel]
         if let content = panel.contentView { pending.append(content) }
         var seen = Set<ObjectIdentifier>()
@@ -675,9 +723,12 @@ struct HostLyricsPresentationTests {
             if reportAccessibility, accessibilityRows.count < 60 {
                 accessibilityRows.append("\(NSStringFromClass(type(of: node))) role=\(role ?? "<none>") id=\(id ?? "<none>") label=\(label.debugDescription) title=\(title.debugDescription)")
             }
-            if role == NSAccessibility.Role.button.rawValue {
+            if role == expectedRole.rawValue {
                 if id == identifier { return node }
-                if labels.contains(label) || labels.contains(title) { semanticMatches.append(node) }
+                if labels.contains(label) || labels.contains(title) ||
+                    (expectedRole == .staticText && labels.contains(value(node, "accessibilityValue") as? String ?? "")) {
+                    semanticMatches.append(node)
+                }
             }
             if let view = node as? NSView {
                 pending.append(contentsOf: view.subviews)

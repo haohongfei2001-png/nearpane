@@ -14,6 +14,24 @@ struct TrayAttachmentFailureProbe {
     let run: @MainActor () async -> ChromeSetupConnectionProbe.Result
 }
 
+/// The same selector can deliver several images before the first import
+/// completes. Reserve presentation order at handoff, independently of storage.
+struct CaptureIssueOrder {
+    private var revision: UInt64 = 0
+
+    mutating func admit() -> UInt64 {
+        revision &+= 1
+        return revision
+    }
+
+    // A permission message or a new mode supersedes pending deliveries too.
+    mutating func publish(delivery: UInt64? = nil) -> Bool {
+        guard delivery == nil || delivery == revision else { return false }
+        revision &+= 1
+        return true
+    }
+}
+
 /// One host-owned store with the upstream importer and transfer coordinator.
 /// A new product profile creates its own library; standalone data is never required.
 @MainActor
@@ -58,7 +76,7 @@ final class TrayOwner {
     var captureSessionChanged: (TrayCapture?, Bool) -> Void = { _, _ in }
     var captureIssueChanged: ((String?) -> Void)?
     var capturePermissionRequired: (() -> Void)?
-    private var captureIssueRevision: UInt64 = 0
+    private var captureIssueOrder = CaptureIssueOrder()
     let magnetEnabled: Bool
     var arrived: ((TrayArrival) -> Void)?
     var exposureChanged: (Bool) -> Void = { _ in }
@@ -395,8 +413,9 @@ final class TrayOwner {
                             self.publishCaptureIssue("未取得截图，队列保持不变。")
                             return
                         }
-                        await self.importCapture(target, directory: output, firstSeenAt: Date(),
-                                                 issueRevision: self.captureIssueRevision)
+                        let delivery = ScreenshotArchiveMedia.PrivateCapture(target, root: self.root)
+                        await self.importCapture(target, directory: output, delivery: delivery, firstSeenAt: Date(),
+                                                 issueRevision: self.captureIssueOrder.admit())
                     }
                     activeCapture = .system
                     exposureChanged(true)
@@ -425,7 +444,8 @@ final class TrayOwner {
                 // its first observation before asynchronous importer scheduling;
                 // storage completion must not choose the screenshot's order.
                 let firstSeenAt = Date()
-                let issueRevision = self.captureIssueRevision
+                let delivery = ScreenshotArchiveMedia.PrivateCapture(capture.sourceURL, root: self.root)
+                let issueRevision = self.captureIssueOrder.admit()
                 let screen = NSScreen.screens.first { ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == capture.displayID }
                 let source = capture.displayIDs.count == 1 ? screen.map { RiftArrivalSource(rect: capture.rect,
                     displayID: capture.displayID, displayFrame: $0.frame, backingScale: $0.backingScaleFactor) } : nil
@@ -435,7 +455,7 @@ final class TrayOwner {
                 workCount += 1
                 Task {
                     defer { self.endWork() }
-                    await self.importCapture(capture.sourceURL, directory: output, firstSeenAt: firstSeenAt,
+                    await self.importCapture(capture.sourceURL, directory: output, delivery: delivery, firstSeenAt: firstSeenAt,
                                              source: source, issueRevision: issueRevision)
                 }
                 // This exact PNG is already admitted. Retiring the next
@@ -508,14 +528,14 @@ final class TrayOwner {
         capturePermissionRequired?()
     }
 
-    private func publishCaptureIssue(_ message: String?) {
-        captureIssueRevision &+= 1
+    private func publishCaptureIssue(_ message: String?, delivery: UInt64? = nil) {
+        guard captureIssueOrder.publish(delivery: delivery) else { return }
         if let captureIssueChanged { captureIssueChanged(message) }
         else if let message { report(message) }
     }
 
-    private func importCapture(_ url: URL, directory: URL, firstSeenAt: Date, source: RiftArrivalSource? = nil,
-                               issueRevision: UInt64) async {
+    private func importCapture(_ url: URL, directory: URL, delivery: ScreenshotArchiveMedia.PrivateCapture?,
+                               firstSeenAt: Date, source: RiftArrivalSource? = nil, issueRevision: UInt64) async {
         // Both callers already admitted this completed image and retain a work
         // count. Closing cancels future capture, never a PNG handed over to us.
         do {
@@ -523,7 +543,13 @@ final class TrayOwner {
                                                                 firstSeenAt: firstSeenAt)
             // An earlier import must not dismiss a later capture failure.
             // Attachment feedback has its own lifetime in the module.
-            if !cancelled, captureIssueRevision == issueRevision { publishCaptureIssue(nil) }
+            let cleaned: Bool
+            if let delivery {
+                cleaned = await ScreenshotArchiveMedia.shared.retireCapture(delivery, image: row.image)
+            } else { cleaned = false }
+            if !cancelled {
+                publishCaptureIssue(cleaned ? nil : "截图已收录，临时原件未能安全清理。", delivery: issueRevision)
+            }
             if !cancelled, magnetEnabled, let source {
                 arrived?(.init(id: row.id, ready: ProcessInfo.processInfo.systemUptime, source: .selected(source)))
             }
@@ -531,8 +557,8 @@ final class TrayOwner {
         } catch {
             // Importing an admitted PNG is independent of the selector. Its
             // failure must not replace a later mode/retry/permission result.
-            if !cancelled, captureIssueRevision == issueRevision {
-                publishCaptureIssue("未能收录截图；原文件已保留。")
+            if !cancelled {
+                publishCaptureIssue("未能收录截图；原文件已保留。", delivery: issueRevision)
             }
         }
     }

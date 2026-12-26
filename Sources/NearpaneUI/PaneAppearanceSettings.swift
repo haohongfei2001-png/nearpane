@@ -22,9 +22,32 @@ extension View {
     }
 }
 
+/// An explicit material choice is local to this page. If its display
+/// disconnects, keep the selection but never redirect its slider to a peer.
+struct GlassEditDisplay {
+    let screens: [ScreenGeometry]
+    let windowID: String?
+    let preferredID: String?
+    let chosenID: String
+
+    var sidebar: ScreenGeometry? { screens.first { $0.id == preferredID } ?? screens.first }
+    var window: ScreenGeometry? { screens.first { $0.id == windowID } ?? sidebar }
+    var target: ScreenGeometry? {
+        chosenID.isEmpty ? window : screens.first { $0.id == chosenID }
+    }
+
+    func name(_ screen: ScreenGeometry) -> String {
+        guard let index = screens.firstIndex(where: { $0.id == screen.id }) else { return "已断开" }
+        let base = "显示器 \(index + 1)"
+        return screen.id == sidebar?.id ? base + "（侧栏）" : base
+    }
+}
+
 struct PaneAppearanceSettings: View {
     let host: HostSession
-    let screen: ScreenGeometry?
+    let display: GlassEditDisplay
+    let choose: (String) -> Void
+    private var screen: ScreenGeometry? { display.target }
     let stillCurrent: (ScreenGeometry) -> Bool
     let previewExposure: SettingsPreviewExposure?
     @Environment(\.accessibilityReduceTransparency) private var systemOpaque
@@ -46,10 +69,13 @@ struct PaneAppearanceSettings: View {
                 VStack(alignment: .leading, spacing: 9) {
                     Text("材质").font(.system(size: 13, weight: .semibold)).padding(.leading, 4)
                     PreferenceGroup {
+                        displayChoice.padding(.vertical, 10)
                         if let screen {
+                            Divider()
                             PanelGlassEditor(saved: (host.configuration.displays[screen.id] ?? .init()).glass,
                                 withdrawal: previewExposure?.glassWithdrawal ?? 0,
                                 preview: { glass in
+                                    guard glass == nil || stillCurrent(screen) else { return }
                                     if let previewExposure {
                                         previewExposure.previewGlass(glass, host: host, display: screen.id)
                                     } else { host.previewGlass(glass, on: screen.id) }
@@ -59,8 +85,10 @@ struct PaneAppearanceSettings: View {
                                 })
                                 .id(screen.id)
                                 .padding(.vertical, 12)
-                            Divider()
                         }
+                    }
+                    Text("全部显示器").font(.system(size: 13, weight: .semibold)).padding(.leading, 4)
+                    PreferenceGroup {
                         PlacementSwitch("降低透明度", isOn: Binding(get: { systemOpaque || saved.opaque }, set: { value in
                             Task { await host.updatePaneAppearance { $0.opaque = value } }
                         }))
@@ -78,6 +106,36 @@ struct PaneAppearanceSettings: View {
                     }
                 }
             }.padding(.horizontal, 32).padding(.top, 9).padding(.bottom, 24)
+        }
+    }
+
+    private var displayChoice: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            if let window = display.window {
+                if display.screens.count > 1 || !display.chosenID.isEmpty {
+                    Picker("调整显示器", selection: Binding(get: { display.chosenID }, set: choose)) {
+                        Text("跟随本窗口 · \(display.name(window))").tag("")
+                        if screen == nil { Text("所选显示器已断开").tag(display.chosenID) }
+                        ForEach(display.screens, id: \.id) { item in
+                            Text(display.name(item)).tag(item.id)
+                        }
+                    }
+                    .accessibilityIdentifier("glass-edit-display")
+                } else {
+                    Text(display.name(window)).font(.callout)
+                }
+                if let screen {
+                    Text(screen.id == window.id
+                         ? "在本窗口和上方示意图中预览。"
+                         : "在上方示意图中预览。本窗口仍使用\(display.name(window))的材质。")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text("请重新连接所选显示器，或改选其他显示器。")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            } else {
+                Text("暂时没有可用的显示器。").font(.callout).foregroundStyle(.secondary)
+            }
         }
     }
 

@@ -151,17 +151,39 @@ struct ScreenshotArchivePreview {
 actor ScreenshotArchiveMedia {
     typealias OriginalReader = @Sendable (ImportedAsset, URL) -> Data?
     static let shared = ScreenshotArchiveMedia()
-    private static let previewQueue = DispatchQueue(label: "Nearpane.archive-previews", qos: .utility)
     private final class CachedPreview: NSObject {
         let image: CGImage
         init(_ image: CGImage) { self.image = image }
     }
     private let previews = NSCache<NSString, CachedPreview>()
-    private var pendingPreviews: [String: Task<CGImage?, Never>] = [:]
+    private final class PendingPreview {
+        let id = UUID()
+        let image: ImportedAsset
+        let root: URL
+        let size: Int
+        let stamp: String
+        var waiters: [UUID: (detail: Bool, result: CheckedContinuation<CGImage?, Never>)] = [:]
+        var worker: Task<Void, Never>?
+
+        init(image: ImportedAsset, root: URL, size: Int, stamp: String) {
+            self.image = image
+            self.root = root
+            self.size = size
+            self.stamp = stamp
+        }
+    }
+
+    private var pendingPreviews: [String: PendingPreview] = [:]
+    private var queuedPreviews: [String] = []
+    private var renderingPreview = false
+    var previewWaiterCount: Int { pendingPreviews.values.reduce(0) { $0 + $1.waiters.count } }
+    typealias PreviewReader = @Sendable (ImportedAsset, URL) async -> Data?
+    private let readPreview: PreviewReader
     private let readOriginal: OriginalReader
 
-    init(readOriginal: OriginalReader? = nil) {
+    init(readPreview: PreviewReader? = nil, readOriginal: OriginalReader? = nil) {
         self.readOriginal = readOriginal ?? Self.readOriginalBytes
+        self.readPreview = readPreview ?? { image, root in Self.readOriginalBytes(image, root: root) }
         previews.totalCostLimit = 48 * 1024 * 1024
         previews.countLimit = 128
     }
@@ -218,6 +240,38 @@ actor ScreenshotArchiveMedia {
             var info = stat()
             return fstat(fd, &info) == 0 && info.st_mode & S_IFMT == S_IFREG
                 && info.st_nlink == 1 && ScreenshotArchiveMedia.stamp(info) == verified
+        }
+    }
+
+    enum RestoreFailure: String, Error {
+        case missing = "找不到原图。放回原文件后可重试。"
+        case replaced = "原图已被替换或内容不符。放回原文件后可重试。"
+        case unreadable = "原图暂时无法读取，请检查访问权限后重试。"
+    }
+
+    /// Serialize integrity checks separately from interactive copy and drag.
+    /// Only a confirmed absent leaf is missing. A temporarily unavailable
+    /// parent directory cannot establish anything about the original.
+    actor RestoreVerifier {
+        static let shared = RestoreVerifier()
+        func source(_ image: ImportedAsset, root: URL) throws -> DragOriginal {
+            try Task.checkCancellation()
+            let media = root.appendingPathComponent("media", isDirectory: true)
+            guard ScreenshotArchiveMedia.hasNoRedirect(root), ScreenshotArchiveMedia.hasNoRedirect(media),
+                  !image.fileName.isEmpty, !image.fileName.contains("/"), !image.fileName.utf8.contains(0)
+            else { throw RestoreFailure.replaced }
+            let flags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC
+            let directory = open(media.path, flags)
+            guard directory >= 0 else { throw RestoreFailure.unreadable }
+            defer { close(directory) }
+            var leaf = stat()
+            guard fstatat(directory, image.fileName, &leaf, AT_SYMLINK_NOFOLLOW) == 0 else {
+                throw errno == ENOENT ? RestoreFailure.missing : RestoreFailure.unreadable
+            }
+            guard leaf.st_mode & S_IFMT == S_IFREG, leaf.st_nlink == 1 else { throw RestoreFailure.replaced }
+            guard let verified = try ScreenshotArchiveMedia.readVerifiedOriginal(image, root: root)?.stamp,
+                  ScreenshotArchiveMedia.stamp(leaf) == verified else { throw RestoreFailure.replaced }
+            return DragOriginal(root: root, image: image, verified: verified)
         }
     }
 
@@ -304,35 +358,80 @@ actor ScreenshotArchiveMedia {
         return "\(info.st_dev):\(info.st_ino):\(info.st_size):\(info.st_mtimespec.tv_sec):\(info.st_mtimespec.tv_nsec):\(info.st_ctimespec.tv_sec):\(info.st_ctimespec.tv_nsec)"
     }
 
-    func preview(_ image: ImportedAsset, root: URL, pixels: Int) async -> CGImage? {
+    func preview(_ image: ImportedAsset, root: URL, pixels: Int, detail: Bool = false) async -> CGImage? {
         guard pixels > 0, !Task.isCancelled, let stamp = Self.fingerprint(image, root: root) else { return nil }
         let size = min(pixels, max(image.pixelWidth, image.pixelHeight))
         let key = root.path + "/" + image.fileName + ":" + image.sha256 + ":" + stamp + ":" + String(size)
         if let cached = previews.object(forKey: key as NSString) { return cached.image }
-        if let pending = pendingPreviews[key] { return await pending.value }
-        let pending = Task<CGImage?, Never> {
+        let waiter = UUID()
+        let rendered: CGImage? = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
-                Self.previewQueue.async {
-                    guard let bytes = Self.readOriginalBytes(image, root: root),
-                          let source = CGImageSourceCreateWithData(bytes as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
-                          let rendered = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                            kCGImageSourceCreateThumbnailFromImageAlways: true,
-                            kCGImageSourceCreateThumbnailWithTransform: true,
-                            kCGImageSourceThumbnailMaxPixelSize: size,
-                            kCGImageSourceShouldCacheImmediately: true
-                          ] as CFDictionary), Self.fingerprint(image, root: root) == stamp else {
-                        continuation.resume(returning: nil); return
-                    }
-                    continuation.resume(returning: rendered)
+                guard !Task.isCancelled else { continuation.resume(returning: nil); return }
+                let request: PendingPreview
+                if let pending = pendingPreviews[key] { request = pending }
+                else {
+                    request = PendingPreview(image: image, root: root, size: size, stamp: stamp)
+                    pendingPreviews[key] = request
+                    queuedPreviews.append(key)
                 }
+                request.waiters[waiter] = (detail, continuation)
+                startNextPreview()
             }
+        } onCancel: {
+            Task { await self.withdrawPreview(key: key, waiter: waiter) }
         }
-        pendingPreviews[key] = pending
-        let rendered = await pending.value
+        return Task.isCancelled ? nil : rendered
+    }
+
+    private func withdrawPreview(key: String, waiter: UUID) {
+        guard let request = pendingPreviews[key],
+              let removed = request.waiters.removeValue(forKey: waiter) else { return }
+        removed.result.resume(returning: nil)
+        guard request.waiters.isEmpty else { return }
+        pendingPreviews[key] = nil
+        queuedPreviews.removeAll { $0 == key }
+        request.worker?.cancel()
+    }
+
+    /// Submit only the running job. Queued requests remain withdrawable and
+    /// a detail joining an existing thumbnail immediately raises its priority.
+    private func startNextPreview() {
+        guard !renderingPreview, !queuedPreviews.isEmpty else { return }
+        let index = queuedPreviews.firstIndex { key in
+            pendingPreviews[key]?.waiters.values.contains(where: { $0.detail }) == true
+        } ?? 0
+        let key = queuedPreviews.remove(at: index)
+        guard let request = pendingPreviews[key] else { startNextPreview(); return }
+        renderingPreview = true
+        let priority: TaskPriority = request.waiters.values.contains { $0.detail } ? .userInitiated : .utility
+        let image = request.image, root = request.root, size = request.size, stamp = request.stamp
+        let id = request.id, reader = readPreview
+        request.worker = Task.detached(priority: priority) {
+            let rendered: CGImage?
+            if !Task.isCancelled, let bytes = await reader(image, root), !Task.isCancelled,
+               let source = CGImageSourceCreateWithData(bytes as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+               let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: size,
+                    kCGImageSourceShouldCacheImmediately: true
+               ] as CFDictionary), !Task.isCancelled, Self.fingerprint(image, root: root) == stamp {
+                rendered = thumbnail
+            } else { rendered = nil }
+            await self.finishPreview(key: key, id: id, rendered: rendered)
+        }
+    }
+
+    private func finishPreview(key: String, id: UUID, rendered: CGImage?) {
+        renderingPreview = false
+        defer { startNextPreview() }
+        // The same asset may have been requested again after all original
+        // waiters left. A cancelled worker must never consume the new waiters.
+        guard let request = pendingPreviews[key], request.id == id else { return }
         pendingPreviews[key] = nil
         if let rendered { previews.setObject(CachedPreview(rendered), forKey: key as NSString,
                                               cost: rendered.bytesPerRow * rendered.height) }
-        return Task.isCancelled ? nil : rendered
+        for waiter in request.waiters.values { waiter.result.resume(returning: rendered) }
     }
 
     private static func stamp(_ info: stat) -> TrayFileFingerprint {
@@ -433,6 +532,128 @@ actor ScreenshotArchiveMedia {
             throw error
         }
         previews.removeAllObjects()
+        return true
+    }
+}
+
+extension ScreenshotArchiveMedia {
+    /// A capture delivery authorizes at most this one temporary inode. This
+    /// snapshot is made in the callback, before scheduling the import task.
+    struct PrivateCapture: Sendable {
+        let root: URL
+        let name: String
+        let parent: TrayFileFingerprint.Identity
+        let file: TrayFileFingerprint
+
+        static func directory(_ root: URL) -> Int32? {
+            let flags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC
+            let path = root.appendingPathComponent("captures", isDirectory: true)
+            guard ScreenshotArchiveMedia.hasNoRedirect(root), ScreenshotArchiveMedia.hasNoRedirect(path) else { return nil }
+            let base = open(root.path, flags)
+            guard base >= 0 else { return nil }
+            defer { close(base) }
+            let fd = openat(base, "captures", flags)
+            guard fd >= 0 else { return nil }
+            var info = stat()
+            guard fstat(fd, &info) == 0, info.st_uid == geteuid() else { close(fd); return nil }
+            return fd
+        }
+
+        init?(_ url: URL, root: URL) {
+            let name = url.lastPathComponent
+            let stem = name.dropFirst(name.hasPrefix(".") ? 1 : 0).dropLast(4)
+            guard url.isFileURL, name.hasSuffix(".png"), stem.count == 36, UUID(uuidString: String(stem)) != nil,
+                  url.deletingLastPathComponent().standardizedFileURL.path ==
+                    root.appendingPathComponent("captures", isDirectory: true).standardizedFileURL.path,
+                  let directory = Self.directory(root) else { return nil }
+            defer { close(directory) }
+            var folder = stat(), leaf = stat()
+            guard fstat(directory, &folder) == 0,
+                  fstatat(directory, name, &leaf, AT_SYMLINK_NOFOLLOW) == 0,
+                  leaf.st_mode & S_IFMT == S_IFREG, leaf.st_uid == geteuid(), leaf.st_nlink == 1,
+                  leaf.st_size > 0, leaf.st_size <= ScreenshotImportLimits.bytes else { return nil }
+            self.root = root
+            self.name = name
+            parent = ScreenshotArchiveMedia.stamp(folder).identity
+            file = ScreenshotArchiveMedia.stamp(leaf)
+        }
+
+        /// The pinned Riftlet importer records volume UUID, inode and birth
+        /// time. An identical PNG with a different identity is never ours.
+        func belongs(to image: ImportedAsset, descriptor: Int32) -> Bool {
+            var attributes = attrlist()
+            attributes.bitmapcount = UInt16(ATTR_BIT_MAP_COUNT)
+            attributes.volattr = attrgroup_t(ATTR_VOL_INFO) | attrgroup_t(ATTR_VOL_UUID)
+            var volume: (UInt32, uuid_t) = (0, (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+            let size = MemoryLayout.size(ofValue: volume)
+            guard fgetattrlist(descriptor, &attributes, &volume, size, 0) == 0, volume.0 == size else { return false }
+            let id = file.identity
+            let prefix = "volume:" + UUID(uuid: volume.1).uuidString.lowercased()
+            return image.sourceKey == "\(prefix):\(id.inode):\(id.birthSeconds):\(id.birthNanoseconds)"
+        }
+    }
+
+    /// Old builds retained capture inputs. Look for the exact source only
+    /// when its corresponding library item is explicitly being removed.
+    func retireLegacyCapture(_ image: ImportedAsset, root: URL, verified: TrayFileFingerprint) throws {
+        guard image.origin == .applicationScreenshot, image.sourceKey.hasPrefix("volume:"),
+              let folder = PrivateCapture.directory(root) else { return }
+        defer { close(folder) }
+        let directory = root.appendingPathComponent("captures", isDirectory: true)
+        let parts = image.sourceKey.split(separator: ":")
+        guard parts.count == 5, let inode = UInt64(parts[2]) else { return }
+        for name in try FileManager.default.contentsOfDirectory(atPath: directory.path) where name.hasSuffix(".png") {
+            var entry = stat()
+            guard fstatat(folder, name, &entry, AT_SYMLINK_NOFOLLOW) == 0, entry.st_ino == inode,
+                  let delivered = PrivateCapture(directory.appendingPathComponent(name), root: root),
+                  delivered.file.identity == Self.stamp(entry).identity else { continue }
+            let fd = openat(folder, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+            guard fd >= 0 else { throw CocoaError(.fileReadUnknown) }
+            defer { close(fd) }
+            guard delivered.belongs(to: image, descriptor: fd) else { continue }
+            // Even an in-place edit of a historical source belongs to its
+            // current owner. Do not rename it, or block retiring the media.
+            let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
+            guard try Self.verify(image, handle: handle)?.stamp == delivered.file else { return }
+            guard retireCapture(delivered, image: image, verified: verified) else { throw CocoaError(.fileWriteUnknown) }
+            return
+        }
+    }
+
+    /// A successful database insert alone is insufficient. Confirm the durable
+    /// media copy, and isolate the exact input with an exclusive rename before
+    /// unlinking. On any discrepancy restore the name without replacing a new file.
+    func retireCapture(_ delivery: PrivateCapture, image: ImportedAsset,
+                       verified: TrayFileFingerprint? = nil) -> Bool {
+        let root = delivery.root, name = delivery.name
+        guard image.origin == .applicationScreenshot, image.byteCount == delivery.file.size,
+              let media = try? deletionIdentity(image, root: root, matching: verified),
+              media.identity != delivery.file.identity, let directory = PrivateCapture.directory(root) else { return false }
+        defer { close(directory) }
+        let fd = openat(directory, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard fd >= 0 else { return false }
+        defer { close(fd) }
+        var parent = stat(), entry = stat()
+        guard fstat(directory, &parent) == 0, Self.stamp(parent).identity == delivery.parent,
+              fstat(fd, &entry) == 0, Self.stamp(entry) == delivery.file, entry.st_nlink == 1,
+              delivery.belongs(to: image, descriptor: fd),
+              fstatat(directory, name, &entry, AT_SYMLINK_NOFOLLOW) == 0, Self.stamp(entry) == delivery.file
+        else { return false }
+        let isolated = "." + UUID().uuidString.lowercased() + ".png"
+        guard renameatx_np(directory, name, directory, isolated, UInt32(RENAME_EXCL)) == 0 else { return false }
+        var removed = false
+        defer {
+            if !removed { _ = renameatx_np(directory, isolated, directory, name, UInt32(RENAME_EXCL)) }
+        }
+        let held = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
+        guard let current = try? Self.verify(image, handle: held)?.stamp, current.identity == delivery.file.identity,
+              current.modifiedSeconds == delivery.file.modifiedSeconds,
+              current.modifiedNanoseconds == delivery.file.modifiedNanoseconds,
+              DragOriginal(root: root, image: image, verified: media).isCurrent,
+              fstatat(directory, isolated, &entry, AT_SYMLINK_NOFOLLOW) == 0,
+              entry.st_nlink == 1, Self.stamp(entry) == current, unlinkat(directory, isolated, 0) == 0 else { return false }
+        removed = true
+        _ = fsync(directory)
         return true
     }
 }

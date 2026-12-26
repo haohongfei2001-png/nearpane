@@ -10,6 +10,26 @@ import LyricServices
 
 @MainActor @Suite(.serialized)
 struct LyricPlaybackFeedbackTests {
+    @Test(arguments: [false, true])
+    func toggleRequiresTheCapabilityForTheCurrentState(playing: Bool) throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let suite = "nearpane-transport-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { try? FileManager.default.removeItem(at: root); defaults.removePersistentDomain(forName: suite) }
+        let model = LyricAppModel(storageURL: root, defaults: defaults)
+        let song = selection()
+        for supported in [false, true] {
+            let capabilities = TransportCapabilities(canPlay: supported != playing, canPause: supported == playing)
+            model.installVerificationSnapshot(.init(player: .appleMusic, selection: song, anchor: nil,
+                state: playing ? .playing : .paused, capabilities: capabilities))
+            #expect(model.supportsPlaybackToggle == supported)
+            // A verification snapshot never owns the transport session.
+            #expect(!model.canTogglePlayback)
+        }
+        model.installVerificationSnapshot(.empty)
+        #expect(!model.supportsPlaybackToggle)
+    }
+
     @Test(arguments: [PlaybackError.authorizationDenied, .timeout, .unsupported,
                       .notConfirmed("尚未确认恢复暂停，请在播放器中确认播放状态。")])
     func commandFailuresStayBoundToTheirSongAndLatestResult(_ error: PlaybackError) throws {

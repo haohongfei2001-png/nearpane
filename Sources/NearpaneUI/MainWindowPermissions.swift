@@ -2,6 +2,15 @@ import NearpaneCore
 import SwiftUI
 #if canImport(NearpaneVoice)
 import NearpaneVoice
+
+extension ProductPermissions {
+    func microphoneSettings(open: @escaping @MainActor () -> Bool = VoiceMicrophoneSettings.openSystemPane)
+        -> VoiceMicrophoneSettings {
+        VoiceMicrophoneSettings { [weak self] in
+            self?.openRelatedSystemSettings { open() } ?? false
+        }
+    }
+}
 #endif
 
 /// The permanent page and the initial guide read the same live OS state. Page
@@ -27,7 +36,7 @@ struct MainWindowPermissions: View {
                         })
                         #if canImport(NearpaneVoice)
                         if host.registry.preferences.contains(where: { $0.id == BuiltinCatalog.voice && $0.enabled }) {
-                            Section("语音板") { VoiceMicrophonePermission() }
+                            Section("语音板") { VoiceMicrophonePermission(settings: permissions.microphoneSettings()) }
                         }
                         #endif
                         permissionSection("浏览器", permissions: permissions, requirements: permissions.requirements.filter {

@@ -137,6 +137,27 @@ private actor NoCaptureAttachment: AttachmentAdapter {
 
 @MainActor @Suite(.serialized)
 struct TrayCaptureSessionTests {
+    @Test(arguments: [false, true])
+    func latestDeliveryOwnsTheCaptureNotice(reversed: Bool) {
+        var order = CaptureIssueOrder()
+        let first = order.admit()
+        let second = order.admit()
+        var notice: String? = "旧提示"
+        for ticket in (reversed ? [second, first] : [first, second]) {
+            if order.publish(delivery: ticket) { notice = ticket == first ? nil : "第二张失败" }
+        }
+        #expect(notice == "第二张失败")
+        let next = order.admit(), last = order.admit()
+        let previousFailed = order.publish(delivery: next)
+        let latestFailed = order.publish(delivery: last)
+        #expect(!previousFailed && latestFailed)
+        let pending = order.admit()
+        let permission = order.publish()
+        let late = order.publish(delivery: pending)
+        #expect(permission && !late)
+    }
+
+
     private func until(_ stage: String = "capture state", diagnostics: () -> String = { "" },
                        _ ready: () -> Bool) async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(2))
@@ -1127,7 +1148,11 @@ struct TrayCaptureSessionTests {
         try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
         let completed = try #require(f.output.latestFile)
         try await until { !f.controller.isCapturing && f.module.rows.count == 1 }
-        #expect(FileManager.default.fileExists(atPath: completed.path))
+        let kept = try #require(f.module.rows.first)
+        let media = f.root.appendingPathComponent("media").appendingPathComponent(kept.image.fileName)
+        let original = try Data(contentsOf: media)
+        #expect(!FileManager.default.fileExists(atPath: completed.path))
+        #expect(!original.isEmpty && original.count == kept.image.byteCount)
         #expect(try await f.store.assets().count == 1)
 
         // The following gesture uses the new mode. The same explicit X still
@@ -1142,7 +1167,8 @@ struct TrayCaptureSessionTests {
         try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
         let cancelled = try #require(f.output.latestFile)
         try await until { !FileManager.default.fileExists(atPath: cancelled.path) }
-        #expect(FileManager.default.fileExists(atPath: completed.path))
+        #expect(try Data(contentsOf: media) == original)
+        #expect(!FileManager.default.fileExists(atPath: completed.path))
         #expect(try await f.store.assets().count == 1)
         #expect(f.module.defaultCapture == .region)
         await f.close()
@@ -1408,6 +1434,37 @@ struct TrayCaptureSessionTests {
                 }
             }
         }
+    }
+
+    @Test func shortRailCancelStaysUnderTheCameraForEveryLaunchMode() throws {
+        for width in [68.0, 188, 220, 240, 280, 320] {
+            for height in [68.0, 124, 182, 240, 280] {
+                for count in 1...2 {
+                    let idle = WorkbenchButtonGrid(count: count, horizontal: false, thickness: 68,
+                        transposedLength: width, railViewportHeight: height)
+                    for camera in 0..<count {
+                        let active = WorkbenchButtonGrid(count: count, horizontal: false, thickness: 68,
+                            captureIndex: camera, transposedLength: width, railViewportHeight: height)
+                        let old = idle.frames[camera]
+                        let initialPage = min(idle.height - height, max(0, old.y - idle.scrollInset(in: height)))
+                        for launch in TrayCapture.menuCases {
+                            let keys = TrayCaptureModeBoard.keys(grid: active, launch: launch)
+                            let cancel = try #require(keys.first { $0.id == launch })
+                            let frame = cancel.frame
+                            // Same top anchor and clipping limits as DomainButtonBoard.
+                            let page = min(active.height - height, max(0, frame.y - active.scrollInset(in: height)))
+                            #expect(frame.x == old.x)
+                            #expect(frame.y - page == old.y - initialPage)
+                            #expect(frame.y - page >= 0 && frame.y + frame.height - page <= height)
+                            #expect(cancel.symbol(selected: launch) == "xmark")
+                        }
+                    }
+                }
+            }
+        }
+        let ordinary = WorkbenchButtonGrid(count: 1, horizontal: false, thickness: 68,
+            transposedLength: 240, railViewportHeight: 124, reservesCamera: false)
+        #expect(ordinary.frames[0].y + 28 == 62)
     }
 
     @Test func captureBoardUsesExactlyThreeWholeKeysAndCoversOnlyTheSelectedSymbol() throws {
@@ -1701,7 +1758,9 @@ struct TrayCaptureSessionTests {
         try await until { f.module.rows.count == 1 }
         let row = try #require(f.module.rows.first)
         #expect(row.image.pixelWidth == 40 && row.image.pixelHeight == 20)
-        #expect(FileManager.default.fileExists(atPath: try #require(f.output.latestFile).path))
+        let source = try #require(f.output.latestFile)
+        #expect(!FileManager.default.fileExists(atPath: source.path))
+        #expect(await ScreenshotArchiveMedia.shared.originalBytes(row.image, root: f.root) != nil)
         #expect(f.controller.isActive && f.module.captureSelection == .window)
         #expect(f.module.issue == nil)
         await f.close()

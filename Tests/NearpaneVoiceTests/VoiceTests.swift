@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 import AppKit
+import SwiftUI
 import NearpaneCore
 import SaytileVoiceUI
 @testable import SaytileKit
@@ -330,6 +331,21 @@ extension VoiceTests {
         #expect(!window.isVisible && !window.isKeyWindow)
     }
 
+    @Test func editorSelectionIsCopiedFromTheDraftWithoutNeighbouringRecordings() throws {
+        let draft = "保密👨‍👩‍👧‍👦航班号是甲乙，保密"
+        let target = try #require(draft.range(of: "👨‍👩‍👧‍👦航班号"))
+        let second = try #require(draft.range(of: "甲乙"))
+        #expect(TranscriptEditor.selectedText(draft, TextSelection(range: target)) == "👨‍👩‍👧‍👦航班号")
+        var ranges = RangeSet<String.Index>()
+        ranges.insert(contentsOf: second)
+        ranges.insert(contentsOf: target)
+        let selection = TextSelection(ranges: ranges)
+        #expect(TranscriptEditor.selectedText(draft, selection) == "👨‍👩‍👧‍👦航班号\n甲乙")
+        #expect(TranscriptEditor.selectedText("", selection) == "")
+        #expect(TranscriptEditor.selectedText(draft, TextSelection(insertionPoint: draft.startIndex)) == nil)
+        #expect(TranscriptEditor.selectedText(draft, nil) == nil)
+    }
+
     @Test func liveTranscriptKeepsOnlyAnUnchangedNativeSelection() throws {
         _ = NSApplication.shared
         let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 220, height: 100),
@@ -463,6 +479,9 @@ extension VoiceTests {
         await module.pauseFromButtonBoard()
         #expect(module.capture == .paused && !device.resumeRequested)
         #expect(device.permissionRequests == [false, false])
+        device.update(.listening, 0, nil)
+        device.update(.speaking, 0.8, nil)
+        #expect(module.capture == .paused && !module.isListening && module.control.liveVoiceLevel == nil)
         #expect(!module.canPauseFromButtonBoard && module.captureStatus == "暂停")
         module.stop()
         await module.waitForTransition()

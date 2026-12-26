@@ -15,6 +15,13 @@ public enum VoiceArchiveTextSearch {
         text.contains("　") ? text.replacingOccurrences(of: "　", with: " ") : text
     }
 
+    // Use the native editor's UTF-16 matching semantics for qualification,
+    // historical hits and on-screen locations, including combining marks.
+    public static func firstMatch(in text: String, query: String) -> NSRange? {
+        let range = (searchable(text) as NSString).range(of: query, options: options)
+        return range.location == NSNotFound ? nil : range
+    }
+
     // Narrow candidates in SQLite before reading any text. Both ends can be
     // on different recordings. For scripts with complex folding, let Foundation
     // decide, without constructing SQL from untrusted punctuation.
@@ -97,17 +104,18 @@ extension SaytileStore {
                     ORDER BY c.id \(direction)
                     """, [.text(query), .int(cursor)] + candidates)
                 guard let last = rows.last?["id"].flatMap(Int64.init) else { break }
-                let uncertain = rows.compactMap { row -> Int64? in
-                    row["direct"] == "1" ? nil : row["id"].flatMap(Int64.init)
-                }
-                var joined = try matchingJoinedParagraphs(uncertain, query: query)
+                // SQLite's instr also matches the "e" in "e" + combining
+                // acute. It can nominate a candidate but cannot consume a
+                // result slot. Advance by the raw cursor even on empty batches.
+                let ids = rows.compactMap { $0["id"].flatMap(Int64.init) }
+                var joined = try matchingJoinedParagraphs(ids, query: query)
                 if includeHistory {
-                    let unresolved = uncertain.filter { !joined.contains($0) }
+                    let unresolved = ids.filter { !joined.contains($0) }
                     joined.formUnion(try matchingHistory(unresolved, query: query).keys)
                 }
                 for row in rows {
                     guard let id = row["id"].flatMap(Int64.init) else { throw StoreError.invalidBoundary }
-                    guard row["direct"] == "1" || joined.contains(id) else { continue }
+                    guard joined.contains(id) else { continue }
                     guard let first = row["first_id"].flatMap(UUID.init(uuidString:)),
                           let started = row["started"].flatMap(Double.init), let group = row["group_start"].flatMap(Int64.init),
                           let date = row["group_date"].flatMap(Double.init), let day = row["day"],
@@ -166,7 +174,7 @@ extension SaytileStore {
         var result = Set<Int64>()
         for (id, parts) in sections {
             try Task.checkCancellation()
-            if VoiceArchiveTextSearch.searchable(VoiceTranscriptFlow.join(parts)).range(of: query, options: VoiceArchiveTextSearch.options) != nil {
+            if VoiceArchiveTextSearch.firstMatch(in: VoiceTranscriptFlow.join(parts), query: query) != nil {
                 result.insert(id)
             }
         }
@@ -200,7 +208,7 @@ extension SaytileStore {
             try Task.checkCancellation()
             guard let id = row["id"].flatMap(Int64.init), let position = row["position"].flatMap(Int64.init),
                   let text = row["text"] else { throw StoreError.invalidBoundary }
-            if result[id] == nil, VoiceArchiveTextSearch.searchable(text).range(of: query, options: VoiceArchiveTextSearch.options) != nil {
+            if result[id] == nil, VoiceArchiveTextSearch.firstMatch(in: text, query: query) != nil {
                 result[id] = position
             }
         }

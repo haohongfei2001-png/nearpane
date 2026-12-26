@@ -49,6 +49,50 @@ import NearpaneCore
         #expect(panel.firstResponder !== note)
     }
 
+    @Test func settingsRestoresFocusWithoutReplayingDocumentOffsets() async throws {
+        _ = NSApplication.shared
+        let nav = SettingsNavigation()
+        let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 320, height: 160),
+                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        defer { panel.close() }
+        nav.workWindow = panel
+        let note = NSTextView(frame: CGRect(x: 0, y: 0, width: 300, height: 60))
+        panel.contentView?.addSubview(note)
+        let second = NSRange(location: 1, length: 1)
+        for replacement in ["新甲乙丙", "丙甲乙", "甲乙丙"] {
+            note.string = "甲乙丙"
+            try #require(panel.makeFirstResponder(note))
+            note.setSelectedRange(second)
+            nav.showGeneral()
+            // The last case represents a peer edit followed by undo. Matching
+            // text again does not give navigation ownership of the selection.
+            note.string = replacement
+            let current = NSRange(location: 2, length: 1)
+            note.setSelectedRange(current)
+            nav.exitSettings(availablePages: [.memoArchive, .general])
+            await withCheckedContinuation { continuation in
+                DispatchQueue.main.async { continuation.resume() }
+            }
+            #expect(panel.firstResponder === note)
+            #expect(note.selectedRange() == current)
+            note.deleteBackward(nil)
+            #expect(note.string == (replacement as NSString).replacingCharacters(in: current, with: ""))
+        }
+
+        note.string = "甲乙丙"
+        let ranges = [0, 2].map { NSValue(range: NSRange(location: $0, length: 1)) }
+        note.selectedRanges = ranges
+        try #require(note.selectedRanges == ranges)
+        nav.showGeneral()
+        nav.exitSettings(availablePages: [.memoArchive, .general])
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        #expect(panel.firstResponder === note)
+        #expect(note.selectedRanges == ranges)
+    }
+
     @Test func openingContentFromSettingsResumesTheWorkspaceBackStack() {
         let navigation = SettingsNavigation()
         navigation.select(.modules)

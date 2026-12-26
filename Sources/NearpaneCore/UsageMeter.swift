@@ -197,13 +197,16 @@ private final class UsageTransport: NSObject, URLSessionTaskDelegate, Sendable {
             window = UsageWindow(day: today)
             if store?.integer(forKey: Self.nextAllowedDayKey) == today + 1 {
                 window?.lastAttempt = today
+                store?.removeObject(forKey: Self.nextAllowedDayKey)
             }
             tick(nil)
-            store?.removeObject(forKey: Self.nextAllowedDayKey)
         } else {
             cancelPendingWork()
-            if window?.lastAttempt == today {
-                store?.set(today + 1, forKey: Self.nextAllowedDayKey)
+            // Clock rollback must not forget an attempt made on a later day.
+            // This one expiry day contains no identifier or usage flags.
+            if let attempt = window?.lastAttempt, attempt >= today,
+               attempt >= (store?.integer(forKey: Self.nextAllowedDayKey) ?? 0) {
+                store?.set(attempt + 1, forKey: Self.nextAllowedDayKey)
             }
             window = nil
             store?.removeObject(forKey: Self.key)
@@ -231,7 +234,7 @@ private final class UsageTransport: NSObject, URLSessionTaskDelegate, Sendable {
         if window?.record(feature, day: today, build: PublicReleasePreset.build) == true { persist() }
         guard timer == nil else { return }
         let wait: Duration
-        if (window?.lastAttempt ?? -1) < today {
+        if (window?.lastAttempt ?? -1) < today, today >= nextAllowedDay {
             wait = delay
         } else {
             let boundary = Double(today + 1) * 86400 - 28800
@@ -244,12 +247,15 @@ private final class UsageTransport: NSObject, URLSessionTaskDelegate, Sendable {
         }
     }
 
+    private var nextAllowedDay: Int { store?.integer(forKey: Self.nextAllowedDayKey) ?? 0 }
+
     private func flushOrRollOver() {
         timer = nil
         guard enabled else { return }
         let day = UsageWindow.today(now())
-        if let batch = window?.take(day: day) {
+        if day >= nextAllowedDay, let batch = window?.take(day: day) {
             persist()
+            if nextAllowedDay > 0 { store?.removeObject(forKey: Self.nextAllowedDayKey) }
             let deliver = send
             sending = Task.detached(priority: .utility) {
                 guard !Task.isCancelled else { return }

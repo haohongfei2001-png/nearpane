@@ -15,6 +15,7 @@ struct DomainPin: Decodable {
     let resourceRouting: Adaptation?
     let filteredCapture: Adaptation?
     let warehouseCore: Adaptation?
+    let feedbackRetry: Adaptation?
     var key: String { commit + "-" + treeSHA256 }
 }
 struct DomainLock: Decodable {
@@ -75,6 +76,7 @@ if full {
     let cache = (run.isEmpty ? ".build" : "build/standalone." + run + "/cache") + "/domain-cache-v1/"
     let saytile = cache + speech.key + "/Sources/"
     let riftlet = cache + tray.key + "/Sources/"
+    let feedback = tray.feedbackRetry.map { cache + "feedback-" + tray.key + "-" + $0.compiledSHA256 } ?? riftlet + "RiftletFeedback"
     let riftletCore = tray.warehouseCore.map { cache + "core-" + tray.key + "-" + $0.compiledSHA256 } ?? riftlet + "RiftletCore"
     guard let witness = tray.resourceRouting ?? tray.draftWitness else { fatalError("Missing Riftlet resource routing") }
     guard let capture = tray.filteredCapture else { fatalError("Missing Riftlet filtered capture adaptation") }
@@ -115,7 +117,7 @@ if full {
         .target(name: "SaytileVoiceUI", path: saytile + "SaytileVoiceUI"),
         .target(name: "RiftletCore", dependencies: ["CSQLite"], path: riftletCore,
                 swiftSettings: [.swiftLanguageMode(.v5)]),
-        .target(name: "RiftletFeedback", dependencies: ["CSQLite"], path: riftlet + "RiftletFeedback",
+        .target(name: "RiftletFeedback", dependencies: ["CSQLite"], path: feedback,
                 swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "RiftletCapture", dependencies: ["RiftletCore"], path: cache + "capture-" + tray.key + "-" + capture.compiledSHA256,
                 swiftSettings: [.swiftLanguageMode(.v5)]),

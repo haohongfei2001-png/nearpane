@@ -1444,9 +1444,9 @@ public final class TrayModule: HostModule {
         return batch.entries.first { $0.id == id }
     }
 
-    func archiveImage(_ asset: ImportedAsset, pixels: Int, session: UUID) async -> CGImage? {
+    func archiveImage(_ asset: ImportedAsset, pixels: Int, session: UUID, detail: Bool = false) async -> CGImage? {
         guard session == archiveSession, let owner = owner ?? archiveOwner else { return nil }
-        let image = await ScreenshotArchiveMedia.shared.preview(asset, root: owner.root, pixels: pixels)
+        let image = await ScreenshotArchiveMedia.shared.preview(asset, root: owner.root, pixels: pixels, detail: detail)
         return session == archiveSession && !Task.isCancelled ? image : nil
     }
 
@@ -1578,7 +1578,10 @@ public final class TrayModule: HostModule {
         let revision = afterDrag ? current.visibilityRevision : original.visibilityRevision
         let media = ScreenshotArchiveMedia.shared
         let identity = try await media.deletionIdentity(current.image, root: owner.root)
-        if identity != nil { try await preserveArchiveExports(current.image, root: owner.root) }
+        if let identity {
+            try await media.retireLegacyCapture(current.image, root: owner.root, verified: identity)
+            try await preserveArchiveExports(current.image, root: owner.root)
+        }
         try Task.checkCancellation()
         try await owner.store.retireUserSelectedMedia(current.id, revision: revision, batch: batch,
                                                        indexOnly: identity == nil)
@@ -1593,29 +1596,53 @@ public final class TrayModule: HostModule {
         }
     }
 
-    func archiveRestoration(_ record: AssetRecord, session: UUID) async -> String? {
-        guard session == archiveSession, let owner = owner ?? archiveOwner else { return nil }
-        if (try? await owner.store.canRestoreToQueue(record.id)) == true,
-           displayPreferences.isWithinScreenshotDisplayPeriod(record.image, at: visibilityNow()) {
-            return "恢复到托盘"
-        }
-        if let id = record.activeOperationID, (try? await owner.store.attachmentRecoverySource(operationID: id)) != nil {
-            return "核对后重新附加"
-        }
-        return nil
+    struct ArchiveRestoration {
+        enum Action: String { case restore = "恢复到托盘", reattach = "核对后重新附加" }
+        let action: Action?
+        var title: String? { action?.rawValue }
+        let failure: ScreenshotArchiveMedia.RestoreFailure?
+        fileprivate let source: ScreenshotArchiveMedia.DragOriginal?
     }
-    func restoreArchiveImage(_ record: AssetRecord, session: UUID, confirmedRecovery: Bool) async -> Bool {
-        guard session == archiveSession, !archiveDeletionIsPending(record.id),
-              let owner = owner ?? archiveOwner else { return false }
+
+    func archiveRestoration(_ record: AssetRecord, session: UUID) async -> String? {
+        await archiveRestorationState(record, session: session)?.title
+    }
+
+    func archiveRestorationState(_ record: AssetRecord, session: UUID) async -> ArchiveRestoration? {
+        guard session == archiveSession, !archiveDeletionIsPending(record.id), !Task.isCancelled,
+              let owner = owner ?? archiveOwner else { return nil }
+        let ordinary = (try? await owner.store.canRestoreToQueue(record.id)) == true
+            && displayPreferences.isWithinScreenshotDisplayPeriod(record.image, at: visibilityNow())
+        if !ordinary {
+            guard let operation = record.activeOperationID,
+                  (try? await owner.store.attachmentRecoverySource(operationID: operation)) != nil else { return nil }
+        }
+        let source: ScreenshotArchiveMedia.DragOriginal
         do {
-            let canRestore = try await owner.store.canRestoreToQueue(record.id)
-            // A delete can reserve this ID while the store is answering, even
-            // when a native drag keeps the original available for a while.
-            guard session == archiveSession, !archiveDeletionIsPending(record.id) else { return false }
-            // The detail page may have remained open across this deadline.
-            // Ordinary restoration never renews the original display period;
-            // explicitly confirmed recovery still prepares an expired history item.
-            if canRestore, displayPreferences.isWithinScreenshotDisplayPeriod(record.image, at: visibilityNow()) {
+            source = try await ScreenshotArchiveMedia.RestoreVerifier.shared.source(record.image, root: owner.root)
+        } catch {
+            guard session == archiveSession, !Task.isCancelled, !archiveDeletionIsPending(record.id) else { return nil }
+            return .init(action: nil, failure: (error as? ScreenshotArchiveMedia.RestoreFailure) ?? .unreadable, source: nil)
+        }
+        guard let current = try? await owner.store.asset(id: record.id),
+              current.image == record.image, current.visibilityRevision == record.visibilityRevision,
+              current.activeOperationID == record.activeOperationID, session == archiveSession,
+              !Task.isCancelled, !archiveDeletionIsPending(record.id),
+              !ordinary || displayPreferences.isWithinScreenshotDisplayPeriod(record.image, at: visibilityNow())
+        else { return nil }
+        guard source.isCurrent else { return .init(action: nil, failure: .replaced, source: nil) }
+        return .init(action: ordinary ? .restore : .reattach, failure: nil, source: source)
+    }
+
+    func restoreArchiveImage(_ record: AssetRecord, session: UUID, confirmedRecovery: Bool) async -> Bool {
+        // The UI's earlier offer can outlive the file or its visibility period.
+        // Verify a fresh source and recheck its descriptor identity after the last suspension.
+        guard let state = await archiveRestorationState(record, session: session),
+              let owner = owner ?? archiveOwner, session == archiveSession,
+              !archiveDeletionIsPending(record.id), !Task.isCancelled, state.source?.isCurrent == true else { return false }
+        do {
+            if state.action == .restore {
+                guard displayPreferences.isWithinScreenshotDisplayPeriod(record.image, at: visibilityNow()) else { return false }
                 try await owner.store.restoreToQueue(record.id)
             } else {
                 guard confirmedRecovery, let operation = record.activeOperationID else { return false }
@@ -1628,7 +1655,7 @@ public final class TrayModule: HostModule {
                 await refresh()
             }
             return true
-        } catch { generalIssue = "暂时无法恢复此截图；原图和原操作均已保留。"; return false }
+        } catch { generalIssue = "暂时无法恢复此截图，请检查原图和当前状态后重试。"; return false }
     }
 
     /// Browsing saved captures has its own short-lived store ownership. It never

@@ -8,6 +8,22 @@ import RiftletFeedback
 import NearpaneCore
 @testable import NearpaneUI
 
+private final class FirstReadFailure: FeedbackSecretStorage, @unchecked Sendable {
+    private let memory = MemoryFeedbackSecrets()
+    private let lock = NSLock()
+    private var shouldFail = true
+    func secret(for id: String, create: Bool) throws -> String {
+        try lock.withLock {
+            if !create && shouldFail {
+                shouldFail = false
+                throw FeedbackFailure.secretUnavailable
+            }
+            return try memory.secret(for: id, create: create)
+        }
+    }
+    func remove(for id: String) throws { try memory.remove(for: id) }
+}
+
 private actor FeedbackRecorder: FeedbackTransport {
     nonisolated let configured = true
     let foreignReceipt: Bool
@@ -537,6 +553,27 @@ struct ProductFeedbackUITests {
         let controller = ProductFeedbackController(directory: root, appVersion: "5.9", systemVersion: "27.0",
                                                    transport: transport, secrets: MemoryFeedbackSecrets())
         return (root, controller)
+    }
+
+    @Test func onlyBlockedFirstAttemptCanBeRetriedWithTheSameEnvelope() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let transport = FeedbackRecorder()
+        let controller = ProductFeedbackController(directory: root, appVersion: "0.0.22", systemVersion: "27",
+                                                   transport: transport, secrets: FirstReadFailure())
+        await controller.start()
+        controller.edit { $0.text = "模拟初次读取凭据受阻" }
+        controller.preparePreview()
+        await controller.sendPreview()
+        let record = try #require(controller.records.first)
+        try #require(record.state == .blocked && record.attempts == 0)
+        #expect(await transport.requests.isEmpty)
+        await controller.retryUnsent(id: record.id)
+        await controller.retryUnsent(id: record.id)
+        let requests = await transport.requests
+        try #require(requests.count == 1)
+        #expect(requests[0].0 == .submit && requests[0].1 == record.id && requests[0].2 == record.bytes)
+        #expect(controller.records.first?.state == .received)
     }
 
     @Test func openPreviewAndDraftChangesNeverSend() async throws {

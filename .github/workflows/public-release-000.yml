@@ -44,7 +44,7 @@ on:
       upgrade_baseline_build:
         description: Published predecessor build used when preparing the private feed
         type: choice
-        options: ['136', '139', '140', '141']
+        options: ['136', '139', '140', '141', '143']
         default: '136'
       upgrade_install_mode:
         description: Real update action; recovery checks cancel/HTTP503/restart before immediate install

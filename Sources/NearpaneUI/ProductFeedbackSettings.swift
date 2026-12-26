@@ -286,6 +286,25 @@ public final class ProductFeedbackController: ObservableObject {
         await refreshRecords()
     }
 
+    func retryUnsent(id: String) async {
+        guard ready, networkAllowed, !busy, !stopping, refreshingID == nil, let engine,
+              records.contains(where: { $0.id == id && $0.state == .blocked && $0.attempts == 0 }) else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            guard try await engine.store.retryUnattempted(id: id), !stopping, self.engine === engine else {
+                await refreshRecords()
+                return
+            }
+            notice = nil
+            await deliver(engine)
+            if !stopping, self.engine === engine,
+               records.contains(where: { $0.id == id && $0.state == .blocked && $0.attempts == 0 }) {
+                notice = "暂时无法读取本机凭据，反馈尚未发送。请稍后重试。"
+            }
+        } catch { notice = "反馈尚未重试，本机记录已保留。" }
+    }
+
     func cancelUnsent(id: String) async {
         guard !busy, !stopping, let engine else { return }
         busy = true
@@ -511,9 +530,15 @@ public struct ProductFeedbackSettings: View {
                                 if record.state == .cancelled || record.state == .deleted {
                                     Button("移除本机记录") { Task { await controller.forget(id: record.id) } }
                                 } else {
-                                    Button(controller.refreshingID == record.id ? "正在查询…" : "刷新状态") {
-                                        Task { await controller.refresh(id: record.id) }
-                                    }.disabled(!controller.networkAllowed || controller.refreshingID != nil)
+                                    if record.state == .blocked && record.attempts == 0 {
+                                        Button("重试投递") { Task { await controller.retryUnsent(id: record.id) } }
+                                            .disabled(!controller.networkAllowed || controller.busy || controller.refreshingID != nil)
+                                            .accessibilityIdentifier("np.feedback.retry-unsent")
+                                    } else {
+                                        Button(controller.refreshingID == record.id ? "正在查询…" : "刷新状态") {
+                                            Task { await controller.refresh(id: record.id) }
+                                        }.disabled(!controller.networkAllowed || controller.refreshingID != nil)
+                                    }
                                     if record.attempts == 0 && (record.state == .queued || record.state == .blocked) {
                                         Button("取消投递") { Task { await controller.cancelUnsent(id: record.id) } }
                                     } else if record.state != .deletionPending && record.state != .deletionQueued {

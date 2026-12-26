@@ -74,6 +74,7 @@ private final class DomainInput: VoiceInput {
     var observation: AnyCancellable?
     private var playbackObservation: AnyCancellable?
     private var playbackNoticeObservation: AnyCancellable?
+    private var playbackFailureObservation: AnyCancellable?
     private var archivePlayingID: UUID?
     private let requireExistingPermissions: Bool
     private let profile: VoiceRecognitionProfile?
@@ -150,11 +151,19 @@ private final class DomainInput: VoiceInput {
         // Saytile may skip unavailable originals even when the paragraph
         // remains playable. Forward that real result throughout the playback.
         playbackNoticeObservation = audio.$playbackNotice.removeDuplicates().dropFirst().sink { notice($0) }
+        // AVAudioPlayer can fail after play() has returned. Saytile publishes
+        // that failure on issue immediately before clearing the playing ID.
+        // Ignore the controller's existing issue, but allow a repeated failure.
+        playbackFailureObservation = audio.$issue.dropFirst().sink { [weak self] issue in
+            guard let self, let issue, self.archivePlayingID == id, self.audio.playingID == id else { return }
+            notice(issue)
+        }
         try await audio.play(recordingIDs: members, playbackID: id)
     }
     func stopArchivePlayback() {
         playbackObservation = nil
         playbackNoticeObservation = nil
+        playbackFailureObservation = nil
         if let archivePlayingID, audio.playingID == archivePlayingID { audio.stopPlayback() }
         archivePlayingID = nil
     }
@@ -249,6 +258,18 @@ public final class VoiceModule: HostModule {
     // Only failed autosaves live here. The serial writer is the sole owner of
     // settlement, so a later edit can clear only its own recording's failure.
     private var failedDrafts: [UUID: String] = [:]
+    // A nil preferred revision is itself a meaningful starting version.
+    struct BoardEditBase: Sendable {
+        let revision: UUID?
+    }
+    struct BoardEditConflict: Identifiable {
+        let id = UUID()
+        let saved: Recording
+        let local: String
+    }
+    @ObservationIgnored private var boardEditBases: [UUID: BoardEditBase] = [:]
+    @ObservationIgnored private var failedDraftBases: [UUID: BoardEditBase] = [:]
+    private(set) var boardEditConflicts: [UUID: BoardEditConflict] = [:]
     // Archive corrections and independent recording drafts have different lifetimes.
     // A filtered-out paragraph still owns its unsaved text until its write succeeds.
     var failedArchiveEdits: [VoiceArchiveBuffer] {
@@ -394,32 +415,34 @@ public final class VoiceModule: HostModule {
     /// user's click. No database work is done while preparing this value.
     struct BoardCopyRequest: Sendable {
         fileprivate let generation: Int
-        fileprivate let intent: UUID?
+        fileprivate let intent: VoiceCopyToken?
         fileprivate let paragraph: Int64
         fileprivate let through: Int64
         fileprivate let after: Int64
         fileprivate let displayed: [Int64: String]
     }
 
-    @ObservationIgnored private var voiceCopyIntent: UUID?
-
-    func beginVoiceCopyIntent() -> UUID {
-        let token = UUID()
-        voiceCopyIntent = token
-        return token
+    struct VoiceCopyToken: Sendable {
+        fileprivate let generation: Int
+        let intent: ClipboardCopyIntent
     }
 
-    func isCurrentVoiceCopy(_ token: UUID) -> Bool {
-        voiceCopyIntent == token
+    func beginVoiceCopyIntent(_ board: NSPasteboard = .general) -> VoiceCopyToken {
+        VoiceCopyToken(generation: generation,
+                       intent: .init(board: board.name.rawValue, changeCount: board.changeCount))
+    }
+
+    func isCurrentVoiceCopy(_ token: VoiceCopyToken) -> Bool {
+        generation == token.generation && token.intent.isCurrent
     }
 
     func prepareBoardCopy(_ id: Int64?, editing: BoardEntry? = nil, draft: String = "",
-                          intent: UUID? = nil) -> BoardCopyRequest? {
+                          intent: VoiceCopyToken? = nil) -> BoardCopyRequest? {
         // The rolling timeline may evict the edited recording, or even its entire
         // paragraph. Hold one stable position, never an unbounded recording list.
         guard active, store != nil, let tail = boardParagraphs.last?.last,
               let key = editing?.paragraphID ?? id ?? boardParagraphs.last?.id,
-              intent == nil || intent == voiceCopyIntent else { return nil }
+              intent.map({ isCurrentVoiceCopy($0) }) ?? true else { return nil }
         let visible = boardParagraphs.first { $0.id == key }
         guard editing != nil || visible != nil else { return nil }
         var displayed = visible?.document.displayed ?? [:]
@@ -434,7 +457,7 @@ public final class VoiceModule: HostModule {
     func copiedParagraph(_ request: BoardCopyRequest) async -> String? {
         func stillCurrent() -> Bool {
             active && generation == request.generation &&
-                (request.intent == nil || request.intent == voiceCopyIntent) && !Task.isCancelled
+                (request.intent.map { isCurrentVoiceCopy($0) } ?? true) && !Task.isCancelled
         }
         guard stillCurrent() else { return nil }
         do {
@@ -496,7 +519,13 @@ public final class VoiceModule: HostModule {
     }
     private(set) var archiveRevision = 0
     private(set) var archivePlaybackParagraph: Int64?
-    private(set) var archivePlaybackIssue: String?
+    private var archivePlaybackNotice: (paragraph: Int64, message: String)?
+    var archivePlaybackIssue: String? { archivePlaybackNotice?.message }
+
+    func playbackNotice(for paragraph: Int64) -> String? {
+        guard let notice = archivePlaybackNotice, notice.paragraph == paragraph else { return nil }
+        return notice.message
+    }
     @ObservationIgnored private var archivePlaybackRequest: UUID?
     @ObservationIgnored private var archivePlaybackTask: Task<Void, Never>?
     private(set) var hasEarlier = false
@@ -657,7 +686,9 @@ public final class VoiceModule: HostModule {
         let pendingParagraphs = Array(archiveWrites.values)
         input = nil; store = nil; audioRecoveryReady = false; rows = []; boardParagraphs = []; capture = .paused; control = .init(.paused, 0)
         busy = false; hasEarlier = false; issue = nil; limit = 60; archiveRetry = nil; archiveRetryFailure = nil
-        hiddenThrough = 0; lastSeenPosition = 0; voiceCopyIntent = nil
+        hiddenThrough = 0; lastSeenPosition = 0
+        boardEditBases.removeAll()
+        boardEditConflicts.removeAll()
         transition = Task {
             await previous?.value
             await endingInsertion?.value
@@ -691,6 +722,9 @@ public final class VoiceModule: HostModule {
         let epoch = generation
         let input = makeInput(store) { [weak self] state, level, error in
             guard let self, active, generation == epoch else { return }
+            // A reconnect notification queued before a deliberate pause must
+            // not revive the waveform after capture intent has been revoked.
+            guard intent != nil || !state.isRunning else { return }
             let changed = capture != state
             capture = state
             if awaitingFirstPCM, state == .listening || state == .speaking, let intent {
@@ -888,8 +922,9 @@ public final class VoiceModule: HostModule {
                 guard ids.first == paragraph.firstRecordingID else { throw StoreError.missingRecording }
                 let device = try currentInput()
                 try await device.playArchive(ids, id: paragraph.firstRecordingID, notice: { [weak self] notice in
-                    guard let self, archivePlaybackRequest == request else { return }
-                    archivePlaybackIssue = notice
+                    guard let self, archivePlaybackRequest == request,
+                          archivePlaybackParagraph == paragraph.id else { return }
+                    archivePlaybackNotice = notice.map { (paragraph.id, $0) }
                 }) { [weak self] in
                     guard let self, archivePlaybackRequest == request else { return }
                     archivePlaybackParagraph = nil
@@ -897,7 +932,9 @@ public final class VoiceModule: HostModule {
             } catch {
                 if archivePlaybackRequest == request {
                     archivePlaybackParagraph = nil
-                    if !(error is CancellationError) { archivePlaybackIssue = error.localizedDescription }
+                    if !(error is CancellationError) {
+                        archivePlaybackNotice = (paragraph.id, error.localizedDescription)
+                    }
                 }
             }
             if archivePlaybackRequest == request { archivePlaybackTask = nil }
@@ -911,7 +948,7 @@ public final class VoiceModule: HostModule {
         if archivePlaybackRequest != nil { input?.stopArchivePlayback() }
         archivePlaybackRequest = nil
         archivePlaybackParagraph = nil
-        archivePlaybackIssue = nil
+        archivePlaybackNotice = nil
     }
 
     public func refresh() async {
@@ -1172,43 +1209,83 @@ public final class VoiceModule: HostModule {
         return try await store.loadDraft(recordingID: id)
     }
 
-    func editText(_ id: UUID) async -> String? {
+    func boardEdit(_ id: UUID) async -> (text: String, base: BoardEditBase)? {
         guard active else { return nil }
         let epoch = generation
         do {
-            let text = try await withPanelRead { store -> String? in
-                // A native menu captures a stable recording ID. A correction
-                // or incoming speech can evict it before the user chooses Edit.
-                // The current store, not the rolling board, owns that identity.
+            return try await withPanelRead { store -> (text: String, base: BoardEditBase)? in
+                _ = await draftWrite?.value
                 guard let row = try await store.recording(id: id) else { return nil }
-                return try await currentDraft(id, in: store) ?? row.text
+                let draft = try await store.archiveDraft(recordingID: id)
+                guard active, generation == epoch, !Task.isCancelled else { return nil }
+                let base = failedDraftBases[id] ?? draft.map { BoardEditBase(revision: $0.base) }
+                    ?? BoardEditBase(revision: row.preferredRevisionID)
+                return (failedDrafts[id] ?? draft?.text ?? row.text, base)
             }
-            return active && generation == epoch ? text : nil
         } catch { if generation == epoch { issue = "暂时无法读取修改草稿。" }; return nil }
     }
 
-    // Preserve typing in Saytile's own edit-draft table, in UI order. Never publish it as recognized text.
-    func stageDraft(_ id: UUID, text: String) {
-        guard active, store != nil else { return }
-        acceptanceEvent?("userEdit")
-        _ = queueEdit(failure: nil) { [self] store in
-            defer { draftChanges.send((id, text)) }
-            do {
-                try await store.saveDraft(recordingID: id, text: text)
-                settleDraft(id)
-                refreshDraftSearch()
-            } catch {
-                failedDrafts[id] = text
-                throw error
+    func editText(_ id: UUID) async -> String? {
+        guard let edit = await boardEdit(id) else { return nil }
+        boardEditBases[id] = edit.base
+        return edit.text
+    }
+
+    private func persistBoardDraft(_ id: UUID, text: String, base: BoardEditBase?, store: SaytileStore) async throws {
+        var opening = base ?? failedDraftBases[id]
+        do {
+            // Draft-only callers may have no explicit editor snapshot. Resolve
+            // their base before the write so an aborted INSERT cannot lose it.
+            if opening == nil {
+                if let draft = try await store.archiveDraft(recordingID: id) {
+                    opening = BoardEditBase(revision: draft.base)
+                } else if let row = try await store.recording(id: id) {
+                    opening = BoardEditBase(revision: row.preferredRevisionID)
+                }
             }
+            guard let opening else { throw StoreError.missingRecording }
+            try await store.saveBoardDraft(recordingID: id, text: text, basedOn: opening.revision)
+            settleDraft(id)
+            refreshDraftSearch()
+        } catch {
+            failedDrafts[id] = text
+            failedDraftBases[id] = opening
+            throw error
         }
     }
 
-    func discardDraft(_ id: UUID) async -> Bool {
+    // Preserve typing in Saytile's own edit-draft table, in UI order. Never publish it as recognized text.
+    func stageDraft(_ id: UUID, text: String, base: BoardEditBase? = nil) {
+        guard active, store != nil else { return }
+        let starting = base ?? boardEditBases[id]
+        boardEditConflicts[id] = nil
+        acceptanceEvent?("userEdit")
+        _ = queueEdit(failure: nil) { [self] store in
+            defer { draftChanges.send((id, text)) }
+            try await persistBoardDraft(id, text: text, base: starting, store: store)
+        }
+    }
+
+    func discardDraft(_ id: UUID, reviewed: BoardEditConflict? = nil) async -> Bool {
         let epoch = generation
+        if let reviewed, boardEditConflicts[id]?.id != reviewed.id { return false }
         guard let change = queueEdit(failure: "无法取消修改草稿。", { [self] store in
-            try await store.clearDraft(recordingID: id)
+            if let reviewed {
+                do {
+                    try await store.discardReviewedBoardDraft(recordingID: id, text: reviewed.local,
+                                                              revision: reviewed.saved.preferredRevisionID)
+                } catch StoreError.archiveEditingConflict(let saved) {
+                    if generation == epoch {
+                        boardEditConflicts[id] = BoardEditConflict(saved: saved, local: reviewed.local)
+                    }
+                    throw StoreError.archiveEditingConflict(saved)
+                }
+            } else {
+                try await store.clearDraft(recordingID: id)
+            }
             settleDraft(id)
+            boardEditBases[id] = nil
+            boardEditConflicts[id] = nil
             draftSearchRefresh?.cancel(); draftSearchRefresh = nil
             if !archiveLocation.query.isEmpty { archiveRevision += 1 }
             draftChanges.send((id, nil))
@@ -1217,32 +1294,56 @@ public final class VoiceModule: HostModule {
         return saved && epoch == generation
     }
 
-    @discardableResult func saveEdit(_ id: UUID, text: String) async -> Bool {
-        // SaytileStore checks the live, non-deleted recording in the same
-        // transaction as the revision. The latest page is not a membership test.
+    @discardableResult func saveEdit(_ id: UUID, text: String, base: BoardEditBase? = nil,
+                                     reviewed: BoardEditConflict? = nil) async -> Bool {
         let epoch = generation
+        let starting = base ?? boardEditBases[id]
+        if let reviewed {
+            guard reviewed.saved.id == id, reviewed.local.utf16.elementsEqual(text.utf16),
+                  boardEditConflicts[id]?.id == reviewed.id else { return false }
+        }
         guard let change = queueEdit(failure: "修改尚未保存，请重试。", { [self] store in
-            _ = try await store.saveEdit(recordingID: id, text: text)
+            let draft = try await store.archiveDraft(recordingID: id)
+            // A broken autosave path must not block an explicit revision.
+            // Retire only the exact older draft from the same failed session.
+            let replacesFailedDraft = failedDrafts[id] != nil && failedDraftBases[id]?.revision == draft?.base
+            let submittedDraft = starting == nil || replacesFailedDraft ? (draft?.text ?? text) : text
+            let revision = reviewed.map { BoardEditBase(revision: $0.saved.preferredRevisionID) }
+                ?? starting ?? failedDraftBases[id] ?? BoardEditBase(revision: draft?.base)
+            do {
+                // Saytile checks the latest human revision inside the same
+                // SQLite transaction that appends and conditionally clears.
+                _ = try await store.saveEdit(recordingID: id, text: text,
+                                             clearingDraftMatching: submittedDraft, basedOn: revision.revision)
+            } catch StoreError.archiveEditingConflict(let saved) {
+                if generation == epoch {
+                    boardEditConflicts[id] = BoardEditConflict(saved: saved, local: text)
+                }
+                if draft == nil {
+                    try await persistBoardDraft(id, text: text, base: revision, store: store)
+                    draftChanges.send((id, text))
+                }
+                throw StoreError.archiveEditingConflict(saved)
+            }
+            boardEditBases[id] = nil
+            boardEditConflicts[id] = nil
             settleDraft(id)
             draftSearchRefresh?.cancel(); draftSearchRefresh = nil
-            draftChanges.send((id, nil))
-        }),
-              await change.value, epoch == generation else { return false }
+            let remaining = draft?.text.utf16.elementsEqual(submittedDraft.utf16) == false ? draft?.text : nil
+            draftChanges.send((id, remaining))
+        }), await change.value, epoch == generation else { return false }
         await refreshPublishedRevision(epoch)
         return epoch == generation
     }
 
     private func settleDraft(_ id: UUID) {
         failedDrafts[id] = nil
+        failedDraftBases[id] = nil
     }
 
     private func retryFailedDrafts(in store: SaytileStore) async {
         for (id, text) in failedDrafts {
-            do {
-                try await store.saveDraft(recordingID: id, text: text)
-                settleDraft(id)
-                refreshDraftSearch()
-            } catch { continue } // Keep this draft and still try other recordings.
+            try? await persistBoardDraft(id, text: text, base: failedDraftBases[id], store: store)
         }
     }
 
@@ -1261,6 +1362,9 @@ public final class VoiceModule: HostModule {
         for writer in Array(archiveWrites.values) {
             await writer.flush(module: self)
         }
+        // A separate draft may have entered the serial writer while the
+        // archive paragraph was committing. Its failure is unknown until then.
+        await drainEdits()
         guard archiveWrites.isEmpty, focusedArchiveEditor?.hasMarkedText() != true else { return false }
         guard !failedDrafts.isEmpty else { return true }
         if active && store == nil { await transition?.value }
@@ -1292,6 +1396,11 @@ public final class VoiceModule: HostModule {
         let change = Task { [weak self] in
             _ = await previous?.value
             do { try await operation(store); return true }
+            catch StoreError.archiveEditingConflict(_) {
+                // The editor has its own review UI. Do not leave a generic
+                // capture failure behind after a successful resolution.
+                return false
+            }
             catch {
                 if self?.generation == epoch, let failure { self?.issue = failure }
                 return false

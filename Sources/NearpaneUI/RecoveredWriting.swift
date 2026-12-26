@@ -19,6 +19,32 @@ public struct RecoveredWriting: Sendable {
         source = loaded
     }
 
+    public enum Health: String, Sendable {
+        case ready, empty, partial, newer, unreadable
+    }
+
+    // The health check uses exactly the admission path and never starts a
+    // writer, repairs a mirror or migrates a store in place.
+    public static func health(in directory: URL) -> Health {
+        do {
+            let records = try Self(directory: directory).source.records
+            return records.contains(where: { !$0.body.isEmpty }) ? .ready : .empty
+        } catch NotebookStorageError.unsupportedVersion(_) { return .newer }
+        catch Failure.unsafe { return .partial }
+        catch { return .unreadable }
+    }
+
+    // Build an allow-listed snapshot after replay. Copying a whole notebook
+    // would also export the calculator, vocabulary, session and old revisions.
+    public func writingSnapshot() throws -> Data {
+        var copy = SidebarNotebook.Contents()
+        copy.days = source.days
+        copy.undatedBlocks = source.undatedBlocks
+        copy.taskRecords = source.taskRecords
+        try copy.validate()
+        return try JSONEncoder().encode(copy)
+    }
+
     public struct Plan: Sendable {
         let before, after: SidebarNotebook.Contents
         public let notes, tasks, duplicates, conflicts: Int

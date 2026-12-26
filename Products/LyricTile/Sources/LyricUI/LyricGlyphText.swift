@@ -426,6 +426,7 @@ public final class LyricGlyphView: NSView {
     }
 
     #if DEBUG
+    var verificationFontSize: CGFloat { fontSize }
     var verificationScrollOffset: CGFloat { verticalOffset }
     var verificationManuallyScrolled: Bool { manuallyScrolled }
     #endif

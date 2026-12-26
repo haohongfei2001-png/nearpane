@@ -55,6 +55,8 @@ final class VoiceArchiveBuffer {
     @ObservationIgnored private var lastRead: VoiceArchiveDocument
     @ObservationIgnored weak var editor: VoiceArchiveTextView?
     @ObservationIgnored private var writer: Task<Void, Never>?
+    @ObservationIgnored private var collectingCut = false
+    @ObservationIgnored private weak var cutModule: VoiceModule?
     @ObservationIgnored private var delay: Task<Void, Never>?
     private(set) var failure: String?
     struct Conflict: Equatable, Identifiable {
@@ -125,7 +127,31 @@ final class VoiceArchiveBuffer {
         let caret = editor?.selectedRange() ?? NSRange(location: value.utf16.count, length: 0)
         let selection = change?.0 ?? NSRange(location: caret.location, length: 0)
         document = updated
+        if collectingCut {
+            cutModule = module
+            return
+        }
         record(mapped, undo: true, selection: selection, caret: caret, module: module)
+        write(module, coalesce: true)
+    }
+
+    // AppKit may split undo groups when moving the selection. Preserve its
+    // exact per-range mapping, but register one inverse across all owners.
+    fileprivate func combineCut(selection: NSRange, perform: @MainActor () -> Void) {
+        guard !collectingCut else { return }
+        let original = document.entries
+        collectingCut = true
+        perform()
+        collectingCut = false
+        guard let module = cutModule else { return }
+        cutModule = nil
+        let edits = zip(original, document.entries).compactMap { pair -> VoicePanelEdit? in
+            let (before, after) = pair
+            guard !before.displayText.utf16.elementsEqual(after.displayText.utf16) else { return nil }
+            return VoicePanelEdit(id: before.id, before: before.displayText, after: after.displayText)
+        }
+        let caret = editor?.selectedRange() ?? NSRange(location: 0, length: 0)
+        record(edits, undo: true, selection: selection, caret: caret, module: module)
         write(module, coalesce: true)
     }
 
@@ -548,18 +574,47 @@ final class VoiceArchiveTextView: NSTextView, NSTextViewDelegate {
         }
     }
 
+    private func writeSelection(_ text: String) -> Bool {
+        let board = clipboard ?? .general
+        board.clearContents()
+        return board.setString(text, forType: .string)
+    }
+
     override func copy(_ sender: Any?) {
-        guard let clipboard else { super.copy(sender); return }
-        let range = selectedRange(), source = string as NSString
-        guard range.location != NSNotFound, range.length > 0, NSMaxRange(range) <= source.length else { return }
-        clipboard.clearContents()
-        clipboard.setString(source.substring(with: range), forType: .string)
+        guard let selection = TranscriptRanges(self) else { return }
+        if !writeSelection(selection.text) { NSSound.beep() }
     }
+
     override func cut(_ sender: Any?) {
-        guard selectedRange().length > 0 else { return }
-        copy(sender)
-        deleteBackward(sender)
+        performCut(write: writeSelection)
     }
+
+    func performCut(write: @MainActor (String) -> Bool) {
+        guard isEditable, !composing, !hasMarkedText(), let selection = TranscriptRanges(self) else { return }
+        // A pasteboard owner may run application code. Never delete if a write
+        // fails or if the text, editor, or selection changed during the call.
+        let buffer = displayedBuffer
+        guard write(selection.text), isEditable, !composing, !hasMarkedText(),
+              displayedBuffer === buffer, string.utf16.elementsEqual(selection.source.utf16),
+              TranscriptRanges(self)?.ranges == selection.ranges else {
+            NSSound.beep()
+            return
+        }
+        // Feed the actual individual replacements to the recording-aware
+        // editor. A single diff would reassign untouched text between ranges.
+        func removeRanges() {
+            for range in selection.ranges.reversed() {
+                setSelectedRange(range)
+                insertText("", replacementRange: range)
+            }
+        }
+        if let buffer, let first = selection.ranges.first {
+            buffer.combineCut(selection: first, perform: removeRanges)
+        } else {
+            removeRanges()
+        }
+    }
+
     override func paste(_ sender: Any?) {
         guard let text = clipboard?.string(forType: .string) else { return }
         insertText(text, replacementRange: selectedRange())

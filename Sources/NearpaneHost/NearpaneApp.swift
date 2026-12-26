@@ -1317,9 +1317,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         if PublicReleasePreset.localPreview {
             item.length = 44
             item.button?.imagePosition = .imageLeading
-            item.button?.title = "21"
-            item.button?.toolTip = "Nearpane 0.0.21 预览版"
-            item.button?.setAccessibilityLabel("Nearpane 0.0.21 预览版")
+            item.button?.title = PublicReleasePreset.version.split(separator: ".").last.map(String.init) ?? PublicReleasePreset.version
+            let previewLabel = "Nearpane \(PublicReleasePreset.version) 预览版"
+            item.button?.toolTip = previewLabel
+            item.button?.setAccessibilityLabel(previewLabel)
         } else if let updater {
             updateMenuObservation = updater.$offeredVersion.sink { [weak item] version in
                 item?.length = version == nil ? NSStatusItem.squareLength : 38

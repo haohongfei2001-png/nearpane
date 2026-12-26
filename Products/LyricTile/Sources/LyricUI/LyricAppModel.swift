@@ -45,6 +45,9 @@ public final class LyricAppModel: ObservableObject {
     @Published public var songMenuIsOpen = false
     @Published public var isVisible = false { didSet { if oldValue != isVisible { restartTimeline(refreshImmediately: isVisible) } } }
     private(set) var isFullLyricsVisible = false
+    // The workbench and the standalone full-lyrics window can coexist.
+    // Closing one reader must not release the other's current document.
+    public var isWorkbenchReaderVisible = false
     @Published public var seekPreviewMS: Int64?
     @Published public private(set) var browsedCueIndex: Int?
     @Published private(set) var readingFollowRevision: UInt64 = 0
@@ -269,6 +272,13 @@ public final class LyricAppModel: ObservableObject {
         return leadCues.first { ids.contains($0.id) && $0.id != focus }?.text
     }
     public var idle: Bool { snapshot.selection == nil && !snapshot.requiresAuthorization && snapshot.statusMessage == nil }
+    var supportsPlaybackToggle: Bool {
+        snapshot.selection != nil && (snapshot.state == .playing
+            ? snapshot.capabilities.canPause : snapshot.capabilities.canPlay)
+    }
+    public var canTogglePlayback: Bool {
+        ownsSession && !stopping && !isPerformingCommand && supportsPlaybackToggle
+    }
     public var canSeek: Bool {
         ownsSession && !stopping && snapshot.capabilities.canSeek && playbackPositionMS != nil && durationMS != nil && !isPerformingCommand
     }
@@ -428,7 +438,11 @@ public final class LyricAppModel: ObservableObject {
         if let feedback = playbackFeedback, actionMessage == feedback.detail { actionMessage = nil }
         playbackFeedback = nil
     }
-    public func togglePlayback() { perform(snapshot.state == .playing ? .pause : .play) }
+    public func togglePlayback() {
+        // Capabilities may change between rendering a control and activating it.
+        guard canTogglePlayback else { return }
+        perform(snapshot.state == .playing ? .pause : .play)
+    }
     public func beginSeek() {
         guard canSeek else { return }
         seekSelection = snapshot.selection
@@ -759,8 +773,8 @@ public final class LyricAppModel: ObservableObject {
     }
     private var isAutomaticFallback: Bool { isAutomaticPlainText || isAutomaticInstrumental }
     private var canPromoteAutomaticFallback: Bool {
-        isAutomaticFallback && !isFullLyricsVisible && browsedCueIndex == nil &&
-            !panelInteractionActive && !songMenuIsOpen
+        isAutomaticFallback && !isFullLyricsVisible && !(isAutomaticPlainText && isWorkbenchReaderVisible) &&
+            browsedCueIndex == nil && !panelInteractionActive && !songMenuIsOpen
     }
 
     private func resolve(_ selection: LyricDomain.Selection, recovering: Bool = false,

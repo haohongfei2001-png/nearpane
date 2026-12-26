@@ -168,7 +168,7 @@ struct ModuleManagementView: View {
                         switch section {
                         case .enabled:
                             if page.enabled.isEmpty {
-                                Label("从下方启用模块，即可在侧栏使用。", systemImage: "rectangle.righthalf.inset.filled")
+                                Label(host.configurationProtected ? "暂无启用的模块" : "从下方启用模块，即可在侧栏使用。", systemImage: "rectangle.righthalf.inset.filled")
                                     .font(.callout).foregroundStyle(.secondary).padding(.vertical, 6)
                             } else {
                                 VStack(alignment: .leading, spacing: 10) {
@@ -230,6 +230,7 @@ struct ModuleManagementView: View {
                 Button("恢复默认排列") { Task { await host.restoreDefaultModuleOrder() } }
                     .font(.system(size: 12)).buttonStyle(.plain)
                     .foregroundStyle(.secondary)
+                    .disabled(host.configurationProtected)
                     .accessibilityIdentifier("module-reset-order")
             }
         }
@@ -245,7 +246,7 @@ struct ModuleManagementView: View {
         #endif
         return VStack(alignment: .leading, spacing: 0) {
             ModuleManagementRow(host: host, modules: modules, switches: switches, manifest: manifest,
-                enabled: enabled, movable: movable, open: open, canOpen: canOpen,
+                enabled: enabled, movable: movable && !host.configurationProtected, open: open, canOpen: canOpen,
                 openHistory: hasHistory ? { history = manifest } : nil, prepareVoice: preparation)
                 .disabled(switches.removalOrigins[manifest.id] != nil)
             if switches.removalOrigins[manifest.id] == nil {
@@ -389,10 +390,11 @@ struct ModuleManagementRow: View {
                     }
                     if host.registry.states[manifest.id] == .degraded {
                         Button("重试") { Task { await switches.setEnabled(manifest.id, true, host: host, modules: modules) } }
+                            .disabled(!switches.canSetEnabled(true, host: host))
                             .controlSize(.small).accessibilityIdentifier("module-retry-" + manifest.id)
                     }
                     Spacer(minLength: 0)
-                    if showsFavoriteChoice { favorite }
+                    if showsFavoriteChoice { favorite.disabled(host.configurationProtected) }
                     ModuleCardMark(id: manifest.id)
                         .stroke(style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
                         .foregroundStyle(.secondary)
@@ -458,7 +460,7 @@ struct ModuleManagementRow: View {
                 host.registry.preferences.first(where: { $0.id == manifest.id })?.enabled == true
             }, set: { value in Task { await switches.setEnabled(manifest.id, value, host: host, modules: modules) } }))
             .labelsHidden().toggleStyle(.switch).controlSize(.small)
-            .disabled(switches.changing.contains(manifest.id))
+            .disabled(switches.changing.contains(manifest.id) || !switches.canSetEnabled(!enabled, host: host))
             .accessibilityIdentifier("module-enabled-" + manifest.id)
             if movable {
                 Menu { orderActions } label: {
@@ -727,6 +729,7 @@ struct OfficialModuleControls: View {
                 if installation.pendingCleanup.contains(id) {
                     Text("已卸载，部分模块文件尚未清理。").font(.caption).foregroundStyle(.secondary)
                     Button("继续清理") { switches.remove(id, host: host, modules: modules) }
+                        .disabled(host.configurationProtected)
                         .accessibilityIdentifier("module-cleanup-retry-" + id)
                 }
                 if let offer = ModuleInstallOffer(state: state, enabled: retained,
@@ -741,6 +744,7 @@ struct OfficialModuleControls: View {
                             .buttonStyle(.plain)
                             .help("取消自动启用，保留本机历史资料")
                             .accessibilityLabel("停用" + moduleTitle)
+                            .disabled(!switches.canSetEnabled(false, host: host))
                             .accessibilityIdentifier("module-disable-missing-" + id)
                         }
                         if offer.needsApplication {
@@ -763,10 +767,12 @@ struct OfficialModuleControls: View {
                         host.registry.preferences.first(where: { $0.id == id })?.enabled == true
                     }, set: { value in Task { await switches.setEnabled(id, value, host: host, modules: modules) } }))
                     .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                    .disabled(!switches.canSetEnabled(!retained, host: host))
                     .accessibilityIdentifier("module-enabled-" + id)
                     Menu {
                         if let orderActions { orderActions; Divider() }
                         Button("卸载模块", role: .destructive) { confirmsUninstall = true }
+                            .disabled(host.configurationProtected)
                             .accessibilityIdentifier("module-uninstall-" + id)
                     } label: {
                         ModuleActionGlyph()
@@ -774,12 +780,14 @@ struct OfficialModuleControls: View {
                     .modifier(ModuleActionMenu())
                     .help(moduleTitle + "操作")
                     .accessibilityLabel(moduleTitle + "操作")
+                    .disabled(host.configurationProtected)
                     .accessibilityIdentifier("module-actions-" + id)
                 }
             }
         }
         .confirmationDialog("卸载「\(moduleTitle)」？", isPresented: $confirmsUninstall, titleVisibility: .visible) {
             Button("卸载模块", role: .destructive) { switches.remove(id, host: host, modules: modules) }
+                .disabled(host.configurationProtected)
             Button("取消", role: .cancel) {}
         } message: {
             Text("只移除模块程序，不删除本机已保存的用户资料。")

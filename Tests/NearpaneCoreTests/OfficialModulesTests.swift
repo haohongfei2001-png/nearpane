@@ -1198,13 +1198,23 @@ struct SignedRiftletUpgradeTests {
         try await verifyOfflineUpgrade(from: 141, hostBuild: max(142, PublicReleasePreset.build))
     }
 
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_SIGNED_RIFTLET_143"] != nil))
+    func signed143CanStartOfflineAndAChangedResourceCannot() async throws {
+        try await verifyOfflineUpgrade(from: 143)
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_SIGNED_RIFTLET_143"] != nil))
+    func signed143PartialRemovalSurvivesASecondFailureAndOfflineRestart() async throws {
+        try await verifyOfflineUpgrade(from: 143, interruptRemoval: true)
+    }
+
     private func verifyOfflineUpgrade(from previousBuild: Int, interruptRemoval: Bool = false,
                                       hostBuild: Int = PublicReleasePreset.build) async throws {
         let version = ModuleInstallFixture.publishedVersion(previousBuild)
         let path = try #require(ProcessInfo.processInfo.environment["NEARPANE_SIGNED_RIFTLET_\(previousBuild)"])
         let zip = URL(fileURLWithPath: path)
         let data = try Data(contentsOf: zip)
-        let expectedSize: Int64? = previousBuild == 141 ? 284_775 : ModuleInstallFixture.recentArchiveSizes[previousBuild]
+        let expectedSize: Int64? = ModuleInstallFixture.recentArchiveSizes[previousBuild]
         try #require(Int64(data.count) == expectedSize)
         let sha = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         try #require(sha == ModuleInstallFixture.publishedSHA(previousBuild))
@@ -1282,7 +1292,7 @@ struct SignedRiftletUpgradeTests {
 }
 
 private struct ModuleInstallFixture: Sendable {
-    static let recentArchiveSizes: [Int: Int64] = [123: 284_777, 127: 284_774, 129: 284_769, 130: 284_765, 131: 284_765, 132: 284_766, 133: 284_775, 134: 284_770, 136: 284_772, 139: 284_773, 140: 284_769]
+    static let recentArchiveSizes: [Int: Int64] = [123: 284_777, 127: 284_774, 129: 284_769, 130: 284_765, 131: 284_765, 132: 284_766, 133: 284_775, 134: 284_770, 136: 284_772, 139: 284_773, 140: 284_769, 141: 284_775, 143: 284_773]
     static let publishedBuilds = [101, 103, 105, 107, 113, 115, 116, 118, 120] + recentArchiveSizes.keys.sorted()
     static let published101SHA = "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81"
     static let published103SHA = "9c975413786db66ebba675ee88539d817adf2e185e388995aa19d7701c76d464"
@@ -1308,6 +1318,7 @@ private struct ModuleInstallFixture: Sendable {
         case 139: "0771db1bb224cad211c15e51718a7a651a39d46a22b5885585e4db18409c62d1"
         case 140: "d646bab0c6ff980e404920460b4038eff90bbdd648e154a2d08f937e54864be8"
         case 141: "e63eba51f948a73df7af9ea57317dbb2e1f8af90d022885fca8dda519322dd4f"
+        case 143: "865bb7753075a7b8239b837b28acd9db2521b6f36904c3040d897aa5347572db"
         case 136: "335945430b768a7eaa5ec367c40d944e55407db9589ec850ad62baae5630ae5b"
         case 134: "98124a697da4c1c2e450fe5e11f7407acb9d4cfb33afc0022b4f93c1b6fcf142"
         default: preconditionFailure("Unknown release archive")
@@ -1330,6 +1341,7 @@ private struct ModuleInstallFixture: Sendable {
         case 139: "0.0.18"
         case 140: "0.0.19"
         case 141: "0.0.20"
+        case 143: "0.0.21"
         case 136: "0.0.15"
         case 134: "0.0.14"
         default: preconditionFailure("Unknown release version")
@@ -1431,7 +1443,7 @@ private struct ModuleInstallFixture: Sendable {
     /// Signature verification remains injected; this models each published
     /// identity for upgrade routing, not a real signed release artifact.
     func markRiftletAsPublished(_ build: Int, sha: String? = nil, version: String? = nil) throws {
-        try #require(Self.publishedBuilds.contains(build) || build == 141)
+        try #require(Self.publishedBuilds.contains(build))
         let sha = sha ?? Self.publishedSHA(build)
         let version = version ?? Self.publishedVersion(build)
         var saved = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: receipt(riftlet))) as? [String: Any])

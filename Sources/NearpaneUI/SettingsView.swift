@@ -72,8 +72,11 @@ public struct SettingsView: View {
     private var solid: Bool { systemSolid || host.configuration.paneAppearance.opaque }
     private var colorScheme: ColorScheme { host.configuration.paneAppearance.scheme ?? systemScheme }
     @SettingsState private var windowDisplay: String?
+    private var materialDisplayID: String? {
+        screens.first(where: { $0.id == windowDisplay })?.id ?? screens.first?.id
+    }
     private var glass: PanelGlassSettings {
-        guard let id = windowDisplay ?? screens.first?.id else { return .init() }
+        guard let id = materialDisplayID else { return .init() }
         return host.panelPresentationSettings(on: id).glass
     }
     private var material: SurfaceGlassAppearance {
@@ -206,6 +209,7 @@ public struct SettingsView: View {
         .modifier(ProductPermissionGuidanceOverlay(permissions: domains?.permissions))
         .environment(\.panelGlass, glass)
         .onAppear { updateWindowDisplay() }
+        .onChange(of: screens) { _, _ in updateWindowDisplay() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeScreenNotification)) { event in
             if event.object as? NSWindow === navigation.workWindow { updateWindowDisplay() }
         }
@@ -390,7 +394,9 @@ public struct SettingsView: View {
                     .accessibilityIdentifier("module-spaces-pages")
             }
             if host.configurationProtected || host.configurationSaveFailed {
-                Label(host.configurationProtected ? "无法读取主设置，已暂停写入主配置。请检查资料目录后重新打开 Nearpane。" : "设置尚未保存，请检查资料目录。",
+                let protectedNotice = navigation.page == .modules ? ModuleSwitchCoordinator.protectedMessage
+                    : "无法读取主设置，已暂停写入主配置。请检查资料目录后重新打开 Nearpane。"
+                Label(host.configurationProtected ? protectedNotice : "设置尚未保存，请检查资料目录。",
                       systemImage: "exclamationmark.circle")
                     .font(.callout).foregroundStyle(.orange)
             }
@@ -610,7 +616,8 @@ public struct SettingsView: View {
             #if canImport(NearpaneVoice)
             if let domains {
                 VoiceInputSettings(module: domains.voice, textSize: AnyView(
-                    ModuleTextSizeSettings(host: host, screens: screens, scope: .voice, stillCurrent: inventory.contains)))
+                    ModuleTextSizeSettings(host: host, screens: screens, scope: .voice, stillCurrent: inventory.contains)),
+                    microphoneSettings: domains.permissions.microphoneSettings())
             }
             #else
             EmptyView()
@@ -622,7 +629,8 @@ public struct SettingsView: View {
         case .displays: appearance
         case .dimensions:
             WorkspaceDisplaySettings(host: host, screens: screens, request: requestSecondary,
-                                     dismiss: dismissSpaces, stillCurrent: inventory.contains, previewExposure: previewExposure)
+                                     dismiss: dismissSpaces, stillCurrent: inventory.contains, previewExposure: previewExposure,
+                                     windowDisplayID: materialDisplayID)
         case .windowRules: WorkspacePolicySettings(host: host)
         case .windowManagement:
             if let manager = domains?.workRect {
@@ -649,6 +657,7 @@ public struct SettingsView: View {
                             Text(state).font(.callout).foregroundStyle(.secondary)
                             if host.registry.states[id] == .degraded {
                                 Button("重新启动") { Task { await moduleSwitches.setEnabled(id, true, host: host, modules: domains) } }
+                                    .disabled(!moduleSwitches.canSetEnabled(true, host: host))
                             }
                         }
                     }

@@ -36,6 +36,26 @@ struct SpaceManagementSessionTests {
         #expect(read([a, a]) == nil)
     }
 
+    @Test func aRailMoveIsNotADividerGestureAndDoesNotPersistAClippedRatio() throws {
+        var session = SpaceManagementSession()
+        let members = [member("a", 1), member("b", 2)]
+        let rail = SurfaceRect(x: -30, y: 50, width: 68, height: 240)
+        func propose(_ obstacle: SurfaceRect?) throws -> SpaceManagementSession.Plan {
+            let result = session.propose(members, area: area, displacedRail: obstacle, drag: nil, now: 1) { _ in 0.5 }
+            guard case .split(let plan) = result else { throw CocoaError(.featureUnsupported) }
+            return plan
+        }
+        let original = try propose(nil)
+        #expect(session.confirm(original) == nil)
+        let clipped = try propose(rail)
+        #expect(clipped.layout.first.width < original.layout.first.width)
+        #expect(clipped.layout.second.width < original.layout.second.width)
+        #expect(session.confirm(clipped) == nil)
+        session.decline(clipped)
+        let expanded = try propose(nil)
+        #expect(expanded.layout == original.layout && expanded.learned == nil)
+    }
+
     @Test func onlyAConfirmedGestureCanChangeTheSavedSplit() throws {
         var session = SpaceManagementSession()
         let a = member("a", 1), b = member("b", 2)

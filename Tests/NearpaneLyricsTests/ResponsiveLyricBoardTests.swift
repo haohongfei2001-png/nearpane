@@ -28,6 +28,27 @@ struct ResponsiveLyricBoardTests {
         }
     }
 
+    @Test(arguments: [CGFloat(160), 184, 185, 240, 320])
+    func currentLineUsesBoardWidthAndKeepsWholeRows(width: CGFloat) {
+        for large in [false, true] {
+            let font = LyricPanelLayout.currentLineFontSize(width: width, largeText: large)
+            #expect(font == (large ? 22 : width <= 184 ? 18 : 20))
+            let row = LyricPanelLayout.lineHeight(for: font)
+            for controls in [false, true] {
+                let layout = LyricPanelLayout.readingLayout(for: String(repeating: "长句 ABC ", count: 40),
+                    fontSize: font, availableWidth: width - 28, hasSupplement: true,
+                    controlsVisible: controls, height: 144)
+                #expect(layout.viewportHeight >= row)
+                #expect(layout.viewportHeight.truncatingRemainder(dividingBy: row) == 0)
+                #expect(layout.contextRadius == (controls ? 0 : 1))
+                if !controls {
+                    let used = 24 + 40 + 16 + 2 * layout.spacing + layout.viewportHeight
+                    #expect(used + 2 * abs(layout.centerOffset) <= 144)
+                }
+            }
+        }
+    }
+
     @Test func revealingControlsDoesNotMoveASingleLine() {
         for height in [CGFloat(136), 140, 144, 145.5, 160, 192] {
             for font in [CGFloat(18), 20, 22] {

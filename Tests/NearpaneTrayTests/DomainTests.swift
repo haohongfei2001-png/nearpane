@@ -335,9 +335,7 @@ struct TrayDomainTests {
         defer { try? FileManager.default.removeItem(at: dir) }
         let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"))
         let imported = Date(timeIntervalSince1970: 1_800_000_000)
-        let image = ImportedAsset(sourceKey: "expired-recovery", fileName: "expired-recovery.png",
-            sha256: String(repeating: "a", count: 64), byteCount: 7, pixelWidth: 40, pixelHeight: 17,
-            mediaType: "image/png", firstSeenAt: imported, importedAt: imported, origin: .synthetic)
+        let image = try restorationFixture(root: dir, key: "expired-recovery", imported: imported)
         let record = try await store.importAsset(image)
         let target = TargetLease(adapterID: "chatgpt-web", surface: .webChat, applicationID: "com.google.Chrome",
             sessionID: "recovery-fixture", windowID: "1", tabID: "2", documentID: "doc", composerID: "editor",
@@ -1063,6 +1061,93 @@ struct TrayDomainTests {
 }
 
 extension TrayDomainTests {
+    @Test(arguments: [false, true])
+    func privateCaptureRetiresOnlyTheAdmittedOriginalAndSurvivesReopen(hidden: Bool) async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let db = dir.appendingPathComponent("queue.sqlite")
+        let store = try QueueStore(databaseURL: db)
+        let importer = PrivateAssetImporter(privateRoot: dir, store: store)
+        let output = dir.appendingPathComponent("captures", isDirectory: true)
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        let name = (hidden ? "." : "") + UUID().uuidString.lowercased() + ".png"
+        let source = output.appendingPathComponent(name)
+        try makePNG(source)
+        let data = try Data(contentsOf: source)
+        let external = dir.appendingPathComponent(name)
+        try data.write(to: external)
+        #expect(ScreenshotArchiveMedia.PrivateCapture(external, root: dir) == nil)
+        let link = output.appendingPathComponent(UUID().uuidString + ".png")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: external)
+        #expect(ScreenshotArchiveMedia.PrivateCapture(link, root: dir) == nil)
+        let attachment = dir.appendingPathComponent("delivered.png")
+        try data.write(to: attachment)
+        let capture = try #require(ScreenshotArchiveMedia.PrivateCapture(source, root: dir))
+        let row = try await importer.importBuiltInScreenshot(original: source, outputDirectory: output)
+        #expect(await ScreenshotArchiveMedia.shared.retireCapture(capture, image: row.image))
+        #expect(!FileManager.default.fileExists(atPath: source.path))
+        let reopened = try QueueStore(databaseURL: db)
+        #expect(try await reopened.asset(id: row.id)?.image.sha256 == row.image.sha256)
+        #expect(await ScreenshotArchiveMedia.shared.originalBytes(row.image, root: dir) == data)
+        try data.write(to: source)
+        #expect(!(await ScreenshotArchiveMedia.shared.retireCapture(capture, image: row.image)))
+        let substitute = try #require(ScreenshotArchiveMedia.PrivateCapture(source, root: dir))
+        #expect(!(await ScreenshotArchiveMedia.shared.retireCapture(substitute, image: row.image)))
+        #expect(try Data(contentsOf: source) == data)
+        #expect(try Data(contentsOf: external) == data)
+        #expect(try Data(contentsOf: attachment) == data)
+        let hardLink = output.appendingPathComponent(UUID().uuidString + ".png")
+        try FileManager.default.linkItem(at: source, to: hardLink)
+        #expect(ScreenshotArchiveMedia.PrivateCapture(hardLink, root: dir) == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func legacyPrivateCaptureFollowsItsExplicitLibraryDeletion(hidden: Bool) async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"))
+        let importer = PrivateAssetImporter(privateRoot: dir, store: store)
+        let output = dir.appendingPathComponent("captures", isDirectory: true)
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        let source = output.appendingPathComponent((hidden ? "." : "") + UUID().uuidString + ".png")
+        try makePNG(source)
+        let original = try Data(contentsOf: source)
+        let sibling = output.appendingPathComponent(UUID().uuidString + ".png")
+        try original.write(to: sibling)
+        let row = try await importer.importBuiltInScreenshot(original: source, outputDirectory: output)
+        let module = TrayModule { changed, report in
+            TrayOwner(store: store, root: dir, adapter: Transport(), policy: .init(), captureEntry: true,
+                pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
+        }
+        let trash = dir.appendingPathComponent("simulated-trash.png")
+        module.moveArchiveFileToTrash = { try FileManager.default.moveItem(at: $0, to: trash) }
+        try module.start(); await module.connect()
+        let session = try #require(module.archiveSession)
+        #expect(await module.deleteArchiveImage(row, session: session))
+        module.stop(); await module.finishStopping()
+        #expect(!FileManager.default.fileExists(atPath: source.path))
+        #expect(try Data(contentsOf: trash) == original)
+        #expect(try Data(contentsOf: sibling) == original)
+        #expect(try await store.isRetiredMedia(row.id))
+    }
+
+    @Test func aFailedSystemImportKeepsItsUnadmittedPNG() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"))
+        let child = SyntheticCaptureChild()
+        let owner = TrayOwner(store: store, root: dir, adapter: Transport(), policy: .init(), captureEntry: true,
+            makeSystemCapture: { child }, pin: { throw CancellationError() }, permission: { _, _ in .denied },
+            notify: {}, report: { _ in })
+        owner.capture(.system)
+        let file = try #require(child.output)
+        let bytes = Data("truncated image".utf8)
+        try bytes.write(to: file)
+        let finish = try #require(child.ended)
+        await finish(0)
+        await owner.finishWork()
+        #expect(try await store.assets().isEmpty)
+        #expect(try Data(contentsOf: file) == bytes)
+        owner.close()
+    }
+
     @Test func explicitCancelWaitsForTheChildButNeverImportsItsLateSuccessfulOutput() async throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"))

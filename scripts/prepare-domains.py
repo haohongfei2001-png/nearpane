@@ -267,6 +267,17 @@ def voice_bindings(cache, pin, updates=None):
                     "saytile-capture-readiness.patch", adjustment)
 
 
+def feedback_bindings(cache, pin):
+    adjustment = pin.get("feedbackRetry")
+    if adjustment is None:
+        return
+    upstream = cache / key(pin) / "Sources/RiftletFeedback"
+    original = upstream / "FeedbackStore.swift"
+    links = {child.name: child for child in upstream.iterdir() if child != original}
+    dest = cache / ("feedback-" + key(pin) + "-" + adjustment["compiledSHA256"])
+    module_bindings(cache, dest, links, original, "riftlet-feedback-FeedbackStore.patch", adjustment)
+
+
 def warehouse_core_bindings(cache, pin):
     """Host-only warehouse admission; immutable upstream and resource module are untouched."""
     adjustment = pin.get("warehouseCore")
@@ -516,6 +527,7 @@ def main():
         adapter_bindings(cache, pins["riftlet"])
         capture_bindings(cache, pins["riftlet"])
         warehouse_core_bindings(cache, pins["riftlet"])
+        feedback_bindings(cache, pins["riftlet"])
         tray_bindings(cache, pins["riftlet"])
         voice_bindings(cache, pins["saytile"], updates)
         if args.package_resources:

@@ -151,15 +151,15 @@ struct VoiceArchiveLocation: Equatable {
 @MainActor
 struct VoiceArchiveCopy {
     private let board: NSPasteboard
-    private let changeCount: Int
+    private let intent: ClipboardCopyIntent
 
     init(_ board: NSPasteboard) {
         self.board = board
-        changeCount = board.changeCount
+        intent = ClipboardCopyIntent(board: board.name.rawValue, changeCount: board.changeCount)
     }
 
     func finish(_ text: String) -> String {
-        guard !Task.isCancelled, board.changeCount == changeCount else { return "剪贴板已更改，未覆盖新内容。" }
+        guard intent.finish(changeCount: board.changeCount) else { return "剪贴板已更改，未覆盖新内容。" }
         guard !text.isEmpty else { return "这段语音还没有文字。" }
         board.clearContents()
         return board.setString(text, forType: .string) ? "已复制完整自然段" : "复制未完成，请重试。"
@@ -194,15 +194,15 @@ extension VoiceModule {
                 // Locate the first current match in the displayed paragraph,
                 // including boundaries and the space between two Latin words.
                 let current: Int64?
-                if !query.isEmpty {
-                    let text = VoiceArchiveTextSearch.searchable(document.text) as NSString
-                    let start = text.range(of: query, options: VoiceArchiveTextSearch.options).location
-                    current = start == NSNotFound ? nil : document.spans.first { NSMaxRange($0.range) > start }?.entry.position
+                if !query.isEmpty, let hit = VoiceArchiveTextSearch.firstMatch(in: document.text, query: query) {
+                    current = document.spans.first { NSMaxRange($0.range) > hit.location }?.entry.position
                 } else { current = nil }
                 var match = current
                 if !query.isEmpty, current == nil {
-                    guard includeHistory else { continue }
-                    match = try await store.archiveMatchPosition(paragraphID: paragraph.id, query: query)
+                    guard includeHistory,
+                          let history = try await store.archiveMatchPosition(paragraphID: paragraph.id, query: query)
+                    else { continue }
+                    match = history
                 }
                 rows.append(.init(paragraph: paragraph, document: document,
                                   matchedHistoricalText: current == nil && match != nil, matchPosition: match,
@@ -774,8 +774,10 @@ private struct VoiceParagraphRow: View {
             if let exportNotice {
                 Text(exportNotice).font(.caption).foregroundStyle(.secondary).padding(.leading, 46)
             }
-            if playing, let issue = module.archivePlaybackIssue {
-                Text(issue).font(.caption).foregroundStyle(.secondary).padding(.leading, 46)
+            if let issue = module.playbackNotice(for: item.id) {
+                Text(issue).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true).padding(.leading, 46)
+                    .accessibilityIdentifier("voice-archive-playback-notice-" + String(item.id))
             }
             if item.matchedHistoricalText && !showHistory {
                 Button("匹配历史修订或草稿") { showHistory = true }
@@ -852,7 +854,6 @@ private struct VoiceParagraphRow: View {
     private var actions: some View {
         HStack(spacing: 0) {
             Button {
-                _ = module.beginVoiceCopyIntent()
                 copyNotice = VoiceArchiveCopy(pasteboard).finish(buffer.text)
             } label: { mark(copyNotice == "已复制完整自然段" ? "checkmark" : "doc.on.doc", active: copyNotice != nil) }
                 .help("复制整段").accessibilityLabel("复制整段").focused($focusedAction, equals: .copy)

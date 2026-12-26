@@ -22,6 +22,7 @@ struct PublicBoundaryPresentation {
         let screen: ScreenGeometry
         let edge: SurfaceEdge
         let frame: SurfaceRect
+        let displacedRail: SurfaceRect?
         let primary: Bool
     }
     private var placements = [String: Placement]()
@@ -30,7 +31,7 @@ struct PublicBoundaryPresentation {
 
     mutating func commit(_ frames: [String: SurfaceRect], screens: [ScreenGeometry],
                          configuration: HostConfiguration, fullscreenDisplays: Set<String>,
-                         unavailableDisplays: Set<String> = []) {
+                         unavailableDisplays: Set<String> = [], displacedRails: [String: SurfaceRect] = [:]) {
         self.fullscreenDisplays = fullscreenDisplays
         self.unavailableDisplays = unavailableDisplays
         let primary = screens.first { $0.id == configuration.preferredDisplayID }?.id ?? screens.first?.id
@@ -43,18 +44,39 @@ struct PublicBoundaryPresentation {
             if placements[id]?.edge != edge { placements[id] = nil }
             guard !fullscreenDisplays.contains(id), !unavailableDisplays.contains(id), let frame = frames[id], frame.geometry.isValid,
                   frame.geometry.intersection(screen.visibleFrame.geometry) != nil else { continue }
-            placements[id] = Placement(screen: screen, edge: edge, frame: frame, primary: id == primary)
+            placements[id] = Placement(screen: screen, edge: edge, frame: frame,
+                                       displacedRail: displacedRails[id], primary: id == primary)
         }
+    }
+
+    @MainActor mutating func reservations(host: HostSession, screens: [ScreenGeometry],
+                                         spaceManagementEnabled: Bool) throws -> [PublicBoundaryReservation] {
+        // Only an explicit absence of all panel sources releases old geometry.
+        // Capture, temporary concealment, a paused song or a Space transition
+        // can all hide a panel whose enabled tools still need its reservation.
+        let hasSource = host.configuration.showsDotShortcut || !host.registry.pinnedModules.isEmpty ||
+            host.registry.preferences.contains {
+                $0.enabled && ($0.id == BuiltinCatalog.desktop || BuiltinCatalog.sidebarTools.contains($0.id))
+            }
+        if hasSource || !host.isRunning {
+            return try reservations(configuration: host.configuration, screens: screens)
+        }
+        placements.removeAll()
+        guard spaceManagementEnabled else { return [] }
+        return try PublicBoundaryPolicy.reservations(configuration: host.configuration, screens: screens,
+            presentationFrames: [:], fullscreenDisplays: fullscreenDisplays,
+            unavailableDisplays: unavailableDisplays, splitOnly: true)
     }
 
     func reservations(configuration: HostConfiguration, screens: [ScreenGeometry]) throws -> [PublicBoundaryReservation] {
         let primary = screens.first { $0.id == configuration.preferredDisplayID }?.id ?? screens.first?.id
-        let frames = placements.filter { id, value in
+        let current = placements.filter { id, value in
             screens.contains(value.screen) && value.primary == (id == primary)
                 && value.edge == (configuration.displays[id]?.edge ?? configuration.edge)
-        }.mapValues(\.frame)
+        }
         return try PublicBoundaryPolicy.reservations(configuration: configuration, screens: screens,
-            presentationFrames: frames, fullscreenDisplays: fullscreenDisplays, unavailableDisplays: unavailableDisplays)
+            presentationFrames: current.mapValues(\.frame), fullscreenDisplays: fullscreenDisplays,
+            unavailableDisplays: unavailableDisplays, displacedRails: current.compactMapValues(\.displacedRail))
     }
 }
 
@@ -95,7 +117,20 @@ public final class PublicBoundaryAvoidance {
     @ObservationIgnored private let worker: any PublicBoundaryWorking
     private var preferenceIssue: String?
     private var preferenceSaveIssue: String?
-    public var settingsIssue: String? { preferenceSaveIssue ?? preferenceIssue }
+    private(set) var needsDisableRetry = false
+    public var settingsIssue: String? {
+        if needsDisableRetry {
+            return spaceManagementEnabled
+                ? "未能保存关闭设置，重启后普通避让可能恢复。当前由「空间管理」控制避让。"
+                : "本次已停止窗口避让。未能保存设置，重启后可能恢复。"
+        }
+        return preferenceSaveIssue ?? preferenceIssue
+    }
+
+    func retryDisableSave() {
+        guard needsDisableRetry else { return }
+        setEnabled(false)
+    }
     @ObservationIgnored private var finishing = false
     @ObservationIgnored private var preferenceRevision: UInt64 = 0
     @ObservationIgnored private var observedTrust: Bool?
@@ -288,16 +323,23 @@ public final class PublicBoundaryAvoidance {
 
     public func setEnabled(_ value: Bool) {
         guard !finishing else { return }
+        // Stop before filesystem access. Even an unwritable preference must
+        // revoke queued AX work, without disabling a separately enabled split.
+        if !value {
+            enabled = false
+            refreshMode()
+        }
         do {
             try savePreference(Preferences(enabled: value))
             damagedPreference = nil
             enabled = value; preferenceIssue = nil; preferenceSaveIssue = nil
+            needsDisableRetry = false
             adjustmentIssue = nil
-            refreshMode()
+            if value { refreshMode() }
         } catch {
-            let issue = "无法保存避让设置，当前设置未更改。"
-            preferenceSaveIssue = issue
-            status = issue
+            if !value { needsDisableRetry = true }
+            preferenceSaveIssue = "无法保存避让设置，当前设置未更改。"
+            status = settingsIssue ?? status
         }
     }
 
@@ -350,7 +392,8 @@ public final class PublicBoundaryAvoidance {
     /// Movement along an edge alone should not trigger another adjustment.
     public func configurationChanged(screens: [ScreenGeometry]) {
         guard !finishing, let host,
-              let next = try? presentation.reservations(configuration: host.configuration, screens: screens) else { return }
+              let next = try? presentation.reservations(host: host, screens: screens,
+                  spaceManagementEnabled: spaceManagementEnabled) else { return }
         let areas = visibleAreas(screens)
         guard next != observedReservations || areas != observedVisibleAreas else { return }
         observedReservations = next
@@ -364,18 +407,21 @@ public final class PublicBoundaryAvoidance {
     /// Committed ordinary-panel frames, in AppKit global points. Fullscreen
     /// overlays never acquire a desktop reservation or replace a saved width.
     public func setPresentationFrames(_ frames: [String: SurfaceRect], screens: [ScreenGeometry],
-                                      fullscreenDisplays: Set<String> = [], unavailableDisplays: Set<String> = []) {
+                                      fullscreenDisplays: Set<String> = [], unavailableDisplays: Set<String> = [],
+                                      displacedRails: [String: SurfaceRect] = [:]) {
         // Track only our own sidebar while disabled, so re-enabling starts from
         // the latest layout without observing or moving third-party windows.
         guard !finishing, let host else { return }
         presentation.commit(frames, screens: screens, configuration: host.configuration,
-            fullscreenDisplays: fullscreenDisplays, unavailableDisplays: unavailableDisplays)
+            fullscreenDisplays: fullscreenDisplays, unavailableDisplays: unavailableDisplays, displacedRails: displacedRails)
         configurationChanged(screens: screens)
     }
 
-    func updatePresentationFrame(_ frame: SurfaceRect, on display: String, screens: [ScreenGeometry]) {
+    func updatePresentationFrame(_ frame: SurfaceRect, on display: String, screens: [ScreenGeometry],
+                                 displacedRail: SurfaceRect? = nil) {
         setPresentationFrames([display: frame], screens: screens, fullscreenDisplays: presentation.fullscreenDisplays,
-            unavailableDisplays: presentation.unavailableDisplays.subtracting([display]))
+            unavailableDisplays: presentation.unavailableDisplays.subtracting([display]),
+            displacedRails: displacedRail.map { [display: $0] } ?? [:])
     }
 
     /// The last work area selected by the committed presentation path, in
@@ -422,7 +468,8 @@ public final class PublicBoundaryAvoidance {
             do {
                 let screens = SystemScreens.geometry()
                 // Keep one reservation per docked display; the worker applies each to windows on that screen.
-                let reservations = try presentation.reservations(configuration: host.configuration, screens: screens)
+                let reservations = try presentation.reservations(host: host, screens: screens,
+                    spaceManagementEnabled: spaceManagementEnabled)
                 observedReservations = reservations
                 observedVisibleAreas = visibleAreas(screens)
                 let trusted = AXIsProcessTrusted()
@@ -1069,7 +1116,7 @@ private extension PublicBoundaryWorker {
             }
             var session = sessions[id] ?? SpaceManagementSession()
             defer { sessions[id] = session }
-            let decision = session.propose(members, area: reservation.ordinary, drag: input.drag,
+            let decision = session.propose(members, area: reservation.ordinary, displacedRail: reservation.displacedRail, drag: input.drag,
                 now: ProcessInfo.processInfo.systemUptime) { pair in
                     do { return try ratios.ratio(for: pair) }
                     catch { ratioIssue = "无法读取分屏比例。已保留原文件，暂用均分。"; return 0.5 }

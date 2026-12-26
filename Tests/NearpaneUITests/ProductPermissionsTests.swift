@@ -1,4 +1,8 @@
 import AppKit
+#if canImport(NearpaneVoice)
+import AVFoundation
+import NearpaneVoice
+#endif
 import ApplicationServices
 import Carbon
 import Foundation
@@ -174,6 +178,38 @@ struct ProductPermissionsTests {
         #expect(!handoff.yieldsSidebar)
     }
 
+    #if canImport(NearpaneVoice)
+    @Test func deniedMicrophoneSharesTheSettingsHandoffAcrossBoardAndPermissionPage() async {
+        let permissions = ProductPermissions(read: { _ in .denied },
+            request: { _ in Issue.record("Unexpected permission request") },
+            open: { _ in Issue.record("Unexpected extra pane") })
+        permissions.start { [capture] }
+        defer { permissions.stop() }
+        await settled(permissions)
+        var changes = [Bool]()
+        permissions.settingsHandoffChanged = { changes.append($0) }
+        var opens = 0
+        let board = permissions.microphoneSettings { opens += 1; return true }
+        let page = permissions.microphoneSettings { opens += 1; return false }
+        for status: AVAuthorizationStatus in [.authorized, .notDetermined, .restricted] {
+            #expect(board.openingIssue(for: status) == nil)
+        }
+        #expect(opens == 0)
+        #expect(page.openingIssue(for: .denied) == "未能打开系统设置，请重试。")
+        permissions.observeSettingsHandoff(.settings)
+        #expect(changes.isEmpty)
+        #expect(board.openingIssue(for: .denied) == nil)
+        permissions.observeSettingsHandoff(.settings)
+        permissions.observeSettingsHandoff(.transient)
+        #expect(page.openingIssue(for: .denied) != nil)
+        #expect(changes == [true] && permissions.yieldsSidebarToSettings)
+        permissions.observeSettingsHandoff(.regularApplication)
+        permissions.observeSettingsHandoff(.settings)
+        #expect(changes == [true, false] && !permissions.yieldsSidebarToSettings)
+        #expect(opens == 3)
+    }
+    #endif
+
     @Test func relatedSettingsYieldOnlyOnEntryAndRestoreWithoutRequestingAnotherPermission() async {
         let permissions = ProductPermissions(read: { _ in .notGranted },
             request: { _ in Issue.record("An external pane must not request a grant") },
@@ -285,6 +321,32 @@ struct ProductPermissionsTests {
         permissions.observeSettingsHandoff(.settings)
         #expect(changes == [true, false] && !permissions.yieldsSidebarToSettings)
         #expect(permissions.state(for: .screenCapture) == .denied && requests == 0)
+    }
+
+    @Test func automationCanAskAgainIfTargetQuitBeforeTheFirstPrompt() async {
+        var current = ProductPermissionState.notRequested
+        var requests = 0, settings = 0
+        let permissions = ProductPermissions(read: { _ in current }, request: { _ in
+            requests += 1
+            current = requests == 1 ? .targetNotRunning : .denied
+        }, open: { _ in settings += 1 })
+        let item = ProductPermissionRequirement(browser, title: "Chrome", purpose: "附加文件")
+        permissions.start { [item] }
+        defer { permissions.stop() }
+        await settled(permissions)
+        await permissions.authorize(browser)
+        await permissions.authorize(browser)
+        #expect(requests == 1 && settings == 0)
+        current = .notRequested
+        await permissions.refresh()
+        #expect(permissions.authorizationActionTitle(for: browser) == "允许…")
+        await permissions.authorize(browser)
+        #expect(requests == 2 && settings == 0)
+        #expect(permissions.authorizationActionTitle(for: browser) == "打开系统设置")
+        await permissions.authorize(browser)
+        current = .granted
+        await permissions.authorize(browser)
+        #expect(requests == 2 && settings == 1)
     }
 
     @Test func stoppedAutomationTargetNeverOffersAnUnrelatedSystemSettingsAction() async {

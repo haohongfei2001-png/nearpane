@@ -37,6 +37,56 @@ struct SpaceManagementLayoutTests {
         }
     }
 
+    @Test(arguments: [SurfaceEdge.top, .bottom])
+    func displacedRailAvoidsBothHalvesWithoutReservingItsEntireTravel(edge: SurfaceEdge) throws {
+        let bounds = SurfaceRect(width: 1440, height: 900)
+        let screen = ScreenGeometry(id: "display", frame: bounds, visibleFrame: bounds)
+        var configuration = HostConfiguration()
+        configuration.edge = edge
+        let docked = SurfaceRect(x: 686, y: edge == .top ? 660 : 0, width: 68, height: 240)
+        var moved = docked
+        moved.y += edge == .top ? -86 : 86
+        let reservations = try PublicBoundaryPolicy.reservations(configuration: configuration, screens: [screen],
+            presentationFrames: [screen.id: docked], displacedRails: [screen.id: moved])
+        let reservation = try #require(reservations.first)
+        let rail = try #require(reservation.displacedRail)
+        #expect(rail.y == (edge == .top ? 86 : 574))
+        let area = reservation.ordinary
+        let previous = try #require(Layout(workArea: area, first: normal, second: normal))
+        let current = try #require(Layout(workArea: area, first: normal, second: normal, avoiding: rail))
+        for frame in [previous.first, previous.second] {
+            let overlap = try #require(frame.geometry.intersection(rail.geometry))
+            #expect(overlap.width == 30 && overlap.height == 78)
+        }
+        #expect(current.first.geometry.maxX + gap == rail.x)
+        #expect(current.second.x == rail.geometry.maxX + gap)
+        for frame in [current.first, current.second] {
+            #expect(frame.geometry.intersection(rail.geometry) == nil)
+            #expect(frame.height == area.height && frame.y == area.y)
+        }
+        // At the opposite edge, never reserve all the space crossed on the way.
+        var far = rail
+        far.y = edge == .top ? 660 : 0
+        let limit = try #require(Layout(workArea: area, first: normal, second: normal, avoiding: far))
+        #expect(limit.first == current.first && limit.second == current.second)
+    }
+
+    @Test func movedRailUsesOnlyTheAffectedSlotAndRespectsMinimumSizes() throws {
+        let rail = SurfaceRect(x: -915.5, y: 30.5, width: 68, height: 240)
+        let wide = Layout.Size.flexible(minimum: .init(width: 420, height: 200))
+        let clipped = try #require(Layout(workArea: area, first: wide, second: normal, avoiding: rail))
+        #expect(clipped.first.width == 500)
+        #expect(clipped.first.y == ceil(rail.geometry.maxY + gap))
+        #expect(clipped.second.height == area.height)
+        #expect(!clipped.isDividerPoint(.init(x: clipped.first.geometry.maxX - 9, y: area.y + 10)))
+        let fixed = Layout.Size.fixed(.init(width: 410, height: 240))
+        let preserved = try #require(Layout(workArea: area, first: fixed, second: normal, avoiding: rail))
+        #expect(preserved.first.width == 410 && preserved.first.height == 240)
+        #expect(preserved.first.geometry.intersection(rail.geometry) == nil)
+        let impossible = Layout.Size.fixed(.init(width: 500, height: 800))
+        #expect(Layout(workArea: area, first: impossible, second: normal, avoiding: rail) == nil)
+    }
+
     @Test func eitherInnerEdgeReplaysTheSameSplitIncludingCoordinatedResize() throws {
         let plan = try #require(Layout(workArea: area, first: normal, second: normal))
         let first = SurfaceRect(x: area.x, y: area.y, width: 640, height: area.height)

@@ -8,6 +8,7 @@ private typealias ViewState<T> = State<T>
 /// Checking readiness never opens the device. The VoiceSurface button owns capture.
 public struct VoiceInputSettings: View {
     private let module: VoiceModule
+    private let microphoneSettings: VoiceMicrophoneSettings
     @ViewState private var availability: SpeechAvailability?
     @ViewState private var route: VoiceInputRoute = .unknown
     private let textSize: AnyView?
@@ -21,8 +22,10 @@ public struct VoiceInputSettings: View {
     @ViewState private var fusionKey = ""
     @ViewState private var consent = false
 
-    public init(module: VoiceModule, textSize: AnyView? = nil) {
+    public init(module: VoiceModule, textSize: AnyView? = nil,
+                microphoneSettings: VoiceMicrophoneSettings = .init()) {
         self.module = module
+        self.microphoneSettings = microphoneSettings
         self.textSize = textSize
     }
 
@@ -79,7 +82,7 @@ public struct VoiceInputSettings: View {
                 }
             }
             Section("本机输入") {
-                VoiceMicrophonePermission()
+                VoiceMicrophonePermission(settings: microphoneSettings)
                 LabeledContent("输入设备", value: route.label)
                 if let notice = module.draftSaveIssue ?? module.issue ?? module.insertionNotice,
                    !notice.contains("检测到合盖") {
@@ -187,10 +190,34 @@ struct VoiceGrantObserver: ViewModifier {
     private func refresh() { microphone = AVCaptureDevice.authorizationStatus(for: .audio) }
 }
 
+/// The host owns the sidebar handoff. A standalone settings surface can
+/// still report launch failures without prompting for microphone access.
+@MainActor
+public struct VoiceMicrophoneSettings {
+    private let open: @MainActor () -> Bool
+
+    public init(open: @escaping @MainActor () -> Bool = VoiceMicrophoneSettings.openSystemPane) {
+        self.open = open
+    }
+
+    public static func openSystemPane() -> Bool {
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
+        else { return false }
+        return NSWorkspace.shared.open(url)
+    }
+
+    public func openingIssue(for grant: AVAuthorizationStatus) -> String? {
+        guard grant == .denied else { return nil }
+        return open() ? nil : "未能打开系统设置，请重试。"
+    }
+}
+
 /// One live system grant, shared by both settings surfaces. Reading never starts capture.
 public struct VoiceMicrophonePermission: View {
     @ViewState private var microphone = AVCaptureDevice.authorizationStatus(for: .audio)
-    public init() {}
+    private let settings: VoiceMicrophoneSettings
+    @ViewState private var openingIssue: String?
+    public init(settings: VoiceMicrophoneSettings = .init()) { self.settings = settings }
 
     public var body: some View {
         LabeledContent("麦克风") {
@@ -198,13 +225,18 @@ public struct VoiceMicrophonePermission: View {
                 .accessibilityIdentifier("settings-permission-microphone")
             if microphone == .denied {
                 Button("打开系统设置") {
-                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") {
-                        NSWorkspace.shared.open(url)
-                    }
+                    let grant = AVCaptureDevice.authorizationStatus(for: .audio)
+                    microphone = grant
+                    openingIssue = settings.openingIssue(for: grant)
+                }
+                if let openingIssue {
+                    Text(openingIssue).font(.caption).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("microphone-settings-open-failed")
                 }
             }
         }
         .modifier(VoiceGrantObserver(microphone: $microphone))
+        .onChange(of: microphone) { _, grant in if grant != .denied { openingIssue = nil } }
     }
 
     private var permissionLabel: String {

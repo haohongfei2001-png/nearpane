@@ -50,11 +50,16 @@ private extension View {
         selecting = false
     }
 
-    func forget(_ id: UUID) {
-        if returnedDetailAnchor == id { clearReturnedDetailProtection() }
-        parked.remove(id)
-        selection.ids.remove(id)
-        if selection.anchor == id { selection.anchor = nil }
+    func forget(_ id: UUID) { forget([id]) }
+
+    func forget(_ removed: Set<UUID>) {
+        guard !removed.isEmpty else { return }
+        if let id = returnedDetailAnchor, removed.contains(id) { clearReturnedDetailProtection() }
+        parked.subtract(removed)
+        selection.ids.subtract(removed)
+        if let id = selection.anchor, removed.contains(id) { selection.anchor = nil }
+        if let id = selectedID, removed.contains(id) { selectedID = nil }
+        if let id = unfiltered?.anchor, removed.contains(id) { unfiltered?.anchor = nil }
     }
     public var query = "" {
         didSet {
@@ -263,12 +268,41 @@ struct ScreenshotArchiveGridSnapshot {
 
     func index(of id: UUID) -> Int? { offsets[id] }
 
+    /// Publish a single new index and day grouping for the committed subset.
+    /// A deleted scroll anchor follows the next survivor, or the last item.
+    mutating func removeCommitted(_ removed: Set<UUID>, anchor: UUID?) -> UUID? {
+        guard !removed.isEmpty, !removed.isDisjoint(with: orderedIDs) else { return anchor }
+        let moving = anchor.flatMap { removed.contains($0) ? offsets[$0] : nil }
+        var fallback: UUID?
+        if let moving {
+            fallback = orderedIDs[moving...].first { !removed.contains($0) }
+        }
+        self = Self(entries.filter { !removed.contains($0.id) }, calendar: calendar)
+        return moving == nil ? anchor : (fallback ?? orderedIDs.last)
+    }
+
     func sections(calendar: Calendar = .current) -> [ScreenshotArchiveDay] {
         // Match the uncached behavior if the system calendar or time zone
         // changes while the loaded records stay the same.
         if calendar == self.calendar { return groupedDays }
         return ScreenshotArchiveDay.sections(entries, calendar: calendar)
     }
+}
+
+/// Retrying an older page only owns its own error. A more recent copy or
+/// export result can occupy the feedback slot while that read is running.
+enum ArchiveBrowserFeedback: Equatable {
+    case pageFailure
+    case action(String)
+
+    var message: String {
+        switch self {
+        case .pageFailure: "暂时无法读取更早截图，请重试。"
+        case .action(let text): text
+        }
+    }
+
+    var afterPageSuccess: Self? { self == .pageFailure ? nil : self }
 }
 
 @MainActor private struct ArchiveBrowser: View {
@@ -291,7 +325,11 @@ struct ScreenshotArchiveGridSnapshot {
     @ViewState private var retry = 0
     @ViewState private var readToken = UUID()
     @ViewState private var detailPresentation = UUID()
-    @ViewState private var copyNotice: String?
+    @ViewState private var feedback: ArchiveBrowserFeedback?
+    private var copyNotice: String? {
+        get { feedback?.message }
+        nonmutating set { feedback = newValue.map(ArchiveBrowserFeedback.action) }
+    }
     @ViewState private var copyID: UUID?
     private struct ActionTarget {
         let entry: ScreenshotArchiveEntry
@@ -648,6 +686,7 @@ struct ScreenshotArchiveGridSnapshot {
                selectedEntry.map({ refreshed.contains($0) }) ?? true {
                 if navigation.throughSequence != ceiling { navigation.throughSequence = ceiling }
                 if let last {
+                    if !last.hasOlder && feedback == .pageFailure { feedback = nil }
                     if hasOlder != last.hasOlder { hasOlder = last.hasOlder }
                     if hasNewCaptures != last.hasNewCaptures { hasNewCaptures = last.hasNewCaptures }
                     // A pending read can be unrelated to new captures. A
@@ -684,6 +723,7 @@ struct ScreenshotArchiveGridSnapshot {
             navigation.throughSequence = ceiling
             navigation.reconcile(Set(gridSnapshot.orderedIDs), hasOlder: last?.hasOlder ?? false)
             hasOlder = last?.hasOlder ?? false
+            if !hasOlder && feedback == .pageFailure { feedback = nil }
             hasNewCaptures = last?.hasNewCaptures ?? false
             if explicit || (last?.hasNewCaptures == false && sourceRevision == module.archiveRevision) {
                 navigation.clearReturnedDetailProtection()
@@ -732,10 +772,13 @@ struct ScreenshotArchiveGridSnapshot {
             if !navigation.parked.isEmpty || !navigation.selection.ids.isEmpty || navigation.selection.anchor != nil {
                 navigation.reconcile(Set(gridSnapshot.orderedIDs), hasOlder: next.hasOlder)
             }
+            feedback = feedback?.afterPageSuccess
             hasOlder = next.hasOlder
             hasNewCaptures = next.hasNewCaptures
         } catch {
-            if token == readToken && generation == navigation.queryGeneration { copyNotice = "暂时无法读取更早截图，请重试。" }
+            if !Task.isCancelled, token == readToken, generation == navigation.queryGeneration {
+                feedback = .pageFailure
+            }
         }
     }
 
@@ -773,7 +816,7 @@ struct ScreenshotArchiveGridSnapshot {
                     }
                 }.scrollTargetLayout()
                 .dragContainer(for: ArchiveImageExport.self) { ids in
-                    guard currentSnapshot else { return [ArchiveImageExport]() }
+                    guard currentSnapshot, !deleting else { return [ArchiveImageExport]() }
                     let selected = ArchiveSelection.dragItems(ids, in: entries)
                     return ArchiveImageExport.group(selected.map(\.record.image), module: module, session: session)
                 }
@@ -987,12 +1030,12 @@ struct ScreenshotArchiveGridSnapshot {
             guard isCurrent(target) else { return }
             copyNotice = restored
                 ? (confirmedRecovery ? "请回到目标草稿，点原图附加。" : "已恢复到托盘")
-                : "未能恢复，原图已保留。"
+                : "未能恢复，请重新检查原图和截图状态。"
         }
     }
 
     private func select(_ entry: ScreenshotArchiveEntry, flags: NSEvent.ModifierFlags) {
-        guard currentSnapshot, gridSnapshot.index(of: entry.id) != nil else { return }
+        guard currentSnapshot, !deleting, gridSnapshot.index(of: entry.id) != nil else { return }
         let extending = flags.contains(.shift)
         let toggling = navigation.selecting || flags.contains(.command)
         navigation.selection.select(entry.id, in: gridSnapshot.orderedIDs, extending: extending, toggling: toggling)
@@ -1022,18 +1065,17 @@ struct ScreenshotArchiveGridSnapshot {
             // A newly mounted page also waits for the accepted move before
             // reading. Ending the operation invalidates that page's load key.
             defer { navigation.deleting = false }
-            let removed = await module.deleteArchiveImages(records, session: session) { id in
-                guard module.archiveSession == session else { return }
-                // A load that began before this commit may still hold the row.
+            let removed = await module.deleteArchiveImages(records, session: session)
+            guard module.archiveSession == session else { return }
+            if !removed.isEmpty {
                 readToken = UUID()
-                let previousIndex = gridSnapshot.index(of: id)
-                if previousIndex != nil {
-                    gridSnapshot = ScreenshotArchiveGridSnapshot(entries.filter { $0.id != id })
+                navigation.forget(removed)
+                if let id = selectedEntry?.id, removed.contains(id) { selectedEntry = nil }
+                if generation == navigation.queryGeneration {
+                    let anchor = navigation.scrollID
+                    let next = gridSnapshot.removeCommitted(removed, anchor: anchor)
+                    if next != anchor { navigation.scrollID = next }
                 }
-                navigation.forget(id)
-                if navigation.selectedID == id { navigation.selectedID = nil }
-                if selectedEntry?.id == id { selectedEntry = nil }
-                if navigation.scrollID == id { navigation.scrollID = entries.isEmpty ? nil : entries[min(previousIndex ?? 0, entries.count - 1)].id }
             }
             guard module.archiveSession == session, generation == navigation.queryGeneration else { return }
             let unsuccessful = requested.subtracting(removed)
@@ -1203,7 +1245,7 @@ struct ScreenshotArchiveGridSnapshot {
                         }
                         .accessibilityAction(named: "放大") { zoomOffset = .zero }
                         .onDrag {
-                            guard currentSnapshot, navigation.selectedID == entry.id else { return NSItemProvider() }
+                            guard currentSnapshot, !deleting, navigation.selectedID == entry.id else { return NSItemProvider() }
                             return module.archiveDragProvider(entry.record.image, session: session)
                         }
                 }
@@ -1271,13 +1313,23 @@ struct ScreenshotArchiveGridSnapshot {
         let retry: Int
     }
     @ViewState private var restoration: (key: RestorationKey, title: String)?
+    @ViewState private var sourceFailure: (key: RestorationKey, message: String)?
     @ViewState private var clockChanges = 0
 
     var body: some View {
         let key = RestorationKey(id: entry.id, revision: entry.record.visibilityRevision,
             operation: entry.record.activeOperationID, duration: module.screenshotDisplaySeconds, retry: retry + clockChanges)
         VStack(alignment: .leading, spacing: 8) {
-            if let offer = restoration, offer.key == key {
+            if let failure = sourceFailure, failure.key == key {
+                if inline {
+                    ArchiveTileButton(title: failure.message + " 重新检查原图", icon: "arrow.clockwise",
+                                      id: "check-original", entry: entry) { clockChanges += 1 }
+                } else {
+                    Text(failure.message).font(.caption).foregroundStyle(.secondary)
+                    Button("重新检查原图") { clockChanges += 1 }
+                        .accessibilityIdentifier("screenshot-library-check-original")
+                }
+            } else if let offer = restoration, offer.key == key {
                 let requiresReview = offer.title == "核对后重新附加"
                 if inline {
                     ArchiveTileButton(title: offer.title, icon: "tray.and.arrow.down", id: "restore", entry: entry) {
@@ -1300,8 +1352,14 @@ struct ScreenshotArchiveGridSnapshot {
         .onReceive(NotificationCenter.default.publisher(for: .NSSystemClockDidChange)) { _ in clockChanges += 1 }
         .task(id: key) {
             restoration = nil
-            let title = await module.archiveRestoration(entry.record, session: session)
-            guard !Task.isCancelled, module.archiveSession == session, let title else { return }
+            sourceFailure = nil
+            let state = await module.archiveRestorationState(entry.record, session: session)
+            guard !Task.isCancelled, module.archiveSession == session, let state else { return }
+            if let failure = state.failure {
+                sourceFailure = (key, failure.rawValue)
+                return
+            }
+            guard let title = state.title else { return }
             restoration = (key, title)
             // Expiry neither advances the stored revision nor reloads the archive.
             guard title == "恢复到托盘", let duration = key.duration else { return }
@@ -1367,7 +1425,7 @@ struct ScreenshotArchiveGridSnapshot {
                 loaded = false
                 image = nil
             }
-            let rendered = await module.archiveImage(entry.record.image, pixels: pixels, session: session)
+            let rendered = await module.archiveImage(entry.record.image, pixels: pixels, session: session, detail: !thumbnail)
             guard !Task.isCancelled else { return }
             image = rendered
             renderedAsset = entry.record.image
