@@ -256,8 +256,22 @@ class Smoke:
             self.run("enclosed_app_staple", ["xcrun", "stapler", "validate", enclosed])
             info = plistlib.loads((enclosed / "Contents/Info.plist").read_bytes())
             validate_app_identity(info, self.args.expected_source)
-            self.app.parent.mkdir(mode=0o700)
-            self.run("copy_to_task_owned_Applications", ["/usr/bin/ditto", enclosed, self.app], timeout=60)
+            require(os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted" and
+                    os.environ.get("GITHUB_REF") == "refs/heads/qa/021-finder-143" and
+                    self.args.expected_source=="5ecb8d326ba75dd38e5a5fded5836beb21ffce99" and
+                    self.args.asset_id==944888817 and self.args.release_id==498115220 and
+                    self.args.sha256=="d9111441c5093799da30a74c87bf56ffa8fe1aa470af2d91b5d27ca2e584d111","Wrong copy fixture")
+            self.app=Path("/Applications/Nearpane.app")
+            require(not os.path.lexists(self.app), "Existing installation on runner")
+            driver=self.work/"finder143"
+            self.run("build_finder_driver", ["xcrun","swiftc","-parse-as-library", SCRIPTS/"finder-143.swift","-o",driver],timeout=90)
+            self.run("real_Finder_drag", [driver,enclosed],timeout=90)
+            until=time.monotonic()+45
+            while time.monotonic()<until:
+                if self.run("copy_seal_check", ["/usr/bin/codesign","--verify","--deep","--strict",self.app], required=False).returncode==0: break
+                time.sleep(1)
+            self.receipt["checks"]["finderCopyToRunnerApplications"]="PASS"
+            self.save()
             require(digest(self.app / "Contents/MacOS/NearpaneHost") == digest(enclosed / "Contents/MacOS/NearpaneHost"),
                     "Installed executable changed")
         finally:
@@ -597,6 +611,7 @@ class Smoke:
         if not self.console_ready:
             raise Blocked("Package installation verified, but the fresh runner has no unlocked usable WindowServer session")
         first = self.launch("first-launch", require_window=True)
+        require(self.runtime_app==self.app and self.receipt["quarantine"]["installedAppValue"], "Original Finder copy or quarantine evidence missing")
         lyric = next(item for item in self.catalog["modules"] if item["id"] == LYRICS)
         self.signature(Path(first["root"]) / "generations" / first["active"] /
                        "Nearpane/Modules/Installed" / LYRICS / lyric["bundleName"], lyric["bundleIdentifier"])

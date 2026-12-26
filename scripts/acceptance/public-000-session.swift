@@ -163,15 +163,13 @@ private struct Refusal: Error {
               args[11].range(of: "^[0-9]+\\.[0-9]+\\.[0-9]+$", options: .regularExpression) != nil,
               observed.bundleID == "com.holdsnow.nearpane.alpha" else { throw Refusal("freshCIInstallationArgumentsRequired") }
         let original = try canonical(args[7]), runtime = try canonical(observed.bundlePath)
-        let prefix = try canonical(runner) + "/nearpane-install-"
-        guard original.hasPrefix(prefix) else { throw Refusal("installedPathNotTaskOwned") }
-        let components = original.dropFirst(prefix.count).split(separator: "/", omittingEmptySubsequences: false)
-        guard components.count == 3, components[0].count == 32,
-              components[0].allSatisfy({ "0123456789abcdef".contains($0) }),
-              components[1] == "Applications", components[2] == "Nearpane.app",
-              allowedRuntimePath(runtime, original: original,
-                                 temporary: try canonical(FileManager.default.temporaryDirectory.path)) else {
-            throw Refusal("runtimePathOutsideExactInstallationOrTranslocation")
+        // Only the verified Finder drag on this disposable hosted Mac. No other installation.
+        guard environment["RUNNER_ENVIRONMENT"] == "github-hosted", !runner.isEmpty,
+              environment["GITHUB_REF"] == "refs/heads/qa/021-finder-143",
+              args[8]=="5ecb8d326ba75dd38e5a5fded5836beb21ffce99", args[10]=="143", args[11]=="0.0.21",
+              args[9]=="ee3bffd0f506dca1d6a667a63546cbb5938f4eaaba93353f6255aff4b3acc9e0",
+              original=="/Applications/Nearpane.app", runtime==original else {
+            throw Refusal("requiresExactNonTranslocatedHostedFinderInstall")
         }
         let rule = "anchor apple generic and identifier \"com.holdsnow.nearpane.alpha\" and certificate leaf[subject.OU] = \"ZB9D4T66QB\" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"
         for path in Set([original, runtime]) {
