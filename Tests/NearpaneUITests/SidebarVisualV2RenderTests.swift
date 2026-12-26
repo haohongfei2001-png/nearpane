@@ -543,6 +543,13 @@ struct SidebarVisualV2RenderTests {
         let range = (field.string as NSString).range(of: term)
         try #require(range.location != NSNotFound)
         let scroll = try #require(field.enclosingScrollView)
+        // The first hit is deep in a long paragraph. Reveal it without
+        // changing focus, then repeat the request while it is already visible.
+        field.revealArchiveMatch(range)
+        let reached = scroll.documentVisibleRect.minY
+        #expect(reached > 0)
+        field.revealArchiveMatch(range)
+        #expect(scroll.documentVisibleRect.minY == reached)
         try #require(panel.makeFirstResponder(field))
         let word = field.selectionRange(forProposedRange: .init(location: range.location + 2, length: 0),
                                         granularity: .selectByWord)

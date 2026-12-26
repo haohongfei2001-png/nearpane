@@ -448,9 +448,26 @@ final class VoiceArchiveTextView: NSTextView, NSTextViewDelegate {
             DispatchQueue.main.async { [weak self, search] in
                 guard let self, window != nil, !focused, search == self.search,
                       NSMaxRange(hit) <= string.utf16.count else { return }
-                scrollRangeToVisible(hit)
+                revealArchiveMatch(hit)
             }
         }
+    }
+
+    /// NSTextView adds its own context margin when asked to scroll even a
+    /// visible match. In a short row that can move the whole outer archive.
+    /// Compare glyphs in the document's coordinates before requesting motion.
+    func revealArchiveMatch(_ range: NSRange) {
+        guard range.location != NSNotFound, range.length > 0,
+              NSMaxRange(range) <= string.utf16.count, !hasMarkedText() else { return }
+        if let manager = layoutManager, let container = textContainer,
+           let scroll = enclosingScrollView, let document = scroll.documentView {
+            let glyphs = manager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+            let origin = textContainerOrigin
+            let rect = manager.boundingRect(forGlyphRange: glyphs, in: container)
+                .offsetBy(dx: origin.x, dy: origin.y)
+            if !rect.isEmpty, scroll.documentVisibleRect.contains(convert(rect, to: document)) { return }
+        }
+        scrollRangeToVisible(range)
     }
 
     func height(for width: CGFloat) -> CGFloat {

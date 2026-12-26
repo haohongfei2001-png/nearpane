@@ -800,7 +800,7 @@ private struct VoiceParagraphRow: View {
                   NSMaxRange(hit.range) <= view.string.utf16.count,
                   VoiceArchiveTextSearch.searchable((view.string as NSString).substring(with: hit.range))
                     .compare(query, options: VoiceArchiveTextSearch.options) == .orderedSame else { return }
-            view.scrollRangeToVisible(hit.range)
+            view.revealArchiveMatch(hit.range)
             view.showFindIndicator(for: hit.range)
         }
         .alert("收藏状态未能更新，请重试。", isPresented: $pinFailed) { Button("好") {} }
