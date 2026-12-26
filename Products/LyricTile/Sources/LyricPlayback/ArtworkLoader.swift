@@ -1,26 +1,48 @@
 import Foundation
+#if canImport(ImageIO)
+import ImageIO
+#endif
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
 
 actor ArtworkLoader {
-    private var cache: [String: Data] = [:]
+    private struct Entry { let data: Data; let revision: UInt64 }
+    private var cache: [String: Entry] = [:]
     private var order: [String] = []
     private var byteCount = 0
     private let budget = 16 * 1024 * 1024
     func cached(_ key: String) -> Data? {
         guard let data = cache[key] else { return nil }
-        order.removeAll { $0 == key }; order.append(key); return data
+        order.removeAll { $0 == key }; order.append(key); return data.data
     }
-    func insert(_ data: Data, key: String) {
-        guard !data.isEmpty, data.count <= 8 * 1024 * 1024 else { return }
-        if let old = cache.removeValue(forKey: key) { byteCount -= old.count }
+    // Reject malformed or unsupported cover bodies before they can replace
+    // a known good cache entry. Thumbnail decoding remains off the main actor.
+    static func isUsable(_ data: Data) -> Bool {
+        guard !data.isEmpty, data.count <= 8 * 1024 * 1024 else { return false }
+        #if canImport(ImageIO)
+        let options = [kCGImageSourceShouldCache as String: false]
+        guard let source = CGImageSourceCreateWithData(data as CFData, options as CFDictionary),
+              CGImageSourceGetCount(source) == 1, CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete,
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any],
+              let width = (properties[kCGImagePropertyPixelWidth as String] as? NSNumber)?.doubleValue,
+              let height = (properties[kCGImagePropertyPixelHeight as String] as? NSNumber)?.doubleValue,
+              width.isFinite, height.isFinite, width >= 1, height >= 1,
+              width <= 4096, height <= 4096, width * height <= 16_777_216 else { return false }
+        #endif
+        return true
+    }
+    @discardableResult func insert(_ data: Data, key: String, revision: UInt64 = 0) -> Bool {
+        guard Self.isUsable(data),
+              cache[key].map({ $0.revision <= revision }) != false else { return false }
+        if let old = cache.removeValue(forKey: key) { byteCount -= old.data.count }
         order.removeAll { $0 == key }
         while byteCount + data.count > budget || order.count >= 24 {
             guard let key = order.first else { break }
-            order.removeFirst(); byteCount -= cache.removeValue(forKey: key)?.count ?? 0
+            order.removeFirst(); byteCount -= cache.removeValue(forKey: key)?.data.count ?? 0
         }
-        cache[key] = data; order.append(key); byteCount += data.count
+        cache[key] = Entry(data: data, revision: revision); order.append(key); byteCount += data.count
+        return true
     }
     func clear() { cache.removeAll(); order.removeAll(); byteCount = 0 }
     static func allowedSpotifyURL(_ url: URL) -> Bool {

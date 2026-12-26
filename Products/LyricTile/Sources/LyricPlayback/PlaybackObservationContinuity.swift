@@ -16,7 +16,11 @@ enum PlaybackObservationContinuity {
         if result.album?.isEmpty != false { result.album = previous.album }
         if result.platformID?.isEmpty != false { result.platformID = previous.platformID }
         if result.durationMS == nil { result.durationMS = previous.durationMS }
-        if result.artwork == nil { result.artwork = previous.artwork }
+        // A missing URL is sparse metadata; an explicit new URL is a new
+        // cover identity. Do not associate the old bytes with that new URL.
+        if result.artwork == nil, result.artworkURL == nil || result.artworkURL == previous.artworkURL {
+            result.artwork = previous.artwork
+        }
         if result.artworkURL == nil { result.artworkURL = previous.artworkURL }
         return result
     }
