@@ -555,7 +555,10 @@ struct SidebarVisualV2RenderTests {
         for number in 1...92 {
             let row = try await store.createRecording(createdAt: Date(timeIntervalSince1970: Double(number)))
             let ticket = try await store.beginRecognition(recordingID: row.id)
-            _ = try await store.applyRecognition(ticket: ticket, text: "第 \(number) 个片段", isFinal: true)
+            // Keep the 89th hit below the fold even at 850 pt. A short
+            // sample can fit there without scrolling at all.
+            let line = "保留这一段完整的原始文字，接下来是第 \(number) 个片段"
+            _ = try await store.applyRecognition(ticket: ticket, text: line, isFinal: true)
             try await store.finishRecording(id: row.id)
         }
         let module = VoiceModule(openStore: { store }, makeInput: { _, changed in
@@ -592,6 +595,12 @@ struct SidebarVisualV2RenderTests {
         field.revealArchiveMatch(range)
         let reached = scroll.documentVisibleRect.minY
         #expect(reached > 0)
+        let manager = try #require(field.layoutManager)
+        let container = try #require(field.textContainer)
+        let glyphs = manager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+        let targetRect = manager.boundingRect(forGlyphRange: glyphs, in: container)
+            .offsetBy(dx: field.textContainerOrigin.x, dy: field.textContainerOrigin.y)
+        #expect(!targetRect.isEmpty && field.visibleRect.contains(targetRect))
         field.revealArchiveMatch(range)
         #expect(scroll.documentVisibleRect.minY == reached)
         try #require(panel.makeFirstResponder(field))
