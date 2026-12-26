@@ -1,0 +1,63 @@
+name: Isolated 021 storage, exit and privacy
+on:
+  push:
+    branches: [audit/021-backup-exit-1226]
+    paths: ['.github/workflows/audit-021-backup-exit-1226.yml']
+permissions:
+  contents: read
+jobs:
+  storage-exit:
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ebf87f110745986b7d9fe9799c89024e5b017ef0
+          persist-credentials: false
+      - name: Verify exact source and hosted executor
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          set -eo pipefail
+          test "$RUNNER_ENVIRONMENT" = "github-hosted"
+          test "$(git rev-parse HEAD)" = "ebf87f110745986b7d9fe9799c89024e5b017ef0"
+          sw_vers
+          xcodebuild -version
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            .build/native
+            .build/app-native
+            .build/cache
+            .build/domain-cache-v1
+            .build/update-runtime
+            .build/window-engine
+            .build/helper-runtime
+          key: stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-ebf87f110745986b7d9fe9799c89024e5b017ef0
+          restore-keys: |
+            stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-
+            workbench-v1-${{ runner.os }}-${{ runner.arch }}-
+            public000-v1-${{ runner.os }}-${{ runner.arch }}-
+      - name: Check the original production paths using isolated stores
+        run: |
+          set -eo pipefail
+          mkdir -p build/storage-exit
+          scope='PersonalArchiveTests|ArchiveTransferIntegrityTests|QuickNotesPersistenceTests|NotebookIncrementalPersistenceTests|RecoveredWritingTests|ApplicationUpdatePolicyTests|ApplicationTerminationPreparationTests|UpdateRelaunchTests|EmbeddedUpdateUserDriverTests|IntegratedHostTests|UsageMeterTests|AsyncConfigurationSavingTests|ProfileLeaseTests|ProfileClockCompatibilityTests|ProfileFootprintTests|VoiceParagraphExportTests|ModuleLifecycleTests|ProductFeedbackTests|PublicBoundaryStorageTests'
+          scripts/dev report --filter "$scope" || test "$?" = 1
+          scripts/dev test --filter "$scope"
+      - name: Check completion and retain the exact receipt
+        if: always()
+        run: |
+          set -eo pipefail
+          cp .build/dev/*/report.json .build/dev/*/test.log build/storage-exit/
+          for case_name in reopeningTheSameUnmigratedBackup portableCopiesRejectFilesShared schemaTwoMigrationSortsByCreation standaloneVoiceTextAndDefaultsStayOutsideTheHostStore; do
+            grep -E "$case_name.* passed" build/storage-exit/test.log
+          done
+          grep -E 'Test run with [1-9][0-9]* tests?.* passed' build/storage-exit/test.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Nearpane-storage-exit-${{ github.run_id }}
+          path: build/storage-exit
+          retention-days: 7
+          if-no-files-found: warn
