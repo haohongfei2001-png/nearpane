@@ -1051,7 +1051,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         // store drains can run, just as they do for a Quit menu event.
         RunLoop.main.perform(inModes: [.default]) { [weak self] in
             MainActor.assumeIsolated {
-                guard let self, terminationTask == nil, !terminationCommitted else { return }
+                guard let self, self.terminationTask == nil, !self.terminationCommitted else { return }
                 NSApp.terminate(nil)
             }
         }
