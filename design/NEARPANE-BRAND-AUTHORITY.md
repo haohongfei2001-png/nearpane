@@ -2,7 +2,7 @@
 
 **状态：所有者已选定的品牌设计依据。裁决日期：2026-12-05（北京时间）。**
 
-上位规则见 [PRODUCT_CONSTITUTION.md](../PRODUCT_CONSTITUTION.md) 第 14 节。本文件规定品牌图形、App 图标与 Logo 的当前设计依据；侧栏及功能界面继续使用[现行产品视觉权威](NEARPANE-VISUAL-AUTHORITY.md)。
+上位规则见 [PRODUCT_CONSTITUTION.md](../PRODUCT_CONSTITUTION.md)。本文件规定品牌图形、App 图标与 Logo 的当前设计依据；侧栏及功能界面继续使用[现行产品视觉权威](NEARPANE-VISUAL-AUTHORITY.md)。
 
 ## 当前权威图
 

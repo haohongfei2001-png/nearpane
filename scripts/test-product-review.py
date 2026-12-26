@@ -4,6 +4,7 @@ import subprocess
 import tempfile
 import unittest
 import hashlib
+import json
 from io import BytesIO
 from unittest.mock import patch
 import review_distribution as distribution
@@ -32,6 +33,57 @@ class ProductReviewTests(unittest.TestCase):
         for bad in ("", LEDGER.replace("NP-A", "NP-QUIT"), LEDGER.replace("NP-OPT", "missing")):
             with self.assertRaises(ValueError):
                 review.inventory(bad)
+
+    def test_current_table_is_one_declaration_per_row(self):
+        row = "| NP-021-GRANT | P0 | 已修待验 | check NP-OTHER | link |"
+        table = ("## 1. 当前未关闭的 Stable 问题\n| 编号 | 等级 | 状态 | 影响与下一步 | 依据 |\n"
+                 + row + "\n## 2. Beta R4\n| NP-OTHER | P0 | 待核 | ... | url |")
+        self.assertEqual(review.inventory(table), {"NP-021-GRANT": "P0"})
+        self.assertEqual(review.inventory(table.replace(row, row.strip("|"))), {"NP-021-GRANT": "P0"})
+        for bad in (row + "\n" + table, table.replace("P0", "P0/P2"), table.replace("已修待验", "已关闭"),
+                    table.replace("已修待验", ""), table.replace("NP-021-GRANT", "NP-X、NP-Y"),
+                    table.replace("NP-021-GRANT | P0", "N-021-GRANT | PO")):
+            with self.assertRaises(ValueError):
+                review.inventory(bad)
+
+    def test_real_ledger_binds_each_release_obligation_exactly_once(self):
+        issues = review.priorities(Path(__file__).resolve().parents[1])
+        bindings = [key for group in review.ISSUES_BY_CHECK.values() for key in group.split()]
+        self.assertEqual(len(set(bindings)), len(bindings))
+        self.assertEqual(set(issues) - set(bindings), set())
+        checks = review.template(issues)["expectedChecks"]
+        self.assertEqual(set(checks), set(review.SCENARIO_CHECKS) | set(issues))
+        for key in issues:
+            self.assertEqual(checks[key], review.evidence_check(key))
+
+    def test_shared_and_forged_checks(self):
+        # The receipt below has the right identity and a verified path under
+        # *both* checks. A generic path check cannot detect swapped labels.
+        grant = "permission_deny_reauthorize_recover"
+        paths = {grant: {"test.json"}, review.UPDATE: {"test.json"}}
+        package = {"sourceRevision": "test", "app": {"executableSHA256": "fixture"}}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            def read(key, check):
+                payload = dict(sourceRevision="test", executableSHA256="fixture",
+                               checks=dict.fromkeys(paths, "PASS"),
+                               productCases={key: dict(status="PASS", observed="test observation", check=check)})
+                (root / "test.json").write_text(json.dumps(payload))
+                return review.observations(root, paths, package, {"test.json": "digest"})
+            self.assertEqual(read("NP-021-GRANT", grant)["NP-021-GRANT"], ("test.json", "PASS"))
+            for key, wrong in (("NP-021-GRANT", review.UPDATE), ("NP-021-DOT", grant),
+                               ("NP-UNBOUND", grant), ("permission_continuity", review.UPDATE)):
+                with self.assertRaisesRegex(ValueError, key):
+                    read(key, wrong)
+
+    def test_unknown_check_cannot_default_to_any_verified_file(self):
+        for key in ("NP-UNBOUND", "NP-021-GRANT"):
+            issues = {key: "P0"}
+            receipt = review.template(issues)
+            receipt.update(counterexample="counterexample", expectedChecks={key: review.UPDATE})
+            with self.assertRaisesRegex(ValueError, key):
+                review.validate(receipt, issues, {review.UPDATE: {"update.json"}},
+                                {key: ("update.json", "PASS")})
 
     def test_frozen_and_new_risks_survive_deletion_and_downgrade(self):
         with tempfile.TemporaryDirectory() as tmp:

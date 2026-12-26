@@ -1,6 +1,6 @@
 # 历史设计入口已迁移
 
-当前唯一设计权威是 [Nearpane 完整产品设计权威 V2.4](../../design/NEARPANE-VISUAL-AUTHORITY.md)，上位规则为 [产品宪章](../../PRODUCT_CONSTITUTION.md)。
+现行视觉规范见 [Nearpane 统一视觉](../../design/NEARPANE-VISUAL-AUTHORITY.md)，上位规则为 [产品宪章](../../PRODUCT_CONSTITUTION.md)。
 
 本路径不再维护另一份「冻结」规范，避免旧的3/8＋5/8、连续外壳、双空间模式、逐项尺寸设置与现行规则冲突。
 

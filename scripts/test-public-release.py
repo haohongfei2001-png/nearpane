@@ -170,6 +170,9 @@ class PublicReleaseGates(unittest.TestCase):
         mock = patch.object(release.product_review, "priorities", return_value={"NP-A": "P0", "NP-B": "P1"})
         mock.start()
         self.addCleanup(mock.stop)
+        bindings = patch.dict(release.product_review.CHECK_BY_ISSUE, {"NP-A": "combined_modules", "NP-B": "combined_modules"})
+        bindings.start()
+        self.addCleanup(bindings.stop)
 
     def test_product_review_required_before_and_after_publication(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -474,6 +477,11 @@ class PublicReleaseGates(unittest.TestCase):
                     release.verify_module_archive_paths(archive, root)
                 else:
                     with self.assertRaises(ValueError): release.verify_module_archive_paths(archive, root)
+
+    def test_product_issue_categories_exist_in_real_acceptance_gates(self):
+        supported = set(release.REQUIRED_CHECKS) - {"website_download_readback"}
+        self.assertTrue(set(release.product_review.ISSUES_BY_CHECK) <= supported)
+        self.assertTrue(set(release.product_review.SCENARIO_CHECKS.values()) <= supported)
 
     def test_continuous_notebook_and_automatic_update_are_required_gates(self):
         self.assertEqual(len(release.REQUIRED_CHECKS), 19)

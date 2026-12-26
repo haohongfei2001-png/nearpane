@@ -1,8 +1,12 @@
 # 仓库治理与历史索引
 
-唯一主线为 `main`。当前开发入口以 [README](../README.md) 和 [产品宪章](../PRODUCT_CONSTITUTION.md) 为准。
+现行规则见[开发入口](../AGENTS.md)。本页记录历史决定，活跃分支和发行情况需查询 GitHub。
 
-## 保留的工作线
+## 研发规范整理前的原始记录
+
+[完整快照](https://github.com/haohongfei2001-png/nearpane/tree/79dce9fd694bf4e3e51904bfcf0e4abef59333c8)保留当时的宪章、设计、脚本及[全部问题和验收过程](https://github.com/haohongfei2001-png/nearpane/blob/79dce9fd694bf4e3e51904bfcf0e4abef59333c8/ISSUE_CENTER.md)。[后续开发增量](https://github.com/haohongfei2001-png/nearpane/blob/837b2543c45d29fb525fd9a6402e0882d69da48c/ISSUE_CENTER.md#L6-L33)记录 0.0.22 首批问题和复用编号。更早记录见[问题历史](../ISSUE_HISTORY.md)。原有批准与验收结论仅适用于对应版本。
+
+## 2026 年 11 月整合时保留的工作线
 
 | 分支 | 理由 |
 | --- | --- |
