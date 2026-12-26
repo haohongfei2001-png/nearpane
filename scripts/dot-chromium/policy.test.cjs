@@ -372,6 +372,14 @@ test('a granted page is closed once, never recreated while locked or after hidin
   }
 })
 
+test('one-key rail and larger host rectangles reach the board without accepting partial frames', () => {
+  const { run } = powerFixture(false)
+  run('show = frame => frames.push(frame.height)')
+  for (const h of [0, 57, 58, 95, 114, 134, 153, 172, 230, 270, 8193])
+    run("command('board 0 2 236 " + h + "')")
+  assert.equal(run('frames.join()'), '58,95,114,134,153,172,230,270')
+})
+
 // Reproduce the hosted native Electron timeline: the actual host show has
 // finished, a new grant is active, then the previous native hide arrives.
 test('a late native hide on the visible reopened board cannot revoke the new grant or draft', () => {

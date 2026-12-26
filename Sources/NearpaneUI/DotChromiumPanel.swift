@@ -93,9 +93,11 @@ import NearpaneCore
     private var shown = false
     private var lastShow = ""
     private weak var boardOwner: DotBoardAnchorView?
+    // One complete rail key leaves 58 pt after the 2 + 8 pt surface insets.
+    static let minimumBoardHeight = CGFloat(WorkbenchViewport.columnWidth) - 10
     static func boardCommand(_ frame: CGRect, desktopTop: CGFloat) -> String? {
         let values = [frame.minX, desktopTop - frame.maxY, frame.width, frame.height]
-        guard (128...8192).contains(frame.width), (96...8192).contains(frame.height),
+        guard (128...8192).contains(frame.width), (minimumBoardHeight...8192).contains(frame.height),
               values.allSatisfy({ $0.isFinite && abs($0) <= 999999 }) else { return nil }
         return "board " + values.map { String(Int($0.rounded())) }.joined(separator: " ")
     }

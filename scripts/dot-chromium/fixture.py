@@ -551,6 +551,92 @@ async function requestSystemAudio() { return true }
       })()`)
       if (!usable) throw Error('narrow composer obscured')
       console.log('PASS narrow history scroll and composer hit targets')
+      // The signed-in document stacks three independently positioned layers.
+      // A linear log/form fixture cannot catch the profile covering the editor.
+      await wc.executeJavaScript(`(() => {
+        const shell = document.createElement('div')
+        shell.id = 'embedded-test'
+        shell.className = 'shell-debug-panel-margins'
+        shell.style.cssText = 'position:relative;height:100dvh;background:white'
+        shell.innerHTML = \\`
+          <style>
+            body { margin:0 }
+            #embedded-test * {box-sizing:border-box}
+            #embedded-test button {width:36px;height:36px;padding:0}
+            .shell-header-controls {display:flex;position:fixed;inset:0 0 auto;height:52px;z-index:3}
+            .origin-top {position:absolute;inset:0 0 auto;z-index:4;pointer-events:none}
+            .origin-top > div {display:flex;justify-content:center;padding-top:6px}
+            .origin-top button {position:absolute;inset:0;width:100% !important;height:100% !important;pointer-events:auto}
+            .reply-chain-room-avatar {width:56px;height:56px}
+            .thread-pane {position:relative;height:100%}
+            .messages-scroll {position:absolute;inset:0;overflow:auto;padding-top:112px}
+            .conversation-footer {position:absolute;inset:auto 0 0}
+            .composer-wrap {padding-bottom:10px}
+            .mx-auto {padding-inline:16px}
+            #grid {display:grid;grid-template-columns:36px 1fr auto;gap:0 8px;align-items:center;padding:0 8px 8px}
+            #entry {grid-column:1/-1;margin:0 -8px}
+            #entry > div {padding:15px 14px 16px 15px}
+            .ProseMirror {min-height:26px;line-height:26px;overflow-wrap:anywhere}
+            .justify-self-end {grid-area:2/3;display:flex}
+          </style>
+          <header class="shell-header-controls"><button>☰</button><button>＋</button></header>
+          <div class="origin-top"><div><div style="position:relative"><button></button>
+            <div class="reply-chain-room-avatar"></div><div style="height:26px">Dot</div>
+          </div></div></div>
+          <main class="thread-pane">
+            <div class="messaging-root messaging-embedded"><div class="messages-scroll">
+              <div class="message-list">\\${'对话内容<br>'.repeat(60)}</div>
+            </div></div>
+            <div class="conversation-footer"><div class="reply-chain-host"><div class="composer-wrap">
+              <div class="mx-auto"><div id="grid">
+                <div id="entry"><div><div class="text-size-chat">
+                  <div class="ProseMirror" contenteditable="true">草稿</div>
+                </div></div></div>
+                <div class="justify-self-start"><button>＋</button></div>
+                <div class="justify-self-end"><button>◉</button><button>↑</button></div>
+              </div></div>
+            </div></div></div>
+          </main>\\`
+        document.body.prepend(shell)
+      })()`)
+      try {
+        for (const [width,height] of [[236,153],[236,134],[184,172],[236,230],[236,114],[236,58]]) {
+          await showBoard({x:pos.x+24,y:pos.y+24,width,height}, 'embedded thread')
+          await check(async () => await wc.executeJavaScript(`innerWidth === ${width} && innerHeight === ${height}`), 'wrong viewport')
+          const result = await wc.executeJavaScript(`(() => {
+            const shell = document.getElementById('embedded-test')
+            const log = shell.querySelector('.messages-scroll')
+            const field = shell.querySelector('.ProseMirror')
+            const footer = shell.querySelector('.conversation-footer')
+            const short = innerHeight < 110
+            log.scrollTop = 60
+            if (log.scrollTop < 1 || footer.getBoundingClientRect().top - log.getBoundingClientRect().top < 36)
+              return 'no readable transcript'
+            const targets = [...shell.querySelectorAll('button'), field]
+            for (const target of targets) {
+              if (short) target.scrollIntoView({block:'nearest'})
+              const r = target.getBoundingClientRect()
+              const point = document.elementFromPoint(r.left+r.width/2, r.top+r.height/2)
+              if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight ||
+                  !target.contains(point)) return 'target ' + targets.indexOf(target)
+            }
+            if (field.textContent !== '草稿' || shell.scrollWidth > innerWidth) return 'draft or width'
+            if (!short) {
+              const entry = document.getElementById('entry')
+              field.textContent = '多行草稿'.repeat(32)
+              entry.scrollTop = 48
+              if (!entry.scrollTop || footer.getBoundingClientRect().top < 68) return 'long draft'
+              field.textContent = '草稿'
+            }
+            return 'ok'
+          })()`)
+          if (result !== 'ok') throw Error('embedded ' + width + 'x' + height + ': ' + result)
+        }
+      } finally {
+        await wc.executeJavaScript("document.getElementById('embedded-test').remove()")
+        await showBoard({x:pos.x+24,y:pos.y+24,width:240,height:144}, 'embedded return')
+      }
+      console.log('PASS embedded Dot transcript, draft, profile and input targets through six viewport sizes')
       const options = { frameURL:wc.getURL(), isEditable:true, editFlags:{canPaste:true,canSelectAll:true} }
       const menu = editMenu(wc, options)
       if (!menu?.getMenuItemById('paste').enabled || menu.getMenuItemById('copy').enabled ||
