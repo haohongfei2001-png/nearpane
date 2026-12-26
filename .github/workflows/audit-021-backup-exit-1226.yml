@@ -7,12 +7,12 @@ permissions:
   contents: read
 jobs:
   storage-exit:
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 52
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: f686f30816a603505d7e80624c4fb15a5b340856
+          ref: e21fac781a58e7f70a2cf8cd55d1053909ff3710
           persist-credentials: false
       - name: Verify exact source and hosted executor
         env:
@@ -20,7 +20,7 @@ jobs:
         run: |
           set -eo pipefail
           test "$RUNNER_ENVIRONMENT" = "github-hosted"
-          test "$(git rev-parse HEAD)" = "f686f30816a603505d7e80624c4fb15a5b340856"
+          test "$(git rev-parse HEAD)" = "e21fac781a58e7f70a2cf8cd55d1053909ff3710"
           sw_vers
           xcodebuild -version
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
@@ -33,7 +33,7 @@ jobs:
             .build/update-runtime
             .build/window-engine
             .build/helper-runtime
-          key: stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-f686f30816a603505d7e80624c4fb15a5b340856
+          key: stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-e21fac781a58e7f70a2cf8cd55d1053909ff3710
           restore-keys: |
             stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-
             workbench-v1-${{ runner.os }}-${{ runner.arch }}-
@@ -64,7 +64,7 @@ jobs:
               export "NEARPANE_SIGNED_LYRICS_$build=$RUNNER_TEMP/$file"
             fi
           done
-          scope='DevelopmentModuleTests|SignedRiftletUpgradeTests'
+          scope='PersonalArchiveTests|ArchiveTransferIntegrityTests|QuickNotesPersistenceTests|NotebookIncrementalPersistenceTests|RecoveredWritingTests|ProfileFootprintTests|UsageMeterTests|QuickNotesShutdownTests|NotebookWritingSessionTests|ApplicationUpdatePolicyTests|ApplicationTerminationPreparationTests|UpdateRelaunchTests|EmbeddedUpdateUserDriverTests|IntegratedHostTests|ProfileLeaseTests|AsyncConfigurationSavingTests|NotebookLineEndingTests|DevelopmentModuleTests|SignedRiftletUpgradeTests'
           if scripts/dev report --filter "$scope" > "$RUNNER_TEMP/lookup.txt" 2>&1; then
             cat "$RUNNER_TEMP/lookup.txt"
           else
@@ -85,8 +85,11 @@ jobs:
           for case_name in signed141CanStartOfflineOnASynthetic142CatalogueAndAChangedResourceCannot signed140MusicRemovalRemainsEffectiveAfterRestart isolatedDevelopmentModulesKeepTheirPublishedSeals interruptedRemovalOfPublishedMusicDoesNotTriggerAutomaticReinstallation; do
             grep -E "$case_name.* passed" build/storage-exit/test.log
           done
-          grep -E 'Test run with 12 tests in 2 suites passed' build/storage-exit/test.log
-          test "$(grep -c '^✔ Test .*() passed after' build/storage-exit/test.log)" = 12
+          for case_name in storageDisclosureLoadsOnDemandAndKeepsTheWindowPassive longTextWritesOnlyReplacementBytesAndDrainsBeforeRelease truncatedDeltaCannotApplyItsDependentSuccessorAndOriginalBytesArePreserved portableCopiesRejectFilesSharedWithExcludedData reopeningTheSameUnmigratedBackupDoesNotImportGeneratedIDsTwice schemaTwoMigrationSortsByCreationNotEditTimeAndUsesBackupToMarkUnknownDates retainedHostCannotUndoWithdrawalOrSendAfterStop mixedLineEndingsKeepNativeSelectionOffsets signed132CanStartOfflineAndAChangedResourceCannot signed133CanStartOfflineAndAChangedResourceCannot signed134CanStartOfflineAndAChangedResourceCannot signed136CanStartOfflineAndAChangedResourceCannot signed139CanStartOfflineAndAChangedResourceCannot signed140CanStartOfflineAndAChangedResourceCannot signed139PartialRemovalSurvivesASecondFailureAndOfflineRestart signed140PartialRemovalSurvivesASecondFailureAndOfflineRestart; do
+            grep -E "$case_name.* passed" build/storage-exit/test.log
+          done
+          grep -E 'Test run with 203 tests in 19 suites passed' build/storage-exit/test.log
+          if grep -q '➜ Test .* skipped' build/storage-exit/test.log; then exit 2; fi
       - name: Observe a sandboxed empty profile over two normal Host lifetimes
         if: always() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != ''
         run: |
