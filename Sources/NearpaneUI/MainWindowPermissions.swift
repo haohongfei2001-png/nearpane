@@ -87,7 +87,7 @@ struct MainWindowPermissions: View {
                 Text(requirement.title)
                 Text(requirement.purpose).font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                if let issue = permissions.applicationOpeningIssues[requirement.id] {
+                if let issue = permissions.openingIssue(for: requirement.id) {
                     Text(issue).font(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier(identifier + "-open-issue")
