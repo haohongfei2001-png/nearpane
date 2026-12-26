@@ -458,35 +458,36 @@ function loadHome(destination = home) {
   root.webContents.loadURL(destination).catch(() => {})
 }
 let recovering = false
-async function recoverPage() {
+async function recoverPage(returnHome = false) {
   if (!root || popup || recovering || quitting || interruptions.size || !panel.isVisible()) return
   const page = root
-  const isRecovery = page.paintingError || page.stalled || (page.slow && page.resumeURL)
-  if (!isRecovery) { loadHome(); return }
-  const destination = page.resumeURL || home
-  // A slow navigation can leave the previous document on screen. Treat it
-  // like a stalled renderer: it may still hold unsent text and attachments.
-  if ((page.stalled || page.slow) && page.painted && page.resumeURL) {
+  const route = page.resumeURL
+  const destination = returnHome ? home : route || home
+  // A route is an allowed reload destination, not evidence about unsent
+  // edits. The visible document can contain a draft even with no safe URL.
+  if (page.painted && !page.login && !page.paintingError) {
     const revision = actionRevision, document = editRevision
     recovering = true
     let answer
     try {
       answer = await dialog.showMessageBox(panel, {
         type: 'warning', buttons: ['重新载入', '取消'], defaultId: 1, cancelId: 1,
-        message: '重新载入此对话？',
+        message: returnHome || !route ? '返回 dot 首页？' : '重新载入此对话？',
         detail: '未发送的文字和附件可能丢失。可以先取消，等待页面恢复后复制文字并保留附件原件。'
       })
     } catch { return } finally { recovering = false }
     if (answer.response !== 0 || page !== root || popup || quitting || interruptions.size ||
-        !panel.isVisible() || !(page.stalled || page.slow) || revision !== actionRevision ||
-        document !== editRevision || destination !== page.resumeURL) return
+        !panel.isVisible() || (!returnHome && !page.stalled && !page.slow) || revision !== actionRevision ||
+        document !== editRevision || route !== page.resumeURL) return
   }
   loadHome(destination)
 }
+const downloadInterrupted = '附件下载中断，请重新下载。'
 function watchDownload(item, wc) {
   // Only a result flag belongs to the current document. Never retain a name,
   // path or DownloadItem in the panel, or open a hidden controls renderer.
   const document = root.downloads
+  const priorFailure = document.lastFailure
   // After Chromium exhausts its retries a resumable transfer can stay
   // interrupted forever. There is no downloads shelf in the board.
   let interrupted = false, finished = false
@@ -503,9 +504,15 @@ function watchDownload(item, wc) {
     finished = true
     if (quitting || !root || root.webContents !== wc ||
         wc.isDestroyed() || root.login || root.downloads !== document) return
-    if (interrupted || state === 'interrupted') document.pending = 'interrupted'
-    else if (state === 'completed') document.pending ||= 'completed'
-    else return
+    if (interrupted || state === 'interrupted') {
+      document.lastFailure = Symbol()
+      document.pending = 'interrupted'
+    } else if (state === 'completed') {
+      // Preserve a simultaneous error until dismissed. A new transfer
+      // started after that error (including a retry) can report success.
+      if (message === downloadInterrupted && priorFailure !== document.lastFailure) return
+      document.pending ||= 'completed'
+    } else return
     showDownloadResult()
   })
 }
@@ -515,7 +522,7 @@ function showDownloadResult() {
   const result = root.downloads.pending
   if (!result) return
   delete root.downloads.pending
-  notify(result === 'completed' ? '附件已保存' : '附件下载中断，请重新下载。')
+  notify(result === 'completed' ? '附件已保存' : downloadInterrupted)
 }
 function panelShown() {
   if (!panel.isVisible() || quitting || interruptions.size) return
@@ -873,7 +880,7 @@ app.whenReady().then(() => {
     { label: 'Nearpane Dot', submenu: [{ label: '关闭 dot', click: finish }] },
     { role: 'editMenu' },
     { label: 'dot', submenu: [
-      { label: '返回 dot', click: () => loadHome() },
+      { label: '返回 dot', click: () => popup ? dismissChild(popup) : void recoverPage(true) },
       { label: '后退', click() {
         if (!active()) return
         const h = active().webContents.navigationHistory

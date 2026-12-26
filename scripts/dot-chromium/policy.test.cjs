@@ -560,6 +560,37 @@ test('slow navigation cannot quietly replace a still-visible draft with the home
   assert.equal(run('destinations.join()'), 'https://chatgpt.com/dots/thread-789')
 })
 
+test('a visible draft without a restorable URL still requires confirmation before going home', async () => {
+  for (const reason of ['slow', 'stalled']) {
+    const { run, dialog } = powerFixture(false)
+    run("root.resumeURL = undefined; root." + reason + " = 'waiting'")
+    let prompts = 0
+    dialog.showMessageBox = async () => ({ response: ++prompts === 1 ? 1 : 0 })
+    await run('recoverPage()')
+    assert.equal(prompts, 1)
+    assert.equal(run('destinations.length'), 0)
+    await run('recoverPage()')
+    assert.equal(run('destinations.join()'), 'https://chatgpt.com/dots')
+  }
+})
+
+test('the return menu preserves a live draft on cancellation and ignores a stale approval', async () => {
+  const { run, dialog } = powerFixture(false)
+  run("root.resumeURL = 'https://chatgpt.com/dots/thread-123'")
+  await run('recoverPage(true)')
+  assert.equal(run('destinations.length'), 0)
+  let answer
+  dialog.showMessageBox = () => new Promise(r => { answer = r })
+  const pending = run('recoverPage(true)')
+  run('editRevision++')
+  answer({response: 0})
+  await pending
+  assert.equal(run('destinations.length'), 0)
+  dialog.showMessageBox = async () => ({ response: 0 })
+  await run('recoverPage(true)')
+  assert.equal(run('destinations.join()'), 'https://chatgpt.com/dots')
+})
+
 test('slow first paint retries the original safe destination with no unnecessary prompt', async () => {
   const { run, dialog } = powerFixture(false)
   let prompts = 0
@@ -694,6 +725,16 @@ test('a later success does not mask a hidden interruption', () => {
   assert.deepEqual(f.seen, ['附件下载中断，请重新下载。'])
 })
 
+test('a visible concurrent success cannot bury a failure but a subsequent retry can succeed', () => {
+  const f = downloadFixture()
+  const first = f.start(), second = f.start()
+  first.emit('done', null, 'interrupted')
+  second.emit('done', null, 'completed')
+  assert.deepEqual(f.seen, ['附件下载中断，请重新下载。'])
+  f.start().emit('done', null, 'completed')
+  assert.equal(f.seen.at(-1), '附件已保存')
+})
+
 test('a resumed transfer survives a stale interruption and a confirmed interruption is cancelled once', async () => {
   for (const resumes of [false, true]) {
     const f = downloadFixture(), item = f.start()
@@ -800,6 +841,16 @@ test('status button keeps each press bound to its original action', () => {
     events.click()
     assert.equal(clicks.length, 1)
   }
+  // Enter can synthesize a click per keydown while the button remains focused.
+  show('dismiss', 4)
+  events.keydown({ key: 'Enter', repeat: false })
+  events.click()
+  show('revoke', 5)
+  let blocked = false
+  events.keydown({ key: 'Enter', repeat: true, preventDefault() { blocked = true } })
+  if (!blocked) events.click()
+  assert.deepEqual(clicks.at(-1), ['dot-return', 'dismiss', 4])
+  show('revoke', 3)
   // A fresh assistive action without a pointer gesture still works.
   events.click()
   assert.deepEqual(clicks.at(-1), ['dot-return', 'revoke', 3])

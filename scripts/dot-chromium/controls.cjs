@@ -10,7 +10,10 @@ window.addEventListener('DOMContentLoaded', () => {
   })
   button.addEventListener('pointercancel', () => { pressed = undefined })
   button.addEventListener('keydown', event => {
-    if (!event.repeat && (event.key === ' ' || event.key === 'Enter')) pressed = revision
+    if (event.key !== ' ' && event.key !== 'Enter') return
+    // Holding Enter must not activate a replacement action after dismissal.
+    if (event.repeat) { event.preventDefault(); return }
+    pressed = revision
   })
   button.addEventListener('click', () => {
     const original = pressed
