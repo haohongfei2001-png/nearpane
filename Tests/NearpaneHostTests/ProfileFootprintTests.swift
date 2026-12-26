@@ -31,7 +31,14 @@ struct ProfileFootprintTests {
         defer { model.hide(); panel.close() }
         panel.contentView = host
         panel.orderFront(nil)
-        try await Task.sleep(for: .milliseconds(180))
+        // onAppear reads the backup inventory asynchronously. It must finish
+        // before we press the disclosure, without starting a disk usage scan.
+        for _ in 0..<300 {
+            try #require(!model.measuring && model.diskUsage == nil)
+            if !model.busy && !model.transferMessage.isEmpty { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try #require(!model.transferMessage.isEmpty && !model.canBackupWritingOnly)
         host.layoutSubtreeIfNeeded()
         host.displayIfNeeded()
         try #require(!model.busy && model.diskUsage == nil)
