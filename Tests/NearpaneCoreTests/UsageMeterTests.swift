@@ -187,6 +187,36 @@ private actor UsageRecorder {
         #expect(try JSONEncoder().encode(next.batch).count < 1024)
     }
 
+    @Test func retainedHostCannotUndoWithdrawalOrSendAfterStop() async throws {
+        let suite = "usage-retired-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let sink = UsageRecorder()
+        let host = HostSession(store: MemoryConfigurationStore())
+        await host.start()
+        let old = host.usage
+        old.configure(store: defaults, delay: .seconds(60), send: { await sink.add($0) })
+        old.setEnabled(true)
+        old.used(.notebook)
+        let consent = try #require(defaults.data(forKey: UsageMeter.key))
+        host.stop()
+        #expect(!old.available && !old.enabled)
+        #expect(defaults.data(forKey: UsageMeter.key) == consent)
+
+        let current = UsageMeter()
+        current.configure(store: defaults, delay: .seconds(60), send: { await sink.add($0) })
+        try #require(current.enabled)
+        current.setEnabled(false)
+        old.setEnabled(true)
+        old.used(.tasks)
+        old.resumed()
+        #expect(defaults.data(forKey: UsageMeter.key) == nil)
+        let reopened = UsageMeter()
+        reopened.configure(store: defaults, delay: .seconds(60), send: { await sink.add($0) })
+        #expect(!reopened.enabled)
+        #expect(await sink.received.isEmpty)
+    }
+
     @Test func consentWithdrawalStopsPendingSendAndResetsIdentity() async throws {
         let suite = "nearpane-test-" + UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))

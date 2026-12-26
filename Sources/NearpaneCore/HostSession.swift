@@ -184,6 +184,8 @@ public final class HostSession {
     }
 
     public func stop() {
+        // Usage can be configured before start() finishes.
+        usage.stop()
         refreshGeneration += 1
         guard isRunning else { registry.stopAll(); return }
         isRunning = false

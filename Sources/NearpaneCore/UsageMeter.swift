@@ -166,6 +166,24 @@ private final class UsageTransport: NSObject, URLSessionTaskDelegate, Sendable {
         }
     }
 
+    private func cancelPendingWork() {
+        timer?.cancel()
+        timer = nil
+        sending?.cancel()
+        sending = nil
+    }
+
+    // Retiring a host ends its access to the shared consent record. It is
+    // not an opt-out: the next session must read the user's current choice.
+    func stop() {
+        cancelPendingWork()
+        available = false
+        enabled = false
+        window = nil
+        store = nil
+        send = { _ in }
+    }
+
     public func setEnabled(_ value: Bool) {
         guard available, value != enabled else { return }
         enabled = value
@@ -178,10 +196,7 @@ private final class UsageTransport: NSObject, URLSessionTaskDelegate, Sendable {
             tick(nil)
             store?.removeObject(forKey: Self.nextAllowedDayKey)
         } else {
-            timer?.cancel()
-            timer = nil
-            sending?.cancel()
-            sending = nil
+            cancelPendingWork()
             if window?.lastAttempt == today {
                 store?.set(today + 1, forKey: Self.nextAllowedDayKey)
             }
