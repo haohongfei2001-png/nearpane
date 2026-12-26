@@ -56,6 +56,7 @@ struct MoveReadProbe {
     see_costs: RefCell<VecDeque<Duration>>,
     see_calls: Cell<u32>,
     fault_on_see: Option<(u32, Why)>,
+    second_ax_miss_on_see: Option<u32>,
     changed_frame_on_see: Option<u32>,
     desktop_costs: BTreeMap<u32, Duration>,
     desktop_calls: Cell<u32>,
@@ -622,6 +623,7 @@ impl Platform for Fake {
             if let Some((at, allowed)) = &probe.revoke_on_see {
                 if call == *at { allowed.set(false); }
             }
+            if probe.second_ax_miss_on_see == Some(call) { return Err(unknown(Why::AXCannotComplete)); }
             if let Some((at, fault)) = probe.fault_on_see {
                 if call == at { return Err(unknown(fault)); }
             }
@@ -2443,6 +2445,57 @@ fn positive_identity_or_geometry_conflicts_never_use_confirmation_grace() {
         assert_eq!((result.status, result.detail), (UNKNOWN, Why::Identity as u32));
         assert_eq!(state.sys.move_read_probe.as_ref().unwrap().see_calls.get(), if geometry { 4 } else { 3 });
         assert_pending_return(&state, original, writes, destroyed);
+    }
+}
+
+#[test]
+fn delayed_hidden_ax_reply_rechecks_only_the_issued_move_and_requires_two_full_views() {
+    // 20331439 / 51099731302 attempt 2: membership confirmed at 1.598 ms,
+    // AXWindows returned -25204 at 367 ms on the original hidden document.
+    for scenario in ["recovered", "identity", "membership", "late", "expired", "cancel", "geometry",
+                     "second-late", "repeated", "delayed-ack", "changed-scope"] {
+        let allowed = Rc::new(Cell::new(true));
+        let mut probe = MoveReadProbe {
+            ack_forward_cost: Duration::from_millis(2),
+            see_costs: RefCell::new([365, 2, 2, 2, 2].into_iter().map(Duration::from_millis).collect()),
+            fault_on_see: Some((1, Why::AXCannotComplete)),
+            ..Default::default()
+        };
+        match scenario {
+            "identity" => probe.fault_on_see = Some((1, Why::Identity)),
+            "membership" => probe.fault_on_see = Some((1, Why::Membership)),
+            "late" => probe.see_costs.get_mut()[0] = MOVE_CONFIRMATION_BUDGET,
+            "expired" => probe.poll_wait_costs.get_mut().push_back(MOVE_CONFIRMATION_BUDGET),
+            "cancel" => probe.revoke_on_see = Some((1, allowed.clone())),
+            "repeated" => probe.second_ax_miss_on_see = Some(2),
+            "delayed-ack" => probe.ack_forward_cost = Duration::from_millis(160),
+            "changed-scope" => probe.changed_scope_on_desktop = Some(4),
+            "geometry" => probe.changed_frame_on_see = Some(4),
+            "second-late" => probe.see_costs.get_mut()[4] = Duration::from_millis(300),
+            _ => {}
+        }
+        let (mut state, _) = move_probe_fixture(true, probe);
+        let writes = state.sys.moved.len();
+        let destroyed = state.sys.destroyed.len();
+        let result = state.run(&request(1, HIDE, 3), &MoveAuthority(allowed));
+        let probe = state.sys.move_read_probe.as_ref().unwrap();
+        assert_eq!(state.sys.moved.len(), writes + 1, "{scenario}");
+        assert_eq!(state.sys.destroyed.len(), destroyed, "{scenario}");
+        let original = &state.owned[&state.sys.windows[&1].0];
+        if scenario == "recovered" {
+            assert_eq!(result.status, PASS);
+            assert_eq!(probe.see_calls.get(), 5);
+            assert_eq!(original.pending_target.get(), None);
+            assert!(!state.failed);
+        } else {
+            assert_ne!(result.status, PASS, "{scenario}");
+            match scenario {
+                "repeated" => assert_eq!(probe.see_calls.get(), 2),
+                "geometry" | "second-late" => assert_eq!(probe.see_calls.get(), 5),
+                _ => assert_eq!(probe.see_calls.get(), 1, "{scenario}"),
+            }
+            assert_eq!(original.pending_target.get(), Some(probe.target.get()));
+        }
     }
 }
 

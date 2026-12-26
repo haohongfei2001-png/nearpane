@@ -19,8 +19,9 @@ const DEADLINE: Duration = Duration::from_millis(120);
 // Bound waiting for placement and starting its first complete original-AX view,
 // measured from the one issued move. Once a view succeeds, finish the two-read
 // confirmation under the original request's authority: a slow positive native
-// read is not an unknown window state. Actual read failures keep their shorter
-// retry limit, and no path renews the request or sends another move.
+// read is not an unknown window state. The only late reread is an already
+// acknowledged hide whose first AX transport call consumed the short deadline.
+// No path renews the request or sends another move.
 const MOVE_CONFIRMATION_BUDGET: Duration = Duration::from_millis(650);
 const AX_OBSERVATION_BUDGET: Duration = Duration::from_millis(650);
 // A same-app native animation can keep the original AX object temporarily
@@ -898,6 +899,7 @@ impl<P: Platform> State<P> {
         }
         let mut hit = 0;
         let mut retrying_miss = false;
+        let mut late_ax_pair = false;
         let confirmed = loop {
             self.window_scope(c, lease.slot.home, scope, a)?;
             a.observation()?;
@@ -905,10 +907,13 @@ impl<P: Platform> State<P> {
             // has its original observation window. A successful first view
             // grants only the next independent read, never a write or a new
             // request deadline. Scope and original authority bracket both.
-            let observation_expired = if retrying_miss {
-                self.sys.now() >= until
+            let before_view = self.sys.now();
+            let observation_expired = if late_ax_pair {
+                before_view >= confirmation_until
+            } else if retrying_miss {
+                before_view >= until
             } else {
-                hit == 0 && self.sys.now() >= confirmation_until
+                hit == 0 && before_view >= confirmation_until
             };
             if observation_expired {
                 self.failed = true;
@@ -923,10 +928,12 @@ impl<P: Platform> State<P> {
                     // scope and the original request's deadline/cancel/epoch.
                     // Do not discard correct native evidence solely because
                     // producing it crossed the placement observation window.
-                    // Recovery from a real miss retains its shorter deadline.
+                    // Both fresh views after a late AX reply must finish in
+                    // the original placement budget, even the second view.
                     self.window_scope(c, lease.slot.home, scope, a)?;
                     a.observation()?;
-                    if retrying_miss && self.sys.now() >= until {
+                    if (late_ax_pair && self.sys.now() >= confirmation_until)
+                        || (retrying_miss && !late_ax_pair && self.sys.now() >= until) {
                         self.failed = true;
                         return Err(Fault(TIMEOUT, Why::Uncertain));
                     }
@@ -936,16 +943,24 @@ impl<P: Platform> State<P> {
                         break seen;
                     }
                 }
-                Err(Fault(_, Why::Membership | Why::Readback | Why::AXCannotComplete)) => {
-                    // Reobserve the same original binding after a transient AX
-                    // transport miss. The move is never resent; errors keep the
-                    // original 120 ms retry deadline even after a timely ACK.
-                    hit = 0;
-                    retrying_miss = true;
-                    if self.sys.now() >= until {
+                Err(Fault(_, fault @ (Why::Membership | Why::Readback | Why::AXCannotComplete))) => {
+                    // A first hidden AX query can itself outlive the 120 ms
+                    // retry window. Placement is already proven both ways.
+                    // Permit one new pair on the retained document only. A
+                    // second miss, late start, show or conflicting result never
+                    // receives this allowance. Neither deadline is restarted.
+                    let now = self.sys.now();
+                    if !late_ax_pair && !retrying_miss && hit == 0 && hidden && before_view < until
+                        && fault == Why::AXCannotComplete && now >= until && now < confirmation_until
+                        && !self.sys.transparent_canary(&bound.witness) {
+                        a.observation()?;
+                        late_ax_pair = true;
+                    } else if late_ax_pair || now >= until {
                         self.failed = true;
                         return Err(Fault(TIMEOUT, Why::Uncertain));
                     }
+                    hit = 0;
+                    retrying_miss = true;
                 }
                 Err(e) => {
                     self.failed = true;
