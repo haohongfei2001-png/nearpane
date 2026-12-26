@@ -7,7 +7,7 @@ import ApplicationServices
 @main @MainActor final class SplitTarget: NSObject {
     private let folder = Bundle.main.bundleURL.deletingLastPathComponent()
     private let parent = getppid()
-    private let deadline = ProcessInfo.processInfo.systemUptime + 25
+    private let deadline = ProcessInfo.processInfo.systemUptime + 45
     private var last: CGRect?
     private var window: NSWindow!
     private var top: CGFloat = 0
@@ -201,6 +201,9 @@ import Testing
                 try await wait("owner resize") { try a.frame() == edited }
                 try await idlePointer()
                 boundary.recordDividerDrag(from: .init(x: x + 356, y: y + 165), to: .init(x: x + 304, y: y + 165))
+                // Force the first usable inventory past the old two-second
+                // expiry, as when AX is busy until the periodic pass.
+                try await Task.sleep(for: .milliseconds(2150))
             }
             try await check(304)
             if fixed {

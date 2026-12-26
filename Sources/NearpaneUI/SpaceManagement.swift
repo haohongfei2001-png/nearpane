@@ -8,10 +8,20 @@ struct SpaceManagementInput: Sendable {
         let from, to: CGPoint
         let uptime: TimeInterval
 
-        func matches(_ layout: SpaceManagementLayout, now: TimeInterval) -> Bool {
-            guard now >= uptime, now - uptime < 2, layout.isDividerPoint(from) else { return false }
-            let delta = layout.axis == .horizontal ? to.x - from.x : to.y - from.y
-            return abs(delta) > 1
+        // Allow the next three-second inventory when the first AX read
+        // was interrupted. Delayed reads must prove the exact displacement.
+        static let lifetime: TimeInterval = 6
+
+        func matches(_ layout: SpaceManagementLayout, ratio: Double, now: TimeInterval) -> Bool {
+            guard now >= uptime, now - uptime < Self.lifetime, layout.isDividerPoint(from) else { return false }
+            let horizontal = layout.axis == .horizontal
+            let delta = horizontal ? to.x - from.x : to.y - from.y
+            let area = layout.workArea.integralInterior
+            let span = (horizontal ? area.width : area.height) - DesktopWorkArea.avoidanceClearance
+            let movement = (ratio - layout.ratio) * span
+            guard abs(delta) > 1, delta * movement > 0 else { return false }
+            // A prompt read can reflect a clamp at an application's minimum.
+            return now - uptime < 2 || abs(movement - delta) <= 2
         }
     }
     var drag: Drag?
@@ -130,8 +140,9 @@ struct SpaceManagementSession {
         refused = nil
         if pending?.area != area { pending = nil }
         let pair = SpaceManagementPair(first: first.bundle, second: second.bundle)
-        if let confirmed, let drag, consumedDrag != drag.uptime, drag.matches(confirmed, now: now),
-           let value = confirmed.adjustedRatio(workArea: area, first: first.frame, second: second.frame) {
+        if let confirmed, let drag, consumedDrag != drag.uptime,
+           let value = confirmed.adjustedRatio(workArea: area, first: first.frame, second: second.frame),
+           drag.matches(confirmed, ratio: value, now: now) {
             consumedDrag = drag.uptime
             pending = (area, value)
         }

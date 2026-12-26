@@ -447,7 +447,9 @@ public final class PublicBoundaryAvoidance {
         worker.setPreference(enabled: shouldAdjust, revision: revision)
         // A compositor transition may make the first post-drag scan unusable.
         // Keep the event briefly. Each display session can consume it only once.
-        if let drag = dividerDrag, ProcessInfo.processInfo.systemUptime - drag.uptime >= 2 { dividerDrag = nil }
+        if let drag = dividerDrag, ProcessInfo.processInfo.systemUptime - drag.uptime >= SpaceManagementInput.Drag.lifetime {
+            dividerDrag = nil
+        }
         let input = spaceManagementEnabled ? SpaceManagementInput(drag: dividerDrag) : nil
         let report = await worker.tick(processes: processes, reservations: reservations, visibleAreas: visibleAreas,
             enabled: shouldAdjust, preferenceRevision: revision, trusted: trusted, management: input)

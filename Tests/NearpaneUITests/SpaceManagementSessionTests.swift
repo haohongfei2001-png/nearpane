@@ -72,6 +72,26 @@ struct SpaceManagementSessionTests {
         #expect(try update(nil).learned == nil)
     }
 
+    @Test func delayedInventoryRequiresTheSameMeasuredDividerMovement() throws {
+        var session = SpaceManagementSession()
+        let a = member("a", 1), b = member("b", 2)
+        guard case .split(let original) = session.propose([a, b], area: area, drag: nil, now: 1, ratio: { _ in 0.5 })
+        else { Issue.record("Missing original pair"); return }
+        _ = session.confirm(original)
+        let resized = member("a", 1, .init(x: area.x, y: area.y, width: 600, height: area.height))
+        let peer = member("b", 2, original.layout.second)
+        func learn(_ delta: Double, after delay: Double) throws -> Double? {
+            let gesture = SpaceManagementInput.Drag(from: .init(x: 0, y: 120), to: .init(x: delta, y: 120), uptime: 2)
+            let decision = session.propose([resized, peer], area: area, drag: gesture, now: 2 + delay) { _ in 0.5 }
+            guard case .split(let plan) = decision else { throw CocoaError(.featureUnsupported) }
+            return plan.learned
+        }
+        #expect(try learn(-100, after: 0.1) == nil)
+        #expect(try learn(45, after: 3.1) == nil)
+        #expect(try learn(100, after: 6.1) == nil)
+        #expect(try learn(100, after: 3.1) == 0.6)
+    }
+
     @Test func rejectedPairWaitsForGeometryChangeAndImpossiblePairHasNoPlan() {
         var session = SpaceManagementSession()
         let a = member("a", 1), b = member("b", 2)
