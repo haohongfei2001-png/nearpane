@@ -460,7 +460,13 @@ struct TaskPresentationContinuityTests {
         try await until(host, "first occurrence is visible") { scroll.contentView.bounds.minY < 48 }
         let clear = try #require(node("tasks-search-clear", in: host))
         try #require(press(clear))
-        try await until(host, "clear removes temporary highlights") { !highlighted(0) && !highlighted(body.utf16.count - 1) }
+        try await until(host, "clear removes temporary highlights") {
+            guard field.stringValue.isEmpty, let active = self.taskEditor(row.id, in: host),
+                  let layout = active.layoutManager, active.string == body else { return false }
+            return !highlighted(0) && !highlighted(body.utf16.count - 1) &&
+                layout.temporaryAttribute(.backgroundColor, atCharacterIndex: 0, effectiveRange: nil) == nil &&
+                layout.temporaryAttribute(.backgroundColor, atCharacterIndex: body.utf16.count - 1, effectiveRange: nil) == nil
+        }
         #expect(paper.string == body)
         #expect(notebook.record(row.id)?.body == body)
     }

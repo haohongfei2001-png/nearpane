@@ -393,8 +393,26 @@ struct NotebookLibraryView: View {
         }
     }
 
+    // Do not rescan every task while scrolling or moving between matches.
+    @ViewState private var taskMatchCache = TaskMatchCache()
+    private final class TaskMatchCache {
+        weak var owner: SidebarNotebook?
+        var filter = TaskFilter.all
+        var request: NotebookTextSearch.Request?
+        var matches = TaskMatches()
+    }
+
     private func taskMatches(_ term: String) -> TaskMatches {
+        let request = NotebookTextSearch.Request(query: term, revision: notebook.taskRevision)
+        let cache = taskMatchCache
+        if cache.owner === notebook, cache.filter == taskFilter, cache.request == request { return cache.matches }
         var result = TaskMatches()
+        defer {
+            cache.owner = notebook
+            cache.filter = taskFilter
+            cache.request = request
+            cache.matches = result
+        }
         guard !term.isEmpty else { return result }
         for task in notebook.currentTasks + notebook.completedTasks where taskFilter.includes(task) {
             guard let ranges = NotebookTextSearch.ranges(in: task.body, query: term), !ranges.isEmpty else { continue }

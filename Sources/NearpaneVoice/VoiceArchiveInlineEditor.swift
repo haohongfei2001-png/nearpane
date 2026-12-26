@@ -72,13 +72,21 @@ final class VoiceArchiveBuffer {
         text = row.document.text
     }
 
+    // Foundation's removeAllActions() also re-enables registration.
+    // Keep native string-only undo out of the recording-aware history
+    // even between a remote change and the next local keystroke.
+    private func clearHistory() {
+        history.removeAllActions()
+        if history.isUndoRegistrationEnabled { history.disableUndoRegistration() }
+    }
+
     func accept(_ incoming: VoiceArchiveDocument) {
         guard writer == nil, failure == nil, incoming != lastRead else { return }
         // Our own write changes revision IDs. Only invalidate inverses when
         // the underlying text or its mapping actually changed on another surface.
         if !document.entries.elementsEqual(incoming.entries, by: {
             $0.id == $1.id && $0.displayText.utf16.elementsEqual($1.displayText.utf16)
-        }) { history.removeAllActions() }
+        }) { clearHistory() }
         lastRead = incoming
         document = incoming
         text = incoming.text
@@ -124,8 +132,11 @@ final class VoiceArchiveBuffer {
     private func record(_ edits: [VoicePanelEdit], undo: Bool, selection: NSRange, caret: NSRange, module: VoiceModule) {
         guard !edits.isEmpty else { return }
         module.archiveEditingHistory.remember(self)
-        history.enableUndoRegistration()
-        defer { history.disableUndoRegistration() }
+        // AppKit can also reset the manager when it detaches an editor.
+        if !history.isUndoRegistrationEnabled { history.enableUndoRegistration() }
+        defer {
+            if history.isUndoRegistrationEnabled { history.disableUndoRegistration() }
+        }
         let ownGroup = history.groupingLevel == 0
         if ownGroup { history.beginUndoGrouping() }
         history.registerUndo(withTarget: self) { [weak module] buffer in
@@ -234,7 +245,7 @@ final class VoiceArchiveBuffer {
         if !edits.isEmpty || !saved.isEmpty {
             document = VoiceArchiveDocument(entries: entries)
             text = document.text
-            if !saved.isEmpty { history.removeAllActions() }
+            if !saved.isEmpty { clearHistory() }
             adopting?.showAdoptedText(text)
         }
         if !conflicts.isEmpty { conflicts = [] }
@@ -420,13 +431,13 @@ final class VoiceArchiveTextView: NSTextView, NSTextViewDelegate {
 
     private func highlight(locate: Bool) {
         guard let manager = layoutManager else { return }
-        let source = string as NSString
+        let source = VoiceArchiveTextSearch.searchable(string) as NSString
         var remaining = NSRange(location: 0, length: source.length)
         manager.removeTemporaryAttribute(.backgroundColor, forCharacterRange: remaining)
         guard !search.isEmpty else { return }
         var firstHit: NSRange?
         while remaining.length > 0 {
-            let hit = source.range(of: search, options: [.caseInsensitive, .widthInsensitive], range: remaining)
+            let hit = source.range(of: search, options: VoiceArchiveTextSearch.options, range: remaining)
             guard hit.location != NSNotFound, hit.length > 0 else { break }
             if firstHit == nil { firstHit = hit }
             manager.addTemporaryAttribute(.backgroundColor, value: NSColor.findHighlightColor.withAlphaComponent(0.45),

@@ -635,14 +635,27 @@ struct SidebarVisualV2RenderTests {
                 $0.accessibilityIdentifier() == star && $0.accessibilityLabel() == "取消收藏"
             }
         }
-        for _ in 0..<60 where !hasUpdatedStar() { try await Task.sleep(for: .milliseconds(30)) }
+        for _ in 0..<60 {
+            if hasUpdatedStar() { break }
+            try await Task.sleep(for: .milliseconds(30))
+        }
         #expect(hasUpdatedStar())
         try await record("今天也去天津", at: 600)
         NotificationCenter.default.post(name: .init("SaytileRecognitionUpdated"), object: nil)
         let other = try #require(try await module.archivePage(.latest, query: "今天也").rows.first)
-        _ = try await accessibility(in: panel, requiring: [key, "voice-archive-row-" + String(other.id)])
+        let arrived = "voice-archive-row-" + String(other.id)
+        let updated = try await accessibility(in: panel, requiring: [key, arrived])
+        #expect(updated.contains { $0.accessibilityIdentifier() == arrived })
         try #require(panel.firstResponder === field && editor() === field)
         #expect(field.selectedRange() == NSRange(location: 2, length: 0))
+        if width == 850 {
+            let next = try #require(updated.first { $0.accessibilityIdentifier() == "voice-archive-search-next" })
+            try #require(next.accessibilityPerformPress())
+            for _ in 0..<60 where panel.firstResponder === field { try await Task.sleep(for: .milliseconds(20)) }
+            #expect(panel.firstResponder !== field)
+            try #require(panel.makeFirstResponder(field))
+            field.setSelectedRange(NSRange(location: 2, length: 0))
+        }
         field.deleteBackward(nil)
         field.breakUndoCoalescing()
         #expect(await module.finishDraftSaving())
@@ -675,6 +688,62 @@ struct SidebarVisualV2RenderTests {
         #expect(!text.contains("（无转写）"))
         for part in originals { #expect(text.contains(part)) }
         #expect(!panel.isKeyWindow)
+    }
+
+    @Test func voiceArchiveKeepsConflictsOnScreenAndShowsHistoryOnlyOnRequest() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SaytileStore(directory: root)
+        let recording = try await store.createRecording()
+        try await store.finishRecording(id: recording.id)
+        for number in 1...6 { _ = try await store.saveEdit(recordingID: recording.id, text: "仅在历史中\(number)") }
+        _ = try await store.saveEdit(recordingID: recording.id, text: "当前正文")
+        let module = VoiceModule(openStore: { store }, makeInput: { _, changed in
+            Issue.record("Looking up revisions must not open the microphone")
+            return V2RenderVoiceInput(changed)
+        })
+        try module.start()
+        await module.waitForTransition()
+        defer { module.stop() }
+        let row = try #require(try await module.archivePage(.latest, query: "").rows.first)
+        let suffix = String(row.id)
+        let key = "voice-archive-row-" + suffix
+        let history = "voice-archive-show-match-" + suffix
+        let keep = "voice-archive-keep-local-" + suffix
+        module.archiveLocation.query = "当前正文"
+        let (panel, host) = try await mounted(VoiceArchiveView(module: module, openSettings: {}),
+            size: CGSize(width: 510, height: 460), publishAccessibility: true)
+        defer { panel.close() }
+        let initial = try await accessibility(in: panel, requiring: [key])
+        try #require(initial.contains { $0.accessibilityIdentifier() == key })
+        module.archiveLocation.query = "仅在历史中"
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(!accessibility(in: panel, includeHitTests: true).contains { $0.accessibilityIdentifier() == key })
+        module.archiveLocation.includeHistory = true
+        let hits = try await accessibility(in: panel, requiring: [key, history])
+        try #require(hits.contains { $0.accessibilityIdentifier() == history })
+        #expect(!hits.contains { $0.accessibilityIdentifier()?.hasPrefix("voice-archive-fragment-") == true })
+        let original = try #require(nativeViews(in: host).compactMap { $0 as? VoiceArchiveTextView }
+            .first { $0.accessibilityIdentifier() == key })
+        try #require(panel.makeFirstResponder(original))
+        _ = try await store.saveEdit(recordingID: recording.id, text: "来自其他窗口")
+        original.insertText("本次修改", replacementRange: NSRange(location: 0, length: original.string.utf16.count))
+        let buffer = try #require(module.archiveWrites[row.id])
+        #expect(await !module.finishDraftSaving())
+        await buffer.compareVersions(module: module)
+        try #require(panel.makeFirstResponder(nil))
+        module.archiveLocation.query = "完全不匹配"
+        module.archiveLocation.pinnedOnly = true
+        try await Task.sleep(for: .milliseconds(360))
+        let retained = try await accessibility(in: panel, requiring: [key, keep])
+        let choice = try #require(retained.first { $0.accessibilityIdentifier() == keep })
+        let field = try #require(nativeViews(in: host).compactMap { $0 as? VoiceArchiveTextView }
+            .first { $0.accessibilityIdentifier() == key })
+        #expect(field.string == "本次修改")
+        try #require(choice.accessibilityPerformPress())
+        for _ in 0..<60 where !module.archiveWrites.isEmpty { try await Task.sleep(for: .milliseconds(25)) }
+        #expect(module.archiveWrites.isEmpty)
+        #expect(try await store.recording(id: recording.id)?.text == "本次修改")
     }
 
     @Test func voiceArchiveInlineActionsHonorClipboardOwnershipAcrossWidths() async throws {

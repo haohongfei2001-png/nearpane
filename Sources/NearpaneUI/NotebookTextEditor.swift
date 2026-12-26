@@ -390,6 +390,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         if editor.window?.firstResponder === editor { editor.window?.makeFirstResponder(nil) }
         (editor as? TextView)?.editingSession?.scrollOrigin = scroll.contentView.bounds.origin
         (scroll as? PaperScrollView)?.writingPage?.detach()
+        coordinator.clearTaskHighlights(in: editor)
         if let native = editor as? TextView { native.detachCoordinator(coordinator) }
         else { editor.delegate = nil }
         (editor as? TextView)?.contextMenuOwner = nil
@@ -1343,12 +1344,22 @@ struct NotebookTextEditor: NSViewRepresentable {
         private var highlightedRanges: [NSRange] = []
         private var highlightedMatch: NSRange?
 
+        // A top-of-list reset can unmount the old row before it receives
+        // the empty query. Its retained layout must not keep the old marks.
+        func clearTaskHighlights(in editor: NSTextView) {
+            guard !highlightedRanges.isEmpty else { return }
+            editor.layoutManager?.removeTemporaryAttribute(.backgroundColor,
+                forCharacterRange: NSRange(location: 0, length: editor.string.utf16.count))
+            highlightedRanges = []
+            highlightedMatch = nil
+        }
+
         func updateTaskHighlights(in editor: NSTextView, force: Bool) {
             guard !editor.hasMarkedText(), !parent.taskHighlights.isEmpty || !highlightedRanges.isEmpty,
                   let layout = editor.layoutManager else { return }
             if force || highlightedRanges != parent.taskHighlights || highlightedMatch != parent.activeTaskHighlight {
                 let length = editor.string.utf16.count
-                layout.removeTemporaryAttribute(.backgroundColor, forCharacterRange: NSRange(location: 0, length: length))
+                clearTaskHighlights(in: editor)
                 highlightedRanges = parent.taskHighlights
                 highlightedMatch = parent.activeTaskHighlight
                 for range in highlightedRanges where NSMaxRange(range) <= length {

@@ -187,6 +187,8 @@ import Foundation
         let count = try await store.revisions(recordingID: ids[0]).count
         await editor.adoptReviewedVersion(module: module)
         #expect(editor.text == "上周去看海。" && editor.document.text == editor.text)
+        #expect(!editor.history.isUndoRegistrationEnabled)
+        #expect(!editor.history.canUndo && !editor.history.canRedo)
         #expect(view.string == editor.text)
         #expect(editor.failure == nil && module.archiveWrites.isEmpty)
         #expect(try await store.revisions(recordingID: ids[0]).count == count)
@@ -210,6 +212,14 @@ import Foundation
         await editor.compareVersions(module: module)
         await editor.adoptReviewedVersion(module: module)
         #expect(editor.text == "下周去看海。" && view.string == editor.text && editor.failure == nil)
+        #expect(!editor.history.isUndoRegistrationEnabled && !editor.history.canUndo)
+        view.string = "下周去看山。"
+        editor.submit(view.string, module: module)
+        #expect(await module.finishDraftSaving())
+        #expect(editor.history.canUndo && !editor.history.isUndoRegistrationEnabled)
+        view.undo(nil)
+        #expect(view.string == "下周去看海。" && editor.text == view.string)
+        #expect(editor.history.canRedo && !editor.history.canUndo)
         #expect(await module.finishDraftSaving())
         module.stop()
         await module.waitForTransition()
