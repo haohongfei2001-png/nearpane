@@ -457,6 +457,14 @@ struct DesktopWindowTarget: Equatable {
     @ObservationIgnored private var desktopVisualFrames = [DesktopWindowKey: DesktopVisualFrameStamp]()
     @ObservationIgnored private var desktopVisualStreamFailures = [DesktopWindowKey: String]()
 
+    /// A negative scheduling hint for the visual runner. A positive answer
+    /// still needs the full WindowServer, AX, stream and stored-frame proofs.
+    func hasPublishedDesktopFrame(for key: DesktopWindowKey) -> Bool {
+        guard let live = streams[key], !live.cancelled, live.sequence > 0,
+              live.publishedEpoch == live.stream.epoch, let stamp = desktopVisualFrames[key] else { return false }
+        return stamp.stream == live.identity && stamp.epoch == live.publishedEpoch && stamp.sequence == live.sequence
+    }
+
     /// Read-only evidence for the isolated desktop fixture. A previous/resize
     /// fallback never supplies this receipt; the original SCStream receive time
     /// must belong to the same currently accepted, stored frame and stream.
@@ -1581,9 +1589,14 @@ struct DesktopWindowTarget: Equatable {
                         }
                     }
                     #endif
-                    let previous = live.publishedEpoch != epoch ? stills.peek(.current(key)) : nil
+                    // If publication lagged, the next queued buffer bypassed
+                    // Output's comparison. Compare only actual BGRA pixels with
+                    // this exact live card. A changed buffer still replaces it.
+                    let previous = live.publishedEpoch != epoch || frame.overlappedPublication
+                        ? stills.peek(.current(key)) : nil
                     let priorImage = previous.flatMap { still in
-                        target.sameCard(as: still.target) && still.capture.logicalSize == pipe.logicalSize ? still.capture.image : nil
+                        still.lifetime == live.incarnation && target.sameCard(as: still.target)
+                            && still.capture.logicalSize == pipe.logicalSize ? still.capture.image : nil
                     }
                     guard let image = frame.image(reusing: priorImage) else {
                         audit?.record(key, .membership, .conversionFailed, epoch: epoch, sequence: live.sequence)
@@ -1621,6 +1634,19 @@ struct DesktopWindowTarget: Equatable {
                 // awaits between that proof and storing the pixels below.
                 let currentSurface = !finalHidden && target.samePicture(as: live.target) && target.present(in: finalSnapshot)
                 guard finalHidden || currentSurface else { continue }
+                // A lagged duplicate can be acknowledged only after all the
+                // ordinary live checks and an exact cache recheck. Do not
+                // change the stored picture's time, held evidence or UI.
+                if currentSurface, finalPending == nil, live.sequence > 0,
+                   live.publishedEpoch == epoch, case let .frame(frame) = update,
+                   frame.overlappedPublication, let prior = stills.peek(.current(key)),
+                   prior.use == .current, prior.lifetime == live.incarnation,
+                   prior.target.samePicture(as: target), prior.capture.logicalSize == capture.logicalSize,
+                   prior.capture.image === capture.image {
+                    live.confirmedAt = max(live.confirmedAt ?? prior.time, received)
+                    pipe.published(frame)
+                    continue
+                }
                 live.sequence &+= 1
                 live.publishedEpoch = epoch
                 deliveredFrameCount &+= 1

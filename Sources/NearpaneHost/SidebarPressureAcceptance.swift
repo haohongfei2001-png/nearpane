@@ -1,4 +1,4 @@
-#if NEARPANE_LEGACY_FILES && DEBUG && canImport(SaytileKit) && canImport(RiftletCore)
+#if DEBUG && canImport(SaytileKit) && canImport(RiftletCore)
 import AppKit
 import Foundation
 import NearpaneCore
@@ -90,15 +90,21 @@ import SaytileKit
         var scenes = [[String: Any]](), checks = [String: Bool]()
         var step = "setup"
         func save(_ status: String, _ detail: String? = nil) throws {
-            var report: [String: Any] = ["schema": 2, "fileBoardModuleID": BuiltinCatalog.files, "status": status, "step": step, "scenes": scenes,
+            var report: [String: Any] = ["schema": 3, "status": status, "step": step, "scenes": scenes,
                 "checks": checks, "reader": native.pressureReaderEvidence, "fullDesktopCaptured": false, "systemHID": false,
                 "scope": "Debug unified host, sealed inventory reader, actual owned document singleton groups, AppKit controls and marked session wheel delivered over the verified candidate panel on an isolated hosted desktop",
                 "remainingPhysicalChecks": ["held groups and member focus", "native three-finger gesture", "final signed configuration"]]
+            #if NEARPANE_LEGACY_FILES
+            report["fileBoardModuleID"] = BuiltinCatalog.files
+            #else
+            report["scope"] = "Dual surface desktop domain, real owned singletons, native group scrolling and original panel return. No file-board or microphone qualification."
+            #endif
             if let detail { report["error"] = detail }
             try JSONSerialization.data(withJSONObject: report, options: [.sortedKeys, .prettyPrinted]).write(to: destination, options: .atomic)
         }
         try save("RUNNING")
         do {
+            #if NEARPANE_LEGACY_FILES
             // On the 720p desktop the additional music board already stows the
             // tray before any group arrives. Keep that six-board arrangement
             // separately to exercise nested scrolling at the original geometry.
@@ -124,9 +130,24 @@ import SaytileKit
                 urls.append(path)
             }
             let fileIDs = try await importAndConfirm(urls, in: fileRoot, modules: modules)
+            #else
+            var enabled: Set<String> = [BuiltinCatalog.desktop, BuiltinCatalog.screenshots, BuiltinCatalog.memo,
+                                        BuiltinCatalog.clock, BuiltinCatalog.voice]
+            if crowded || edges[0].isHorizontal { enabled.insert(BuiltinCatalog.lyrics) }
+            for pref in host.registry.preferences where pref.enabled != enabled.contains(pref.id) {
+                guard await host.handle(.setEnabled(pref.id, enabled.contains(pref.id))) == .accepted else {
+                    throw Rejected("Host declined module configuration")
+                }
+            }
+            let fileIDs = Set<String>()
+            #endif
             for edge in edges {
                 checks["\(edge.rawValue)-groupOverflow"] = false
+                #if NEARPANE_LEGACY_FILES
                 checks["\(edge.rawValue)-recoveredPanelAndTray"] = false
+                #else
+                checks["\(edge.rawValue)-recoveredPanel"] = false
+                #endif
                 var firstFont: NSFont?, firstLayout: SurfaceLayout?, maximumLength: CGFloat = 0
                 var idleYieldObserved = false
                 var baseline: [String: NSRect]?, initialPanel: NSRect?, initialTray: NSRect?, retained = [UInt32: UUID]()
@@ -144,6 +165,7 @@ import SaytileKit
                     if count == 8, !retained.allSatisfy({ groups[$0.key] == $0.value }) {
                         throw Rejected("New arrivals replaced an existing group identity")
                     }
+                    #if NEARPANE_LEGACY_FILES
                     if scenes.isEmpty {
                         guard try await UnifiedWorkbenchAcceptance.press("voice-capture-toggle", in: panel, diagnostics: output) else {
                             throw Rejected("The native pause control was unavailable")
@@ -161,9 +183,11 @@ import SaytileKit
                         guard modules.voice.sidebarInUse else { throw Rejected("Paused voice reading lost its in-use state") }
                         checks["pausedVoiceCopiedToSessionPasteboard"] = true
                     }
+                    #endif
                     let ids = Set(groups.keys.map { "current-desktop-window:\(native.pressureFixturePID):\($0)" })
                     let reading = try await stableFrames(panel, files: fileIDs, cards: ids)
                     let frames = reading.frames
+                    #if NEARPANE_LEGACY_FILES
                     guard let layout = native.pressureLayout, let fileLayout = layout.frame(for: BuiltinCatalog.files)
                     else { throw Rejected("Sidebar file board allocation is missing") }
                     guard layout.isHorizontal == edge.isHorizontal else { throw Rejected("Allocation axis differs from the observed edge") }
@@ -221,12 +245,28 @@ import SaytileKit
                         "nativeLayoutVoiceLength": length(layout.voice), "nativeLayoutIdleNotesLength": length(idleNotes),
                         "idleNotesYielded": idleYieldObserved, "nativeLayoutTrayLength": length(fileLayout),
                         "fullCardsVisibleBeforeScroll": visibleCards.count, "heldCount": 0]
+                    #else
+                    guard let layout = native.pressureLayout, layout.isHorizontal == edge.isHorizontal,
+                          groups.count == count, (count == 0 || reading.spaces != nil) else {
+                        throw Rejected("Panel orientation or group cards disagree with the live directory")
+                    }
+                    if initialPanel == nil { initialPanel = panel.frame }
+                    let firstPanel = try required(initialPanel)
+                    var sample: [String: Any] = ["edge": edge.rawValue, "groupCount": count,
+                        "groups": groups.map { ["window": $0.key, "group": $0.value.uuidString] as [String: Any] },
+                        "enabledModules": host.registry.preferences.filter(\.enabled).map(\.id),
+                        "nativeWindows": native.pressureWindowReadback, "panel": NSStringFromRect(panel.frame),
+                        "groupViewport": reading.spaces.map { NSStringFromRect($0.frame) } ?? "",
+                        "groupAnchors": reading.spaces?.anchors.sorted() ?? [],
+                        "cardFrames": frames.filter { ids.contains($0.key) }.mapValues(NSStringFromRect)]
+                    #endif
                     scenes.append(sample)
                     try save("RUNNING")
                     do {
                         if count == 8, var groupClip = reading.spaces {
                             var groupFrames = frames
                             var outerScroll: NSScrollView?, outerOrigin: NSPoint?
+                            #if NEARPANE_LEGACY_FILES
                             if crowded {
                                 let revealed = try await revealGroupViewport(in: panel, reading: reading, files: fileIDs, cards: ids, wheelSession: wheelSession) { turns in
                                     sample["outerWheel"] = turns
@@ -244,6 +284,10 @@ import SaytileKit
                                 scenes[scenes.count - 1] = sample
                                 try save("RUNNING")
                             }
+                            #else
+                            outerScroll = groupClip.scroll.superview?.enclosingScrollView
+                            outerOrigin = outerScroll?.contentView.bounds.origin
+                            #endif
                             let region = groupClip.frame
                             func reachable(in frames: [String: NSRect]) -> [String: NSRect] {
                                 frames.filter { id, frame in
@@ -306,6 +350,7 @@ import SaytileKit
                                 checks["left-groupRoundTrip"] = atEnd && returnedToStart
                             }
                         }
+                        #if NEARPANE_LEGACY_FILES
                         if !edge.isHorizontal && rows == 1 && count > 0 && !(crowded && count == 8) {
                             let visible = Set(files.filter { tray.contains(NSPoint(x: $0.value.midX, y: $0.value.midY)) }.keys)
                             let moved = try await scroll(panel: panel, session: wheelSession, at: try required(visibleFiles.first), viewport: trayClip, horizontal: false)
@@ -317,12 +362,14 @@ import SaytileKit
                             sample["fileWheel"] = moved
                             checks["fileOverflowReached"] = checks["fileOverflowReached"] == true || !shown.subtracting(visible).isEmpty
                         }
+                        #endif
                     } catch let failure as Rejected {
                         // The test owns the document cohort. Preserve the failed
                         // input and still observe its ordinary zero-window return.
                         checks["\(edge.rawValue)-\(count)-scroll"] = false
                         sample["scrollFailure"] = failure.localizedDescription
                     }
+                    #if NEARPANE_LEGACY_FILES
                     if count == 3 { lastFullCards = visibleCards.count }
                     observedRows.append(rows)
                     checks["\(edge.rawValue)-normalSizes"] = (checks["\(edge.rawValue)-normalSizes"] ?? true) && fixed
@@ -331,16 +378,27 @@ import SaytileKit
                             && abs(panel.frame.minX - firstPanel.minX) <= 1 && abs(panel.frame.minY - firstPanel.minY) <= 1
                             && sizeMatches(tray, initialTray) && maximumLength > panelLength + 1
                     }
+                    #else
+                    if count == 0 && scenes.count.isMultiple(of: 4) {
+                        checks["\(edge.rawValue)-recoveredPanel"] = sizeMatches(panel.frame, firstPanel)
+                            && abs(panel.frame.minX - firstPanel.minX) <= 1 && abs(panel.frame.minY - firstPanel.minY) <= 1
+                            && groups.isEmpty && reading.spaces == nil
+                    }
+                    #endif
                     scenes[scenes.count - 1] = sample
                     try save("RUNNING")
                 }
+                #if NEARPANE_LEGACY_FILES
                 if !crowded { checks["\(edge.rawValue)-idleNotesYielded"] = idleYieldObserved }
                 if crowded {
                     checks["crowded-initiallyStowedFileRow"] = observedRows.first == 1 && observedRows.last == 1
                 } else if edge.isHorizontal { checks["\(edge.rawValue)-twoOrThreeVisible"] = (2...3).contains(lastFullCards) }
                 else { checks["\(edge.rawValue)-twoOneTwoFileRows"] = [[2, 1, 1, 2], [2, 2, 1, 2]].contains(observedRows) }
+                #endif
             }
+            #if NEARPANE_LEGACY_FILES
             if !edges[0].isHorizontal, checks["fileOverflowReached"] == nil { checks["fileOverflowReached"] = false }
+            #endif
             checks["wheelMarkersRemainedDistinct"] = wheelSession.late == nil
             checks["cursorReturned"] = wheelSession.restore()
             let missing = checks.filter { !$0.value }.keys.sorted()
@@ -354,6 +412,7 @@ import SaytileKit
         }
     }
 
+    #if NEARPANE_LEGACY_FILES
     private static func importAndConfirm(_ files: [URL], in root: URL, modules: EmbeddedModules) async throws -> Set<String> {
         await modules.fileTray.importFiles(files)
         var ids = Set<String>()
@@ -368,6 +427,7 @@ import SaytileKit
         }
         return ids
     }
+    #endif
 
     /// Only the exact session transcript, rendered by a selectable native text view
     /// inside this panel, can supply the font. No text enters the receipt.
@@ -411,7 +471,7 @@ import SaytileKit
             let stable = previous?.frames == sample.frames && previous?.tray?.frame == sample.tray?.frame &&
                 previous?.spaces?.frame == sample.spaces?.frame && previous?.tray?.scroll === sample.tray?.scroll &&
                 previous?.spaces?.scroll === sample.spaces?.scroll
-            if stable, sample.tray != nil, (cards.isEmpty || sample.spaces != nil), matched, held.isEmpty { return sample }
+            if stable, (files.isEmpty || sample.tray != nil), (cards.isEmpty || sample.spaces != nil), matched, held.isEmpty { return sample }
             detail = "stable=\(stable), clips=\(sample.predicates), expectedGroups=\(cards.count), observedGroups=\(rendered.sorted()), held=\(held), confirmedFiles=\(files.intersection(sample.frames.keys).count)/\(files.count)"
             previous = sample
             try await Task.sleep(for: .milliseconds(80))

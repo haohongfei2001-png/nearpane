@@ -15,6 +15,9 @@ import os
         let received: TimeInterval
         let epoch: UInt64
         let sequence: UInt64
+        // Delivery may outrun a busy consumer. A newer buffer can then have
+        // bypassed serial-queue deduplication before the prior one was stored.
+        var overlappedPublication = false
 
         func image(reusing previous: CGImage? = nil) -> CGImage? {
             if let previous, repeats(previous) { return previous }
@@ -24,7 +27,7 @@ import os
             return image
         }
 
-        /// Compare only a resumed stream's first buffer with its already-decoded card.
+        /// Compare a resumed or overlapping buffer with its already-decoded card.
         /// Padding is allocator-specific. Compare every visible BGRA byte, including alpha.
         func repeats(_ image: CGImage) -> Bool {
             guard sample.isValid, let buffer = sample.imageBuffer,
@@ -222,7 +225,8 @@ import os
                     idle(now)
                     return
                 }
-                let (epoch, sequence) = delivery.withLock {
+                let (epoch, sequence, overlapped) = delivery.withLock {
+                    let pending = $0.issued > 0 && $0.issued != $0.published
                     $0.issued &+= 1
                     if $0.firstFrameReceived == nil { $0.firstFrameReceived = now }
                     #if DEBUG
@@ -232,9 +236,10 @@ import os
                     // Release its native buffer instead of occupying a third
                     // pool slot beside the consumer and newest queued sample.
                     $0.publishedFrame = nil
-                    return ($0.epoch, $0.issued)
+                    return ($0.epoch, $0.issued, pending)
                 }
-                let frame = Frame(sample: sample, received: now, epoch: epoch, sequence: sequence)
+                let frame = Frame(sample: sample, received: now, epoch: epoch, sequence: sequence,
+                                  overlappedPublication: overlapped)
                 diagnostic?.note(status == .started ? .started : .complete, epoch: frame.epoch, uptime: now)
                 lastSignal = now
                 events.yield(.frame(frame))

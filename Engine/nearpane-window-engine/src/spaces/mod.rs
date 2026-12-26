@@ -1350,6 +1350,7 @@ impl<P: Platform> State<P> {
     }
     fn read(&mut self, c: i32, lease: Lease, a: &impl Authority) -> Check<(Seen, bool)> {
         let mut timing = ReadTiming::new("read", lease.window, "opening-topology");
+        let began = self.sys.now();
         let top = self.topology(c, lease.slot.home)?;
         if let Some(saved) = self.owned.get(&lease.window) {
             if saved.lease != lease {
@@ -1385,7 +1386,27 @@ impl<P: Platform> State<P> {
                 (match self.remembered(lease) { Some(w) => w, None => self.sys.bind(lease.window)? }, 0)
             };
             timing.stage("paired-window-observation");
-            let seen = self.view(c, lease, &w, parking, false, None)?;
+            // During initial enrollment an already identified visible receiver
+            // may briefly stop answering AX. Restart the entire read on that
+            // witness once, without binding again or issuing a window action.
+            // Never borrow this recovery for a new lease or a managed Space.
+            let mut retry_deadline = None;
+            let seen = match self.view(c, lease, &w, parking, false, None) {
+                Err(fault @ Fault(UNKNOWN, Why::AXCannotComplete))
+                    if shown.is_none() && parking == 0 && self.slots.is_empty() && self.owned.is_empty()
+                        && self.visible.get(&lease.window).is_some_and(|saved| saved.lease == lease)
+                        && !self.sys.transparent_canary(&w) =>
+                {
+                    let deadline = began + AX_OBSERVATION_BUDGET;
+                    if self.sys.now() >= deadline { return Err(fault); }
+                    self.scope(c, lease.slot.home, &top, a)?;
+                    if self.sys.now() >= deadline { return Err(fault); }
+                    timing.stage("repeat-initial-visible-pair");
+                    retry_deadline = Some(deadline);
+                    self.view(c, lease, &w, 0, false, None)?
+                }
+                result => result?,
+            };
             if let Some(shown) = shown {
                 if !seen.visible || seen.rect != shown.original_frame || self.sys.restored_document_frame(&w)? != seen.rect {
                     return Err(unknown(Why::Identity));
@@ -1397,6 +1418,10 @@ impl<P: Platform> State<P> {
             timing.stage("closing-scope");
             self.scope(c, lease.slot.home, &top, a)?;
             if shown.is_some() { a.observation()?; }
+            if let Some(deadline) = retry_deadline {
+                a.observation()?;
+                if self.sys.now() >= deadline { return Err(unknown(Why::AXCannotComplete)); }
+            }
             if !self.sys.transparent_canary(&w) {
                 self.visible.insert(lease.window, Remembered { lease, witness: w, shown: None });
             }

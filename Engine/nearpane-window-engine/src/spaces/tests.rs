@@ -2743,6 +2743,46 @@ fn release_cleans_an_empty_failed_candidate_without_claiming_foreign_window_succ
 }
 
 #[test]
+fn visible_readback_after_an_ax_transport_miss_requires_the_same_receiver_and_two_fresh_views() {
+    for case in ["recover", "repeat", "deadline", "cancel", "changed", "foreign", "initial", "new-lease", "wrong-space"] {
+        let (mut state, mut guard) = setup();
+        guard.approved = Some(Route::Bridge);
+        assert_eq!(state.run(&launch_request(LAUNCH), &guard).status, PASS);
+        let window = state.sys.windows[&1].0;
+        let writes = state.sys.moved.len();
+        if case != "initial" {
+            assert_eq!(state.run(&request(1, READBACK, 2), &guard).status, PASS);
+        }
+        let mut query = request(1, READBACK, 3);
+        if case == "new-lease" { query.lifetime = [7;16]; }
+        if case == "wrong-space" { state.sys.windows.get_mut(&1).unwrap().1 = 777; }
+        state.sys.return_binding_observations.set(0);
+        state.sys.pending_cannot_complete_return_reads.set(if case == "repeat" { 2 } else { 1 });
+        state.sys.return_binding_read_cost = if case == "deadline" {
+            AX_OBSERVATION_BUDGET
+        } else { Duration::from_millis(310) };
+        if case == "changed" { state.sys.windows.get_mut(&1).unwrap().2 += 1; }
+        if case == "foreign" { state.sys.binding_faults.borrow_mut().push_back(Why::Membership); }
+        let result = if case == "cancel" {
+            let auth = TimedMoveAuthority::new(&state.sys, Duration::from_millis(230), Rc::new(Cell::new(true)));
+            let lease = Lease::from(&query).unwrap();
+            let c = state.connect().unwrap();
+            assert!(matches!(state.read(c, lease, &auth), Err(Fault(TIMEOUT, Why::Stale))));
+            None
+        } else { Some(state.run(&query, &guard)) };
+        if let Some(receipt) = result {
+            assert_eq!(receipt.status == PASS, case == "recover", "{case}");
+            if case == "recover" { assert_eq!(receipt.flags & (VISIBLE | OWNED), VISIBLE); }
+        }
+        let expected = match case { "recover" => 3, "repeat" | "wrong-space" => 2, _ => 1 };
+        assert_eq!(state.sys.return_binding_observations.get(), expected, "{case}");
+        assert_eq!(state.sys.moved.len(), writes, "{case}");
+        assert!(state.slots.is_empty() && state.owned.is_empty());
+        assert_eq!(state.visible.contains_key(&window), case != "initial");
+    }
+}
+
+#[test]
 fn visible_readback_enrolls_the_never_hidden_current_window_without_claiming_ownership() {
     let (mut state, mut guard) = setup();
     guard.approved = Some(Route::Bridge);

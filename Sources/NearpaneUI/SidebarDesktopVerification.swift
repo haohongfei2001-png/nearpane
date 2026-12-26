@@ -697,6 +697,18 @@ import NearpaneCore
         var previous: CaptureState?
         repeat {
             let iterationBegan = ProcessInfo.processInfo.systemUptime
+            // Do not keep forcing synchronous WindowServer audits and redraws
+            // for the first seven cards while an eighth still awaits its first
+            // publication on the same actor. No partial set counts as a sample.
+            if stable == 0, let last = observations.last?["uptime"] as? TimeInterval,
+               iterationBegan - last < 1, !frameRequirements.isEmpty,
+               frameRequirements.keys.contains(where: { number in
+                   !previews.gallery.hasPublishedDesktopFrame(for:
+                       DesktopWindowKey(pid: source.pid, birth: source.birth, number: number))
+               }) {
+                try await Task.sleep(for: .milliseconds(50))
+                continue
+            }
             previews.currentDesktop?.changed()
             controller.window?.contentView?.layoutSubtreeIfNeeded()
             controller.window?.displayIfNeeded()

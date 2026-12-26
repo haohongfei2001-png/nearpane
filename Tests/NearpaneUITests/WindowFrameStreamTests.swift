@@ -242,6 +242,36 @@ import Testing
         #expect(resumed.repeats(decoded))
     }
 
+    @Test func aQueuedDuplicateCanCatchUpWithoutBorrowingAnOldFrameAfterAChange() async throws {
+        let (updates, events) = AsyncStream<WindowFrameStream.Update>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        defer { events.finish() }
+        let output = WindowFrameStream.Output(events, width: 4, height: 4)
+        var next = updates.makeAsyncIterator()
+        let original = try sample(47, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)), duplicate = try sample(47, padding: 215), edit = try sample(48)
+        output.receive(original, status: .started, now: 1)
+        guard case let .frame(first)? = await next.next() else { Issue.record("Missing first buffer"); return }
+        let shown = try #require(first.image())
+        output.receive(duplicate, status: .complete, now: 2)
+        output.published(first)
+        guard case let .frame(second)? = await next.next() else { Issue.record("Lost queued buffer"); return }
+        #expect(!first.overlappedPublication && second.overlappedPublication)
+        #expect(second.image(reusing: shown) === shown)
+        output.receive(edit, status: .complete, now: 3)
+        output.published(second)
+        guard case let .frame(changed)? = await next.next() else { Issue.record("Lost pending edit"); return }
+        #expect(changed.overlappedPublication && changed.sequence == 3)
+        let edited = try #require(changed.image(reusing: shown))
+        #expect(edited !== shown)
+        output.published(changed)
+        output.receive(duplicate, status: .complete, now: 4)
+        guard case let .frame(restored)? = await next.next() else { Issue.record("Lost restoration"); return }
+        #expect(!restored.overlappedPublication && restored.sequence == 4)
+        output.receive(duplicate, status: .suspended, now: 5)
+        output.receive(duplicate, status: .complete, now: 6)
+        guard case let .frame(resumed)? = await next.next() else { Issue.record("Missing new stream"); return }
+        #expect(!resumed.overlappedPublication && resumed.epoch != first.epoch)
+    }
+
     @Test func identicalPublishedPixelsIgnoreDamageAndPaddingButNeverPendingChangesOrNewEpochs() async throws {
         let (updates, events) = AsyncStream<WindowFrameStream.Update>.makeStream(bufferingPolicy: .bufferingNewest(1))
         defer { events.finish() }
