@@ -1166,3 +1166,23 @@ test('a retired status load rejection cannot remove its newer visible replacemen
   assert.equal(run('controls.ready'), true)
   assert.deepEqual(calls, ['controls closed'])
 })
+
+test('a one-key rail keeps painted chat and its status action usable together', () => {
+  for (const voice of [false, true]) {
+    const { run } = powerFixture(voice)
+    run(`let pageFrame, stripFrame
+      panel.getContentSize = () => [236,58]
+      root.setBounds = b => { pageFrame = b }
+      if (!micAllowed) root.stalled = '页面暂时没有响应，可以等待或重新开始。'
+      render()
+      controls.setBounds = b => { stripFrame = b }
+      controls.webContents.emit('did-finish-load')`)
+    assert.ok(run('pageFrame.height >= 32'), 'one-key chat height: ' + run('pageFrame.height'))
+    assert.ok(run('stripFrame.height >= 26 && stripFrame.height === pageFrame.y'))
+    assert.equal(run('pageFrame.height + stripFrame.height'), 58)
+    run('panel.getContentSize = () => [236,144]; render()')
+    assert.equal(run('stripFrame.height'), voice ? 36 : 56)
+    run(`root.painted = false; panel.getContentSize = () => [236,58]; render()`)
+    assert.equal(run('stripFrame.height'), 58)
+  }
+})

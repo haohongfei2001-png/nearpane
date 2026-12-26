@@ -387,7 +387,10 @@ function layout() {
   const [width, height] = panel.getContentSize()
   const hasBar = (inBoard && page.login) || page.hint || message || page.slow || page.stalled || popup || micAllowed
   const compact = compactBar(page)
-  const top = !hasBar ? 0 : compact ? 36 : width < 300 ? 56 : 40
+  const preferred = !hasBar ? 0 : compact ? 36 : width < 300 ? 56 : 40
+  // In a 58 pt board a normal two-line status leaves just 2 pt for the
+  // conversation. Retain a full 32 pt row and a 26 pt local action.
+  const top = inBoard && page.painted ? Math.min(preferred, Math.max(26, height - 32)) : preferred
   if (controls) {
     const needed = !controlsParked && (!page.painted || top > 0)
     controls.setVisible(needed && !!controls.ready)

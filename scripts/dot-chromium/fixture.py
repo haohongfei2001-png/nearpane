@@ -649,6 +649,24 @@ async function requestSystemAudio() { return true }
           })()`)
           if (result !== 'ok') throw Error('embedded ' + width + 'x' + height + ': ' + result)
         }
+        // Last size above is one rail key. A non-compact status used to
+        // leave just 2 pt of the conversation visible on this board.
+        notify('下载已中断，请重新选择附件。')
+        await check(async () => await ui(`(() => {
+          const button = document.getElementById('return')
+          const r = button.getBoundingClientRect()
+          return button.textContent === '知道了' && r.height >= 26 && r.top >= 0 &&
+            r.bottom <= innerHeight && button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+        })()`), 'one-key action clipped')
+        await check(async () => await wc.executeJavaScript(`(() => {
+          const field = document.querySelector('#embedded-test .ProseMirror')
+          field.scrollIntoView({block:'nearest'})
+          const r = field.getBoundingClientRect()
+          return innerHeight >= 32 && r.top >= 0 && r.bottom <= innerHeight &&
+            field.textContent === '草稿' && field.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+        })()`), 'one-key notice hid the editor')
+        await ui("document.getElementById('return').click()")
+        await check(async () => !message && await wc.executeJavaScript('innerHeight === 58'), 'one-key status dismissal')
       } finally {
         await wc.executeJavaScript("document.getElementById('embedded-test').remove()")
         await showBoard({x:pos.x+24,y:pos.y+24,width:240,height:144}, 'embedded return')
