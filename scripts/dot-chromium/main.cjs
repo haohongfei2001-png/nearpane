@@ -389,6 +389,7 @@ function layout() {
   if (controls) {
     const needed = !controlsParked && (!page.painted || top > 0)
     controls.setVisible(needed && !!controls.ready)
+    if (needed && controls.ready) startNoticeTimer()
     if (needed) {
       clearTimeout(retire)
       retire = undefined
@@ -536,20 +537,29 @@ function panelShown() {
     render()
   }
   setPlaybackMuted(false)
+  if (controls?.ready && !controlsParked) startNoticeTimer()
   showDownloadResult()
 }
 function notify(text) {
   actionIdentity = undefined
   clearTimeout(notify.timer)
-  const target = active()
-  notify.timer = setTimeout(() => {
+  notify.timer = undefined
+  message = text
+  render()
+}
+// Chromium may still be creating the isolated status renderer. Count from
+// its first visible layout. Redraws and repeated show events cannot extend it.
+function startNoticeTimer() {
+  if (!message || notify.timer || interruptions.size || !panel.isVisible()) return
+  const target = active(), text = message
+  const timer = notify.timer = setTimeout(() => {
+    if (notify.timer !== timer) return
+    notify.timer = undefined
     if (!quitting && target === active() && message === text) {
       message = ''
       render()
     }
   }, 6000)
-  message = text
-  render()
 }
 // Normal native editing applies to both the conversation and the currently
 // displayed trusted login provider. No host clipboard or field data is read.

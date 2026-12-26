@@ -591,10 +591,53 @@ test('the return menu preserves a live draft on cancellation and ignores a stale
   assert.equal(run('destinations.join()'), 'https://chatgpt.com/dots')
 })
 
+test('a cold status view cannot consume an attachment notice before first presentation', () => {
+  const { run, timers, emit } = powerFixture(false)
+  run("notify('附件已保存')")
+  const first = run('controls')
+  assert.ok(first)
+  assert.equal(timers.size, 0, 'a loading renderer cannot display the notice')
+  emit('lock-screen')
+  first.webContents.emit('did-finish-load')
+  assert.deepEqual([...timers.values()], [1200], 'only the retirement timer may run while locked')
+  timers.keys().next().value()
+  assert.equal(run('controls'), undefined)
+  emit('unlock-screen')
+  const current = run('controls')
+  assert.notEqual(first, current)
+  assert.equal(timers.size, 0)
+  current.webContents.emit('did-finish-load')
+  assert.equal(run('message'), '附件已保存')
+  const expire = run('notify.timer')
+  assert.equal(timers.get(expire), 6000)
+  run('render(); layout()')
+  assert.equal(run('notify.timer'), expire, 'redrawing must not extend visible time')
+  expire()
+  assert.equal(run('message'), '')
+})
+
+test('an earlier timeout cannot consume a second identical attachment result', () => {
+  const { run } = powerFixture(false)
+  run("notify('附件已保存'); controls.webContents.emit('did-finish-load')")
+  const previous = run('notify.timer')
+  run("notify('附件已保存')")
+  previous()
+  assert.equal(run('message'), '附件已保存')
+  run('notify.timer()')
+  assert.equal(run('message'), '')
+})
+
+test('clearing a pending notice before the first visible layout leaves no expiry timer', () => {
+  const { run, timers } = powerFixture(false)
+  run("notify('附件已保存'); message = ''; render(); controls.webContents.emit('did-finish-load')")
+  assert.equal(run('message'), '')
+  assert.deepEqual([...timers.values()], [1200])
+})
+
 test('menu approval survives a download banner timeout but not a microphone permission change', async () => {
   for (const permissionChange of [false, true]) {
     const { run, dialog } = powerFixture(false)
-    run("notify('附件已保存')")
+    run("notify('附件已保存'); controls.webContents.emit('did-finish-load')")
     let answer
     dialog.showMessageBox = () => new Promise(r => { answer = r })
     const pending = run('recoverPage(true)')
@@ -686,7 +729,8 @@ function downloadFixture() {
   context.pageStub.painted = true
   context.pageStub.downloads = {}
   context.record = value => seen.push(value)
-  run(`render = () => record(message); focusPage = () => {}
+  // This fixture models a ready, immediately visible strip. Cold loads use powerFixture.
+  run(`render = () => { record(message); startNoticeTimer() }; focusPage = () => {}
     root.webContents.getBackgroundThrottling = () => true
     root.webContents.setBackgroundThrottling = () => {}`)
   function start() {
