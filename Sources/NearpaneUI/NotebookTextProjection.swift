@@ -35,6 +35,18 @@ struct NotebookTextProjection {
         }
     }
 
+    static func isLineSeparator(_ character: unichar) -> Bool {
+        switch character {
+        case 0x000A, 0x000D, 0x0085, 0x2028, 0x2029: true
+        default: false
+        }
+    }
+
+    static func needsDaySeparator(at offset: Int, in text: NSString) -> Bool {
+        offset > 0 && offset < text.length &&
+            !isLineSeparator(text.character(at: offset - 1)) && !isLineSeparator(text.character(at: offset))
+    }
+
     func replacingBody(at index: Int, with body: String, text: String) -> Self {
         var next = self
         let length = (body as NSString).length
@@ -265,9 +277,16 @@ extension SidebarNotebook {
         return markers
     }
 
+    /// A deleted day's zero-length storage block can still own undo metadata.
+    /// A calendar jump belongs only to a visible heading, not that hidden block.
+    func documentDateRange(for dayKey: String) -> NSRange? {
+        guard let marker = documentDateMarkers.first(where: { $0.title == dayKey }) else { return nil }
+        return NSRange(location: marker.layoutOffset(in: continuousText as NSString), length: 0)
+    }
+
     @discardableResult func updateContinuousText(_ text: String, asynchronously: Bool = false,
         at now: Date = Date(), timeZone: TimeZone = .current) -> Bool {
-        guard text != continuousText else { return true }
+        guard !text.utf16.elementsEqual(continuousText.utf16) else { return true }
         return applyContinuousEdit(continuousProjection.difference(from: text), text: text, asynchronously: asynchronously, at: now, timeZone: timeZone)
     }
 
@@ -280,8 +299,11 @@ extension SidebarNotebook {
         let acceptedText = change.baseText == nil ? text :
             (current as NSString).replacingCharacters(in: resolved.range, with: resolved.replacement)
         guard applyContinuousEdit(resolved, text: acceptedText, asynchronously: true) else { return nil }
-        usage?.used(.notebook)
         let reconciled = change.baseText != nil && !acceptedText.utf16.elementsEqual(text.utf16)
+        guard previousRevision != textRevision else {
+            return .init(revision: reconciled ? nil : textRevision)
+        }
+        usage?.used(.notebook)
         var acceptance = NotebookTextAcceptance(revision: reconciled ? nil : textRevision)
         if !change.isUndoRedo, let structure = lastStructuralEdit {
             acceptance.undo = NotebookTextUndo(
@@ -304,8 +326,12 @@ extension SidebarNotebook {
         guard change.isValid(in: projection.text),
               (text as NSString).length == (projection.text as NSString).length - change.range.length +
                 (change.replacement as NSString).length else { return false }
-        if change.range.length == 0, change.replacement.isEmpty { return true }
         let old = projection.text as NSString
+        // Pasting identical text over a selection spanning two dates must
+        // not move the second day's text into the first, or extend the session.
+        // Check only the affected UTF-16 units, never normalize the user's text.
+        if change.range.length == change.replacement.utf16.count,
+           old.substring(with: change.range).utf16.elementsEqual(change.replacement.utf16) { return true }
         let session = writingSessionForEdit(at: now, timeZone: timeZone)
         // Opening/focusing never creates a dated paragraph. The first actual
         // edit creates it, and a new date is added only after editing inactivity.

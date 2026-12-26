@@ -12,23 +12,36 @@ enum NotebookTextSearch {
         query.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    static func ranges(in text: String, query: String, locale: Locale = .current,
+    static func ranges(in text: String, query: String, dayBreaks: [Int] = [], locale: Locale = .current,
                        isCancelled: () -> Bool = { false }) -> [NSRange]? {
         let term = normalizedQuery(query).replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
         guard !term.isEmpty else { return [] }
-        // Pasted CRLF and CR are one visible line break, like LF. Only
-        // multiline queries need a projection. Keep the editor text intact.
-        var source = text as NSString
-        var collapsed: [Int] = []
-        if term.contains("\n"), text.utf8.contains(13) {
+        // Keep ordinary searches on the stored document. For a pasted
+        // multiline query also recognize the line breaks added by Copy,
+        // without changing the editor's UTF-16 selection coordinates.
+        let multiline = term.contains("\n")
+        let original = text as NSString
+        let virtual = multiline ? dayBreaks.filter {
+            NotebookTextProjection.needsDaySeparator(at: $0, in: original)
+        } : []
+        var source = original
+        var adjustments: [(index: Int, delta: Int)] = []
+        if multiline, !virtual.isEmpty || text.utf8.contains(13) {
             var units: [UInt16] = []
-            units.reserveCapacity(source.length)
+            units.reserveCapacity(source.length + virtual.count)
             var afterCR = false
-            for unit in text.utf16 {
-                if units.count.isMultiple(of: 4096), isCancelled() { return nil }
+            var boundary = 0
+            for (index, unit) in text.utf16.enumerated() {
+                if index.isMultiple(of: 4096), isCancelled() { return nil }
+                if boundary < virtual.count, virtual[boundary] == index {
+                    // Multiple erased days can share the same offset.
+                    while boundary < virtual.count, virtual[boundary] == index { boundary += 1 }
+                    units.append(10)
+                    adjustments.append((units.count, -1))
+                }
                 if afterCR && unit == 10 {
-                    collapsed.append(units.count)
+                    adjustments.append((units.count, 1))
                 } else {
                     units.append(unit == 13 ? 10 : unit)
                 }
@@ -36,10 +49,12 @@ enum NotebookTextSearch {
             }
             source = String(decoding: units, as: UTF16.self) as NSString
         }
-        // Matches arrive in order, so each removed UTF-16 unit is counted once.
-        var shift = 0
+        var shift = 0, next = 0
         func nativeOffset(_ index: Int) -> Int {
-            while shift < collapsed.count, collapsed[shift] <= index { shift += 1 }
+            while next < adjustments.count, adjustments[next].index <= index {
+                shift += adjustments[next].delta
+                next += 1
+            }
             return index + shift
         }
         var start = 0, matches: [NSRange] = []
@@ -52,6 +67,17 @@ enum NotebookTextSearch {
             let location = nativeOffset(range.location)
             start = NSMaxRange(range)
             matches.append(NSRange(location: location, length: nativeOffset(start) - location))
+        }
+        if !virtual.isEmpty {
+            // A query may also cross an unseparated day boundary and include
+            // a real Return elsewhere. Keep those original matches, once each.
+            guard !isCancelled(), let raw = ranges(in: text, query: term, locale: locale,
+                                                   isCancelled: isCancelled) else { return nil }
+            if !raw.isEmpty {
+                matches = Set(matches).union(raw).sorted {
+                    $0.location == $1.location ? $0.length < $1.length : $0.location < $1.location
+                }
+            }
         }
         return isCancelled() ? nil : matches
     }

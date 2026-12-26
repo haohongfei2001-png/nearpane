@@ -138,6 +138,7 @@ final class NotebookPersistence: @unchecked Sendable {
         var applied = false
         var invalid = false
         var missingRecord = false
+        var excluded = false
     }
 
     private let queue = DispatchQueue(label: "com.nearpane.notebook.persistence", qos: .utility)
@@ -448,30 +449,43 @@ final class NotebookPersistence: @unchecked Sendable {
             let current = try currentJournals()
             let previous = expectedJournals
             let externalLegacy = current.legacy != previous.legacy && current.legacy != nil
+            let externalDelta = current.delta != previous.delta && current.delta != nil
             if let original { try preserveLegacy(original, version: legacyVersion) }
             for damaged in damagedJournals { try preserveJournal(damaged) }
-            if failure != nil || current != previous {
+            var checkpoint = contents
+            checkpoint.excludedJournalDigests = []
+            if failure != nil || current != previous || !contents.excludedJournalDigests.isEmpty {
                 // Both log generations can carry unseen bytes. Preserve the
                 // exact current log even when a damaged copy from an earlier
                 // read is already queued, unless the bytes are identical.
                 for (source, stamp) in [(legacyJournalFile, current.legacy), (journalFile, current.delta)] {
                     guard stamp != nil else { continue }
                     let data = try NotebookPersistence.read(source)
-                    if !damagedJournals.contains(data) { try preserveJournal(data) }
+                    let digest = try preserveJournal(data)
+                    let foreign = source == legacyJournalFile ? externalLegacy : externalDelta
+                    if foreign || contents.excludedJournalDigests.contains(digest) {
+                        checkpoint.excludedJournalDigests.append(digest)
+                    }
                 }
             }
-            let bytes = try JSONEncoder().encode(contents)
+            // Commit the replay exclusion together with the authoritative
+            // bytes. A crash before mirror repair leaves the original logs in
+            // place without letting them edit the new primary on next launch.
+            let bytes = try JSONEncoder().encode(checkpoint)
             guard try currentJournals() == current else { throw CheckpointError.incompleteJournal }
             try writePrimary(bytes)
             failure = nil
             result.didWriteSnapshot = true
-            // The primary includes the accepted live data even when its
-            // mirror cannot be refreshed. Track the inspected v2 state so a
-            // normal mirror failure does not trigger endless checkpointing.
-            // An unseen v1 remains unresolved until that log is retired.
+            // A structural save can leave an unchanged block eligible for
+            // replay of a foreign delta, even after the primary was replaced.
+            // Neither log becomes our baseline merely because we preserved it.
+            // Keep the mismatch across retries until both copies are durable
+            // and the inspected logs are retired.
             if !externalLegacy { legacyJournalStamp = current.legacy }
-            if journalStamp != current.delta { journalBytes = nil }
-            journalStamp = current.delta
+            if !externalDelta {
+                if journalStamp != current.delta { journalBytes = nil }
+                journalStamp = current.delta
+            }
             do {
                 try write(bytes, to: recoveryFile)
                 try clearJournal(expected: current)
@@ -484,8 +498,8 @@ final class NotebookPersistence: @unchecked Sendable {
                 // Do not report a successful save until that log can be safely
                 // retired after both durable copies. Ordinary mirror failures
                 // still keep the original recovery behavior.
-                if externalLegacy {
-                    result.error = "旧版增量记录已保留，但恢复副本尚未更新，当前内容需要重试保存。"
+                if !checkpoint.excludedJournalDigests.isEmpty {
+                    result.error = "外部增量记录已保留，但恢复副本尚未更新，当前内容需要重试保存。"
                     failure = result.error
                 }
                 recoveryWarning = "记录已保存，但恢复副本暂时无法更新。"
@@ -554,11 +568,23 @@ final class NotebookPersistence: @unchecked Sendable {
         }
     }
 
-    private func preserveJournal(_ bytes: Data) throws {
-        let destination = file.deletingLastPathComponent()
-            .appendingPathComponent("sidebar-notebook.journal-preserved-" + UUID().uuidString + ".jsonl")
+    @discardableResult private func preserveJournal(_ bytes: Data) throws -> Data {
+        // Reuse only a verified copy across failed retries and restarts.
+        let digest = Data(SHA256.hash(data: bytes))
+        let suffix = digest.map { String(format: "%02x", $0) }.joined()
+        let folder = file.deletingLastPathComponent()
+        var destination = folder.appendingPathComponent("sidebar-notebook.journal-preserved-" + suffix + ".jsonl")
+        if FileManager.default.fileExists(atPath: destination.path) {
+            if (try? Self.read(destination)) == bytes {
+                try Self.synchronizeFile(destination)
+                return digest
+            }
+            destination = folder.appendingPathComponent("sidebar-notebook.journal-preserved-" + UUID().uuidString + ".jsonl")
+        }
         try bytes.write(to: destination, options: .withoutOverwriting)
-        try NotebookPersistence.synchronizeFile(destination)
+        try Self.synchronizeFile(destination)
+        guard try Self.read(destination) == bytes else { throw CocoaError(.fileWriteUnknown) }
+        return digest
     }
 
     private func write(_ bytes: Data, to destination: URL) throws {
@@ -569,6 +595,11 @@ final class NotebookPersistence: @unchecked Sendable {
 
     static func replay(_ bytes: Data, into contents: inout SidebarNotebook.Contents) -> ReplayResult {
         var result = ReplayResult()
+        if !contents.excludedJournalDigests.isEmpty,
+           contents.excludedJournalDigests.contains(Data(SHA256.hash(data: bytes))) {
+            result.excluded = true
+            return result
+        }
         for line in bytes.split(separator: 0x0A) where !line.isEmpty {
             guard let entry = try? JSONDecoder().decode(NotebookJournalEntry.self, from: Data(line)),
                   entry.updatedAt.timeIntervalSinceReferenceDate.isFinite,

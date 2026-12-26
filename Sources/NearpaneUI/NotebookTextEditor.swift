@@ -60,6 +60,16 @@ struct NotebookTextEditor: NSViewRepresentable {
         var offset: Int
         var title: String
 
+        // A leading Return belongs to the previous line. Place both the
+        // heading and the calendar caret after that one native line break.
+        func layoutOffset(in text: NSString) -> Int {
+            guard offset > 0, offset < text.length,
+                  NotebookTextProjection.isLineSeparator(text.character(at: offset)) else { return offset }
+            let crlf = text.character(at: offset) == 13 && offset + 1 < text.length &&
+                text.character(at: offset + 1) == 10
+            return offset + (crlf ? 2 : 1)
+        }
+
         // The persisted day is a local calendar component, not a UTC timestamp.
         // Keep IDs and text offsets unchanged and retain the year for older notes.
         func displayTitle(year: Int) -> String {
@@ -663,12 +673,15 @@ struct NotebookTextEditor: NSViewRepresentable {
         }
 
         // A menu action or the first key after changing windows can arrive
-        // before the next SwiftUI render. Resolve that selection first.
-        private func synchronizePendingEdit() {
+        // before the next SwiftUI render. Losing a selection to a peer edit
+        // must not silently turn a selection deletion into a caret deletion.
+        @discardableResult private func synchronizePendingEdit() -> Bool {
             guard nativeInputDepth == 0, !hasMarkedText(), let owner = delegate as? Coordinator,
                   owner.compositionBase == nil, let revision = owner.parent.liveRevision,
-                  owner.displayedRevision != revision else { return }
+                  owner.displayedRevision != revision else { return true }
+            let wasSelected = selectedRange().length > 0
             synchronizeBeforeInput()
+            return !wasSelected || selectedRange().length > 0
         }
 
         override func copy(_ sender: Any?) {
@@ -701,8 +714,7 @@ struct NotebookTextEditor: NSViewRepresentable {
             let end = NSMaxRange(range)
             var result = ""
             for offset in projection.dayBreaks where offset > start && offset < end {
-                guard !Self.isLineSeparator(source.character(at: offset - 1)),
-                      !Self.isLineSeparator(source.character(at: offset)) else { continue }
+                guard NotebookTextProjection.needsDaySeparator(at: offset, in: source) else { continue }
                 result += source.substring(with: NSRange(location: start, length: offset - start))
                 result += "\n"
                 start = offset
@@ -717,10 +729,15 @@ struct NotebookTextEditor: NSViewRepresentable {
         }
 
         override func cut(_ sender: Any?) {
-            let wasSelected = selectedRange().length > 0
-            synchronizePendingEdit()
-            if wasSelected && selectedRange().length == 0 { return }
-            super.cut(sender)
+            if synchronizePendingEdit() { super.cut(sender) }
+        }
+
+        override func delete(_ sender: Any?) {
+            if synchronizePendingEdit() { super.delete(sender) }
+        }
+
+        override func deleteForward(_ sender: Any?) {
+            if synchronizePendingEdit() { super.deleteForward(sender) }
         }
 
         override func insertText(_ insertString: Any, replacementRange: NSRange) {
@@ -760,7 +777,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         }
 
         override func doCommand(by selector: Selector) {
-            synchronizePendingEdit()
+            if !synchronizePendingEdit(), NSStringFromSelector(selector).hasPrefix("delete") { return }
             let deletion = selector == #selector(deleteBackward(_:)) || selector == #selector(deleteForward(_:))
             if !deletion { documentHistory?.endTyping() }
             nativeInputDepth += 1
@@ -772,19 +789,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         var dateMarkers: [DateMarker] = [] {
             didSet {
                 let text = string as NSString
-                let resolved = dateMarkers.map { marker -> DateMarker in
-                    var marker = marker
-                    // If a resumed session starts by pressing Return, reuse
-                    // that real newline and put the heading on its following
-                    // line. No synthetic empty line is needed before Return.
-                    if marker.offset > 0, marker.offset < text.length,
-                       Self.isLineSeparator(text.character(at: marker.offset)) {
-                        let isCR = text.character(at: marker.offset) == 0x000D
-                        marker.offset += 1
-                        if isCR, marker.offset < text.length, text.character(at: marker.offset) == 0x000A { marker.offset += 1 }
-                    }
-                    return marker
-                }
+                let resolved = dateMarkers.map { DateMarker(offset: $0.layoutOffset(in: text), title: $0.title) }
                 guard resolved != layoutDateMarkers else { return }
                 layoutDateMarkers = resolved
                 applyLineBreaks(resolved.map(\.offset))
@@ -879,7 +884,8 @@ struct NotebookTextEditor: NSViewRepresentable {
         // AppKit's word/line/paragraph commands can delete directly,
         // without ever going through deleteBackward(_:).
         private var protectsHiddenHistory: Bool {
-            writingPage?.revealPreviousLineIfNeeded(in: self, repeating: repeatingKey) == true
+            !synchronizePendingEdit() ||
+                writingPage?.revealPreviousLineIfNeeded(in: self, repeating: repeatingKey) == true
         }
 
         fileprivate func shouldRevealBeforeDeleting(_ range: NSRange) -> Bool {
@@ -906,13 +912,6 @@ struct NotebookTextEditor: NSViewRepresentable {
 
         override func deleteToBeginningOfParagraph(_ sender: Any?) {
             if !protectsHiddenHistory { super.deleteToBeginningOfParagraph(sender) }
-        }
-
-        private static func isLineSeparator(_ character: unichar) -> Bool {
-            switch character {
-            case 0x000A, 0x000D, 0x0085, 0x2028, 0x2029: true
-            default: false
-            }
         }
 
         /// Reserve only display space. The headers never enter text storage,

@@ -437,6 +437,7 @@ import SwiftUI
                 pendingLegacyBackup = nil
                 pendingDamagedJournals = []
                 journalNeedsCheckpoint = false
+                contents.excludedJournalDigests = []
                 contents.migratedFromLegacy = false
             }
             storageIssue = result.warning
@@ -587,6 +588,12 @@ import SwiftUI
             }
             guard !data.isEmpty else { continue }
             let result = NotebookPersistence.replay(data, into: &target)
+            if result.excluded {
+                // The last primary survived an interrupted mirror repair.
+                // Retry that checkpoint before admitting any new deltas.
+                journalNeedsCheckpoint = true
+                needsSnapshotAfterFailure = true
+            }
             applied = applied || result.applied
             if result.invalid || (snapshots != nil && result.missingRecord) {
                 target.partialJournalRecovery = true
@@ -616,7 +623,11 @@ import SwiftUI
 
     private func replayJournalIfNeeded() {
         var replayed = contents
-        guard let applied = applyJournal(to: &replayed), applied || journalNeedsCheckpoint else { return }
+        guard let applied = applyJournal(to: &replayed) else { return }
+        guard applied || journalNeedsCheckpoint else {
+            contents.excludedJournalDigests = []
+            return
+        }
         do {
             try replayed.validate()
             contents = replayed

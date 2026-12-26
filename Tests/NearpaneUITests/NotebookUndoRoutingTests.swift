@@ -77,6 +77,32 @@ struct NotebookUndoRoutingTests {
         #expect(SidebarNotebook(directory: fixture.directory).continuousText == Fixture.original + "alphabravo")
     }
 
+    @Test(arguments: ["deleteBackward:", "deleteForward:", "deleteWordBackward:", "delete:"], [false, true])
+    func deletionUsesOnlyTheStillSelectedPeerText(command: String, overlap: Bool) async throws {
+        let fixture = try Fixture()
+        defer { fixture.close() }
+        let main = try await fixture.editor(in: fixture.main)
+        let sidebar = try await fixture.editor(in: fixture.sidebar)
+        try #require(fixture.window.makeFirstResponder(main))
+        let selection = (Fixture.original as NSString).range(of: "base")
+        main.setSelectedRange(selection)
+        let changed = overlap ? selection : NSRange(location: 0, length: 0)
+        sidebar.insertText("更新🧪", replacementRange: changed)
+        let expected = overlap ? "fresh更新🧪anchor" : "更新🧪freshanchor"
+        // No yield or SwiftUI refresh between the accepted peer edit and
+        // the pending native command. Test direct actions and key bindings.
+        let action = NSSelectorFromString(command)
+        if command == "deleteWordBackward:" || command == "deleteForward:" {
+            main.doCommand(by: action)
+        } else {
+            try #require(main.tryToPerform(action, with: nil))
+        }
+        #expect(main.string == expected)
+        #expect(fixture.notebook.continuousText == expected)
+        try #require(await fixture.notebook.finishSaving())
+        #expect(SidebarNotebook(directory: fixture.directory).continuousText == expected)
+    }
+
     @Test func inactiveWindowSelectionUpdatesDoNotSplitTheOtherEditorsTyping() async throws {
         let fixture = try Fixture()
         defer { fixture.close() }

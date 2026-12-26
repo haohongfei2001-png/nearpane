@@ -291,11 +291,7 @@ struct NotebookLibraryView: View {
             return NSRange(location: section.bodyRange.location, length: 0)
         }
         if let selectedDate {
-            let key = Self.dayKey(selectedDate)
-            if let section = projection.sections.first(where: { notebook.record($0.id)?.localDayKey == key }) {
-                return NSRange(location: section.bodyRange.location, length: 0)
-            }
-            return nil
+            return notebook.documentDateRange(for: Self.dayKey(selectedDate))
         }
         return NSRange(location: (projection.text as NSString).length, length: 0)
     }
@@ -310,10 +306,11 @@ struct NotebookLibraryView: View {
             return
         }
         do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
-        let text = notebook.continuousText, locale = Locale.current
+        let projection = notebook.continuousProjection, locale = Locale.current
+        let text = projection.text, dayBreaks = projection.dayBreaks
         let worker = Task.detached(priority: .userInitiated) {
-            NotebookTextSearch.ranges(in: text, query: request.query, locale: locale,
-                isCancelled: { Task.isCancelled })
+            NotebookTextSearch.ranges(in: text, query: request.query, dayBreaks: dayBreaks,
+                locale: locale, isCancelled: { Task.isCancelled })
         }
         let result = await withTaskCancellationHandler(operation: { await worker.value },
             onCancel: { worker.cancel() })

@@ -27,6 +27,26 @@ import Testing
         #expect(NotebookExport.Snapshot(notebook: reopened).plainText == original)
     }
 
+    @Test func identicalNativeReplacementKeepsDatesSessionAndUndoUntouched() async throws {
+        let fixture = Fixture()
+        defer { fixture.close() }
+        let notebook = fixture.notebook
+        let first = SidebarNotebook.Record(body: "第🧪一", localDayKey: "2026-12-07", joinsPrevious: true)
+        let second = SidebarNotebook.Record(body: "二天", localDayKey: "2026-12-08", joinsPrevious: true)
+        try #require(notebook.edit { $0.records = [first, second] })
+        let original = notebook.contents
+        let revision = notebook.textRevision
+        let change = NotebookTextChange(range: NSRange(location: 1, length: 4),
+                                        replacement: "🧪一二", undoSource: UUID())
+        let result = try #require(notebook.acceptContinuousEdit(change, text: "第🧪一二天"))
+        #expect(result.revision == revision)
+        #expect(notebook.contents == original)
+        #expect(!fixture.history.canUndo)
+        #expect(!notebook.hasUnsavedChanges)
+        try #require(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: fixture.directory).contents == original)
+    }
+
     @Test func crossDateUndoRestoresStructureWithoutRevertingIndependentTasks() async throws {
         let fixture = Fixture()
         defer { fixture.close() }

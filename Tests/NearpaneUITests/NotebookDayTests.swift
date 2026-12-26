@@ -73,6 +73,24 @@ import Testing
         #expect(notebook.notebookRecords.map(\.body) == ["甲🧪乙", "丙", "丁"])
     }
 
+    @Test func calendarIgnoresErasedDaysAndTargetsTheVisibleLineAfterReturn() throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        let start = instant("2026-12-06T06:00:00Z")
+        let today = start.addingTimeInterval(2 * 86_400)
+        try #require(notebook.updateContinuousText("甲🧪", at: start, timeZone: utc))
+        try #require(notebook.updateContinuousText("甲🧪乙", at: start.addingTimeInterval(86_400), timeZone: utc))
+        try #require(notebook.updateContinuousText("甲🧪乙\r\n丙", at: today, timeZone: utc))
+        try #require(notebook.updateContinuousText("甲🧪\r\n丙", at: today, timeZone: utc))
+        let reopened = SidebarNotebook(directory: root)
+        #expect(reopened.documentDateMarkers.map(\.title) == ["2026-12-06", "2026-12-08"])
+        #expect(reopened.documentDateRange(for: "2026-12-07") == nil)
+        #expect(reopened.documentDateRange(for: "2026-12-06") == NSRange(location: 0, length: 0))
+        #expect(reopened.documentDateRange(for: "2026-12-08") == NSRange(location: 5, length: 0))
+        #expect(reopened.continuousText == "甲🧪\r\n丙")
+    }
+
     @Test func notebookRolloverAndRestartDoNotPartitionReorderOrCompleteTasks() throws {
         let directory = directory()
         defer { try? FileManager.default.removeItem(at: directory) }

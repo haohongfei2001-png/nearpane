@@ -134,6 +134,7 @@ import Testing
             #expect(!(await book.finishSaving()))
             #expect(book.continuousText == expected && book.hasUnsavedChanges)
             #expect(try Data(contentsOf: legacy) == foreign)
+            #expect(SidebarNotebook(directory: root, migrateOnLoad: false).continuousText == expected)
             try fm.removeItem(at: recovery)
         }
         #expect(await book.finishSaving())
@@ -145,6 +146,60 @@ import Testing
         let reopened = SidebarNotebook(directory: root)
         #expect(reopened.continuousText == expected)
         if let task { #expect(reopened.record(task)?.body == "仍须保留") }
+    }
+
+    @Test(arguments: [false, true])
+    func foreignDeltaCannotOverrideAnUnchangedBlockAfterMirrorFailure(editTask: Bool) async throws {
+        let root = directory(), fm = FileManager.default
+        defer { try? fm.removeItem(at: root) }
+        let book = SidebarNotebook(directory: root)
+        try #require(book.updateContinuousText("正文"))
+        let taskID = try #require(book.appendTaskBlock(body: "待办"))
+        let record = try #require(editTask ? book.activeRecord : book.record(taskID))
+        let journal = root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
+        let mirror = root.appendingPathComponent("sidebar-notebook.recovery.json")
+        let foreign = NotebookJournalEntry(blockID: record.id,
+            change: .init(range: NSRange(location: 0, length: 2), replacement: "外部稿"),
+            previousUpdatedAt: record.updatedAt, previousLength: 2,
+            updatedAt: record.updatedAt.addingTimeInterval(20))
+        var bytes = try JSONEncoder().encode(foreign)
+        bytes.append(0x0A)
+        try bytes.write(to: journal, options: .atomic)
+        try fm.removeItem(at: mirror)
+        try fm.createDirectory(at: mirror, withIntermediateDirectories: false)
+        if editTask {
+            try #require(book.setCompleted(taskID, completed: true, asynchronously: true))
+        } else {
+            try #require(book.updateContinuousText("正文续", asynchronously: true))
+        }
+        // The checkpoint alone leaves the untouched block eligible for replay.
+        // Neither retry nor a restart before mirror repair may adopt the delta.
+        #expect(!(await book.finishSaving()))
+        #expect(!book.finishSavingSynchronously())
+        #expect(book.hasUnsavedChanges)
+        #expect(try Data(contentsOf: journal) == bytes)
+        let primary = root.appendingPathComponent("sidebar-notebook.json")
+        var checkpoint = try JSONDecoder().decode(SidebarNotebook.Contents.self, from: Data(contentsOf: primary))
+        #expect(NotebookPersistence.replay(bytes, into: &checkpoint).excluded)
+        checkpoint.excludedJournalDigests = []
+        #expect(NotebookPersistence.replay(bytes, into: &checkpoint).applied)
+        let cold = try SidebarNotebook.retainedContents(in: root)
+        #expect(cold.records == book.contents.records)
+        let resumed = SidebarNotebook(directory: root)
+        #expect(resumed.contents.records == book.contents.records)
+        #expect(resumed.hasUnsavedChanges && !resumed.finishSavingSynchronously())
+        #expect(try Data(contentsOf: journal) == bytes)
+        try fm.removeItem(at: mirror)
+        try #require(await resumed.finishSaving())
+        #expect(!resumed.hasUnsavedChanges && !fm.fileExists(atPath: journal.path))
+        let originals = try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("sidebar-notebook.journal-preserved-") }
+        #expect(originals.count == 1)
+        #expect(try originals.contains { try Data(contentsOf: $0) == bytes })
+        let reopened = SidebarNotebook(directory: root)
+        #expect(reopened.continuousText == (editTask ? "正文" : "正文续"))
+        #expect(reopened.record(taskID)?.body == "待办")
+        #expect(reopened.record(taskID)?.isCompleted == editTask)
     }
 
     @Test(arguments: [false, true])

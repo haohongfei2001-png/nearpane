@@ -167,6 +167,9 @@ extension SidebarNotebook {
         var writingSession: WritingSession?
         // Optional on disk for compatibility with existing v6 snapshots.
         var partialJournalRecovery = false
+        // Only a checkpoint written while foreign journals are present.
+        // Their archived bytes must not override this snapshot on restart.
+        var excludedJournalDigests: [Data] = []
 
         var records: [Record] {
             get { undatedBlocks + days.flatMap(\.blocks) + taskRecords }
@@ -211,7 +214,7 @@ extension SidebarNotebook {
 
         private enum CodingKeys: String, CodingKey {
             case schemaVersion, notebookID, days, undatedBlocks, taskRecords, calculation, words, writingSession
-            case records, activeRecordID, memo, tasks, partialJournalRecovery
+            case records, activeRecordID, memo, tasks, partialJournalRecovery, excludedJournalDigests
         }
 
         init(from decoder: Decoder) throws {
@@ -222,6 +225,7 @@ extension SidebarNotebook {
             words = try c.decode([Word].self, forKey: .words)
             writingSession = try c.decodeIfPresent(WritingSession.self, forKey: .writingSession)
             partialJournalRecovery = try c.decodeIfPresent(Bool.self, forKey: .partialJournalRecovery) ?? false
+            excludedJournalDigests = try c.decodeIfPresent([Data].self, forKey: .excludedJournalDigests) ?? []
 
             if version >= 3 {
                 notebookID = try c.decode(UUID.self, forKey: .notebookID)
@@ -329,6 +333,7 @@ extension SidebarNotebook {
             try c.encode(words, forKey: .words)
             try c.encodeIfPresent(writingSession, forKey: .writingSession)
             if partialJournalRecovery { try c.encode(true, forKey: .partialJournalRecovery) }
+            if !excludedJournalDigests.isEmpty { try c.encode(excludedJournalDigests, forKey: .excludedJournalDigests) }
         }
 
         private struct LegacyMetadata {
@@ -424,7 +429,8 @@ extension SidebarNotebook {
 
         func validate() throws {
             let all = records
-            guard writingSession?.isValid != false,
+            guard writingSession?.isValid != false, excludedJournalDigests.count <= 2,
+                  excludedJournalDigests.allSatisfy({ $0.count == 32 }),
                   Set(all.map(\.id)).count == all.count,
                   days.allSatisfy({ day in
                       day.dateKey.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil &&
@@ -654,7 +660,7 @@ extension SidebarNotebook {
 
     func search(_ query: String) -> [(day: Day?, block: Record)] {
         let projection = continuousProjection
-        let ranges = NotebookTextSearch.ranges(in: projection.text, query: query) ?? []
+        let ranges = NotebookTextSearch.ranges(in: projection.text, query: query, dayBreaks: projection.dayBreaks) ?? []
         var matching = Set<UUID>(), sectionIndex = 0
         for span in ranges {
             while sectionIndex < projection.sections.count,

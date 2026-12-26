@@ -183,7 +183,14 @@ struct NotebookDayViewportTests {
             ] {
                 paper.setSelectedRange(selection)
                 try #require(paper.writeSelection(to: board, types: paper.writablePasteboardTypes))
-                #expect(board.string(forType: .string) == value)
+                let copied = try #require(board.string(forType: .string))
+                #expect(copied == value)
+                if selection.location < boundary, NSMaxRange(selection) > boundary {
+                    let projection = fixture.notebook.continuousProjection
+                    #expect(NotebookTextSearch.ranges(in: projection.text, query: copied,
+                                                      dayBreaks: projection.dayBreaks) == [selection])
+                    #expect(fixture.notebook.search(copied).map { $0.block.id } == fixture.notebook.notebookRecords.map(\.id))
+                }
                 #expect(paper.selectedRange() == selection)
             }
             #expect(fixture.notebook.textRevision == revision)

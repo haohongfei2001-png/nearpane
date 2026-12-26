@@ -163,6 +163,33 @@ struct TaskAdditionFocusTests {
     }
 
     @Test(arguments: [false, true])
+    func staleTaskDeletionCannotEraseAPeerRewrite(viaCommand: Bool) async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let id = try #require(notebook.appendTaskBlock(body: "校对附图初稿"))
+        let host = NSHostingView(rootView: TaskBoardCard(notebook: notebook).frame(width: 240, height: 144))
+        let panel = makePanel(size: CGSize(width: 240, height: 144))
+        defer { panel.close() }
+        panel.contentView = host
+        panel.makeKeyAndOrderFront(nil)
+        let identifier = "task-board-editor-" + id.uuidString
+        try await settle(host) { editor(in: host, id: identifier) != nil }
+        let row = try #require(editor(in: host, id: identifier))
+        try #require(panel.makeFirstResponder(row))
+        row.setSelectedRange(NSRange(location: 2, length: 2))
+        let replacement = "校对摘要初稿"
+        try #require(notebook.updateRecord(id, body: replacement, asynchronously: true))
+        if viaCommand { row.doCommand(by: #selector(NSTextView.deleteBackward(_:))) }
+        else { row.deleteBackward(nil) }
+        #expect(row.string == replacement)
+        #expect(notebook.record(id)?.body == replacement)
+        try #require(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: directory).record(id)?.body == replacement)
+    }
+
+    @Test(arguments: [false, true])
     func taskUndoBeforeRedrawOnlyKeepsHistoryForUnchangedRows(sameRow: Bool) async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
