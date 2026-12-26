@@ -31,16 +31,19 @@ public struct TraySurface: View {
 
     public var body: some View {
         GeometryReader { outer in
-            let message = module.boardFeedback
+            let notice = module.trayNotice
+            let message = notice.message
             let viewport = outer.size
             let pad = settings.points(.trayPadding, in: outer.size.width)
             let gap = settings.points(.columnGap, in: outer.size.width)
             let controlsHeight = showsCaptureControls ? CGFloat(WorkbenchVisualPolicy.captureControlsHeight) : 0
-            let feedbackHeight = CGFloat(module.feedbackHeight)
+            let feedbackHeight: CGFloat = message == nil ? 0 : WorkbenchVisualPolicy.trayFeedbackHeight
             let compactNotice = !showsCaptureControls && TrayLayout.noticeAtSide(
-                height: viewport.height, padding: pad, notice: feedbackHeight)
+                height: viewport.height, padding: pad, notice: feedbackHeight, rows: imagesOnly ? notice.rows : 1,
+                gap: settings.points(.rowGap, in: viewport.height - feedbackHeight))
+            let noticeWidth: CGFloat = compactNotice ? 34 : 0
             let container = compactNotice ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
-            let warehouseViewport = CGSize(width: max(0, viewport.width - (compactNotice ? 28 : 0)),
+            let warehouseViewport = CGSize(width: max(0, viewport.width - noticeWidth),
                 height: max(0, viewport.height - controlsHeight - (compactNotice ? 0 : feedbackHeight)))
             let rowGap = settings.points(.rowGap, in: warehouseViewport.height)
             // A selector-based camera never occupies an image slot. Inline and
@@ -78,7 +81,7 @@ public struct TraySurface: View {
                 .frame(width: warehouseViewport.width, height: warehouseViewport.height)
                 if let message {
                     TrayFeedbackView(module: module, message: message, onContentUse: onContentUse, compact: compactNotice)
-                        .frame(width: compactNotice ? 28 : viewport.width, height: feedbackHeight)
+                        .frame(width: compactNotice ? noticeWidth : viewport.width, height: feedbackHeight)
                 }
             }
             .contentShape(Rectangle())
@@ -212,9 +215,14 @@ private struct TrayFeedbackView: View {
     var body: some View {
         Button { onContentUse(); showingDetails = true } label: {
             HStack(spacing: 5) {
-                Image(systemName: "exclamationmark.circle")
-                    .foregroundStyle(.secondary).accessibilityHidden(true)
-                if !compact {
+                if compact {
+                    VStack(spacing: 3) {
+                        Image(systemName: "exclamationmark.circle").font(.system(size: 14))
+                        Text("详情").fixedSize()
+                    }.padding(.trailing, 6)
+                } else {
+                    Image(systemName: "exclamationmark.circle")
+                        .foregroundStyle(.secondary).accessibilityHidden(true)
                     Text(message).lineLimit(2).multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: "chevron.right").font(.system(size: 9))
@@ -223,7 +231,7 @@ private struct TrayFeedbackView: View {
             }
             .font(.system(size: 11))
             .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
-            .padding(.horizontal, 8)
+            .padding(.horizontal, compact ? 0 : 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
         }
@@ -606,7 +614,9 @@ final class TrayThumbnailPresentation: ObservableObject {
         current = request
         resolve { [weak self] result in
             guard let self, self.generation == token, self.current == request else { return }
-            self.image = result
+            // A failed refit must not replace this same original's usable
+            // pixels with a placeholder. Identity changes clear them above.
+            if let result { self.image = result }
         }
     }
 
@@ -858,9 +868,8 @@ struct ThumbnailHit: NSViewRepresentable {
 
         func originalPrepared(_ url: URL?) {
             dragURL = url; originalReadFailed = url == nil
-            if url != nil, let row, let module, let session = module.archiveSession {
-                module.reportDragPreparationIssue(nil, assetID: row.id, session: session)
-            }
+            // Prefetch succeeding on hover does not complete a failed drop.
+            // The next admitted drag or click retires the previous notice.
             needsDisplay = true
             guard awaitingDrag else { return }
             if url != nil { beginPreparedDrag() }

@@ -12,6 +12,67 @@ struct TrayWarehouseTests {
         #expect(TrayLayout.noticeAtSide(height: 114, padding: 6, notice: 40))
         #expect(!TrayLayout.noticeAtSide(height: 115, padding: 6, notice: 40))
         #expect(!TrayLayout.noticeAtSide(height: 68, padding: 6, notice: 0))
+        #expect(TrayLayout.noticeAtSide(height: 144, padding: 6, notice: 40, rows: 2))
+        #expect(!TrayLayout.noticeAtSide(height: 184, padding: 6, notice: 40, rows: 2))
+        #expect(TrayLayout.noticeAtSide(height: 184, padding: 6, notice: 40, rows: 2, gap: 8))
+    }
+
+    @Test func feedbackCannotCropTheFirstPairOrMoveTheHeldImage() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        for index in 1...4 { _ = try await store.importAsset(image(index, at: .now)) }
+        let tray = module(root, store: store, productAttachments: true)
+        try tray.start()
+        await tray.connect()
+        defer { tray.stop() }
+        let session = try #require(tray.archiveSession)
+        let id = try #require(tray.visibleIDs.first)
+        let notice = "原图未拖出，请重试"
+        tray.reportDragPreparationIssue(notice, assetID: id, session: session)
+        let window = NSWindow(contentRect: NSRect(x: 10_000, y: 10_000, width: 240, height: 144),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.orderOut(nil); window.close() }
+        let host = NSHostingView(rootView: TraySurface(tray, left: false, settings: .init(), imagesOnly: true)
+            .frame(width: 240, height: 144))
+        window.contentView = host
+        window.orderFront(nil)
+        func cells(_ view: NSView) -> [ThumbnailHit.HitView] {
+            if let hit = view as? ThumbnailHit.HitView, !hit.visibleRect.isEmpty { return [hit] }
+            return view.subviews.flatMap { cells($0) }
+        }
+        try #require(serviceNativeScroll(until: {
+            host.layoutSubtreeIfNeeded()
+            return cells(host).count == 4
+        }))
+        let all = cells(host)
+        for cell in all {
+            #expect(cell.visibleRect.height >= cell.bounds.height - 0.5)
+            #expect(cell.bounds.height >= 63)
+        }
+        let hit = try #require(all.first { $0.row?.id == id })
+        let original = hit.convert(hit.bounds, to: nil)
+        let point = CGPoint(x: original.midX, y: original.midY)
+        let down = try #require(NSEvent.mouseEvent(with: .leftMouseDown, location: point, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+            context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        hit.originalPrepared(root.appendingPathComponent("synthetic.png"))
+        #expect(tray.boardFeedback == notice, "Hover is not a successful drop")
+        hit.mouseDown(with: down)
+        defer { hit.abort() }
+        tray.reportDragPreparationIssue(nil, assetID: id, session: session)
+        #expect(tray.boardFeedback == nil)
+        #expect(tray.trayNotice.message == notice)
+        host.layoutSubtreeIfNeeded()
+        #expect(hit.convert(hit.bounds, to: nil) == original)
+        hit.abort()
+        #expect(tray.trayNotice.message == nil)
+        try #require(serviceNativeScroll(until: {
+            host.layoutSubtreeIfNeeded()
+            return cells(host).count == 4 && cells(host).allSatisfy { $0.bounds.width > original.width }
+        }))
     }
 
     private func image(_ index: Int, at date: Date, capturedAt: Date? = nil, importedAt: Date? = nil) -> ImportedAsset {

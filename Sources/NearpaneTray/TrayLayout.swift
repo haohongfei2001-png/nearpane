@@ -7,11 +7,13 @@ enum TrayContentSlot: Equatable, Hashable {
 
 /// The V2.3 warehouse owns layout; image fitting never crops or stretches a shot.
 public enum TrayLayout {
-    /// Keep a full-size row accessible even when a short work area can't fit
-    /// both that row and the normal notice. The narrow button opens the same
-    /// explanation and recovery actions as the full footer.
-    static func noticeAtSide(height: CGFloat, padding: CGFloat, notice: CGFloat) -> Bool {
-        notice > 0 && height < 63 + 2 * padding + notice
+    /// Keep the visible grid intact. A two-row tray must not silently scroll
+    /// its top pair out of view to fit an attachment error below the images.
+    static func noticeAtSide(height: CGFloat, padding: CGFloat, notice: CGFloat,
+                             rows: Int = 1, gap: CGFloat = WorkbenchVisualPolicy.trayGap) -> Bool {
+        let row = WorkbenchVisualPolicy.trayRowHeight
+        let grid = 2 * padding + row + (rows > 1 ? row + gap : 0)
+        return notice > 0 && height < grid + notice
     }
 
     static func warehouseCellWidth(viewport: CGFloat, padding: CGFloat, gap: CGFloat, displayScale: CGFloat,

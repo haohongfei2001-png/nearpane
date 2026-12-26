@@ -187,9 +187,12 @@ struct TrayThumbnailTests {
         let presentation = TrayThumbnailPresentation()
         var oldCompletion: ((CGImage?) -> Void)?
         presentation.load(.init(asset: asset("old"), pixels: 96)) { oldCompletion = $0 }
-        presentation.load(.init(asset: asset("new"), pixels: 96)) { $0(image) }
+        let current = asset("new")
+        presentation.load(.init(asset: current, pixels: 96)) { $0(image) }
         oldCompletion?(nil)
         #expect(presentation.image?.width == 40)
+        presentation.load(.init(asset: current, pixels: 192)) { $0(nil) }
+        #expect(presentation.image?.width == 40, "A failed refit keeps the same original visible")
         var pendingCompletion: ((CGImage?) -> Void)?
         presentation.load(.init(asset: asset("pending"), pixels: 96)) { pendingCompletion = $0 }
         #expect(presentation.image == nil)
