@@ -216,98 +216,175 @@ exports.boardStyle = (url, home) => {
       main :is(form, footer) [role="toolbar"] { flex-wrap: wrap !important; gap: 4px !important }
       main :is(form, footer) button { flex-shrink: 0 !important }
     }
-    /* The embedded Dot shell layers the profile, history and composer over
-       the same viewport. Reserve a real header row, including the account
-       trigger. Keep the website's own actions and let narrow rows scroll. */
-    @media (max-height: 360px) {
-      body:has(main.thread-pane > .conversation-footer .composer-wrap):has(.messaging-embedded .messages-scroll) {
-        --np-bar: 36px;
-        --np-key: 30px;
-        & .shell-header-controls {
-          inset-inline: 40px 0 !important; inline-size: auto !important; block-size: var(--np-bar) !important;
-          padding: 0 4px 0 0 !important; box-sizing: border-box !important;
-          overflow-x: auto !important; pointer-events: auto !important
-        }
-        & .shell-header-controls > * { min-inline-size: max-content !important; block-size: var(--np-bar) !important }
-        & .shell-header-controls .gap-toolbar-action { gap: 2px !important }
-        & .shell-header-controls button {
-          min-inline-size: var(--np-key) !important; inline-size: var(--np-key) !important;
-          block-size: var(--np-key) !important; padding: 0 !important
-        }
-        & .origin-top:has(.reply-chain-room-avatar) {
-          position: absolute !important; inset: 0 auto auto 4px !important;
-          inline-size: var(--np-bar) !important; block-size: var(--np-bar) !important
-        }
-        & .origin-top:has(.reply-chain-room-avatar) > div {
-          padding: 3px !important; box-sizing: border-box !important
-        }
-        & .reply-chain-room-avatar {
-          inline-size: var(--np-key) !important; block-size: var(--np-key) !important; margin: 0 !important
-        }
-        /* Only the decorative second line moves offscreen. The native
-           profile button still covers the visible avatar. */
-        & .reply-chain-room-avatar + div:not(:has(button)) {
-          position: absolute !important; inline-size: 1px !important; block-size: 1px !important;
-          overflow: clip !important; clip-path: inset(50%) !important
-        }
+    /* The signed-in shell draws three layers. Keep the website's own controls,
+       editor and footer measurement. A tall or wide resize must not restore
+       the portrait or leave an invisible profile hit area over the thread. */
+    body:has(main.thread-pane > .conversation-footer .composer-wrap) {
+      --np-bar: 28px;
+      --np-action: 26px;
+      --np-key: 30px;
+      --np-inset: calc(var(--np-key) + 4px);
+      & .shell-header-controls {
+        inset-inline: 32px 0 !important; inline-size: auto !important; block-size: var(--np-bar) !important;
+        padding: 0 4px 0 0 !important; box-sizing: border-box !important; align-items: center !important;
+        overflow-x: auto !important; pointer-events: auto !important
+      }
+      & .shell-header-controls > :not(button) {
+        min-inline-size: max-content !important; block-size: var(--np-bar) !important
+      }
+      & .shell-header-controls .gap-toolbar-action { gap: 2px !important }
+      & .shell-header-controls button {
+        min-inline-size: var(--np-action) !important; inline-size: var(--np-action) !important;
+        block-size: var(--np-action) !important; padding: 0 !important
+      }
+      & .origin-top:has(.reply-chain-room-avatar) {
+        position: absolute !important; inset: 0 auto auto 3px !important; transform: none !important;
+        inline-size: var(--np-bar) !important; block-size: var(--np-bar) !important;
+        pointer-events: none !important
+      }
+      & .origin-top:has(.reply-chain-room-avatar) > div {
+        padding: 1px !important; box-sizing: border-box !important
+      }
+      /* Clip just the portrait and caption, not the accessible name or button.
+         The three dots are paint only; clicks still go to the original menu. */
+      & .origin-top :has(> .reply-chain-room-avatar) {
+        position: relative !important; inline-size: var(--np-action) !important;
+        block-size: var(--np-action) !important; flex: none !important
+      }
+      & .origin-top :is(.reply-chain-room-avatar, .reply-chain-room-avatar + div:not(:has(button))) {
+        position: absolute !important; inset: 0 auto auto 0 !important; margin: 0 !important;
+        inline-size: 1px !important; block-size: 1px !important; overflow: clip !important;
+        clip-path: inset(50%) !important; pointer-events: none !important
+      }
+      & .origin-top button:has(> .reply-chain-room-avatar) {
+        pointer-events: auto !important; min-inline-size: 0 !important; padding: 0 !important
+      }
+      & .origin-top :has(> .reply-chain-room-avatar) > button {
+        position: absolute !important; inset: 0 !important; pointer-events: auto !important;
+        inline-size: var(--np-action) !important; block-size: var(--np-action) !important;
+        min-inline-size: 0 !important; min-block-size: 0 !important; padding: 0 !important
+      }
+      & .origin-top :is(button, :has(> button)):has(> .reply-chain-room-avatar)::after {
+        content: ""; position: absolute; inset: 0; margin: auto; pointer-events: none;
+        inline-size: 3px; block-size: 3px; border-radius: 50%; background: currentColor;
+        box-shadow: -5px 0 currentColor, 5px 0 currentColor
+      }
 
-        /* The site owns bottom anchoring, including a spacer measured
-           from the real footer. Do not subtract that height a second time. */
-        & main.thread-pane .messages-scroll {
-          inset-block: var(--np-bar) 0 !important; block-size: auto !important;
-          padding-block-start: 0 !important; overflow-y: auto !important
+      /* The site measures the real footer and adds its own bottom spacer. */
+      & main.thread-pane .messages-scroll {
+        inset-block: var(--np-bar) 0 !important; block-size: auto !important;
+        padding-block-start: 0 !important; overflow-y: auto !important;
+        clip-path: inset(0 0 var(--np-footer, var(--np-inset))) !important;
+        scroll-padding-block-end: var(--np-footer, var(--np-inset)) !important
+      }
+      & .messages-scroll > .message-list {
+        padding-block-start: 3px !important; padding-inline: 8px !important
+      }
+      /* A plain log without a trailing spacer still needs to scroll the
+         last line past the editor. Do not replace a measured sibling. */
+      & .messages-scroll > .message-list:only-child:not(:has(> :last-child:empty)) {
+        padding-block-end: var(--np-footer, var(--np-inset)) !important
+      }
+      & .messages-scroll :is(.message-body, .message-bubble, .markdown-prose-text) {
+        font-size: 14px !important; line-height: 20px !important
+      }
+      & .composer-wrap .ProseMirror, & .composer-wrap .ProseMirror > p {
+        font-size: 14px !important; line-height: 22px !important; margin-block: 0 !important;
+        min-block-size: 22px !important; overflow-wrap: anywhere
+      }
+      & .conversation-footer .reply-chain-host {
+        max-block-size: max(56px, 100dvh - 64px) !important;
+        overflow: auto !important
+      }
+      /* A tall attachment preview scrolls up from the composer. Only reverse a
+         single child so multiple live controls retain their original order. */
+      & .conversation-footer .reply-chain-host:has(> :only-child .ProseMirror) {
+        display: flex !important; flex-direction: column-reverse !important;
+        & > :only-child { flex: none !important; min-inline-size: 0 !important }
+      }
+      & .composer-wrap:has(.ProseMirror) { padding-block: 0 2px !important }
+      & .composer-wrap .mx-auto:has(.ProseMirror) { padding-inline: 4px !important }
+      & .composer-wrap div:has(> .justify-self-start):has(> .justify-self-end):has(.ProseMirror) {
+        grid-template-columns: auto minmax(0, 1fr) auto !important;
+        grid-template-rows: auto !important; padding: 1px 2px !important; gap: 2px !important;
+        align-items: center !important;
+        & > .justify-self-start { grid-area: 1 / 1 !important }
+        & > .justify-self-end { grid-area: 1 / 3 !important }
+        & > div:has(.ProseMirror) {
+          grid-area: 1 / 2 !important; min-inline-size: 0 !important; margin: 0 !important;
+          max-block-size: clamp(22px, round(down, 100dvh - 72px, 22px), 88px) !important; overflow: auto !important
         }
-        & .messages-scroll > .message-list { padding: 4px 10px 0 !important }
-        /* Keep buttons and the profile at native size. Rich message text
-           and the editor each set their own type, even inside a bubble. */
-        & .messages-scroll :is(.message-body, .message-bubble, .markdown-prose-text) {
-          font-size: 14px !important; line-height: 20px !important
-        }
-        & .composer-wrap .ProseMirror, & .composer-wrap .ProseMirror > p {
-          font-size: 14px !important; line-height: 22px !important
-        }
-        & .conversation-footer .reply-chain-host {
-          max-block-size: max(52px, 100dvh - 80px) !important; overflow: auto !important
-        }
-        & .composer-wrap .mx-auto:has(.ProseMirror) { padding-inline: 6px !important }
-        & .composer-wrap div:has(> .justify-self-start):has(> .justify-self-end):has(.ProseMirror) {
-          grid-template-columns: auto minmax(0, 1fr) auto !important;
-          grid-template-rows: auto !important; padding: 4px !important; gap: 2px !important;
-          & > .justify-self-start { grid-area: 1 / 1 !important }
-          & > .justify-self-end { grid-area: 1 / 3 !important }
-          & > div:has(.ProseMirror) {
-            grid-area: 1 / 2 !important; min-inline-size: 0 !important; margin: 0 !important;
-            max-block-size: clamp(28px, 100dvh - 128px, 84px) !important; overflow: auto !important
-          }
-          & div:has(> .text-size-chat) { padding: 0 2px !important }
-          & button { inline-size: var(--np-key) !important; block-size: var(--np-key) !important }
-        }
+        & div:has(> .text-size-chat) { padding: 0 2px !important }
+        & button { inline-size: var(--np-key) !important; block-size: var(--np-key) !important }
+      }
+      & .conversation-footer > .h-0 > button {
+        inset: auto 6px 2px auto !important; transform: none !important;
+        translate: none !important; inline-size: 26px !important; block-size: 26px !important
+      }
+      @media (min-width: 200px) and (min-height: 96px) {
+        & .shell-header-controls { inset-inline-end: 32px !important }
         & .conversation-footer > .h-0 > button {
-          inset: auto 10px 4px auto !important; transform: none !important;
-          translate: none !important; inline-size: 28px !important; block-size: 28px !important
+          position: fixed !important; inset: 1px 4px auto auto !important
         }
-        @media (max-width: 229px) {
-          --np-key: 26px;
-          & .shell-header-controls { inset-inline-start: 36px !important; padding-inline-end: 2px !important }
-          & .shell-header-controls .col-span-full { padding-inline-start: 0 !important }
-          & .shell-header-controls > .flex { padding-inline: 2px !important }
-        }
-        @media (max-height: 123px) {
-          --np-bar: 32px;
-          --np-key: 26px
-        }
-        @media (max-height: 109px) {
-          /* Below two rail keys, keep each row at usable size and scroll
-             the board as well as the thread. Contain the fixed page header. */
-          & .shell-debug-panel-margins:not(.shell-header-controls):has(main.thread-pane) {
-            contain: layout !important; block-size: 100dvh !important; overflow-y: auto !important;
-            & > :has(main.thread-pane), & > main.thread-pane { min-block-size: 144px !important }
+      }
+      @media (max-width: 229px) {
+        --np-key: 26px;
+        & .shell-header-controls { padding-inline-end: 2px !important }
+        & .shell-header-controls .col-span-full { padding-inline-start: 0 !important }
+        & .shell-header-controls > .flex { padding-inline: 2px !important }
+      }
+      @media (max-height: 123px) { --np-key: 26px }
+      @media (max-height: 95px) {
+        /* Start on the composer, with a scroll back to the whole toolbar.
+           Short boards must work even before the first click or focus. */
+        & .shell-debug-panel-margins:not(.shell-header-controls):has(main.thread-pane) {
+          contain: layout !important; block-size: 100dvh !important; overflow-y: auto !important;
+          display: flex !important; flex-direction: column-reverse !important;
+          & > :has(main.thread-pane), & > main.thread-pane { min-block-size: 96px !important }
+          & > .shell-header-controls, & > .origin-top:has(.reply-chain-room-avatar) {
+            inset-block-start: calc(100dvh - 96px) !important
           }
-          & .messages-scroll { overscroll-behavior-y: auto !important }
         }
+        & .messages-scroll { overscroll-behavior-y: auto !important }
       }
     }
   `
+}
+
+// Runs only in the layout world. The site's own spacer keeps the most recent
+// reply reachable. Clip paint at the changing footer, without adding a second
+// spacer, reading the draft, changing focus or sending data to the host.
+function observeFooter(enabled) {
+  globalThis.stopNearpaneFooter?.()
+  if (!enabled) return
+  const selector = 'main.thread-pane > .conversation-footer'
+  let footer, pane
+  const resize = new ResizeObserver(entries => {
+    for (const entry of entries) {
+      if (entry.target !== footer) continue
+      const height = entry.borderBoxSize[0].blockSize
+      pane.style.setProperty('--np-footer', height + 'px')
+    }
+  })
+  function connect(records) {
+    if (footer?.isConnected && footer.parentElement === pane && footer.matches(selector)) return
+    if (!footer && records && !records.some(change => Array.from(change.addedNodes).some(node =>
+        node.nodeType === 1 && (node.matches(selector) || node.querySelector(selector))))) return
+    resize.disconnect()
+    pane?.style.removeProperty('--np-footer')
+    footer = document.querySelector(selector)
+    pane = footer?.parentElement
+    if (footer) resize.observe(footer, { box: 'border-box' })
+  }
+  const mounts = new MutationObserver(connect)
+  mounts.observe(document.documentElement, { childList: true, subtree: true })
+  connect()
+  globalThis.stopNearpaneFooter = () => {
+    mounts.disconnect()
+    resize.disconnect()
+    pane?.style.removeProperty('--np-footer')
+    delete globalThis.stopNearpaneFooter
+  }
 }
 
 // CSS belongs to the current document and route, including client-side
@@ -316,6 +393,11 @@ exports.boardStyle = (url, home) => {
 exports.boardStyleSync = (wc, styleFor) => {
   let desired = '', applied = '', key, revision = 0, scheduled = false
   let pending = Promise.resolve()
+  const trackFooter = async enabled => {
+    try {
+      await wc.executeJavaScriptInIsolatedWorld(1001, [{ code: `(${observeFooter})(${enabled})` }])
+    } catch { /* Navigation or an unavailable observer leaves the CSS fallback. */ }
+  }
   const remove = async value => {
     if (!value || wc.isDestroyed()) return true
     try { await wc.removeInsertedCSS(value); return true } catch { return false }
@@ -335,7 +417,11 @@ exports.boardStyleSync = (wc, styleFor) => {
       if (key && applied !== css) {
         const old = key
         if (!await remove(old)) return
-        if (key === old) { key = undefined; applied = '' }
+        if (key === old) {
+          key = undefined
+          applied = ''
+          await trackFooter(false)
+        }
       }
       if (stamp !== revision || wc.isDestroyed() || !css || key) return
       let inserted
@@ -346,6 +432,7 @@ exports.boardStyleSync = (wc, styleFor) => {
       }
       key = inserted
       applied = css
+      await trackFooter(true)
     }).finally(() => { if (stamp === revision) scheduled = false })
     return pending
   }

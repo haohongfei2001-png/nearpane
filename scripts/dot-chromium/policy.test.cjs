@@ -1167,6 +1167,33 @@ test('a retired status load rejection cannot remove its newer visible replacemen
   assert.deepEqual(calls, ['controls closed'])
 })
 
+test('a cold or retired notice never leaves a blank band above the editor', () => {
+  const { run } = powerFixture(false)
+  run(`let frame
+    panel.getContentSize = () => [236, 134]
+    root.setBounds = value => { frame = value }
+    notify('附件已保存')`)
+  assert.equal(run('frame.height'), 134)
+  run("controls.webContents.emit('did-finish-load')")
+  assert.equal(run('frame.height'), 98)
+  run("controls.webContents.emit('render-process-gone')")
+  assert.equal(run('frame.height'), 134)
+  run("controls.webContents.emit('did-finish-load')")
+  assert.equal(run('frame.height'), 98)
+  run("controls.webContents.emit('render-process-gone')")
+  assert.equal(run('frame.height'), 134)
+  assert.equal(run('controls'), undefined)
+})
+
+test('a late status teardown cannot rebuild a strip on a destroyed conversation', () => {
+  const { run } = powerFixture(false)
+  run(`notify('附件已保存')
+    root.webContents.isDestroyed = () => true
+    panel.setTitle = () => { throw Error('render after teardown') }
+    controls.webContents.emit('destroyed')`)
+  assert.equal(run('controls'), undefined)
+})
+
 test('a one-key rail keeps painted chat and its status action usable together', () => {
   for (const voice of [false, true]) {
     const { run } = powerFixture(voice)
@@ -1189,7 +1216,7 @@ test('a one-key rail keeps painted chat and its status action usable together', 
 
 test('compact CSS follows same-document navigation and consent, without duplicate insertion', async () => {
   const { boardStyleSync } = require('./policy.cjs')
-  const history = []
+  const history = [], trackers = []
   let next = 0, finish
   const wc = {
     isDestroyed: () => false,
@@ -1197,7 +1224,10 @@ test('compact CSS follows same-document navigation and consent, without duplicat
       history.push(['insert', css])
       return new Promise(resolve => { finish = () => resolve('key' + ++next) })
     },
-    removeInsertedCSS: async key => { history.push(['remove', key]) }
+    removeInsertedCSS: async key => { history.push(['remove', key]) },
+    executeJavaScriptInIsolatedWorld: async (world, [{ code }]) => {
+      trackers.push([world, code.endsWith('(true)')])
+    }
   }
   const sync = boardStyleSync(wc, url => url.pathname === '/dots' ? 'compact' : '')
   const dot = 'https://chatgpt.com/dots'
@@ -1208,16 +1238,20 @@ test('compact CSS follows same-document navigation and consent, without duplicat
   finish()
   await exit
   assert.deepEqual(history, [['insert', 'compact'], ['remove', 'key1']])
+  assert.deepEqual(trackers, [], 'stale insertion cannot install an observer')
   const back = sync(dot)
   await turn(); finish(); await back
   await sync(dot)
   await sync(dot, { suspended: true })
   assert.deepEqual(history.slice(2), [['insert', 'compact'], ['remove', 'key2']])
+  assert.deepEqual(trackers, [[1001,true],[1001,false]], 'one observer, stopped for consent')
   const newPage = sync(dot, { newDocument: true })
   await turn(); finish(); await newPage
   const another = sync(dot, { newDocument: true })
   await turn(); finish(); await another
   assert.deepEqual(history.slice(4), [['insert', 'compact'], ['insert', 'compact']])
+  await sync('https://chatgpt.com/settings')
+  assert.deepEqual(trackers.slice(2), [[1001,true],[1001,true],[1001,false]])
 })
 
 test('back and a failed provisional navigation cannot bypass visible draft protection', async () => {

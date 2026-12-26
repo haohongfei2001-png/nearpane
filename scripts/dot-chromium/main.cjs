@@ -353,13 +353,14 @@ function ensureControls() {
     releaseControls()
     // Only the local status strip may restart. Keep the conversation and
     // its drafts in place, and do not loop if even the replacement fails.
-    if (!root || panel.isDestroyed()) return
+    if (!root || panel.isDestroyed() || active().webContents.isDestroyed()) return
     if (!panel.isVisible() || interruptions.size || controlsParked) {
       controlsParked = true
       return
     }
     if (rebuiltControls) {
       controlsParked = true
+      layout()
       return
     }
     rebuiltControls = true
@@ -406,14 +407,17 @@ function layout() {
       setViewFrame(controls, { x: 0, y: 0, width, height: page.painted ? top : height })
     } else scheduleControlsRelease()
   }
-  setViewFrame(page, { x: 0, y: top, width, height: Math.max(1, height - top) })
+  // Never shrink an interactive thread for a strip that isn't on screen.
+  // did-finish-load triggers the next layout when its action is usable.
+  const inset = inBoard && page.painted && (controlsParked || !controls?.ready) ? 0 : top
+  setViewFrame(page, { x: 0, y: inset, width, height: Math.max(1, height - inset) })
   if (inBoard && !page.webContents.isDestroyed()) {
     // A previously persisted per-origin zoom must not shrink the new board.
     if (page.webContents.getZoomFactor() !== 1) page.webContents.setZoomFactor(1)
   }
 }
 function render() {
-  if (quitting || !root) return
+  if (quitting || !root || panel.isDestroyed() || active().webContents.isDestroyed()) return
   const page = active()
   fitLogin()
   const provider = inBoard && page.login ? [page.host, page.hint].filter(Boolean).join(' · ') : page.hint

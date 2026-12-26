@@ -576,10 +576,12 @@ async function requestSystemAudio() { return true }
             .origin-top {position:absolute;inset:0 0 auto;z-index:4;pointer-events:none}
             .origin-top > div {display:flex;justify-content:center;padding-top:6px}
             .origin-top button {position:absolute;inset:0;width:100% !important;height:100% !important;pointer-events:auto}
-            .reply-chain-room-avatar {width:56px;height:56px}
+            .reply-chain-room-avatar {width:56px;height:56px;background:orange;border-radius:50%}
             .thread-pane {position:relative;height:100%}
             .messages-scroll {position:absolute;inset:0;overflow:auto;padding-top:112px}
             .conversation-footer {position:absolute;inset:auto 0 0}
+            .h-0 {height:0;position:relative}
+            .h-0 button {position:absolute;right:0;top:-4px}
             .composer-wrap {padding-bottom:10px}
             .mx-auto {padding-inline:16px}
             #grid {display:grid;grid-template-columns:36px 1fr auto;gap:0 8px;align-items:center;padding:0 8px 8px}
@@ -591,17 +593,19 @@ async function requestSystemAudio() { return true }
             .ProseMirror {min-height:26px;overflow-wrap:anywhere}
             .justify-self-end {grid-area:2/3;display:flex}
           </style>
-          <header class="shell-header-controls"><button>☰</button><button>＋</button></header>
-          <div class="origin-top"><div><div style="position:relative"><button></button>
+          <header class="shell-header-controls"><button>☰</button><button>↗</button>
+            <button>✎</button><button>☷</button><button>＋</button></header>
+          <div class="origin-top"><div><div style="position:relative"><button aria-label="个人菜单"></button>
             <div class="reply-chain-room-avatar"></div><div style="height:26px">Dot</div>
           </div></div></div>
           <main class="thread-pane">
             <div class="messaging-root messaging-embedded"><div class="messages-scroll">
               <div class="message-list"><div class="message-body"><div class="message-bubble">
                 <p class="markdown-prose-text">在侧栏里阅读回复，也能直接接着写。</p>
-              </div></div>\\${'对话内容<br>'.repeat(60)}</div>
+              </div></div>\\${'对话内容<br>'.repeat(60)}<span id="last-reply">最后一行</span></div><div id="measured-space"></div>
             </div></div>
-            <div class="conversation-footer"><div class="reply-chain-host"><div class="composer-wrap">
+            <div class="conversation-footer"><div class="h-0"><button>↓</button></div>
+              <div class="reply-chain-host"><div class="composer-wrap">
               <div class="mx-auto"><div id="grid">
                 <div id="entry"><div><div class="text-size-chat">
                   <div class="ProseMirror" contenteditable="true"><p>草稿</p></div>
@@ -614,15 +618,41 @@ async function requestSystemAudio() { return true }
         document.body.prepend(shell)
       })()`)
       try {
-        for (const [width,height] of [[236,153],[236,134],[184,172],[236,230],[236,114],[236,58]]) {
+        for (const [width,height] of [[236,153],[236,134],[184,172],[236,230],[236,440],[510,400],[236,114],[236,96],[236,58]]) {
           await showBoard({x:pos.x+24,y:pos.y+24,width,height}, 'embedded thread')
-          await check(async () => await wc.executeJavaScript(`innerWidth === ${width} && innerHeight === ${height}`), 'wrong viewport')
+          // A resize changes the viewport before the next ResizeObserver
+          // delivery. Verify the inset from this frame, not the prior draft.
+          await check(() => wc.executeJavaScript(`(() => {
+            const pane = document.querySelector('#embedded-test main')
+            const footer = pane.querySelector('.conversation-footer')
+            return innerWidth === ${width} && innerHeight === ${height} &&
+              pane.style.getPropertyValue('--np-footer') === footer.offsetHeight + 'px'
+          })()`), 'viewport or measured footer did not settle ' + width + 'x' + height)
           const result = await wc.executeJavaScript(`(() => {
             const shell = document.getElementById('embedded-test')
             const log = shell.querySelector('.messages-scroll')
             const field = shell.querySelector('.ProseMirror')
             const footer = shell.querySelector('.conversation-footer')
-            const short = innerHeight < 110
+            const short = innerHeight < 96
+            const hit = el => {
+              const r = el.getBoundingClientRect()
+              return r.width > 0 && r.height > 0 && r.left >= 0 && r.top >= 0 &&
+                r.right <= innerWidth && r.bottom <= innerHeight &&
+                el.contains(document.elementFromPoint(r.left+r.width/2, r.top+r.height/2))
+            }
+            // Check BEFORE scrollIntoView: a hidden initial editor used to pass.
+            if (![field,...footer.querySelectorAll('#grid button')].every(hit)) return 'initial editor or action'
+            const portrait = shell.querySelector('.reply-chain-room-avatar')
+            const menu = shell.querySelector('.origin-top button')
+            const trigger = menu.getBoundingClientRect()
+            if (portrait.offsetWidth > 1 || portrait.offsetHeight > 1 ||
+                getComputedStyle(portrait).pointerEvents !== 'none' ||
+                getComputedStyle(menu.parentElement, '::after').content === 'none' ||
+                trigger.height < 26 || trigger.width < 26 || trigger.bottom > log.getBoundingClientRect().top)
+              return 'profile overlay or missing action'
+            const readable = footer.getBoundingClientRect().top - Math.max(0, log.getBoundingClientRect().top)
+            if (footer.offsetHeight > 36 || (innerHeight === 134 && readable < 70) ||
+                (short && readable < 20)) return 'single-line budget'
             const prose = log.querySelector('.markdown-prose-text')
             for (const el of [...log.querySelectorAll('.message-body,.message-bubble,.markdown-prose-text'),
                               field, field.firstElementChild]) {
@@ -630,7 +660,7 @@ async function requestSystemAudio() { return true }
               if (css.fontSize !== '14px' || css.lineHeight !== (log.contains(el) ? '20px' : '22px'))
                 return 'chat typography'
             }
-            if (prose.scrollWidth > prose.clientWidth || prose.clientHeight < 40)
+            if (prose.scrollWidth > prose.clientWidth || (innerWidth <= 236 && prose.clientHeight < 40))
               return 'wrapped message'
             const key = shell.querySelector('.justify-self-start button')
             if (key.offsetWidth !== (innerWidth <= 229 || innerHeight <= 123 ? 26 : 30))
@@ -638,25 +668,69 @@ async function requestSystemAudio() { return true }
             log.scrollTop = 60
             if (log.scrollTop < 1 || footer.getBoundingClientRect().top - log.getBoundingClientRect().top < 36)
               return 'no readable transcript'
+            // Model the web app's own measured bottom spacer. A second
+            // subtraction loses the last reply or leaves an empty strip.
+            const spacer = shell.querySelector('#measured-space')
+            spacer.style.height = footer.offsetHeight + 'px'
+            for (const measured of [true, false]) {
+              if (!measured) spacer.remove()
+              log.scrollTop = log.scrollHeight
+              const last = shell.querySelector('#last-reply').getBoundingClientRect()
+              const gap = footer.getBoundingClientRect().top - last.bottom
+              if (gap < -1 || gap > 8) return 'last reply gap ' + gap + ', measured spacer ' + measured
+            }
+            log.append(spacer)
             const targets = [...shell.querySelectorAll('button'), field]
             for (const target of targets) {
               if (short) target.scrollIntoView({block:'nearest'})
-              const r = target.getBoundingClientRect()
-              const point = document.elementFromPoint(r.left+r.width/2, r.top+r.height/2)
-              if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight ||
-                  !target.contains(point)) return 'target ' + targets.indexOf(target)
+              if (!hit(target)) return 'target ' + targets.indexOf(target)
             }
             if (field.textContent !== '草稿' || shell.scrollWidth > innerWidth) return 'draft or width'
+            if (short) shell.scrollTop = 0
+            const preview = document.createElement('div')
+            preview.style.height = '98px'
+            preview.innerHTML = '<button style="width:26px;height:26px">×</button>'
+            shell.querySelector('.composer-wrap').prepend(preview)
+            if (!hit(field) || !hit(key)) return 'attachment displaced editor'
+            preview.firstChild.scrollIntoView({block:'nearest'})
+            if (!hit(preview.firstChild)) return 'attachment removal unreachable'
+            preview.remove()
+            if (short) shell.scrollTop = 0
             if (!short) {
               const entry = document.getElementById('entry')
               field.firstElementChild.textContent = '多行草稿'.repeat(32)
               entry.scrollTop = 48
-              if (!entry.scrollTop || footer.getBoundingClientRect().top < 68) return 'long draft'
+              if (!entry.scrollTop || footer.getBoundingClientRect().top < Math.min(68, innerHeight - 30)) return 'long draft'
               field.firstElementChild.textContent = '草稿'
             }
             return 'ok'
           })()`)
           if (result !== 'ok') throw Error('embedded ' + width + 'x' + height + ': ' + result)
+          if (width !== 236 || height !== 134) continue
+          // Resize the actual editable area via Chromium and verify the clip
+          // follows its new bounds. A static inset lets replies shine through.
+          const point = await wc.executeJavaScript(`(() => {
+            const r = document.querySelector('#entry .ProseMirror').getBoundingClientRect()
+            return {x: Math.round(r.x+8), y: Math.round(r.y+r.height/2)}
+          })()`)
+          for (const type of ['mouseDown', 'mouseUp'])
+            wc.sendInputEvent({type, ...point, button:'left', clickCount:1})
+          await check(() => wc.executeJavaScript("document.activeElement.matches('#entry .ProseMirror')"), 'editor first click')
+          await wc.insertText('窄板中文输入测试，连续输入到第二行')
+          await check(() => wc.executeJavaScript(`(() => {
+            const shell = document.getElementById('embedded-test')
+            const field = shell.querySelector('.ProseMirror')
+            const footer = shell.querySelector('.conversation-footer')
+            const clip = getComputedStyle(shell.querySelector('.messages-scroll')).clipPath
+            return document.activeElement === field && field.textContent.includes('窄板中文输入测试') &&
+              footer.offsetHeight > 36 && footer.offsetHeight <= 60 &&
+              clip === 'inset(0px 0px ' + footer.offsetHeight + 'px)'
+          })()`), 'Chinese draft or dynamic footer clip')
+          await wc.executeJavaScript(`(() => {
+            const field = document.querySelector('#entry .ProseMirror')
+            field.blur()
+            field.firstElementChild.textContent = '草稿'
+          })()`)
         }
         // Last size above is one rail key. A non-compact status used to
         // leave just 2 pt of the conversation visible on this board.
@@ -669,18 +743,39 @@ async function requestSystemAudio() { return true }
         })()`), 'one-key action clipped')
         await check(async () => await wc.executeJavaScript(`(() => {
           const field = document.querySelector('#embedded-test .ProseMirror')
-          field.scrollIntoView({block:'nearest'})
           const r = field.getBoundingClientRect()
           return innerHeight >= 32 && r.top >= 0 && r.bottom <= innerHeight &&
             field.textContent === '草稿' && field.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
         })()`), 'one-key notice hid the editor')
         await ui("document.getElementById('return').click()")
         await check(async () => !message && await wc.executeJavaScript('innerHeight === 58'), 'one-key status dismissal')
+        await showBoard({x:pos.x+24,y:pos.y+24,width:236,height:134}, 'empty thread')
+        await wc.executeJavaScript(`(() => {
+          const shell = document.getElementById('embedded-test')
+          shell.querySelector('.messaging-embedded').remove()
+          const button = shell.querySelector('.origin-top button')
+          button.append(shell.querySelector('.reply-chain-room-avatar'))
+          const footer = shell.querySelector('.conversation-footer')
+          footer.replaceWith(footer.cloneNode(true))
+        })()`)
+        await check(() => wc.executeJavaScript(`(() => {
+          const shell = document.getElementById('embedded-test')
+          const menu = shell.querySelector('.origin-top button')
+          const field = shell.querySelector('.ProseMirror')
+          const hit = el => {
+            const r = el.getBoundingClientRect()
+            return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+          }
+          return innerHeight === 134 && hit(menu) && hit(field) &&
+            getComputedStyle(menu, '::after').content !== 'none' &&
+            menu.firstElementChild.offsetWidth <= 1 &&
+            shell.querySelector('main').style.getPropertyValue('--np-footer') === '34px'
+        })()`), 'empty conversation or replaced composer')
       } finally {
         await wc.executeJavaScript("document.getElementById('embedded-test').remove()")
         await showBoard({x:pos.x+24,y:pos.y+24,width:240,height:144}, 'embedded return')
       }
-      console.log('PASS embedded Dot transcript, draft, profile and input targets through six viewport sizes')
+      console.log('PASS embedded Dot transcript, compact composer, profile and input targets through nine viewport sizes')
       const options = { frameURL:wc.getURL(), isEditable:true, editFlags:{canPaste:true,canSelectAll:true} }
       const menu = editMenu(wc, options)
       if (!menu?.getMenuItemById('paste').enabled || menu.getMenuItemById('copy').enabled ||
