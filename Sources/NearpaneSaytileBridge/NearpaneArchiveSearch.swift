@@ -1,11 +1,49 @@
 import Foundation
 
+/// Fold the needle only. Ranges always refer to the original UTF-16 text
+/// used by NSTextView, including when width folding changes its length.
+public enum VoiceArchiveTextSearch {
+    public static let options: String.CompareOptions = [.caseInsensitive, .widthInsensitive]
+
+    public static func normalized(_ query: String) -> String {
+        searchable(query).trimmingCharacters(in: .whitespacesAndNewlines).folding(options: .widthInsensitive, locale: nil)
+    }
+
+    // Foundation width folding leaves U+3000 unchanged. Replace only that
+    // one-unit space so hit offsets still map to the unmodified transcript.
+    public static func searchable(_ text: String) -> String {
+        text.contains("　") ? text.replacingOccurrences(of: "　", with: " ") : text
+    }
+
+    // Narrow candidates in SQLite before reading any text. Both ends can be
+    // on different recordings. For scripts with complex folding, let Foundation
+    // decide, without constructing SQL from untrusted punctuation.
+    static func candidate(_ character: Character?) -> String {
+        guard let character, character.unicodeScalars.count == 1, let scalar = character.unicodeScalars.first else { return "*" }
+        switch scalar.value {
+        case 0x4e00...0x9fff:
+            return "*[\(scalar)\u{f900}-\u{faff}]*"
+        case 48...57:
+            return "*[\(scalar)\(Unicode.Scalar(scalar.value + 0xfee0)!)]*"
+        case 65...90, 97...122:
+            let lower = scalar.value | 32
+            let upper = lower - 32
+            let variants = [lower, upper, lower + 0xfee0, upper + 0xfee0].compactMap(Unicode.Scalar.init)
+            // Compatibility ligatures and letters may fold to ASCII.
+            return "*[\(String(String.UnicodeScalarView(variants)))ßẞſK\u{fb00}-\u{fb06}]*"
+        default:
+            return "*"
+        }
+    }
+}
+
 extension SaytileStore {
     /// The reader searches preferred revisions. Explicit history lookup also
     /// accepts a draft or any past revision on one original recording.
     public func naturalArchivePage(_ window: TimelineWindow, query: String, pinnedOnly: Bool,
                                    limit: Int, includeHistory: Bool = true) throws -> TimelineParagraphPage {
-        if query.isEmpty || (includeHistory && query.unicodeScalars.count == 1 && query != " ") {
+        let query = VoiceArchiveTextSearch.normalized(query)
+        if query.isEmpty {
             return try archiveParagraphPage(window, query: query, filter: pinnedOnly ? .pinned : .all, limit: limit)
         }
         let ascending: Bool, start: Int64
@@ -16,11 +54,16 @@ extension SaytileStore {
         }
 
         let capacity = max(1, min(limit, 128))
-        let (predicate, values): (String, [StoreDatabase.Value]) = includeHistory
-            ? Self.archivePredicate(query: query, filter: .all)
-            : ("instr(lower(v.text), lower(?)) > 0", [.text(query)])
-        let anchor = query.unicodeScalars.first(where: { $0 != " " }).map { String($0) } ?? ""
-        let tail = query.unicodeScalars.last(where: { $0 != " " }).map { String($0) } ?? ""
+        let anchor = VoiceArchiveTextSearch.candidate(query.first)
+        let tail = VoiceArchiveTextSearch.candidate(query.last)
+        let history = includeHistory ? """
+            OR max(EXISTS (SELECT 1 FROM revisions s WHERE s.recording_id=r.id
+                           AND s.id IS NOT r.preferred_revision AND s.text GLOB ? AND s.text GLOB ?)
+                   OR EXISTS (SELECT 1 FROM editing_drafts d WHERE d.recording_id=r.id
+                              AND d.text GLOB ? AND d.text GLOB ?))=1
+            """ : ""
+        let ends: [StoreDatabase.Value] = [.text(anchor), .text(tail)]
+        let candidates = includeHistory ? ends + ends + ends : ends
         let pin = pinnedOnly ? "max(r.pinned)=1 AND" : ""
 
         func hits(from boundary: Int64, newer: Bool, count: Int) throws -> [TimelineParagraph] {
@@ -36,7 +79,7 @@ extension SaytileStore {
                 let rows = try db.rows("""
                     WITH candidates AS (
                       SELECT p.paragraph_start AS id, min(p.position) AS first_pos, max(p.position) AS last_pos,
-                             count(*) AS members, max(r.pinned) AS pinned, max((\(predicate))) AS direct,
+                             count(*) AS members, max(r.pinned) AS pinned, max(instr(lower(v.text),lower(?))>0) AS direct,
                              max(CASE WHEN r.audio_state='available' AND r.total_frames>0 THEN 1 ELSE 0 END) AS audio
                       FROM timeline_paragraphs p INDEXED BY paragraph_members
                       CROSS JOIN transcript_timeline t ON t.position=p.position
@@ -44,8 +87,7 @@ extension SaytileStore {
                       LEFT JOIN revisions v ON v.id=r.preferred_revision
                       WHERE p.paragraph_start \(comparison) ? AND r.deleted=0
                       GROUP BY p.paragraph_start
-                      HAVING \(pin) (direct=1 OR (count(nullif(v.text,''))>1
-                        AND max(instr(lower(v.text),lower(?)))>0 AND max(instr(lower(v.text),lower(?)))>0))
+                      HAVING \(pin) (direct=1 OR (max(v.text GLOB ?)=1 AND max(v.text GLOB ?)=1) \(history))
                       ORDER BY p.paragraph_start \(direction) LIMIT 32
                     )
                     SELECT c.*,coalesce(a.recording_id,f.recording_id) AS first_id,
@@ -53,12 +95,16 @@ extension SaytileStore {
                     FROM candidates c JOIN transcript_timeline f ON f.position=c.first_pos
                     JOIN transcript_timeline a ON a.position=c.id JOIN transcript_timeline g ON g.position=a.group_start
                     ORDER BY c.id \(direction)
-                    """, values + [.int(cursor), .text(anchor), .text(tail)])
+                    """, [.text(query), .int(cursor)] + candidates)
                 guard let last = rows.last?["id"].flatMap(Int64.init) else { break }
                 let uncertain = rows.compactMap { row -> Int64? in
                     row["direct"] == "1" ? nil : row["id"].flatMap(Int64.init)
                 }
-                let joined = try matchingJoinedParagraphs(uncertain, query: query)
+                var joined = try matchingJoinedParagraphs(uncertain, query: query)
+                if includeHistory {
+                    let unresolved = uncertain.filter { !joined.contains($0) }
+                    joined.formUnion(try matchingHistory(unresolved, query: query).keys)
+                }
                 for row in rows {
                     guard let id = row["id"].flatMap(Int64.init) else { throw StoreError.invalidBoundary }
                     guard row["direct"] == "1" || joined.contains(id) else { continue }
@@ -120,26 +166,50 @@ extension SaytileStore {
         var result = Set<Int64>()
         for (id, parts) in sections {
             try Task.checkCancellation()
-            if VoiceTranscriptFlow.join(parts).range(of: query, options: .caseInsensitive) != nil {
+            if VoiceArchiveTextSearch.searchable(VoiceTranscriptFlow.join(parts)).range(of: query, options: VoiceArchiveTextSearch.options) != nil {
                 result.insert(id)
             }
         }
         return result
     }
 
-    /// The current transcript has no match. Use the same literal search as
-    /// archiveParagraphPage, restricted to this paragraph, to locate a revision
-    /// or draft without materializing every revision in the archive.
-    public func archiveMatchPosition(paragraphID: Int64, query: String) throws -> Int64? {
-        guard !query.isEmpty else { return nil }
-        let (predicate, values) = Self.archivePredicate(query: query, filter: .all)
+    /// Query past revisions and drafts only for unresolved candidates in the
+    /// current batch. Never concatenate old revisions into a synthetic hit.
+    private func matchingHistory(_ ids: [Int64], query: String) throws -> [Int64: Int64] {
+        guard !ids.isEmpty else { return [:] }
+        try Task.checkCancellation()
+        let slots = Array(repeating: "?", count: ids.count).joined(separator: ",")
+        let ends: [StoreDatabase.Value] = [.text(VoiceArchiveTextSearch.candidate(query.first)),
+                                          .text(VoiceArchiveTextSearch.candidate(query.last))]
         let rows = try db.rows("""
-            SELECT p.position FROM timeline_paragraphs p
-            JOIN transcript_timeline t ON t.position=p.position
-            JOIN recordings r ON r.id=t.recording_id
-            WHERE p.paragraph_start=? AND r.deleted=0 AND (\(predicate))
-            ORDER BY p.position LIMIT 1
-            """, [.int(paragraphID)] + values)
-        return rows.first?["position"].flatMap(Int64.init)
+            WITH members AS (
+                SELECT p.paragraph_start AS id,p.position,r.id AS recording,r.preferred_revision AS current_id
+                FROM timeline_paragraphs p INDEXED BY paragraph_members
+                JOIN transcript_timeline t ON t.position=p.position JOIN recordings r ON r.id=t.recording_id
+                WHERE p.paragraph_start IN (\(slots)) AND r.deleted=0
+            )
+            SELECT m.id,m.position,s.text FROM members m JOIN revisions s ON s.recording_id=m.recording
+            WHERE s.id IS NOT m.current_id AND s.text GLOB ? AND s.text GLOB ?
+            UNION ALL
+            SELECT m.id,m.position,d.text FROM members m JOIN editing_drafts d ON d.recording_id=m.recording
+            WHERE d.text GLOB ? AND d.text GLOB ?
+            ORDER BY 1,2
+            """, ids.map { .int($0) } + ends + ends)
+        var result = [Int64: Int64]()
+        for row in rows {
+            try Task.checkCancellation()
+            guard let id = row["id"].flatMap(Int64.init), let position = row["position"].flatMap(Int64.init),
+                  let text = row["text"] else { throw StoreError.invalidBoundary }
+            if result[id] == nil, VoiceArchiveTextSearch.searchable(text).range(of: query, options: VoiceArchiveTextSearch.options) != nil {
+                result[id] = position
+            }
+        }
+        return result
+    }
+
+    public func archiveMatchPosition(paragraphID: Int64, query: String) throws -> Int64? {
+        let query = VoiceArchiveTextSearch.normalized(query)
+        guard !query.isEmpty else { return nil }
+        return try matchingHistory([paragraphID], query: query)[paragraphID]
     }
 }
