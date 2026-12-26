@@ -142,7 +142,8 @@ import SwiftUI
             (try? FileManager.default.attributesOfItem(atPath: file.path)[.modificationDate]) as? Date ?? Date()
         // A v1 backup carries the only trustworthy signal that some v2 timestamps
         // were generated from a file-level migration date rather than item history.
-        decoder.userInfo[.notebookLegacyBackup] = try? NotebookPersistence.read(legacyFile)
+        decoder.userInfo[.notebookLegacyBackup] = legacyFile
+        decoder.userInfo[.notebookMigrationSource] = data
         let contents = try decoder.decode(Contents.self, from: data)
         try contents.validate()
         return contents

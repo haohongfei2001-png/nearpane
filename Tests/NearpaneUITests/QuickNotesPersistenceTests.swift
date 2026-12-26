@@ -351,6 +351,15 @@ import Testing
         let bytes = try JSONSerialization.data(withJSONObject: source, options: [.sortedKeys])
         try bytes.write(to: root.appendingPathComponent("sidebar-notebook.json"))
 
+        // A temporarily unreadable provenance file is not evidence that
+        // the timestamp on a v2 record was captured when the text was written.
+        let reference = root.appendingPathComponent("sidebar-notebook.v1-backup.json")
+        let other = root.appendingPathComponent("shared")
+        try FileManager.default.linkItem(at: reference, to: other)
+        #expect(!SidebarNotebook(directory: root).readable)
+        #expect(try Data(contentsOf: root.appendingPathComponent("sidebar-notebook.json")) == bytes)
+        try FileManager.default.removeItem(at: other)
+
         let migrated = SidebarNotebook(directory: root)
         #expect(migrated.readable)
         #expect(migrated.contents.undatedBlocks.map(\.id) == [uncertainNoteID])
@@ -362,7 +371,9 @@ import Testing
         let preserved = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
             .filter { $0.lastPathComponent.hasPrefix("sidebar-notebook.v2-backup") }
         #expect(preserved.contains { (try? Data(contentsOf: $0)) == bytes })
+        try FileManager.default.linkItem(at: reference, to: other)
         let reopened = SidebarNotebook(directory: root)
+        #expect(reopened.readable)
         #expect(reopened.contents.records.count == 5)
         #expect(reopened.days.first?.blocks.map(\.id) == [firstID, secondID])
     }

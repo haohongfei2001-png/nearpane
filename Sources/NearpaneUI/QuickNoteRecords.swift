@@ -1,6 +1,8 @@
+import CryptoKit
 import Foundation
 
 extension CodingUserInfoKey {
+    static let notebookMigrationSource = CodingUserInfoKey(rawValue: "nearpane.notebook.migrationSource")!
     static let notebookMigrationDate = CodingUserInfoKey(rawValue: "nearpane.notebook.migrationDate")!
     static let notebookLegacyBackup = CodingUserInfoKey(rawValue: "nearpane.notebook.legacyBackup")!
 }
@@ -232,13 +234,27 @@ extension SidebarNotebook {
                 let migrationDate = decoder.userInfo[.notebookMigrationDate] as? Date ?? Date()
                 let memo = try c.decode(String.self, forKey: .memo)
                 let tasks = try c.decode([Entry].self, forKey: .tasks)
+                // V1 has no memo ID and can contain repeated task IDs. Only
+                // synthesize missing identities, based on the original snapshot
+                // and slot, so reopening an independent copy is idempotent.
+                let source = (decoder.userInfo[.notebookMigrationSource] as? Data).map { SHA256.hash(data: $0) }
+                func generatedID(_ slot: Int) -> UUID {
+                    guard let source else { return UUID() }
+                    var digest = SHA256()
+                    digest.update(data: Data(source))
+                    digest.update(data: Data("nearpane-v1:\(slot)".utf8))
+                    var bytes = Array(digest.finalize().prefix(16))
+                    bytes[6] = (bytes[6] & 0x0f) | 0x80
+                    bytes[8] = (bytes[8] & 0x3f) | 0x80
+                    return bytes.withUnsafeBytes { UUID(uuid: $0.loadUnaligned(as: uuid_t.self)) }
+                }
                 if !memo.isEmpty {
-                    undatedBlocks.append(Record(body: memo, createdAt: migrationDate,
+                    undatedBlocks.append(Record(id: generatedID(0), body: memo, createdAt: migrationDate,
                         updatedAt: migrationDate, dateOrigin: .unknownLegacyDate))
                 }
                 var used = Set(undatedBlocks.map(\.id))
-                for task in tasks {
-                    let id = used.insert(task.id).inserted ? task.id : UUID()
+                for (index, task) in tasks.enumerated() {
+                    let id = used.contains(task.id) ? generatedID(index + 1) : task.id
                     used.insert(id)
                     undatedBlocks.append(Record(id: id, body: task.title, kind: .task,
                         createdAt: migrationDate, updatedAt: migrationDate,
@@ -248,7 +264,13 @@ extension SidebarNotebook {
                 migratedFromLegacy = true
             } else {
                 let legacy = try c.decode([Record].self, forKey: .records)
-                let backup = decoder.userInfo[.notebookLegacyBackup] as? Data
+                // Only v2 derives date provenance from a v1 backup. Never
+                // load a second, potentially large file for modern snapshots.
+                var backup: Data?
+                if let url = decoder.userInfo[.notebookLegacyBackup] as? URL,
+                   try NotebookPersistence.regularFileExists(url) {
+                    backup = try NotebookPersistence.read(url)
+                }
                 let legacyMetadata = Self.legacyMetadata(backup)
                 var usedUnknown = Set<UUID>()
                 var blocks = legacy.enumerated().map { index, original -> (Int, Record) in
