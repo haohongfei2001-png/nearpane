@@ -134,24 +134,24 @@ struct LyricArtworkVisibilityTests {
             .transaction { $0.disablesAnimations = true })
         panel.contentView = view
         try await waitForArtwork(in: view, model: model, visible: true)
-        let initialPixels = try coverPixels(in: view)
+        let initialPixels = try await coverPixels(in: view, expecting: .red, name: "initial")
 
         await update(nil, source: nil, selection: selection)
         #expect(model.artwork === firstImage)
         try await waitForArtwork(in: view, model: model, visible: true)
-        let sparsePixels = try coverPixels(in: view)
+        let sparsePixels = try await coverPixels(in: view, expecting: .red, name: "sparse")
         #expect(sparsePixels == initialPixels)
         await update(Data([0x42, 0x00]), source: oldURL, selection: selection)
         #expect(model.artwork === firstImage)
         try await waitForArtwork(in: view, model: model, visible: true)
-        let invalidPixels = try coverPixels(in: view)
+        let invalidPixels = try await coverPixels(in: view, expecting: .red, name: "invalid")
         #expect(invalidPixels == initialPixels)
 
         await update(blue, source: oldURL, selection: selection)
         let replacementImage = try #require(model.artwork)
         #expect(replacementImage !== firstImage)
         try await waitForArtwork(in: view, model: model, visible: true)
-        let replacementPixels = try coverPixels(in: view)
+        let replacementPixels = try await coverPixels(in: view, expecting: .blue, name: "replacement")
         #expect(replacementPixels != initialPixels)
 
         // The player explicitly reports a different artwork source, but its
@@ -159,10 +159,13 @@ struct LyricArtworkVisibilityTests {
         await update(nil, source: newURL, selection: selection)
         #expect(model.artwork == nil)
         try await waitForArtwork(in: view, model: model, visible: true)
-        let pendingPixels = try coverPixels(in: view)
+        let pendingPixels = try await coverPixels(in: view, expecting: .placeholder, name: "pending")
         #expect(pendingPixels != replacementPixels)
         await update(red, source: newURL, selection: selection)
         #expect(model.artwork != nil)
+        try await waitForArtwork(in: view, model: model, visible: true)
+        let restoredPixels = try await coverPixels(in: view, expecting: .red, name: "restored")
+        #expect(restoredPixels == initialPixels)
 
         // A replacement media instance may reuse recording identity. Its
         // unverified/absent cover cannot be borrowed from the old session.
@@ -173,17 +176,47 @@ struct LyricArtworkVisibilityTests {
         #expect(model.snapshot.selection == next)
         #expect(!model.ownsSession)
         try await waitForArtwork(in: view, model: model, visible: true)
-        let newSessionPixels = try coverPixels(in: view)
+        let newSessionPixels = try await coverPixels(in: view, expecting: .placeholder, name: "newSession")
         #expect(newSessionPixels == pendingPixels)
     }
 
-    private func coverPixels(in view: NSView) throws -> Data {
-        view.layoutSubtreeIfNeeded(); view.displayIfNeeded()
-        let marker = try #require(artworkMarkers(in: view).first)
-        let rect = view.convert(marker.bounds, from: marker)
-        let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: rect))
-        view.cacheDisplay(in: rect, to: bitmap)
-        return try #require(bitmap.representation(using: .png, properties: [:]))
+    private enum CoverTone: String { case red, blue, placeholder }
+
+    // A decoded replacement and the previous frame share the same layout marker.
+    // Observe the pixels SwiftUI has actually committed, including the placeholder.
+    private func coverPixels(in view: NSView, expecting tone: CoverTone, name: String) async throws -> Data {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        var observed = [String]()
+        repeat {
+            view.layoutSubtreeIfNeeded(); view.displayIfNeeded()
+            let marker = try #require(artworkMarkers(in: view).first)
+            let rect = view.convert(marker.bounds, from: marker)
+            let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: rect))
+            view.cacheDisplay(in: rect, to: bitmap)
+            var matches = true
+            observed.removeAll()
+            for x in [bitmap.pixelsWide / 4, 3 * bitmap.pixelsWide / 4] {
+                for y in [bitmap.pixelsHigh / 4, 3 * bitmap.pixelsHigh / 4] {
+                    let color = try #require(bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+                    let delta = color.redComponent - color.blueComponent
+                    let sample: CoverTone = delta > 0.35 ? .red : delta < -0.35 ? .blue : .placeholder
+                    observed.append("\(sample.rawValue) alpha \(color.alphaComponent)")
+                    if sample != tone || color.alphaComponent < 0.02 { matches = false }
+                }
+            }
+            let expired = ContinuousClock.now >= deadline
+            if matches || expired {
+                let data = try #require(bitmap.representation(using: .png, properties: [:]))
+                if let path = ProcessInfo.processInfo.environment["NEARPANE_VISUAL_V24_SAMPLE_DIR"] {
+                    let root = URL(fileURLWithPath: path, isDirectory: true)
+                    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+                    try data.write(to: root.appendingPathComponent("cover-" + name + ".png"))
+                }
+                try #require(matches, "Expected \(tone.rawValue) for \(name), saw \(observed)")
+                return data
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        } while true
     }
 
     private func syntheticCover(_ colour: NSColor) throws -> Data {
