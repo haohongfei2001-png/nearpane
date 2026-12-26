@@ -486,7 +486,7 @@ struct NativeWorkbenchTests {
             _ = notebook.updateContinuousText("整理笔记\n\n核对图表和参考文献。")
             #if canImport(NearpaneTray)
             let image = try #require(modules.tray.visibleIDs.first)
-            let session = modules.tray.archiveSession
+            let session = try #require(modules.tray.archiveSession)
             modules.tray.reportDragPreparationIssue("无法读取原图，请重试。", assetID: image, session: session)
             try #require(modules.tray.boardFeedback != nil)
             try await sample("tray-error", BuiltinCatalog.screenshots,
