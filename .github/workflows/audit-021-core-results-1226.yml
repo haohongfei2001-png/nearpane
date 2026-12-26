@@ -1,0 +1,63 @@
+name: Isolated 021 core output quality
+on:
+  push:
+    branches: [audit/021-core-results-1226]
+    paths: ['.github/workflows/audit-021-core-results-1226.yml']
+permissions:
+  contents: read
+jobs:
+  core-results:
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 94f9a392d17e106bdb4c4254d71503ca5a5b655e
+          persist-credentials: false
+      - name: Verify exact source and hosted executor
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          set -eo pipefail
+          test "$RUNNER_ENVIRONMENT" = "github-hosted"
+          test "$(git rev-parse HEAD)" = "94f9a392d17e106bdb4c4254d71503ca5a5b655e"
+          sw_vers
+          xcodebuild -version
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            .build/native
+            .build/app-native
+            .build/cache
+            .build/domain-cache-v1
+            .build/update-runtime
+            .build/window-engine
+            .build/helper-runtime
+          key: stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-94f9a392d17e106bdb4c4254d71503ca5a5b655e
+          restore-keys: |
+            stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-
+            workbench-v1-${{ runner.os }}-${{ runner.arch }}-
+            public000-v1-${{ runner.os }}-${{ runner.arch }}-
+      - name: Check the original production paths using isolated stores
+        run: |
+          set -eo pipefail
+          mkdir -p build/core-results
+          scope='CoreResultLyricTests|NotebookLineEndingTests|ArchiveCopyFormatTests|NotebookTextSearchTests|ScreenshotArchiveDragLifetimeTests|NearpaneLyricsTests|VoiceArchiveTests|VoiceParagraphExportTests|VoiceRecognitionProfileTests'
+          scripts/dev report --filter "$scope" || test "$?" = 1
+          scripts/dev test --filter "$scope"
+      - name: Check completion and retain the exact receipt
+        if: always()
+        run: |
+          set -eo pipefail
+          cp .build/dev/*/report.json .build/dev/*/test.log build/core-results/
+          for case_name in mixedLineEndingsKeepNativeSelectionOffsets whitespaceBeforeTagsDoesNotDropLinesOrRetargetTheOffset metadataCannotFormAnEditionAcrossUnrelatedFields pasteboardHasExactOriginalAndNativeImageFallback; do
+            grep -E "$case_name.* passed" build/core-results/test.log
+          done
+          grep -E 'Test run with [1-9][0-9]* tests?.* passed' build/core-results/test.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Nearpane-core-results-${{ github.run_id }}
+          path: build/core-results
+          retention-days: 7
+          if-no-files-found: warn
