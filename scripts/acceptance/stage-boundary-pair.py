@@ -35,35 +35,43 @@ def unmanaged(runner, probe):
         expected = {w["windowID"]: probe["rectangle"](w["axFrame"]) for w in before["windows"]}
         probe["observed_frames"](before, expected)
         assert len(expected) == 2 and not runner.scene()["foreignVisibleOrdinaryWindows"]
-        mode = runner.overview = "appexpose"
-        args = dict(manifest=str(runner.target_manifest), nonce=runner.nonce, mode=mode)
-        entered = runner.native("enter-overview", **args)
-        assert entered.get("issued") and entered.get("accepted")
-        deadline = time.monotonic() + 10
-        while time.monotonic() < deadline:
-            state = runner.native("dock")
-            if state["visibility"] == "exposed" and state["marker"] == mode:
-                break
-            time.sleep(.1)
-        else:
-            raise RuntimeError("App Exposé was not observed in the control")
-        time.sleep(1.4)
-        assert runner.native("dock")["marker"] == mode
-        runner.native("exit-overview", **args)
-        runner.await_ordinary()
-        runner.overview = None
-        samples = []
-        for _ in range(2):
-            observation = runner.observe()
-            assert observation["geometryMutatorsAfterInitialPlacement"] == 0
-            assert {w["windowID"] for w in observation["windows"]} == set(expected)
-            rows = observation["windows"]
-            assert all(probe["near"](w["axFrame"], w["cgFrame"]) for w in rows)
-            samples.append({w["windowID"]: w["axFrame"] for w in rows})
-            time.sleep(.65)
-        runner.receipt.update(status="OBSERVED", before=expected, samples=samples,
-                              changed=any(not probe["near"](r[i], expected[i]) for r in samples for i in expected))
-        print("App Exposé without Nearpane", expected, samples, flush=True)
+        # Use the same two real overview transitions as the Host path.
+        for mode in ("appexpose", "mc"):
+            if mode == "mc":
+                runner.target_action("front")
+            runner.overview = mode
+            assert not runner.scene()["foreignVisibleOrdinaryWindows"]
+            args = dict(manifest=str(runner.target_manifest), nonce=runner.nonce, mode=mode)
+            entered = runner.native("enter-overview", **args)
+            assert entered.get("issued") and entered.get("accepted")
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline:
+                state = runner.native("dock")
+                if state["visibility"] == "exposed" and state["marker"] == mode:
+                    break
+                time.sleep(.1)
+            else:
+                raise RuntimeError(f"{mode} was not observed in the control")
+            time.sleep(1.4)
+            assert runner.native("dock")["marker"] == mode
+            runner.native("exit-overview", **args)
+            runner.await_ordinary(exiting=mode)
+            runner.overview = None
+            samples = []
+            for _ in range(2):
+                observation = runner.observe()
+                assert observation["geometryMutatorsAfterInitialPlacement"] == 0
+                assert {w["windowID"] for w in observation["windows"]} == set(expected)
+                rows = observation["windows"]
+                assert all(probe["near"](w["axFrame"], w["cgFrame"]) for w in rows)
+                samples.append({w["windowID"]: w["axFrame"] for w in rows})
+                time.sleep(.65)
+            runner.receipt.setdefault("controlOverviews", {})[mode] = samples
+            print(mode, "without Nearpane", expected, samples, flush=True)
+        histories = runner.receipt["controlOverviews"]
+        runner.receipt.update(status="OBSERVED", before=expected, samples=histories["appexpose"],
+                              changed=any(not probe["near"](row[i], expected[i])
+                                          for series in histories.values() for row in series for i in expected))
         # Request Dock minimization only on the owned window. Distinguish the
         # system's actual response from focus, visibility or Stage placement.
         command = runner.target_action("minimize-first")["command"]

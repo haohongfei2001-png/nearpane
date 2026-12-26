@@ -505,6 +505,17 @@ class Runner:
         raise Blocked("The desktop did not reach the owned-window-only scope")
 
     def target_action(self, action):
+        if action != "minimize-first" or int(self.args.build) < 141:
+            return self.send_target_action(action)
+        # The overview leaves the second window key. Confirm the first has
+        # an enabled native minimize button, then require an actual invocation.
+        self.send_target_action("front-first")
+        value = self.send_target_action("perform-minimize-first")
+        require(any(event["command"] == value["command"] and event["kind"] == "performMiniaturize"
+                    for event in value["events"]), "Owned minimize control lost focus or eligibility", Blocked)
+        return value
+
+    def send_target_action(self, action):
         identifier = str(uuid.uuid4())
         write_json(self.stage / "target-command.json", {"nonce": self.nonce, "id": identifier, "action": action})
         if action == "finish":
@@ -513,6 +524,9 @@ class Runner:
         while time.monotonic() < deadline:
             value = json.loads(self.target_manifest.read_text())
             if value.get("nonce") == self.nonce and value.get("command") == identifier:
+                if action == "front-first" and value.get("canMinimizeFirst") is not True:
+                    time.sleep(.1)
+                    continue
                 self.record("target-command-" + action, value)
                 return value
             time.sleep(.1)
@@ -1308,6 +1322,19 @@ def fullscreen_native_return_self_test():
 def self_test():
     from unittest.mock import patch
     fullscreen_native_return_self_test()
+    from unittest.mock import Mock
+    runner = object.__new__(Runner)
+    runner.args = argparse.Namespace(build="141")
+    for event_id, kind in [("stale", "performMiniaturize"), ("live", "minimizeRefused")]:
+        runner.send_target_action = Mock(return_value={"command": "live", "events": [
+            {"command": event_id, "kind": kind}]})
+        try:
+            runner.target_action("minimize-first")
+        except Blocked:
+            pass
+        else:
+            raise AssertionError("Stale or refused minimize accepted")
+        assert [c.args[0] for c in runner.send_target_action.call_args_list] == ["front-first", "perform-minimize-first"]
     for sequence, retries in [(["mc"] * 5, 1), (["mc"], 0), (["appexpose"] * 5, 0),
                               (["mc", None, "mc", "mc", "mc", "mc"], 0)]:
         runner = object.__new__(Runner)

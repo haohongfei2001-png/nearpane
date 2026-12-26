@@ -61,6 +61,13 @@ import Foundation
         self.timer = timer
     }
 
+    private var canMinimizeFirst: Bool {
+        guard NSApp.isActive, let first = windows.first, first.isKeyWindow, first.isVisible,
+              first.isOnActiveSpace, !first.isMiniaturized, !first.styleMask.contains(.fullScreen),
+              let button = first.standardWindowButton(.miniaturizeButton) else { return false }
+        return button.isEnabled && !button.isHidden
+    }
+
     private func poll() {
         let path = directory.appendingPathComponent("target-command.json")
         if let data = try? Data(contentsOf: path), data.count <= 4096,
@@ -71,6 +78,16 @@ import Foundation
             case "front":
                 NSApp.activate(ignoringOtherApps: true)
                 windows.last?.makeKeyAndOrderFront(nil)
+            case "front-first":
+                NSApp.activate(ignoringOtherApps: true)
+                windows.first?.makeKeyAndOrderFront(nil)
+            case "perform-minimize-first":
+                guard canMinimizeFirst, let first = windows.first else {
+                    record("minimizeRefused")
+                    return
+                }
+                record("performMiniaturize")
+                first.performMiniaturize(nil)
             case "minimize-first": windows.first?.miniaturize(nil)
             case "deminimize-first": windows.first?.deminiaturize(nil)
             case "enter-fullscreen":
@@ -131,6 +148,7 @@ import Foundation
             "bundleNonce": bundle.object(forInfoDictionaryKey: "NearpaneAcceptanceNonce") as? String ?? "",
             "sourceRevision": bundle.object(forInfoDictionaryKey: "NearpaneAcceptanceSourceRevision") as? String ?? "",
             "activationPolicy": NSRunningApplication.current.activationPolicy.rawValue,
+            "canMinimizeFirst": canMinimizeFirst,
             "command": commandID, "uptime": ProcessInfo.processInfo.systemUptime,
             "windows": state(), "events": events,
             "geometryMutatorsAfterInitialPlacement": 0
@@ -158,6 +176,7 @@ import Foundation
         record("didExitFullScreen")
     }
     func windowDidResize(_ notification: Notification) { record("windowDidResize") }
+    func windowWillMiniaturize(_ notification: Notification) { record("windowWillMiniaturize") }
     func windowDidMiniaturize(_ notification: Notification) { record("windowDidMiniaturize") }
     func windowDidDeminiaturize(_ notification: Notification) { record("windowDidDeminiaturize") }
 }
