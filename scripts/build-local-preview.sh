@@ -35,7 +35,7 @@ from pathlib import Path
 app, installed, name, stage = sys.argv[1:]
 p = Path(app)/'Contents/Info.plist'
 meta = plistlib.loads(p.read_bytes())
-assert meta['NearpaneReleasePreset'] == '0.0.20' and meta['CFBundleVersion'] == '141'
+assert meta['NearpaneReleasePreset'] == '0.0.21' and meta['CFBundleVersion'] == '143'
 meta.update(CFBundleIdentifier='com.holdsnow.nearpane.preview020', CFBundleName=name,
             CFBundleDisplayName=name, CFBundleShortVersionString='0.0.21',
             LSEnvironment={'NEARPANE_DEVELOPMENT_APP':installed},

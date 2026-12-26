@@ -230,7 +230,7 @@ jobs:
           script = pathlib.Path('probe-ime.sh')
           if script.exists():
               probe = script.read_text()
-              if version == '0.0.20':
+              if version in ('0.0.20', '0.0.21'):
                   # Keep the pinned blobs and their startup hash checks intact. Only
                   # the navigation to the real controls changed in the single-window UI.
                   import shutil

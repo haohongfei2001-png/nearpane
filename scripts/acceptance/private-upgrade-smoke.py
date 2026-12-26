@@ -46,6 +46,10 @@ BASELINES = {
     "140": ("0.0.19", "cfe150f996fa2b2c7f73873bdcc29502a4ce1209", 919661295, 146012671,
             "ef4593405817bb19b4b01d72c72da862cd69625a807037c61065c928260d0378",
             "64f70ba78823517065d6f3ed97d7809de951da4dc88b1fc14aed93fbccaf79fd"),
+    # Public 141 ZIP, checked against docs/release/0.0.20/PUBLICATION.json.
+    "141": ("0.0.20", "8d70b9f5cd4596e24b132b10025a7959ce36a592", 924955888, 138173464,
+            "c957635dbfa1cc504e19170f26bee8aa19c869947cd40f5caf36aef90708880a",
+            "6e5620598c13668a14a1747ac3abd876ae0ad3004fad76e7486ab040afab876f"),
 }
 # The predecessor is a frozen public release. Bind the target independently
 # to the expected product revision, checked-in product identity and two caller-
@@ -562,10 +566,18 @@ class Upgrade(install.Smoke):
         self.save()
 
     def settings(self):
-        if not self.node("np.update.check") and not self.node("np.update.install-now") and not self.node("np.update.embedded"):
-            self.press("main-nav-settings")
-            self.press("settings-nav-app")
-        until(lambda:self.node("np.update.daily") or self.node("np.update.status"),10,"Update settings unavailable")
+        # Returning from notebook in 141 can reopen the previous Update page.
+        # Wait for the actual view, and never press a selected/disabled row.
+        def visible():
+            rows=self.tree()
+            return any(self.node(k,rows) for k in ("np.update.daily","np.update.status"))
+        if not visible():
+            if not self.node("settings-nav-app"):
+                self.press("main-nav-settings")
+            until(lambda:visible() or self.node("settings-nav-app"),10,"Settings did not open")
+            if not visible():
+                self.press("settings-nav-app")
+        until(visible,10,"Update settings unavailable")
 
     def ready(self):
         rows=self.tree()

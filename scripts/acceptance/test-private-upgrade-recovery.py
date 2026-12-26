@@ -45,6 +45,36 @@ class NotebookNavigationTests(unittest.TestCase):
                 self.assertEqual(seen, actions)
 
 
+class UpdateNavigationTests(unittest.TestCase):
+    def test_reopening_actual_update_page_does_not_press_a_selected_row(self):
+        for initial, expected in (("np.update.status", []), ("np.update.daily", []),
+                ("settings-nav-app", ["settings-nav-app"]),
+                ("main-nav-settings", ["main-nav-settings", "settings-nav-app"])):
+            with self.subTest(initial=initial):
+                driver = upgrade.Upgrade.__new__(upgrade.Upgrade)
+                visible = {initial}
+                seen = []
+                driver.tree = lambda: visible.copy()
+                driver.node = lambda key, rows=None: key if key in (visible if rows is None else rows) else None
+                def press(key):
+                    self.assertIn(key, visible)
+                    seen.append(key)
+                    visible.clear()
+                    visible.add("np.update.daily" if key == "settings-nav-app" else "settings-nav-app")
+                driver.press = press
+                driver.settings()
+                self.assertEqual(seen, expected)
+
+    def test_baseline_141_is_the_public_release_and_matches_the_frozen_host(self):
+        folder = Path(__file__).resolve().parents[2] / "docs/release/0.0.20"
+        publication = json.loads((folder / "PUBLICATION.json").read_bytes())
+        package = json.loads((folder / "UPDATE-RELEASE.json").read_bytes())
+        asset = publication["publicHostReadback"]
+        self.assertEqual(upgrade.BASELINES["141"], (
+            "0.0.20", publication["sourceRevision"], asset["assetID"], asset["byteCount"],
+            asset["sha256"], package["executableSHA256"]))
+
+
 class RecoveryTransportTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="nearpane-recovery-http-")
