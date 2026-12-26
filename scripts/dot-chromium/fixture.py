@@ -576,7 +576,10 @@ async function requestSystemAudio() { return true }
             #grid {display:grid;grid-template-columns:36px 1fr auto;gap:0 8px;align-items:center;padding:0 8px 8px}
             #entry {grid-column:1/-1;margin:0 -8px}
             #entry > div {padding:15px 14px 16px 15px}
-            .ProseMirror {min-height:26px;line-height:26px;overflow-wrap:anywhere}
+            .message-body, .message-bubble, .markdown-prose-text, .ProseMirror, .ProseMirror > p {
+              font-size:16px;line-height:26px;margin:0
+            }
+            .ProseMirror {min-height:26px;overflow-wrap:anywhere}
             .justify-self-end {grid-area:2/3;display:flex}
           </style>
           <header class="shell-header-controls"><button>☰</button><button>＋</button></header>
@@ -585,12 +588,14 @@ async function requestSystemAudio() { return true }
           </div></div></div>
           <main class="thread-pane">
             <div class="messaging-root messaging-embedded"><div class="messages-scroll">
-              <div class="message-list">\\${'对话内容<br>'.repeat(60)}</div>
+              <div class="message-list"><div class="message-body"><div class="message-bubble">
+                <p class="markdown-prose-text">在侧栏里阅读回复，也能直接接着写。</p>
+              </div></div>\\${'对话内容<br>'.repeat(60)}</div>
             </div></div>
             <div class="conversation-footer"><div class="reply-chain-host"><div class="composer-wrap">
               <div class="mx-auto"><div id="grid">
                 <div id="entry"><div><div class="text-size-chat">
-                  <div class="ProseMirror" contenteditable="true">草稿</div>
+                  <div class="ProseMirror" contenteditable="true"><p>草稿</p></div>
                 </div></div></div>
                 <div class="justify-self-start"><button>＋</button></div>
                 <div class="justify-self-end"><button>◉</button><button>↑</button></div>
@@ -609,6 +614,18 @@ async function requestSystemAudio() { return true }
             const field = shell.querySelector('.ProseMirror')
             const footer = shell.querySelector('.conversation-footer')
             const short = innerHeight < 110
+            const prose = log.querySelector('.markdown-prose-text')
+            for (const el of [...log.querySelectorAll('.message-body,.message-bubble,.markdown-prose-text'),
+                              field, field.firstElementChild]) {
+              const css = getComputedStyle(el)
+              if (css.fontSize !== '14px' || css.lineHeight !== (log.contains(el) ? '20px' : '22px'))
+                return 'chat typography'
+            }
+            if (prose.scrollWidth > prose.clientWidth || prose.clientHeight < 40)
+              return 'wrapped message'
+            const key = shell.querySelector('.justify-self-start button')
+            if (key.offsetWidth !== (innerWidth <= 229 || innerHeight <= 123 ? 26 : 30))
+              return 'composer button size'
             log.scrollTop = 60
             if (log.scrollTop < 1 || footer.getBoundingClientRect().top - log.getBoundingClientRect().top < 36)
               return 'no readable transcript'
@@ -623,10 +640,10 @@ async function requestSystemAudio() { return true }
             if (field.textContent !== '草稿' || shell.scrollWidth > innerWidth) return 'draft or width'
             if (!short) {
               const entry = document.getElementById('entry')
-              field.textContent = '多行草稿'.repeat(32)
+              field.firstElementChild.textContent = '多行草稿'.repeat(32)
               entry.scrollTop = 48
               if (!entry.scrollTop || footer.getBoundingClientRect().top < 68) return 'long draft'
-              field.textContent = '草稿'
+              field.firstElementChild.textContent = '草稿'
             }
             return 'ok'
           })()`)

@@ -251,6 +251,14 @@ exports.boardStyle = (url, home) => {
           padding-block-start: 0 !important; overflow-y: auto !important
         }
         & .messages-scroll > .message-list { padding: 4px 10px 0 !important }
+        /* Keep buttons and the profile at native size. Rich message text
+           and the editor each set their own type, even inside a bubble. */
+        & .messages-scroll :is(.message-body, .message-bubble, .markdown-prose-text) {
+          font-size: 14px !important; line-height: 20px !important
+        }
+        & .composer-wrap .ProseMirror, & .composer-wrap .ProseMirror > p {
+          font-size: 14px !important; line-height: 22px !important
+        }
         & .conversation-footer .reply-chain-host {
           max-block-size: max(52px, 100dvh - 80px) !important; overflow: auto !important
         }
