@@ -154,6 +154,7 @@ struct SpaceManagementSessionTests {
         var peer = SpaceManagementRatios(directory: root)
         try peer.save(0.44, for: pair)
         let changed = try Data(contentsOf: file)
+        #expect(throws: (any Error).self) { try store.save(0.52, for: pair) }
         #expect(throws: (any Error).self) { try store.save(0.62, for: pair) }
         #expect(throws: (any Error).self) { try store.save(0.63, for: pair) }
         #expect(throws: (any Error).self) { try store.retry() }

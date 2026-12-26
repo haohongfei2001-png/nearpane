@@ -98,8 +98,6 @@ struct SpaceManagementRatios {
         // Never queue an edit without a known baseline. A later repair
         // of an unreadable file may contain a newer choice for this pair.
         try load()
-        if pending.isEmpty, let values,
-           (values.entries.first(where: { $0.pair == pair })?.ratio ?? 0.5) == ratio { return }
         pending.removeAll { $0.pair == pair }
         pending.insert(Entry(pair: pair, ratio: ratio), at: 0)
         if pending.count > 128 { pending.removeLast() }
