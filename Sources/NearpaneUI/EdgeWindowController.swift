@@ -452,7 +452,8 @@ public final class EdgeWindowController: NSWindowController {
             else { config.dockedBoardFraction = railPreview }
         }
         let resizing = resizeGeometry.map {
-            WorkbenchResizeGeometry(band: $0.band, viewport: $0.viewport, thickness: previewThickness ?? $0.thickness)
+            WorkbenchResizeGeometry(band: $0.band, viewport: $0.viewport,
+                                    thickness: previewThickness ?? $0.thickness, railInset: $0.railInset)
         }
         // Delay automatic space changes during a live content gesture.
         // Explicit selection, edge and topology changes still apply.
@@ -497,7 +498,7 @@ public final class EdgeWindowController: NSWindowController {
                                           liveVoiceIndex: source.reservedVoiceIndex, alignment: alignment,
                                           column: column, thickness: board.width,
                                           transposedLength: column ? presentation.viewport.selectorLength : nil,
-                                          in: panel)
+                                          reservesCamera: source.selectorIDs.contains(BuiltinCatalog.screenshots), in: panel)
             } else { panel.boardDrag.configure(board: nil, buttons: 0) }
         }
         temporarilyExpanded = column && layout.activeModuleID != nil
@@ -644,7 +645,7 @@ public final class EdgeWindowController: NSWindowController {
         // A user's requested thickness and the room temporarily lent to another
         // application are different values. Release may already reapply the
         // ordinary-window budget; never save that automatic result instead.
-        let requestedOuterThickness = Double(value) + (!edge.isHorizontal && display.viewport?.column != nil ? WorkbenchViewport.columnInset : 0)
+        let requestedOuterThickness = Double(value) + (presentedResizeGeometry?.railInset ?? 0)
         let ordinaryThicknessLimited = ordinaryWindowThicknessLimit.map { $0 < requestedOuterThickness } == true
         let committed = ordinaryThicknessLimited
             ? Double(value) : (presentedResizeGeometry?.thickness ?? Double(value))

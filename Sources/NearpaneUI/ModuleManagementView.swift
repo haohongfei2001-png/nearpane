@@ -293,12 +293,17 @@ struct ModuleManagementRow: View {
         enabled && DualSurfacePolicy.hasButton(manifest.id) &&
             DualSurfacePolicy.buttons(host.registry.preferences).count > DualSurfacePolicy.directEntryLimit
     }
+    // The full board retains a recovery key while a package is missing.
+    // Count that key for labels and announcements, never as a drag target.
+    private var sidebarButtonIDs: [String] {
+        DualSurfacePolicy.buttons(host.registry.preferences).map(\.id)
+    }
+    var buttonNumber: Int? { sidebarButtonIDs.firstIndex(of: manifest.id).map { $0 + 1 } }
     private var orderedEnabledIDs: [String] {
-        host.registry.preferences.filter {
-            $0.enabled && switches.removalOrigins[$0.id] == nil && DualSurfacePolicy.hasButton($0.id) &&
-                (!PublicReleasePreset.moduleIDs.contains($0.id) ||
-                (modules?.installation?.isInstalled($0.id) ?? true))
-        }.map(\.id)
+        sidebarButtonIDs.filter {
+            switches.removalOrigins[$0] == nil && (!PublicReleasePreset.moduleIDs.contains($0) ||
+                (modules?.installation?.isInstalled($0) ?? true))
+        }
     }
 
     private func canMove(_ direction: ModuleOrderMove) -> Bool {
@@ -311,10 +316,9 @@ struct ModuleManagementRow: View {
             // Resolve against the live order, including a preceding keyboard move.
             guard let destination = direction.destination(for: manifest.id, in: orderedEnabledIDs),
                   await host.moveModule(manifest.id, before: destination.before) else { return }
-            if NSWorkspace.shared.isVoiceOverEnabled,
-               let index = orderedEnabledIDs.firstIndex(of: manifest.id) {
+            if NSWorkspace.shared.isVoiceOverEnabled, let buttonNumber {
                 NSAccessibility.post(element: NSApplication.shared, notification: .announcementRequested,
-                    userInfo: [.announcement: "\(ModulePresentation.title(manifest))已移至第\(index + 1)位，共\(orderedEnabledIDs.count)项",
+                    userInfo: [.announcement: "\(ModulePresentation.title(manifest))已移至第\(buttonNumber)位，共\(sidebarButtonIDs.count)项",
                                .priority: NSAccessibilityPriorityLevel.medium.rawValue])
             }
         }
@@ -330,7 +334,21 @@ struct ModuleManagementRow: View {
         modules?.installation != nil && PublicReleasePreset.moduleIDs.contains(manifest.id)
     }
 
+    private var awaitingRecovery: Bool {
+        !enabled && packaged && host.registry.preferences.contains { $0.id == manifest.id && $0.enabled }
+    }
+
+    // Never squeeze a long error, a retained-history link and two actions
+    // into the title row. Ordinary single-action cards stay compact.
+    private var separateActions: Bool {
+        guard !enabled, packaged, switches.removalOrigins[manifest.id] == nil,
+              let installation = modules?.installation, !installation.isInstalled(manifest.id) else { return false }
+        if case .failed = installation.state(manifest.id) { return true }
+        return awaitingRecovery || installation.pendingCleanup.contains(manifest.id) || (compact && openHistory != nil)
+    }
+
     var body: some View {
+        let expanded = separateActions
         VStack(alignment: .leading, spacing: compact ? 10 : 14) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -351,12 +369,16 @@ struct ModuleManagementRow: View {
                         .foregroundStyle(host.configuration.accent.color)
                         .accessibilityIdentifier("module-history-" + manifest.id)
                 }
-                controls
+                if !expanded { controls }
+            }
+            if expanded {
+                controls.frame(maxWidth: .infinity, alignment: .trailing)
             }
             if enabled {
                 HStack(spacing: 8) {
-                    if movable, let index = orderedEnabledIDs.firstIndex(of: manifest.id) {
-                        handle(index: index)
+                    if let buttonNumber, movable || sidebarButtonIDs.count > 1 {
+                        if movable { handle(number: buttonNumber) }
+                        else { numberLabel(buttonNumber) }
                     }
                     if manifest.id == BuiltinCatalog.spaceManagement, let modules,
                        modules.boundary?.needsPermission == true {
@@ -399,10 +421,15 @@ struct ModuleManagementRow: View {
         .accessibilityIdentifier("module-card-" + manifest.id)
     }
 
-    private func handle(index: Int) -> some View {
+    private func numberLabel(_ number: Int) -> some View {
+        Text("按钮 \(number)").monospacedDigit()
+            .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+    }
+
+    private func handle(number: Int) -> some View {
         HStack(spacing: 6) {
             Image(systemName: "circle.grid.2x2.fill").font(.system(size: 10))
-            Text("按钮 \(index + 1)").monospacedDigit()
+            Text("按钮 \(number)").monospacedDigit()
         }
         .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
         .frame(minWidth: 56, minHeight: 28, alignment: .leading)
@@ -412,7 +439,7 @@ struct ModuleManagementRow: View {
                 .padding(14).background { SurfaceGlass(settings: glass) }
         }
         .help("拖动调整按钮顺序")
-        .accessibilityLabel("\(ModulePresentation.title(manifest))，第 \(index + 1) 个按钮")
+        .accessibilityLabel("\(ModulePresentation.title(manifest))，第 \(number) 个按钮")
         .accessibilityIdentifier("module-order-" + manifest.id)
     }
 
@@ -524,7 +551,10 @@ struct ModuleManagementRow: View {
                         Text("更多").font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
                     }
                 }
-                if manifest.id == BuiltinCatalog.spaceManagement {
+                if awaitingRecovery {
+                    Text(buttonNumber.map { "按钮 \($0) · 待恢复" } ?? "待恢复")
+                        .font(.caption).foregroundStyle(.secondary)
+                } else if manifest.id == BuiltinCatalog.spaceManagement {
                     Text(enabled ? "双窗自动分屏" : "窗口避开侧栏，双窗自动分屏并记住比例")
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 } else if manifest.id == BuiltinCatalog.tasks {
@@ -630,6 +660,29 @@ private struct ModuleCardMark: Shape {
     }
 }
 
+/// A restored preference starts the module after installation. A fresh
+/// install leaves it off. Never offer a second action while work is in flight.
+struct ModuleInstallOffer {
+    let canDisable: Bool
+    let needsApplication: Bool
+    let title: String
+
+    init?(state: OfficialModuleInstallation, enabled: Bool, bundled: Bool, needsApplication: Bool) {
+        guard !state.isInstalled, !state.isBusy else { return nil }
+        self.canDisable = enabled
+        self.needsApplication = needsApplication
+        if needsApplication {
+            title = "获取完整应用"
+        } else if enabled {
+            title = bundled ? "重新安装并启用" : "下载并启用"
+        } else if case .failed = state {
+            title = bundled ? "重新安装" : "重新下载"
+        } else {
+            title = bundled ? "安装" : "下载并安装"
+        }
+    }
+}
+
 struct OfficialModuleControls: View {
     let host: HostSession
     let modules: EmbeddedModules?
@@ -641,30 +694,49 @@ struct OfficialModuleControls: View {
     @ViewState private var confirmsUninstall = false
 
     var body: some View {
+        let state = installation.state(id)
+        let retained = host.registry.preferences.contains { $0.id == id && $0.enabled }
         VStack(alignment: .trailing, spacing: 7) {
-            switch installation.state(id) {
-            case .notInstalled:
+            switch state {
+            case .notInstalled, .failed:
+                if case .failed(let message) = state {
+                    Text(message).font(.caption).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if installation.pendingCleanup.contains(id) {
                     Text("已卸载，部分模块文件尚未清理。").font(.caption).foregroundStyle(.secondary)
                     Button("继续清理") { switches.remove(id, host: host, modules: modules) }
                         .accessibilityIdentifier("module-cleanup-retry-" + id)
                 }
-                Button(installation.hasBundledArchive(id) ? "安装" : "下载并安装") { switches.download(id, host: host, modules: modules) }
-                    .accessibilityLabel("安装" + moduleTitle)
-                    .accessibilityIdentifier("module-download-" + id)
+                if let offer = ModuleInstallOffer(state: state, enabled: retained,
+                    bundled: installation.hasBundledArchive(id),
+                    needsApplication: installation.requiresApplicationReplacement(id) ||
+                        (retained && installation.artifact(id) == nil)) {
+                    HStack(spacing: 12) {
+                        if offer.canDisable {
+                            Button("停用") {
+                                Task { await switches.setEnabled(id, false, host: host, modules: modules) }
+                            }
+                            .buttonStyle(.plain)
+                            .help("取消自动启用，保留本机历史资料")
+                            .accessibilityLabel("停用" + moduleTitle)
+                            .accessibilityIdentifier("module-disable-missing-" + id)
+                        }
+                        if offer.needsApplication {
+                            Link(offer.title, destination: PublicReleasePreset.downloadPage)
+                                .accessibilityIdentifier("module-recover-app-" + id)
+                        } else {
+                            Button(offer.title) { switches.download(id, host: host, modules: modules) }
+                                .accessibilityLabel(offer.title + moduleTitle)
+                                .accessibilityIdentifier((state == .notInstalled ? "module-download-" : "module-download-retry-") + id)
+                        }
+                    }
+                }
             case .downloading:
                 ProgressView("正在下载…").controlSize(.small)
             case .verifying:
                 ProgressView("正在安装…").controlSize(.small)
-            case .failed(let message):
-                if installation.requiresApplicationReplacement(id) {
-                    Link("获取完整应用", destination: PublicReleasePreset.downloadPage)
-                        .help(message).accessibilityIdentifier("module-recover-app-" + id)
-                } else {
-                    Button(installation.hasBundledArchive(id) ? "重新安装" : "重新下载") { switches.download(id, host: host, modules: modules) }
-                        .help(message).accessibilityIdentifier("module-download-retry-" + id)
-                }
-                Text(message).font(.caption2).foregroundStyle(.secondary).frame(maxWidth: 200).fixedSize(horizontal: false, vertical: true)
             case .installed:
                 HStack(spacing: 8) {
                     Toggle("启用" + moduleTitle, isOn: Binding(get: {

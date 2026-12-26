@@ -307,7 +307,8 @@ public struct DualSurfaceLayout: Equatable, Sendable {
             let railHeight = rail ? WorkbenchButtonGrid.railLength(available: h, manual: manual) : nil
             func strip(_ count: Int, camera: Int? = nil) -> WorkbenchButtonGrid {
                 WorkbenchButtonGrid(count: count, horizontal: false, thickness: length,
-                                    captureIndex: camera, transposedLength: axis, railViewportHeight: railHeight)
+                                    captureIndex: camera, transposedLength: axis, railViewportHeight: railHeight,
+                                    reservesCamera: enabled.contains(BuiltinCatalog.screenshots))
             }
             let keys = strip(count, camera: modes ? camera : nil)
             let menu = strip(overflowExpanded && showsOverflow ? enabled.count + 1 : 0,

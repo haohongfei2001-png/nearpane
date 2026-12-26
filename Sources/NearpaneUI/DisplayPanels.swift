@@ -191,7 +191,12 @@ import NearpaneCore
         ownershipMonitorID = nil
         stageMonitor?.invalidate(); stageMonitor = nil
         sampleGeneration = UUID(); sampleBegan = nil; sampleRequestID = nil
-        nativeStageThumbnailRead?.cancel(); nativeStageThumbnailRead = nil
+        cancelStageThumbnailRead()
+    }
+
+    private func cancelStageThumbnailRead() {
+        nativeStageThumbnailRead?.cancel()
+        nativeStageThumbnailRead = nil
     }
 
     init(host: HostSession, primary: EdgeWindowController, domains: EmbeddedModules? = nil,
@@ -307,6 +312,8 @@ import NearpaneCore
         let previous = windowDispatchEligible
         clearWallpaperTracking()
         sampleGeneration = UUID()
+        // Another Space can have identical screens and completely different thumbnails.
+        cancelStageThumbnailRead()
         missionControl = .unknown
         missionControlDispatchEvidence = "desktopChangedAwaitingOrdinaryRead"
         missionControlReadInterval = nil
@@ -404,10 +411,10 @@ import NearpaneCore
     private func pollSystemOwnership() {
         guard !stopped, !suspended, !withdrawingForTermination, let missionControlReader else { return }
         // Use one observation for both decisions in this synchronous poll.
-        // A missing/unknown reading cannot authorize dispatch or show frames.
+        // An unknown reading permits neither dispatch nor a change to the reserved edge.
         // Recheck separately after each asynchronous observation returns.
         let stageManager = readStagePreference()
-        pollNativeStageThumbnails(enabled: stageManager == true)
+        pollNativeStageThumbnails(enabled: stageManager)
         setSystemManagesWindows(stageManager != false)
         wallpaperMonitor?.poll()
         if let sampleBegan {
@@ -464,28 +471,40 @@ import NearpaneCore
 
     /// Reuse the existing system monitor. Geometry reads run independently of a
     /// slow Dock observation, and only while the system switcher is actually on.
-    private func pollNativeStageThumbnails(enabled: Bool) {
-        guard !suspended, enabled else {
-            nativeStageThumbnailRead?.cancel()
-            nativeStageThumbnailRead = nil
+    @discardableResult
+    func pollNativeStageThumbnails(enabled: Bool?) -> Task<Void, Never>? {
+        guard !stopped, !withdrawingForTermination else { return nil }
+        guard !suspended, enabled == true else {
+            cancelStageThumbnailRead()
+            // A failed preference read does not mean the user turned Stage Manager off.
+            guard suspended || enabled == false else { return nil }
             nativeStageObservation = .init()
             setNativeStageThumbnailFrames([])
-            return
+            return nil
         }
-        guard nativeStageThumbnailRead == nil else { return }
-        let displays = NSScreen.screens.map(\.frame)
-        guard let menuBarScreenTop = displays.first?.maxY else { return }
-        nativeStageThumbnailRead = Task { [weak self] in
+        if let nativeStageThumbnailRead { return nativeStageThumbnailRead }
+        let screens = SystemScreens.geometry()
+        guard let menu = screens.first?.frame else { return nil }
+        let task = Task { [weak self] in
+            guard !Task.isCancelled else { return }
             let frames = await Task.detached(priority: .utility) {
-                StageManagerThumbnailObservation.read(menuBarScreenTop: menuBarScreenTop)
+                StageManagerThumbnailObservation.read(menuBarScreenTop: menu.y + menu.height)
             }.value
             guard !Task.isCancelled, let self else { return }
             nativeStageThumbnailRead = nil
-            guard !stopped, !suspended, let frames, StageManagerPreference.read() == true,
-                  NSScreen.screens.map(\.frame) == displays else { return }
-            let stable = nativeStageObservation.placementFrames(frames, on: displays)
+            guard !stopped, !suspended, !withdrawingForTermination, let frames,
+                  readStagePreference() == true, SystemScreens.geometry() == screens else { return }
+            // Quartz conversion uses the physical menu-bar display. Reserve space
+            // against the same usable rectangle as WorkbenchPlacement.
+            let visible = screens.map { screen in
+                let rect = screen.visibleFrame
+                return CGRect(x: rect.x, y: rect.y, width: rect.width, height: rect.height)
+            }
+            let stable = nativeStageObservation.placementFrames(frames, on: visible)
             setNativeStageThumbnailFrames(stable)
         }
+        nativeStageThumbnailRead = task
+        return task
     }
 
     func setNativeStageThumbnailFrames(_ frames: [CGRect]) {

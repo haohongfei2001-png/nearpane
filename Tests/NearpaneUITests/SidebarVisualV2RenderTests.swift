@@ -198,6 +198,50 @@ struct SidebarVisualV2RenderTests {
         _ = try bitmap(view, name: "modules-" + (compact ? "compact-" : "regular-") + profile)
     }
 
+    @Test(arguments: [261.0, 460.0])
+    func missingModuleAllowsDisablingWithoutDownloadingOrLosingHistory(width: Double) async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let id = BuiltinCatalog.screenshots
+        let installation = OfficialModuleStore(root: root.appendingPathComponent("Modules"),
+                                               catalog: nil, hostBuild: PublicReleasePreset.build)
+        let modules = EmbeddedModules(support: root.appendingPathComponent("Nearpane"),
+                                      testSession: root, installation: installation)
+        var config = HostConfiguration()
+        config.modules = [id, BuiltinCatalog.memo].map { .init(id: $0, enabled: true) }
+        let host = HostSession(store: MemoryConfigurationStore(config), provider: UnavailableDesktopProvider(),
+                               publicRelease: true, moduleMayStart: { $0 != id })
+        await host.start()
+        defer { host.stop() }
+        let manifest = try #require(host.registry.manifests.first { $0.id == id })
+        var historyOpened = false
+        let row = ModuleManagementRow(host: host, modules: modules, switches: ModuleSwitchCoordinator(),
+            manifest: manifest, enabled: false, movable: false, open: { _ in }, canOpen: { _ in false },
+            openHistory: { historyOpened = true }).environment(\.workbenchCompact, width < 300)
+        let (panel, view) = try await mounted(row, size: .init(width: width, height: 150), dark: width > 300,
+                                              publishAccessibility: true)
+        defer { panel.close() }
+        let disable = "module-disable-missing-" + id, history = "module-history-" + id
+        let keys = [disable, history, "module-recover-app-" + id]
+        let nodes = try await accessibility(in: panel, requiring: Set(keys))
+        var frames: [CGRect] = []
+        for key in keys {
+            let action = try #require(nodes.first { $0.accessibilityIdentifier() == key })
+            let rect = action.accessibilityFrame()
+            #expect(!rect.isEmpty && panel.frame.contains(rect))
+            #expect(frames.allSatisfy { !$0.intersects(rect) })
+            frames.append(rect)
+        }
+        _ = try bitmap(view, name: width < 300 ? "module-recover-compact" : "module-recover-regular")
+        let button = try #require(nodes.first { $0.accessibilityIdentifier() == disable })
+        try #require(button.accessibilityPerformPress())
+        let after = try await accessibility(in: panel, requiring: [history, "module-download-" + id])
+        #expect(host.hasSavedModuleState(id, enabled: false) && !historyOpened)
+        #expect(!installation.isInstalled(id) && !installation.state(id).isBusy)
+        try #require(after.first { $0.accessibilityIdentifier() == history }?.accessibilityPerformPress() == true)
+        #expect(historyOpened)
+    }
+
     @Test(arguments: [false, true], [261.0, 460.0])
     func moduleVoicePreparationUsesTheDescriptionColumnAndIndependentNativeAction(dark: Bool, width: Double) async throws {
         let ids = [BuiltinCatalog.voice, BuiltinCatalog.memo, BuiltinCatalog.screenshots]

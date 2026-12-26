@@ -11,25 +11,21 @@ struct StageManagerThumbnailObservation {
     /// Consume a slot only once and never inherit one from a moved display.
     mutating func placementFrames(_ frames: [CGRect], on displays: [CGRect]) -> [CGRect] {
         var unused = reserved
-        let next = frames.map { frame -> CGRect in
+        let next = frames.compactMap { frame -> CGRect? in
             let centre = CGPoint(x: frame.midX, y: frame.midY)
-            guard let display = displays.first(where: { $0.contains(centre) }),
-                  frame.width <= display.width / 4, frame.height <= display.height / 2,
-                  frame.maxX <= display.minX + display.width / 4 ||
-                  frame.minX >= display.maxX - display.width / 4 else { return frame }
-            let clipped = frame.intersection(display)
-            if screens.contains(display), let i = unused.indices.first(where: {
-                let slot = unused[$0]
-                return slot.contains(clipped) && slot.width - clipped.width <= 64
-                    && slot.height - clipped.height <= 64
-            }) {
+            guard let display = displays.first(where: { $0.contains(centre) }) else { return nil }
+            let margin = StageManagerPanelPlacement.hoverMargin
+            if screens.contains(display),
+               let hover = StageManagerPanelPlacement.thumbnail(frame, in: display, padding: margin),
+               let i = unused.indices.first(where: {
+                   let slot = unused[$0]
+                   return slot.contains(hover) && slot.width - hover.width <= 4 * margin
+                       && slot.height - hover.height <= 4 * margin
+               }) {
                 return unused.remove(at: i)
             }
-            let quarter = display.width / 4
-            let side = CGRect(x: centre.x > display.midX ? display.maxX - quarter : display.minX,
-                              y: display.minY, width: quarter, height: display.height)
-            let pad = min(16, max(0, (display.height / 2 - frame.height) / 2))
-            return clipped.insetBy(dx: -16, dy: -pad).intersection(side)
+            guard let clipped = StageManagerPanelPlacement.thumbnail(frame, in: display) else { return nil }
+            return clipped.insetBy(dx: -margin, dy: -margin).intersection(display)
         }.sorted(by: Self.precedes)
         let settled = coalesced(next, on: displays)
         reserved = settled

@@ -112,18 +112,25 @@ enum StageManagerPanelPlacement {
         return result
     }
 
+    static let hoverMargin: CGFloat = 16
+
     private static func obstacles(in visible: CGRect, thumbnails: [CGRect]) -> [CGRect] {
+        thumbnails.compactMap { thumbnail($0, in: visible, padding: hoverMargin) }.sorted { $0.minY < $1.minY }
+    }
+
+    /// New windows must fit the edge region. A previously accepted slot can
+    /// include the reserved hover margin, even on the smallest display.
+    static func thumbnail(_ value: CGRect, in visible: CGRect, padding: CGFloat = 0) -> CGRect? {
         let quarter = visible.width / 4
-        return thumbnails.compactMap { value -> CGRect? in
-            guard valid(value), value.width <= quarter, value.height <= visible.height / 2,
-                  visible.contains(CGPoint(x: value.midX, y: value.midY)) else { return nil }
-            // An icon may extend past the physical edge. Its centre identifies
-            // the display, but only the visible portion obstructs the panel.
-            let clipped = value.intersection(visible)
-            guard !clipped.isEmpty,
-                  clipped.maxX <= visible.minX + quarter || clipped.minX >= visible.maxX - quarter else { return nil }
-            return clipped
-        }.sorted { $0.minY < $1.minY }
+        guard valid(value), value.width <= quarter + 2 * padding, value.height <= visible.height / 2 + 2 * padding,
+              visible.contains(CGPoint(x: value.midX, y: value.midY)) else { return nil }
+        // An icon may extend past the physical edge. Its centre identifies
+        // the display, but only the visible portion obstructs the panel.
+        let clipped = value.intersection(visible)
+        guard !clipped.isEmpty,
+              clipped.maxX <= visible.minX + quarter + padding ||
+              clipped.minX >= visible.maxX - quarter - padding else { return nil }
+        return clipped
     }
 
     private static func valid(_ rect: CGRect) -> Bool {

@@ -56,6 +56,15 @@ private struct ToolPresentation: Equatable {
     let corner: FullscreenStripCorner
 }
 
+extension ScreenGeometry {
+    /// A Dock or menu reveal changes the usable area, not the display on which
+    /// the current tool was opened.
+    func sharesFullscreenDisplay(with other: ScreenGeometry) -> Bool {
+        id == other.id && frame == other.frame && rotationDegrees == other.rotationDegrees &&
+            backingScale == other.backingScale
+    }
+}
+
 /// Menu reveal geometry belongs to one exact native display identity. A
 /// mirrored logical frame or a stale scale/rotation observation is not a
 /// substitute for the display selected by the latest screen inventory.
@@ -146,14 +155,19 @@ struct FullscreenMenuScreenMeasurement: Equatable {
             domainSelection.closeDomain()
             domainSelection.collapseOverflow()
         }
-        if self.screen != screen || state?.edge != next.edge || state?.corner != next.corner {
+        let anchorChanged = state?.edge != next.edge || state?.corner != next.corner
+        if self.screen != screen || anchorChanged {
             (window as? ToolPanel)?.boardDrag.cancel()
             automaticPosition = nil
-            manualPosition = nil
-            lastPreferred = nil
             dragFraction = nil
             dragMargin.cancel()
-            moveRevision = UUID()
+            // A drag uses the old hit geometry, but an already committed
+            // fraction still belongs to this display, even during its save.
+            if anchorChanged || self.screen?.sharesFullscreenDisplay(with: screen) != true {
+                manualPosition = nil
+                lastPreferred = nil
+                moveRevision = UUID()
+            }
         }
         state = next
         self.screen = screen
@@ -304,7 +318,8 @@ struct FullscreenMenuScreenMeasurement: Equatable {
             gesture?.configure(board: CGRect(x: board.x, y: frame.height - board.y - board.height,
                                              width: board.width, height: board.height), buttons: source.regularButtonCount,
                                captureIndex: source.activeCameraIndex, liveVoiceIndex: source.reservedVoiceIndex,
-                               transposedLength: viewport.width, in: window)
+                               transposedLength: viewport.width,
+                               reservesCamera: source.selectorIDs.contains(BuiltinCatalog.screenshots), in: window)
         } else {
             gesture?.configure(board: nil, buttons: 0)
         }

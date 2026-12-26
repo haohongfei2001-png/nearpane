@@ -35,6 +35,9 @@ struct CompactRailPlacementTests {
             #expect(edge == .top ? compact.frame.maxY == ordinary.frame.maxY : compact.frame.minY == ordinary.frame.minY)
             let limited = try placed(limit: 170)
             #expect(limited.frame.height == 124)
+            let beyond = CGRect(x: -1016, y: edge == .top ? limited.frame.minY - 40 : limited.frame.maxY + 24,
+                                width: 68, height: 16)
+            #expect(try placed(limit: 170, obstacles: [beyond]).resizeGeometry.band == limited.resizeGeometry.band)
             let obstruction = CGRect(x: -1016, y: edge == .top ? 560 : 80, width: 68, height: 24)
             let shifted = try placed(obstacles: [obstruction])
             #expect(shifted.resizeGeometry.band.minX > obstruction.maxX)
@@ -42,7 +45,12 @@ struct CompactRailPlacementTests {
             #expect(try placed().layout.buttonBoard?.height == 182)
             #expect(try placed().layout.workspaceViewport?.height == 182)
             #expect(try placed(limit: 170).layout.workspaceViewport?.height == 124)
-            #expect(try placed(limit: 100).layout.workspaceViewport == nil)
+            #expect(try placed(limit: 124).layout.workspaceViewport?.height == 124)
+            for allowance in [0.0, 67, 100, 111, 112, 123] {
+                let short = try placed(limit: allowance)
+                #expect(short.layout.workspaceViewport == nil && short.frame.size == CGSize(width: 68, height: 68))
+                #expect(selection.activeModuleID == BuiltinCatalog.memo)
+            }
             #expect(try placed().layout.workspaceViewport?.height == 182)
             #expect(settings.measures[.panelHeight] == Measure(192))
             selection.closeDomain()

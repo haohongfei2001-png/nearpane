@@ -37,6 +37,45 @@ struct StageManagerPanelPlacementTests {
         #expect(observer.placementFrames([], on: [visible.offsetBy(dx: -1600, dy: 0)]).isEmpty)
     }
 
+    @Test func reservationUsesOnlyEligibleWindowsAndFitsTheUsableScreen() throws {
+        let screen = CGRect(x: 0, y: 0, width: 1024, height: 704)
+        let panel = CGRect(x: 8, y: 8, width: 240, height: 688)
+        var observer = StageManagerThumbnailObservation()
+        let oversized = CGRect(x: 0, y: 230, width: 150, height: 370)
+        let central = CGRect(x: 410, y: 122, width: 100, height: 100)
+        // A transient WindowManager overlay must never become the reusable
+        // slot of a smaller, valid thumbnail inside its bounds.
+        #expect(observer.placementFrames([oversized, central], on: [screen]).isEmpty)
+        let thumb = CGRect(x: 5, y: 250, width: 120, height: 330)
+        let first = observer.placementFrames([thumb, central], on: [screen])
+        let slot = try #require(first.first)
+        #expect(first.count == 1 && slot.height == 362 && slot.contains(thumb))
+        let band = StageManagerPanelPlacement.verticalBand(for: panel, in: screen, avoiding: first)
+        #expect(band.minY == slot.maxY + 8 && band.maxY == panel.maxY)
+        #expect(observer.placementFrames([thumb, central.offsetBy(dx: 34, dy: 22)], on: [screen]) == first)
+        for _ in 0..<3 {
+            #expect(observer.placementFrames([thumb.insetBy(dx: -15, dy: -15)], on: [screen]) == first)
+        }
+    }
+
+    @Test func magnificationAcrossTheEdgeThresholdNeverReleasesAnOccupiedSlot() throws {
+        let screen = CGRect(x: 0, y: 0, width: 1024, height: 704)
+        let thumb = CGRect(x: 778, y: 320, width: 240, height: 140)
+        let hover = thumb.insetBy(dx: -14, dy: -14)
+        var observer = StageManagerThumbnailObservation()
+        // Only an existing reservation can qualify a frame beyond the quarter-width limit.
+        #expect(observer.placementFrames([hover], on: [screen]).isEmpty)
+        let slots = observer.placementFrames([thumb], on: [screen])
+        let slot = try #require(slots.first)
+        #expect(slot.contains(hover.intersection(screen)))
+        for sample in [hover, hover, hover, thumb, hover, hover] {
+            #expect(observer.placementFrames([sample], on: [screen]) == slots)
+        }
+        let panel = CGRect(x: 784, y: 8, width: 232, height: 688)
+        let band = StageManagerPanelPlacement.verticalBand(for: panel, in: screen, avoiding: slots)
+        #expect(band.minY == slot.maxY + 8 && band.maxY == panel.maxY)
+    }
+
     @Test func rightRailLimitsHeightWithoutMovingTheWorkbenchInward() {
         let result = StageManagerPanelPlacement.verticalBand(for: desired, in: visible, avoiding: rightRail)
         #expect(result == CGRect(x: 1222, y: 823, width: 240, height: 92))
@@ -140,6 +179,8 @@ struct StageManagerPanelPlacementTests {
             CGRect(x: CGFloat.nan, y: 772, width: 100, height: 100),
             CGRect(x: -1592, y: CGFloat.infinity, width: 100, height: 100)
         ]
+        var observer = StageManagerThumbnailObservation()
+        #expect(observer.placementFrames(ignored, on: [screen]).isEmpty)
         #expect(StageManagerPanelPlacement.verticalBand(for: original, in: screen, avoiding: ignored) == original)
     }
 
