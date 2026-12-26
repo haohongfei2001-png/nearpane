@@ -5,6 +5,8 @@ const readline = require('node:readline')
 const { trusted, loginInfo, loginBounds, limitPasskeys, fitFrame, boardStyle, canDownload, voiceAllowed, conversationReturnURL, onboardingObservation } = require('./policy.cjs')
 
 const inBoard = process.argv.includes('--nearpane-board')
+// Match the native host's smallest complete rail stop, minus the surface insets.
+const minimumBoardHeight = 58
 const home = 'https://chatgpt.com/dots'
 let partition = 'persist:dot'
 const preferences = {
@@ -308,7 +310,7 @@ function command(line) {
   if (inBoard) {
     if (!/^board( -?\d{1,6}){4}$/.test(line)) return
     const [x, y, width, height] = line.slice(6).split(' ').map(Number)
-    if (width >= 128 && width <= 8192 && height >= 96 && height <= 8192) show({ x, y, width, height })
+    if (width >= 128 && width <= 8192 && height >= minimumBoardHeight && height <= 8192) show({ x, y, width, height })
     return
   }
   if (line === 'show') return show()
@@ -836,7 +838,7 @@ app.whenReady().then(() => {
   })
   panel = new BaseWindow({
     show: false, title: 'Nearpane · dot', width: 420, height: 700,
-    minWidth: inBoard ? 128 : 350, minHeight: inBoard ? 96 : 320,
+    minWidth: inBoard ? 128 : 350, minHeight: inBoard ? minimumBoardHeight : 320,
     // Stage Manager can re-constrain a small floating window *after* it is
     // shown. The host owns this rectangle. onScreen() still clamps it to the
     // selected display, including when leaving a larger sign-in form.

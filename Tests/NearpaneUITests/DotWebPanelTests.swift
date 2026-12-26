@@ -112,10 +112,17 @@ struct DotWebPanelTests {
 
     @Test func onlyUseBundledRendererAndRejectInvalidFrames() {
         #expect(DotChromiumPanel.executable(in: .main) == nil)
-        for size in [CGSize(width: 127, height: 400), CGSize(width: 240, height: 95),
+        for size in [CGSize(width: 127, height: 400), CGSize(width: 240, height: 57),
                      CGSize(width: 8200, height: 500), CGSize(width: 200, height: CGFloat.infinity)] {
             #expect(DotChromiumPanel.boardCommand(.init(origin: .zero, size: size), desktopTop: 900) == nil)
         }
+    }
+
+    @Test(arguments: [68.0, 124, 144, 163, 182, 240, 280])
+    func dotAcceptsTheWholeViewportAtEveryRailStop(height: CGFloat) {
+        let rect = CGRect(x: 0, y: 8, width: 236, height: height - 10)
+        #expect(DotChromiumPanel.boardCommand(rect, desktopTop: height)
+                == "board 0 2 236 \(Int(height) - 10)")
     }
 
     @Test func oldBrowserSelectionCannotReenableExternalLaunch() throws {
