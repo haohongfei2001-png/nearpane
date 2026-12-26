@@ -7,12 +7,12 @@ permissions:
   contents: read
 jobs:
   storage-exit:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ebf87f110745986b7d9fe9799c89024e5b017ef0
+          ref: 0bb1a14bcdbc603ae01e2eb1176471c227ebefde
           persist-credentials: false
       - name: Verify exact source and hosted executor
         env:
@@ -20,7 +20,7 @@ jobs:
         run: |
           set -eo pipefail
           test "$RUNNER_ENVIRONMENT" = "github-hosted"
-          test "$(git rev-parse HEAD)" = "ebf87f110745986b7d9fe9799c89024e5b017ef0"
+          test "$(git rev-parse HEAD)" = "0bb1a14bcdbc603ae01e2eb1176471c227ebefde"
           sw_vers
           xcodebuild -version
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
@@ -33,7 +33,7 @@ jobs:
             .build/update-runtime
             .build/window-engine
             .build/helper-runtime
-          key: stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-ebf87f110745986b7d9fe9799c89024e5b017ef0
+          key: stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-0bb1a14bcdbc603ae01e2eb1176471c227ebefde
           restore-keys: |
             stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-
             workbench-v1-${{ runner.os }}-${{ runner.arch }}-
@@ -42,7 +42,7 @@ jobs:
         run: |
           set -eo pipefail
           mkdir -p build/storage-exit
-          scope='PersonalArchiveTests|ArchiveTransferIntegrityTests|QuickNotesPersistenceTests|NotebookIncrementalPersistenceTests|RecoveredWritingTests|ApplicationUpdatePolicyTests|ApplicationTerminationPreparationTests|UpdateRelaunchTests|EmbeddedUpdateUserDriverTests|IntegratedHostTests|UsageMeterTests|AsyncConfigurationSavingTests|ProfileLeaseTests|ProfileClockCompatibilityTests|ProfileFootprintTests|VoiceParagraphExportTests|ModuleLifecycleTests|ProductFeedbackTests|PublicBoundaryStorageTests'
+          scope='UsageMeterTests|HostLifecycleTests|AsyncModuleStartTests|ModuleRegistryTests|SnapshotBusTests|QuickNotesShutdownTests|ModuleDownloadRetryTests|QuickNotesModuleMigrationTests|ConfigurationTests|PortableSettingsTests|PublicBoundaryRecoveryTests|PublicBoundaryFeedbackTests|OfficialModulesTests|NotebookWritingSessionTests|TaskCompletionDraftRegressionTests|PlaybackSessionLifetimeTests|VoiceArchiveTests|IntegratedHostTests'
           scripts/dev report --filter "$scope" || test "$?" = 1
           scripts/dev test --filter "$scope"
       - name: Check completion and retain the exact receipt
@@ -50,7 +50,7 @@ jobs:
         run: |
           set -eo pipefail
           cp .build/dev/*/report.json .build/dev/*/test.log build/storage-exit/
-          for case_name in reopeningTheSameUnmigratedBackup portableCopiesRejectFilesShared schemaTwoMigrationSortsByCreation standaloneVoiceTextAndDefaultsStayOutsideTheHostStore; do
+          for case_name in retainedHostCannotUndoWithdrawalOrSendAfterStop testDiagnosticsAreBoundedAndContainNoPayloadOrUnknownIDs updateCannotIgnoreLateNotebookFailureDuringVoiceDrain failedVoiceDraftSurvivesLaterSuccessRetirementAndUpdateRetry testProviderFailureDoesNotStopModulesAndRetainsLastKnownSnapshot; do
             grep -E "$case_name.* passed" build/storage-exit/test.log
           done
           grep -E 'Test run with [1-9][0-9]* tests?.* passed' build/storage-exit/test.log
