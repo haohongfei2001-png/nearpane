@@ -464,15 +464,31 @@ struct NativeWorkbenchTests {
                     AnyView(TraySurface(modules.tray, left: false, settings: .init(), imagesOnly: true)), fourth: true)
                 #endif
             }
+            #if canImport(NearpaneTray)
+            // Mount the whole controls view. Calling controls(selected:) directly
+            // reads the default environment before SwiftUI installs its overrides.
+            let scope = root.appendingPathComponent("mode-preview")
+            try await makeArchive(scope)
+            var source: TrayOwner?
+            let camera = TrayModule { notify, report in
+                let owner = try await TrayOwner.existing(root: scope.appendingPathComponent("Riftlet"),
+                    testSession: scope, localOnly: true, notify: notify, report: report)
+                source = owner
+                return owner
+            }
+            try camera.start()
+            defer { if camera.active { camera.stop() } }
+            await camera.connect()
+            let capture = try #require(source)
+            capture.captureSessionChanged(.region, true)
+            try #require(camera.captureSelection == .region)
             for dark in [false, true] {
                 var appearance = PaneAppearance()
                 appearance.highContrast = true
                 appearance.opaque = true
                 appearance.mode = dark ? .dark : .light
                 let grid = WorkbenchButtonGrid(count: 4, horizontal: false, thickness: 240, captureIndex: 1)
-                #if canImport(NearpaneTray)
-                let modes = TrayCaptureModeBoard(module: modules.tray, grid: grid)
-                    .controls(selected: .region)
+                let modes = TrayCaptureModeBoard(module: camera, grid: grid)
                     .frame(width: grid.width, height: grid.height)
                     .background { SurfaceGlass(role: .controls) }
                     .paneAppearance(appearance)
@@ -481,8 +497,11 @@ struct NativeWorkbenchTests {
                 defer { test.close() }
                 let file = URL(fileURLWithPath: directory).appendingPathComponent(dark ? "strong-dark.png" : "strong-light.png")
                 try await composite(test, to: file)
-                #endif
             }
+            capture.captureSessionChanged(nil, false)
+            camera.stop()
+            await camera.finishStopping()
+            #endif
             _ = notebook.updateContinuousText("整理笔记\n\n核对图表和参考文献。")
             #if canImport(NearpaneTray)
             let image = try #require(modules.tray.visibleIDs.first)
