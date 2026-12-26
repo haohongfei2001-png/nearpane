@@ -467,6 +467,7 @@ async function recoverPage(returnHome = false) {
   // edits. The visible document can contain a draft even with no safe URL.
   if (page.painted && !page.login && !page.paintingError) {
     const revision = actionRevision, document = editRevision
+    const permission = voiceEpoch, allowed = micAllowed
     recovering = true
     let answer
     try {
@@ -477,8 +478,11 @@ async function recoverPage(returnHome = false) {
       })
     } catch { return } finally { recovering = false }
     if (answer.response !== 0 || page !== root || popup || quitting || interruptions.size ||
-        !panel.isVisible() || (!returnHome && !page.stalled && !page.slow) || revision !== actionRevision ||
-        document !== editRevision || route !== page.resumeURL) return
+        !panel.isVisible() || document !== editRevision || route !== page.resumeURL ||
+        permission !== voiceEpoch || allowed !== micAllowed) return
+    // Only status-bar actions belong to the notice that offered them.
+    // A download banner expiring does not invalidate a separate menu click.
+    if (!returnHome && ((!page.stalled && !page.slow) || revision !== actionRevision)) return
   }
   loadHome(destination)
 }

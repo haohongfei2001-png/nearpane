@@ -591,6 +591,21 @@ test('the return menu preserves a live draft on cancellation and ignores a stale
   assert.equal(run('destinations.join()'), 'https://chatgpt.com/dots')
 })
 
+test('menu approval survives a download banner timeout but not a microphone permission change', async () => {
+  for (const permissionChange of [false, true]) {
+    const { run, dialog } = powerFixture(false)
+    run("notify('附件已保存')")
+    let answer
+    dialog.showMessageBox = () => new Promise(r => { answer = r })
+    const pending = run('recoverPage(true)')
+    run('notify.timer()')
+    if (permissionChange) run('micAllowed = true; render()')
+    answer({ response: 0 })
+    await pending
+    assert.equal(run('destinations.length'), permissionChange ? 0 : 1)
+  }
+})
+
 test('slow first paint retries the original safe destination with no unnecessary prompt', async () => {
   const { run, dialog } = powerFixture(false)
   let prompts = 0
