@@ -460,11 +460,28 @@ struct SidebarVisualV2RenderTests {
         let (panel, host) = try await mounted(browser, size: CGSize(width: CGFloat(width), height: 400), publishAccessibility: true)
         defer { panel.close() }
         func list() async throws -> NSScrollView {
+            // While the query is loading the previous page is still a valid,
+            // tall NSScrollView. Wait for the requested rows, never for a
+            // particular scroll offset. Both search terms match the latest
+            // 24 entries, while clearing them returns to the earlier 24.
+            let page = module.archiveLocation.searchText.isEmpty ? rows : latest
+            let first = try #require(page.rows.first)
+            let last = try #require(page.rows.last)
+            let firstKey = "voice-archive-row-" + String(first.id)
+            let lastKey = "voice-archive-row-" + String(last.id)
+            func attachedPage() -> NSScrollView? {
+                let fields = nativeViews(in: host).compactMap { $0 as? VoiceArchiveTextView }
+                guard let field = fields.first(where: { $0.accessibilityIdentifier() == firstKey }),
+                      field.window === panel, let scroll = field.enclosingScrollView,
+                      (scroll.documentView?.frame.height ?? 0) > 650,
+                      fields.contains(where: { $0.accessibilityIdentifier() == lastKey &&
+                          $0.window === panel && $0.enclosingScrollView === scroll }) else { return nil }
+                return scroll
+            }
             for _ in 0..<60 {
-                if let scroll = nativeViews(in: host).compactMap({ $0 as? NSScrollView })
-                    .first(where: { ($0.documentView?.frame.height ?? 0) > 650 }) {
+                if let scroll = attachedPage() {
                     try await Task.sleep(for: .milliseconds(120))
-                    return scroll
+                    if attachedPage() === scroll { return scroll }
                 }
                 try await Task.sleep(for: .milliseconds(20))
             }
