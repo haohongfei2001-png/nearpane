@@ -76,7 +76,7 @@ import SwiftUI
     @ObservationIgnored var lastStructuralEdit: NotebookStructuralEdit?
     private(set) var contents = Contents()
     private var storageIssue: String?
-    private(set) var hasPreservedExternalEdit = false
+    var hasPreservedExternalEdit: Bool { contents.preservedExternalEdit }
     var hasPartialJournalRecovery: Bool { contents.partialJournalRecovery }
     var issue: String? {
         let recovery = hasPartialJournalRecovery
@@ -215,9 +215,11 @@ import SwiftUI
     /// Acknowledgement changes only the notice, never the retained journal.
     @discardableResult func acknowledgePartialJournalRecovery() -> Bool {
         guard readable, hasPartialJournalRecovery || hasPreservedExternalEdit, !hasUnsavedChanges else { return false }
-        hasPreservedExternalEdit = false
-        guard hasPartialJournalRecovery else { return true }
-        return edit(asynchronously: true) { $0.partialJournalRecovery = false }
+        if hasPreservedExternalEdit { persistence.acknowledgeExternalEdit() }
+        return edit(asynchronously: true) {
+            $0.preservedExternalEdit = false
+            $0.partialJournalRecovery = false
+        }
     }
 
     func revealPreservedJournalRecords() {
@@ -348,7 +350,7 @@ import SwiftUI
         change: NotebookTextChange? = nil, asynchronously: Bool = false,
         at now: Date = Date(), timeZone: TimeZone = .current) -> Bool {
         guard readable, var current = noteRecords[id] ?? taskRecordsByID[id] else { return false }
-        if change == nil, current.body == body { return asynchronously || finishSavingSynchronously() }
+        if change == nil, current.body.utf16.elementsEqual(body.utf16) { return asynchronously || finishSavingSynchronously() }
         let edit = change ?? NotebookTextProjection.difference(from: current.body, to: body)
         guard edit.isValid(in: current.body) else { return false }
         if edit.range.length == 0, edit.replacement.isEmpty { return true }
@@ -407,7 +409,7 @@ import SwiftUI
         hasUnpersistedBlocks = true
         hasUnsavedChanges = true
         let projection = continuousProjection
-        if projection.text == text {
+        if projection.text.utf16.elementsEqual(text.utf16) {
             let session = writingSessionForEdit(at: Date(), timeZone: .current)
             _ = edit(asynchronously: true) { $0.writingSession = session }
         } else {
@@ -423,7 +425,7 @@ import SwiftUI
         guard result.sequence >= completedSaveSequence else { return }
         let newCompletion = result.sequence > completedSaveSequence
         completedSaveSequence = result.sequence
-        if newCompletion && result.preservedExternalEdit { hasPreservedExternalEdit = true }
+        if newCompletion && result.preservedExternalEdit { contents.preservedExternalEdit = true }
         if let error = result.error {
             needsSnapshotAfterFailure = true
             hasUnsavedChanges = true
@@ -443,7 +445,7 @@ import SwiftUI
                 pendingLegacyBackup = nil
                 pendingDamagedJournals = []
                 journalNeedsCheckpoint = false
-                contents.excludedJournalDigests = []
+                contents.clearJournalExclusions()
                 contents.migratedFromLegacy = false
             }
             storageIssue = result.warning
@@ -535,8 +537,8 @@ import SwiftUI
                 storageIssue = "暂时无法恢复记录：" + (result.error ?? "")
                 return false
             }
-            completeSave(result)
             contents = recovered
+            completeSave(result)
             rebuildBlockIndex()
             readable = true
             hasUnsavedChanges = false
@@ -631,7 +633,7 @@ import SwiftUI
         var replayed = contents
         guard let applied = applyJournal(to: &replayed) else { return }
         guard applied || journalNeedsCheckpoint else {
-            contents.excludedJournalDigests = []
+            contents.clearJournalExclusions()
             return
         }
         do {

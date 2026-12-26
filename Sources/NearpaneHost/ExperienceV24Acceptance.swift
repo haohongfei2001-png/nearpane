@@ -18,28 +18,26 @@ import RiftletCapture
 @MainActor enum ExperienceV24Acceptance {
     private static let targetBundleIdentifier = "com.nearpane.acceptance.fullscreen-target"
 
-    // Independent default-width reference from the 2026-12-23 owner
-    // decision (Visual Authority V2.9 and Adaptive Workbench §1). The rail is
-    // the same 240 × 68 board transposed, NOT the old count × 60 + 8 strip.
-    // Its exact hit centres are measured from the actual AX rectangles.
-    // These native fixtures exercise one/two ordinary domains; the three-key
-    // cover keeps the existing camera location, adding the centre key to a pair.
+    // Independent reference for the 0.0.22 compact layout. Both orientations
+    // keep the 240 × 68 board and 56 pt targets. In a two-key board the
+    // additional capture key uses the outer slot opposite the camera.
     private static let defaultSelectorLength: CGFloat = 240
 
-    private static func defaultCentres(count: Int, capturing: Bool) -> [CGFloat]? {
-        switch (count, capturing) {
-        case (1, false): [120]
-        case (2, false): [60, 180]
-        case (3, false): [48, 120, 192]
-        case (4, false): [33, 91, 149, 207]
-        case (1, true), (3, true): [48, 120, 192]
-        case (2, true): [60, 120, 180]
-        default: nil
+    static func defaultCentres(count: Int, camera: Int? = nil) -> [CGFloat]? {
+        if let camera, !(0..<max(0, count)).contains(camera) { return nil }
+        switch (count, camera) {
+        case (1, nil): return [120]
+        case (2, nil): return [91, 149]
+        case (3, _), (1, 0): return [58, 120, 182]
+        case (4, nil): return [33, 91, 149, 207]
+        case (2, 0): return [91, 149, 207]
+        case (2, 1): return [33, 91, 149]
+        default: return nil
         }
     }
 
     private static func hasDefaultRow(_ keys: [String], in window: NSWindow) -> Bool {
-        guard let centres = defaultCentres(count: keys.count, capturing: false),
+        guard let centres = defaultCentres(count: keys.count),
               abs(window.frame.width - defaultSelectorLength) <= 0.5,
               abs(window.frame.height - 68) <= 0.5,
               UnifiedWorkbenchAcceptance.visibleDomainIDs(in: window).isEmpty else { return false }
@@ -53,7 +51,9 @@ import RiftletCapture
 
     static func hasColumn(_ keys: [String], in window: NSWindow, folded: Bool, left: Bool = false,
                           capturing mode: TrayCapture? = nil) -> Bool {
-        guard let centres = defaultCentres(count: keys.count, capturing: mode != nil) else { return false }
+        let camera = mode == nil ? nil : keys.firstIndex(of: "nearpane-domain-" + BuiltinCatalog.screenshots)
+        guard mode == nil || camera != nil,
+              let centres = defaultCentres(count: keys.count, camera: camera) else { return false }
         let frame = window.frame
         if folded {
             guard abs(frame.width - 68) <= 0.5, abs(frame.height - defaultSelectorLength) <= 0.5,
@@ -1567,6 +1567,31 @@ import RiftletCapture
         return (true, observed)
     }
 
+    /// A cursor-level obstruction is still a foreign window. Before input it
+    /// may disappear, but it can never count as one of the three owned frames.
+    /// Once input starts, any missing proof irrevocably ends this attempt.
+    struct HostedCaptureProof {
+        enum Sample { case owned, cursorObstruction, rejected }
+        private var consecutive = 0
+        private(set) var stopped = false
+
+        mutating func accepts(_ sample: Sample, settling: Bool = false) -> Bool {
+            guard !stopped else { return false }
+            switch sample {
+            case .owned:
+                consecutive += 1
+                if settling && consecutive < 3 { return false }
+                consecutive = 0
+                return true
+            case .cursorObstruction where settling:
+                consecutive = 0
+            default:
+                stopped = true
+            }
+            return false
+        }
+    }
+
     /// Additional opt-in hosted case: submit one real native click in each
     /// non-region mode. Every full-display pixel must be covered by the owned
     /// opaque fixture, except Host-only surfaces excluded by the real backend.
@@ -1618,9 +1643,12 @@ import RiftletCapture
         }
         // Window capture uses a single -l window ID; full display capture
         // excludes this Host only. Unknown rows cannot be treated as harmless.
-        func safeStack() -> Bool {
+        func stackSample() -> HostedCaptureProof.Sample {
+            guard CGPreflightScreenCaptureAccess(), CGPreflightPostEventAccess(),
+                  NSScreen.screens.count == 1, NSScreen.screens.first?.frame == actualDisplay,
+                  CGMainDisplayID() == display else { return .rejected }
             guard let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-                    as? [[String: Any]] else { return false }
+                    as? [[String: Any]] else { return .rejected }
             for row in rows {
                 guard let alpha = (row[kCGWindowAlpha as String] as? NSNumber)?.doubleValue, alpha.isFinite,
                       let raw = row[kCGWindowBounds as String] as? NSDictionary,
@@ -1629,25 +1657,40 @@ import RiftletCapture
                       let id = (row[kCGWindowNumber as String] as? NSNumber)?.intValue,
                       let pid = (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value,
                       let level = (row[kCGWindowLayer as String] as? NSNumber)?.intValue else {
-                    result["coverageDenial"] = ["reason": "unreadable-windowserver-row"]; return false
+                    result["coverageDenial"] = ["reason": "unreadable-windowserver-row"]; return .rejected
                 }
                 guard alpha > 0, !rect.isEmpty else { continue }
                 if pid == target.pid && id == targetID {
                     let match = rect == actualTarget && alpha == 1 && coverLevel.map({ $0 == level }) != false
                     if !match { result["coverageDenial"] = ["reason": "owned-surface-frame-opacity-level"] }
                     else { result.removeValue(forKey: "coverageDenial") }
-                    return match
+                    return match ? .owned : .rejected
                 }
                 if full && rect.intersects(actualDisplay) && pid != getpid() {
                     result["coverageDenial"] = ["reason": "foreign-surface-before-owned-cover",
                         "coversDisplay": rect.contains(actualDisplay),
                         "identityEvidence": Self.coverageRole(pid: pid, level: level)]
-                    return false
+                    return level == Int(CGWindowLevelForKey(.cursorWindow)) ? .cursorObstruction : .rejected
                 }
             }
+            return .rejected
+        }
+        var proof = HostedCaptureProof()
+        func safeStack() -> Bool {
+            guard !proof.stopped else { return false }
+            return proof.accepts(stackSample())
+        }
+        func settledStack() async throws -> Bool {
+            guard full else { return safeStack() }
+            let limit = ContinuousClock.now.advanced(by: .milliseconds(750))
+            repeat {
+                if proof.accepts(stackSample(), settling: true) { return true }
+                guard !proof.stopped else { return false }
+                try await Task.sleep(for: .milliseconds(30))
+            } while ContinuousClock.now < limit
             return false
         }
-        if !coveredDisplay && !safeStack() {
+        if !coveredDisplay, !(try await settledStack()) {
             return unavailable("The WindowServer inventory does not prove the exact owned capture scope.")
         }
         func patternFacts(_ source: CGImageSource) -> (matched: Bool, pixels: [[Int]]) {
@@ -1736,7 +1779,17 @@ import RiftletCapture
                                          "pattern": "four authored vertical sRGB stripes"]
             } catch { return unavailable(error.localizedDescription) }
         }
-        guard safeStack() else { return unavailable("The WindowServer inventory does not prove the exact owned capture scope.") }
+        // Finish pointer relocation separately from the HID press, so that
+        // any cursor surface created by the move must clear before exposure.
+        if full {
+            guard try await settledStack(),
+                  !CGEventSource.buttonState(.combinedSessionState, button: .left),
+                  !CGEventSource.buttonState(.combinedSessionState, button: .right),
+                  CGWarpMouseCursorPosition(quartz(point)) == .success else {
+                return unavailable("Cannot settle the pointer on the owned selector.")
+            }
+        }
+        guard try await settledStack() else { return unavailable("The WindowServer inventory does not prove the exact owned capture scope.") }
         func ownedOverlay() -> Int? {
             guard safeStack(), !CGEventSource.buttonState(.combinedSessionState, button: .right) else { return nil }
             let id = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)
@@ -1758,7 +1811,7 @@ import RiftletCapture
         }
         let deadline = ContinuousClock.now.advanced(by: .seconds(2))
         var overlay = ownedOverlay()
-        while overlay == nil && ContinuousClock.now < deadline {
+        while overlay == nil && !proof.stopped && ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(25)); overlay = ownedOverlay()
         }
         guard let overlay, !CGEventSource.buttonState(.combinedSessionState, button: .left) else {
@@ -1795,10 +1848,11 @@ import RiftletCapture
         }
         func wait(_ type: CGEventType) async throws -> Bool {
             let limit = ContinuousClock.now.advanced(by: .milliseconds(650))
-            while !received.contains(type) && ContinuousClock.now < limit && safeStack() {
+            while !received.contains(type) && ContinuousClock.now < limit {
+                guard safeStack() else { return false }
                 try await Task.sleep(for: .milliseconds(8))
             }
-            return received.contains(type)
+            return received.contains(type) && safeStack()
         }
         guard post(.leftMouseDown) else { return unavailable("Mouse-down was not posted to the owned selector.") }
         if !(try await wait(.leftMouseDown)) || !post(.leftMouseUp) {

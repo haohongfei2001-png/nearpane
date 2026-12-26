@@ -141,12 +141,25 @@ extension NotebookTextChange {
     /// precede it, and at its trailing edge follow it. If an edit changes the
     /// selection itself, collapse it so a later Cut cannot remove other text.
     func relocating(_ selection: NSRange) -> NSRange {
-        let inserted = (replacement as NSString).length
-        if NSMaxRange(range) <= selection.location {
-            return NSRange(location: selection.location - range.length + inserted, length: selection.length)
+        displacement.relocating(selection)
+    }
+
+    // Retain only the geometry of an edit, never the old document or pasted text.
+    struct Displacement {
+        let range: NSRange
+        let inserted: Int
+
+        func relocating(_ selection: NSRange) -> NSRange {
+            if NSMaxRange(range) <= selection.location {
+                return NSRange(location: selection.location - range.length + inserted, length: selection.length)
+            }
+            if NSMaxRange(selection) <= range.location { return selection }
+            return NSRange(location: range.location + inserted, length: 0)
         }
-        if NSMaxRange(selection) <= range.location { return selection }
-        return NSRange(location: range.location + inserted, length: 0)
+    }
+
+    var displacement: Displacement {
+        Displacement(range: range, inserted: (replacement as NSString).length)
     }
 
     /// Transform a composition's original range onto the current document.

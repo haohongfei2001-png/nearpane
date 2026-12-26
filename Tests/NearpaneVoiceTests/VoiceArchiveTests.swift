@@ -146,6 +146,78 @@ import Foundation
         await module.waitForTransition()
     }
 
+    @Test func adoptingSavedFragmentsRechecksTheReviewAndKeepsOtherCorrections() async throws {
+        let dir = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try SaytileStore(directory: dir)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, notify in
+            Issue.record("Resolving a transcript conflict cannot open audio input")
+            return ScriptedInput(notify)
+        })
+        try module.start()
+        await module.waitForTransition()
+        var ids: [UUID] = []
+        for (index, text) in ["今天", "去看", "山。"].enumerated() {
+            let row = try await store.createRecording(createdAt: Date(timeIntervalSince1970: Double(100 + index)))
+            let ticket = try await store.beginRecognition(recordingID: row.id)
+            _ = try await store.applyRecognition(ticket: ticket, text: text, isFinal: true)
+            try await store.finishRecording(id: row.id)
+            ids.append(row.id)
+        }
+        let row = try #require(try await module.archivePage(.latest, query: "").rows.first)
+        let editor = VoiceArchiveBuffer(row)
+        _ = try await store.saveEdit(recordingID: ids[0], text: "昨天")
+        try await store.saveDraft(recordingID: ids[0], text: "独立草稿")
+        editor.submit("明天去看山。", module: module)
+        editor.submit("明天去看海。", module: module)
+        #expect(await module.finishDraftSaving() == false)
+        await editor.compareVersions(module: module)
+        #expect(editor.conflicts.map(\.current) == ["昨天"])
+        _ = try store.editArchiveParagraph(id: row.id, edits: [
+            .init(id: ids[0], before: "昨天", after: "上周")
+        ])
+        await editor.adoptReviewedVersion(module: module)
+        #expect(editor.failure != nil && editor.conflicts.isEmpty && editor.text == "明天去看海。")
+        #expect(try await store.recording(id: ids[2])?.text == "山。")
+        await editor.compareVersions(module: module)
+        #expect(editor.conflicts.map(\.current) == ["上周"])
+        let view = VoiceArchiveTextView(frame: NSRect(x: 0, y: 0, width: 360, height: 80))
+        view.receive(row.document, buffer: editor, query: "", first: true)
+        #expect(view.string == "明天去看海。")
+        let count = try await store.revisions(recordingID: ids[0]).count
+        await editor.adoptReviewedVersion(module: module)
+        #expect(editor.text == "上周去看海。" && editor.document.text == editor.text)
+        #expect(view.string == editor.text)
+        #expect(editor.failure == nil && module.archiveWrites.isEmpty)
+        #expect(try await store.revisions(recordingID: ids[0]).count == count)
+        #expect(try await store.recording(id: ids[2])?.text == "海。")
+        #expect(try await store.loadDraft(recordingID: ids[0]) == "独立草稿")
+        #expect(await module.finishDraftSaving())
+
+        // A conflict-only decision must also refresh the local baseline and unblock quit.
+        _ = try store.editArchiveParagraph(id: row.id, edits: [
+            .init(id: ids[0], before: "上周", after: "下周")
+        ])
+        editor.submit("后天去看海。", module: module)
+        #expect(await module.finishDraftSaving() == false)
+        await editor.compareVersions(module: module)
+        // A new native edit while the review was open must not be overwritten.
+        view.string = "正在输入"
+        await editor.adoptReviewedVersion(module: module)
+        #expect(editor.failure != nil && view.string == "正在输入")
+        #expect(editor.text == "后天去看海。")
+        view.string = editor.text
+        await editor.compareVersions(module: module)
+        await editor.adoptReviewedVersion(module: module)
+        #expect(editor.text == "下周去看海。" && view.string == editor.text && editor.failure == nil)
+        #expect(await module.finishDraftSaving())
+        module.stop()
+        await module.waitForTransition()
+        let reopened = VoiceModule(directory: dir)
+        let saved = try await reopened.archivePage(.latest, query: "")
+        #expect(saved.rows.first?.document.text == "下周去看海。")
+    }
+
     @Test func retirementDrainsRapidEditsWithoutMergingOwnersOrReplacingSeparateDrafts() async throws {
         let dir = VoiceTests().directory()
         defer { try? FileManager.default.removeItem(at: dir) }

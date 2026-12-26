@@ -707,10 +707,14 @@ struct NotebookTextEditor: NSViewRepresentable {
         // A menu action or the first key after changing windows can arrive
         // before the next SwiftUI render. Losing a selection to a peer edit
         // must not silently turn a selection deletion into a caret deletion.
-        @discardableResult private func synchronizePendingEdit() -> Bool {
+        private var hasPendingPeerEdit: Bool {
             guard nativeInputDepth == 0, !hasMarkedText(), let owner = delegate as? Coordinator,
-                  owner.compositionBase == nil, let revision = owner.parent.liveRevision,
-                  owner.displayedRevision != revision else { return true }
+                  owner.compositionBase == nil, let revision = owner.parent.liveRevision else { return false }
+            return owner.displayedRevision != revision
+        }
+
+        @discardableResult private func synchronizePendingEdit() -> Bool {
+            guard hasPendingPeerEdit else { return true }
             let wasSelected = selectedRange().length > 0
             synchronizeBeforeInput()
             return !wasSelected || selectedRange().length > 0
@@ -784,21 +788,40 @@ struct NotebookTextEditor: NSViewRepresentable {
             if synchronizePendingEdit() { super.deleteToEndOfParagraph(sender) }
         }
 
+        // AppKit may replace a word away from the caret. Only remap an
+        // explicit target when the peer actually advanced the document.
+        // Leave ranges inside a live IME composition in native coordinates.
+        private func synchronizedReplacement(_ requested: NSRange) -> NSRange? {
+            guard hasPendingPeerEdit else { return requested }
+            if requested.location == NSNotFound {
+                synchronizeBeforeInput()
+                return requested
+            }
+            if requested == selectedRange() {
+                return synchronizePendingEdit() ? selectedRange() : nil
+            }
+            let old = string
+            let tracked = (delegate as? Coordinator)?.explicitTarget(requested, in: old)
+            synchronizeBeforeInput()
+            guard tracked?.location != NSNotFound else { return nil }
+            let mapped = NotebookTextProjection.selection(requested, from: old, to: string, tracked: tracked)
+            guard requested.length == 0 || mapped.length > 0 else { return nil }
+            return mapped
+        }
+
         override func insertText(_ insertString: Any, replacementRange: NSRange) {
-            let replacesSelection = replacementRange == selectedRange()
-            synchronizePendingEdit()
+            guard let target = synchronizedReplacement(replacementRange) else { return }
             nativeInputDepth += 1
             defer {
                 nativeInputDepth -= 1
                 completeDetachedComposition()
             }
-            super.insertText(insertString, replacementRange: replacesSelection ? selectedRange() : replacementRange)
+            super.insertText(insertString, replacementRange: target)
         }
 
         override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
-            let replacesSelection = replacementRange == self.selectedRange()
-            synchronizePendingEdit()
-            let target = replacesSelection || replacementRange.location == NSNotFound ? self.selectedRange() : replacementRange
+            guard let mapped = synchronizedReplacement(replacementRange) else { return }
+            let target = mapped.location == NSNotFound ? self.selectedRange() : mapped
             if !hasMarkedText() { (delegate as? Coordinator)?.beginComposition(in: self, target: target) }
             nativeInputDepth += 1
             defer {
@@ -807,8 +830,7 @@ struct NotebookTextEditor: NSViewRepresentable {
                 // its old native document over the other surface's newer edit.
                 completeDetachedComposition(synchronize: true)
             }
-            super.setMarkedText(string, selectedRange: selectedRange,
-                                replacementRange: replacesSelection ? self.selectedRange() : replacementRange)
+            super.setMarkedText(string, selectedRange: selectedRange, replacementRange: mapped)
         }
 
         override func unmarkText() {
@@ -1351,6 +1373,22 @@ struct NotebookTextEditor: NSViewRepresentable {
         }
 
         private var pendingSelection: (original: NSRange, mapped: NSRange, revision: UInt64)?
+        // AppKit can supply a replacement target after one or more peer edits.
+        // Diffing "base" against "basebase" cannot identify which copy was inserted.
+        private var peerMoves: [NotebookTextChange.Displacement] = []
+        private var peerRevision: UInt64?
+        private var discontinuous = false
+
+        func explicitTarget(_ range: NSRange, in old: String) -> NSRange? {
+            guard NotebookTextChange(range: range, replacement: "").isValid(in: old) else {
+                return NSRange(location: NSNotFound, length: 0)
+            }
+            guard !peerMoves.isEmpty else { return nil }
+            guard !discontinuous, peerRevision == parent.liveRevision else {
+                return NSRange(location: NSNotFound, length: 0)
+            }
+            return peerMoves.reduce(range) { $1.relocating($0) }
+        }
 
         func trackPeerEdit(_ change: NotebookTextChange, selection: NSRange, from: UInt64, to: UInt64) {
             if compositionBase != nil {
@@ -1365,6 +1403,16 @@ struct NotebookTextEditor: NSViewRepresentable {
                 compositionAnchor = (anchor.original, change.relocating(anchor.mapped), to)
                 return
             }
+            // A hidden editor can lag for a long time. Bound tracking and
+            // decline a stale explicit replacement if the chain is incomplete.
+            if displayedRevision == from {
+                peerMoves.removeAll(keepingCapacity: true)
+                peerRevision = from
+                discontinuous = false
+            }
+            if peerRevision != from || peerMoves.count >= 64 { discontinuous = true }
+            if peerMoves.count < 64 { peerMoves.append(change.displacement) }
+            peerRevision = to
             guard selection.location != NSNotFound else { return }
             if let pending = pendingSelection, pending.original == selection, pending.revision == from {
                 pendingSelection = (selection, change.relocating(pending.mapped), to)
@@ -1381,6 +1429,9 @@ struct NotebookTextEditor: NSViewRepresentable {
             let revision = parent.liveRevision ?? parent.revision
             let pending = pendingSelection
             pendingSelection = nil
+            peerMoves.removeAll(keepingCapacity: true)
+            peerRevision = nil
+            discontinuous = false
             let old = editor.string
             let changed = !old.utf16.elementsEqual(value.utf16)
             let original = editor.selectedRange()

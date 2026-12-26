@@ -1133,8 +1133,10 @@ struct ScreenshotArchiveGridSnapshot {
                 }
                 Button(requiresReview ? "已核对，允许再次附加" : offer.title) {
                     let presentation = detailPresentation
-                    self.restoration = nil
                     Task {
+                        guard isCurrentDetail(entry.id, presentation: presentation), !confirmingDelete, !deleting,
+                              restoration?.key == key else { return }
+                        self.restoration = nil
                         let restored = await module.restoreArchiveImage(entry.record, session: session, confirmedRecovery: requiresReview)
                         guard isCurrentDetail(entry.id, presentation: presentation) else { return }
                         copyNotice = restored
@@ -1143,7 +1145,7 @@ struct ScreenshotArchiveGridSnapshot {
                         // A deadline or receipt may have changed since the tap.
                         if !restored { restorationRetry += 1 }
                     }
-                }.disabled(!currentSnapshot)
+                }.disabled(!currentSnapshot || confirmingDelete || deleting)
                 .accessibilityIdentifier("screenshot-library-restore")
             }
         }.font(.callout).frame(maxWidth: .infinity, alignment: .leading)

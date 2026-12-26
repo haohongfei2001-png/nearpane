@@ -215,6 +215,12 @@ final class NotebookPersistence: @unchecked Sendable {
         }
     }
     private var recoveryWarning: String?
+    // Keep the notice on the same queue as the saves. A synchronous retry can
+    // finish on the main actor before an earlier completion has been delivered.
+    private var pendingExternalEdit = false
+    func acknowledgeExternalEdit() {
+        queue.async { self.pendingExternalEdit = false }
+    }
 
     init(directory: URL) {
         file = directory.appendingPathComponent("sidebar-notebook.json")
@@ -295,8 +301,11 @@ final class NotebookPersistence: @unchecked Sendable {
         let actual = try decoder.decode(SidebarNotebook.Contents.self, from: replacement)
         // A reader can retire an old replay exclusion while checkpointing
         // the exact subsequent edits. It cannot introduce new exclusions.
-        if actual.excludedJournalDigests.isEmpty { expected.excludedJournalDigests = [] }
+        if actual.excludedJournalDigests.isEmpty { expected.clearJournalExclusions() }
+        // Swift string equality permits different UTF-16 offsets for canonically
+        // equivalent text. Every subsequent range is in the original code units.
         guard replay.applied, !replay.invalid, !replay.missingRecord, actual == expected,
+              zip(actual.records, expected.records).allSatisfy({ $0.body.utf16.elementsEqual($1.body.utf16) }),
               try FileStamp.at(file) == current, try FileStamp.at(journalFile) == nil,
               try FileStamp.at(legacyJournalFile) == nil
         else { throw CheckpointError.changedPrimary }
@@ -361,6 +370,7 @@ final class NotebookPersistence: @unchecked Sendable {
 
     private func appendOnQueue(_ entry: NotebookJournalEntry, sequence: UInt64) -> Result {
         var result = Result(sequence: sequence, warning: recoveryWarning)
+        result.preservedExternalEdit = pendingExternalEdit
         if let failure {
             // Later ranges depend on the failed edit. Keep memory authoritative
             // until a complete snapshot can restore the durable sequence.
@@ -458,8 +468,8 @@ final class NotebookPersistence: @unchecked Sendable {
             if let original { try preserveLegacy(original, version: legacyVersion) }
             for damaged in damagedJournals { try preserveJournal(damaged) }
             var checkpoint = contents
-            checkpoint.excludedJournalDigests = []
-            var preservedExternalEdit = false
+            checkpoint.clearJournalExclusions()
+            var preservedExternalEdit = pendingExternalEdit || contents.preservedExternalEdit
             if failure != nil || current != previous || !contents.excludedJournalDigests.isEmpty {
                 // Both log generations can carry unseen bytes. Preserve the
                 // exact current log even when a damaged copy from an earlier
@@ -469,25 +479,29 @@ final class NotebookPersistence: @unchecked Sendable {
                     let data = try NotebookPersistence.read(source)
                     let foreign = source == legacyJournalFile ? externalLegacy : externalDelta
                     let digest = Data(SHA256.hash(data: data))
-                    let excluded = foreign || contents.excludedJournalDigests.contains(digest)
+                    let excluded = foreign || Self.isExcluded(data, from: contents, digest: digest)
                     guard excluded || failure != nil || current != previous else { continue }
                     try preserveJournal(data, digest: digest)
                     if excluded {
                         var candidate = checkpoint
-                        candidate.excludedJournalDigests = []
+                        candidate.clearJournalExclusions()
                         if Self.replay(data, into: &candidate).applied { preservedExternalEdit = true }
                         checkpoint.excludedJournalDigests.append(digest)
+                        checkpoint.excludedJournalLengths.append(data.count)
                     }
                 }
             }
             // Commit the replay exclusion together with the authoritative
             // bytes. A crash before mirror repair leaves the original logs in
             // place without letting them edit the new primary on next launch.
+            checkpoint.preservedExternalEdit = preservedExternalEdit
             let bytes = try JSONEncoder().encode(checkpoint)
             guard try currentJournals() == current else { throw CheckpointError.incompleteJournal }
             try writePrimary(bytes)
             failure = nil
             result.didWriteSnapshot = true
+            pendingExternalEdit = preservedExternalEdit
+            result.preservedExternalEdit = preservedExternalEdit
             // A structural save can leave an unchanged block eligible for
             // replay of a foreign delta, even after the primary was replaced.
             // Neither log becomes our baseline merely because we preserved it.
@@ -503,7 +517,6 @@ final class NotebookPersistence: @unchecked Sendable {
                 try clearJournal(expected: current)
                 recoveryWarning = nil
                 result.warning = nil
-                result.preservedExternalEdit = preservedExternalEdit
             } catch {
                 // A changed external log may override the primary on reopen.
                 // Do not report a successful save until that log can be safely
@@ -603,10 +616,37 @@ final class NotebookPersistence: @unchecked Sendable {
         try NotebookPersistence.synchronizeFile(destination)
     }
 
+    // An appended entry depends on the excluded base. Quarantine the whole
+    // chain, including its new tail, for both cold reads and the next save.
+    private static func isExcluded(_ data: Data, from snapshot: SidebarNotebook.Contents,
+                                   digest: Data? = nil) -> Bool {
+        let originals = snapshot.excludedJournalDigests
+        guard !originals.isEmpty else { return false }
+        if originals.contains(digest ?? Data(SHA256.hash(data: data))) { return true }
+        if !snapshot.excludedJournalLengths.isEmpty {
+            for (length, original) in zip(snapshot.excludedJournalLengths, originals)
+                where length > 0 && length < data.count {
+                if Data(SHA256.hash(data: data.prefix(length))) == original { return true }
+            }
+            return false
+        }
+        // Earlier development snapshots saved only digests. Check complete
+        // JSONL boundaries with one streaming pass, including a missing final LF.
+        var hash = SHA256()
+        var start = data.startIndex
+        for end in data.indices where data[end] == 0x0A {
+            hash.update(data: data[start..<end])
+            if end > data.startIndex, originals.contains(Data(hash.finalize())) { return true }
+            start = data.index(after: end)
+            hash.update(data: data[end..<start])
+            if originals.contains(Data(hash.finalize())) { return true }
+        }
+        return false
+    }
+
     static func replay(_ bytes: Data, into contents: inout SidebarNotebook.Contents) -> ReplayResult {
         var result = ReplayResult()
-        if !contents.excludedJournalDigests.isEmpty,
-           contents.excludedJournalDigests.contains(Data(SHA256.hash(data: bytes))) {
+        if isExcluded(bytes, from: contents) {
             result.excluded = true
             return result
         }

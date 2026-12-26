@@ -1604,13 +1604,17 @@ public final class TrayModule: HostModule {
         return nil
     }
     func restoreArchiveImage(_ record: AssetRecord, session: UUID, confirmedRecovery: Bool) async -> Bool {
-        guard session == archiveSession, let owner = owner ?? archiveOwner else { return false }
+        guard session == archiveSession, !archiveDeletionIsPending(record.id),
+              let owner = owner ?? archiveOwner else { return false }
         do {
+            let canRestore = try await owner.store.canRestoreToQueue(record.id)
+            // A delete can reserve this ID while the store is answering, even
+            // when a native drag keeps the original available for a while.
+            guard session == archiveSession, !archiveDeletionIsPending(record.id) else { return false }
             // The detail page may have remained open across this deadline.
             // Ordinary restoration never renews the original display period;
             // explicitly confirmed recovery still prepares an expired history item.
-            if try await owner.store.canRestoreToQueue(record.id),
-               displayPreferences.isWithinScreenshotDisplayPeriod(record.image, at: visibilityNow()) {
+            if canRestore, displayPreferences.isWithinScreenshotDisplayPeriod(record.image, at: visibilityNow()) {
                 try await owner.store.restoreToQueue(record.id)
             } else {
                 guard confirmedRecovery, let operation = record.activeOperationID else { return false }

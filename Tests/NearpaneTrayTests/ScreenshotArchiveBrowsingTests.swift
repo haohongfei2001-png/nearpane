@@ -144,6 +144,46 @@ import RiftletCore
         #expect(nav.throughSequence == 900 && nav.listMode)
     }
 
+    @Test func pendingDeletionBlocksRestorationUntilCancelled() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let image = ImportedAsset(sourceKey: "pending-delete", fileName: "sample.png",
+            sha256: String(repeating: "a", count: 64), byteCount: 3, pixelWidth: 40, pixelHeight: 20,
+            mediaType: "image/png", capturedAt: Date(), origin: .synthetic)
+        let row = try await store.importAsset(image)
+        let module = TrayModule { changed, report in
+            TrayOwner(store: store, root: root, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
+                pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
+        }
+        try module.start(); await module.connect()
+        let session = try #require(module.archiveSession)
+        await module.finishDrag(row, session: session)
+        let shelved = try #require(module.displayedRow(row.id))
+        let offer = await module.archiveRestoration(shelved, session: session)
+        try #require(offer == "恢复到托盘")
+
+        // Hold the original so that deletion has reserved the ID without
+        // retiring the store row. Both entry points must reject a stale tap.
+        let use = try #require(module.beginNativeDrag(shelved, session: session))
+        let deletion = Task { @MainActor in await module.deleteArchiveImage(shelved, session: session) }
+        for _ in 0..<100 where !module.archiveDeletionIsPending(row.id) { await Task.yield() }
+        #expect(module.archiveDeletionIsPending(row.id))
+        for reviewed in [false, true] {
+            let restored = await module.restoreArchiveImage(shelved, session: session, confirmedRecovery: reviewed)
+            #expect(!restored)
+        }
+        deletion.cancel()
+        module.releaseDragOriginal(use)
+        let removed = await deletion.value
+        #expect(!removed)
+        #expect(!module.archiveDeletionIsPending(row.id))
+        let restored = await module.restoreArchiveImage(shelved, session: session, confirmedRecovery: false)
+        #expect(restored)
+        #expect(module.displayedRow(row.id)?.visibility == .visible)
+        module.stop(); await module.finishStopping()
+    }
+
     @Test func continuousHistoryKeepsItsCursorAndSelectedIdentityWhenNewCapturesArrive() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

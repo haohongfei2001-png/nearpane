@@ -104,6 +104,45 @@ struct NotebookUndoRoutingTests {
         #expect(SidebarNotebook(directory: fixture.directory).continuousText == expected)
     }
 
+    @Test(arguments: [false, true], [false, true])
+    func pendingExplicitReplacementFollowsTheEditedDocument(composing: Bool, overlap: Bool) async throws {
+        let fixture = try Fixture()
+        defer { fixture.close() }
+        let main = try await fixture.editor(in: fixture.main)
+        let sidebar = try await fixture.editor(in: fixture.sidebar)
+        try #require(fixture.window.makeFirstResponder(main))
+        let target = (Fixture.original as NSString).range(of: "base")
+        main.setSelectedRange(NSRange(location: Fixture.original.utf16.count, length: 0))
+        sidebar.insertText("更新🧪", replacementRange: overlap ? target : NSRange(location: 0, length: 0))
+        if composing {
+            main.setMarkedText("字", selectedRange: NSRange(location: 1, length: 0), replacementRange: target)
+            if main.hasMarkedText() { main.unmarkText() }
+        } else {
+            main.insertText("字", replacementRange: target)
+        }
+        let expected = overlap ? "fresh更新🧪anchor" : "更新🧪fresh字anchor"
+        #expect(main.string == expected)
+        #expect(fixture.notebook.continuousText == expected)
+        try #require(await fixture.notebook.finishSaving())
+        #expect(SidebarNotebook(directory: fixture.directory).continuousText == expected)
+    }
+
+    @Test(arguments: [true, false])
+    func explicitReplacementCanDistinguishIdenticalAdjacentWords(_ before: Bool) async throws {
+        let fixture = try Fixture()
+        defer { fixture.close() }
+        let main = try await fixture.editor(in: fixture.main)
+        let sidebar = try await fixture.editor(in: fixture.sidebar)
+        try #require(fixture.window.makeFirstResponder(main))
+        let target = (Fixture.original as NSString).range(of: "base")
+        main.setSelectedRange(NSRange(location: Fixture.original.utf16.count, length: 0))
+        sidebar.insertText("base", replacementRange: NSRange(location: before ? target.location : NSMaxRange(target), length: 0))
+        main.insertText("字", replacementRange: target)
+        let expected = before ? "freshbase字anchor" : "fresh字baseanchor"
+        #expect(main.string == expected)
+        #expect(fixture.notebook.continuousText == expected)
+    }
+
     @Test func inactiveWindowSelectionUpdatesDoNotSplitTheOtherEditorsTyping() async throws {
         let fixture = try Fixture()
         defer { fixture.close() }

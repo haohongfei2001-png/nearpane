@@ -170,6 +170,15 @@ extension SidebarNotebook {
         // Only a checkpoint written while foreign journals are present.
         // Their archived bytes must not override this snapshot on restart.
         var excludedJournalDigests: [Data] = []
+        // A partially written last JSON line can be completed on another device.
+        // Retain the exact boundary even when that line has no terminator.
+        var excludedJournalLengths: [Int] = []
+        var preservedExternalEdit = false
+
+        mutating func clearJournalExclusions() {
+            excludedJournalDigests.removeAll()
+            excludedJournalLengths.removeAll()
+        }
 
         var records: [Record] {
             get { undatedBlocks + days.flatMap(\.blocks) + taskRecords }
@@ -215,6 +224,7 @@ extension SidebarNotebook {
         private enum CodingKeys: String, CodingKey {
             case schemaVersion, notebookID, days, undatedBlocks, taskRecords, calculation, words, writingSession
             case records, activeRecordID, memo, tasks, partialJournalRecovery, excludedJournalDigests
+            case excludedJournalLengths, preservedExternalEdit
         }
 
         init(from decoder: Decoder) throws {
@@ -226,6 +236,8 @@ extension SidebarNotebook {
             writingSession = try c.decodeIfPresent(WritingSession.self, forKey: .writingSession)
             partialJournalRecovery = try c.decodeIfPresent(Bool.self, forKey: .partialJournalRecovery) ?? false
             excludedJournalDigests = try c.decodeIfPresent([Data].self, forKey: .excludedJournalDigests) ?? []
+            excludedJournalLengths = try c.decodeIfPresent([Int].self, forKey: .excludedJournalLengths) ?? []
+            preservedExternalEdit = try c.decodeIfPresent(Bool.self, forKey: .preservedExternalEdit) ?? false
 
             if version >= 3 {
                 notebookID = try c.decode(UUID.self, forKey: .notebookID)
@@ -334,6 +346,8 @@ extension SidebarNotebook {
             try c.encodeIfPresent(writingSession, forKey: .writingSession)
             if partialJournalRecovery { try c.encode(true, forKey: .partialJournalRecovery) }
             if !excludedJournalDigests.isEmpty { try c.encode(excludedJournalDigests, forKey: .excludedJournalDigests) }
+            if !excludedJournalLengths.isEmpty { try c.encode(excludedJournalLengths, forKey: .excludedJournalLengths) }
+            if preservedExternalEdit { try c.encode(true, forKey: .preservedExternalEdit) }
         }
 
         private struct LegacyMetadata {
@@ -431,6 +445,8 @@ extension SidebarNotebook {
             let all = records
             guard writingSession?.isValid != false, excludedJournalDigests.count <= 2,
                   excludedJournalDigests.allSatisfy({ $0.count == 32 }),
+                  excludedJournalLengths.isEmpty || excludedJournalLengths.count == excludedJournalDigests.count,
+                  excludedJournalLengths.allSatisfy({ $0 >= 0 }),
                   Set(all.map(\.id)).count == all.count,
                   days.allSatisfy({ day in
                       day.dateKey.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil &&

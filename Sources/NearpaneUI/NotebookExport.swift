@@ -17,7 +17,7 @@ enum NotebookExport {
 
     private struct FailedCheckpoint: Decodable {
         private enum Keys: CodingKey {
-            case schemaVersion, notebookID, partialJournalRecovery, days, undatedBlocks, writingSession, taskRecords, excludedJournalDigests
+            case schemaVersion, notebookID, partialJournalRecovery, days, undatedBlocks, writingSession, taskRecords, excludedJournalDigests, excludedJournalLengths
         }
         var checked = SidebarNotebook.Contents()
         var notesVerified = false
@@ -29,6 +29,7 @@ enum NotebookExport {
             else { throw NotebookStorageError.invalidContents }
             checked.notebookID = try fields.decode(UUID.self, forKey: .notebookID)
             checked.excludedJournalDigests = try fields.decodeIfPresent([Data].self, forKey: .excludedJournalDigests) ?? []
+            checked.excludedJournalLengths = try fields.decodeIfPresent([Int].self, forKey: .excludedJournalLengths) ?? []
             // Validate each entire collection. Never drop individual bad rows
             // to create a plausible-looking but incomplete export.
             do {

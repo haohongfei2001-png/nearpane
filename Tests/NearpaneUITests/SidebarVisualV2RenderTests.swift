@@ -470,7 +470,7 @@ struct SidebarVisualV2RenderTests {
         try await Task.sleep(for: .milliseconds(80))
         let afterRefining = try await list().documentVisibleRect.minY
         #expect(abs(afterRefining - start) < 50)
-        #expect(abs(afterRefining - start) <= 1)
+        #expect(abs(afterRefining - start) <= 1, "refined \(afterRefining), expected \(start), bookmark \(module.archiveLocation)")
         // A later gesture wins even when the first visible paragraph stays
         // the same. Repeat the transition at a different sub-row offset.
         let reloaded = try await list()
@@ -487,6 +487,20 @@ struct SidebarVisualV2RenderTests {
         try await Task.sleep(for: .milliseconds(80))
         let again = try await list().documentVisibleRect.minY
         #expect(abs(again - next) <= 1, "restored \(again), expected \(next), bookmark \(module.archiveLocation)")
+
+        // Do not yield between the last clip change and starting a search.
+        let current = try await list()
+        current.contentView.scroll(to: NSPoint(x: 0, y: 347))
+        current.reflectScrolledClipView(current.contentView)
+        let lastGesture = current.documentVisibleRect.minY
+        module.archiveLocation.query = "样本"
+        try await Task.sleep(for: .milliseconds(240))
+        let justOpened = try await list().documentVisibleRect.minY
+        #expect(justOpened < 1)
+        module.archiveLocation.query = ""
+        try await Task.sleep(for: .milliseconds(80))
+        let returned = try await list().documentVisibleRect.minY
+        #expect(abs(returned - lastGesture) <= 1, "immediate search returned \(returned), expected \(lastGesture)")
     }
 
     @Test(arguments: [510, 850])

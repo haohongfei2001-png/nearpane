@@ -125,7 +125,7 @@ struct VoiceArchiveCopy {
 extension VoiceModule {
     func archivePage(_ window: TimelineWindow, query: String, limit: Int = 24, pinnedOnly: Bool = false) async throws -> VoiceArchivePage {
         try await withArchiveRead { store in
-            let page = try await store.archiveParagraphPage(window, query: query, filter: pinnedOnly ? .pinned : .all, limit: limit)
+            let page = try await store.naturalArchivePage(window, query: query, pinnedOnly: pinnedOnly, limit: limit)
             var rows: [VoiceArchiveRow] = []
             for paragraph in page.paragraphs.reversed() {
                 try Task.checkCancellation()
@@ -144,9 +144,13 @@ extension VoiceModule {
                 }
                 guard !entries.isEmpty else { continue }
                 let document = VoiceArchiveDocument(entries: entries)
-                let current = query.isEmpty ? nil : entries.first {
-                    $0.displayText.range(of: query, options: .caseInsensitive) != nil
-                }?.position
+                // Locate the first current match in the displayed paragraph,
+                // including boundaries and the space between two Latin words.
+                let current: Int64?
+                if !query.isEmpty, let found = document.text.range(of: query, options: .caseInsensitive) {
+                    let start = NSRange(found, in: document.text).location
+                    current = document.spans.first { NSMaxRange($0.range) > start }?.entry.position
+                } else { current = nil }
                 var match = current
                 if !query.isEmpty, current == nil {
                     match = try await store.archiveMatchPosition(paragraphID: paragraph.id, query: query)
@@ -565,6 +569,13 @@ private struct VoiceParagraphRow: View {
         }
     }
 
+    @ViewBuilder private var conflictActions: some View {
+        Button("采用已保存版本") { Task { await buffer.adoptReviewedVersion(module: module) } }
+            .accessibilityIdentifier("voice-archive-adopt-saved-" + String(item.id))
+        Button("另存为当前修订") { Task { await buffer.saveReviewedCorrection(module: module) } }
+            .accessibilityIdentifier("voice-archive-keep-local-" + String(item.id))
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .top, spacing: 6) {
@@ -597,8 +608,11 @@ private struct VoiceParagraphRow: View {
                             Text("本次修改").foregroundStyle(.secondary)
                             Text(fragment.local).textSelection(.enabled)
                         }
-                        Text("保存后将显示本次修改，原文会保留在文字修订中。")
-                        Button("另存为当前修订") { Task { await buffer.saveReviewedCorrection(module: module) } }
+                        Text("只替换上方有冲突的文字，其他修改会一起保存。")
+                        ViewThatFits(in: .horizontal) {
+                            HStack { conflictActions }.fixedSize(horizontal: true, vertical: false)
+                            VStack(alignment: .leading, spacing: 6) { conflictActions }
+                        }
                     }
                 }
                 .font(.caption).controlSize(.small).fixedSize(horizontal: false, vertical: true)
@@ -760,6 +774,20 @@ private struct VoiceListPosition: NSViewRepresentable {
         private weak var clip: NSClipView?
         private var scheduled = false
         private var restored = false
+        private var restoring = false
+
+        // A remounted list can receive its clip and row anchors in either
+        // order. Apply a ready bookmark in the first layout/draw pass, before
+        // a busy main queue can expose the top of the old page.
+        override func layout() {
+            super.layout()
+            if !restored { observePosition() }
+        }
+
+        override func viewWillDraw() {
+            if !restored { observePosition() }
+            super.viewWillDraw()
+        }
 
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
@@ -791,6 +819,7 @@ private struct VoiceListPosition: NSViewRepresentable {
         @objc func schedule() {
             guard !scheduled else { return }
             scheduled = true
+            if !restored { needsLayout = true }
             DispatchQueue.main.async { [weak self] in
                 self?.scheduled = false
                 self?.observePosition()
@@ -798,7 +827,7 @@ private struct VoiceListPosition: NSViewRepresentable {
         }
 
         private func observePosition() {
-            guard let module, module.archiveLocation.query == query,
+            guard !restoring, let module, module.archiveLocation.query == query,
                   module.archiveLocation.pinnedOnly == pinnedOnly, module.archiveLocation.window == sourceWindow,
                   let clip,
                   let scroll = enclosingScrollView, scroll.contentView === clip,
@@ -806,7 +835,10 @@ private struct VoiceListPosition: NSViewRepresentable {
                   end > 0,
                   document.bounds.height >= end - 1 else { return }
             if !restored {
-                if let id = module.archiveLocation.anchor, let row = frames[id] {
+                if let id = module.archiveLocation.anchor {
+                    guard let row = frames[id], row.height > 0 else { return }
+                    restoring = true
+                    defer { restoring = false }
                     let relative = min(module.archiveLocation.inset, max(0, row.height - 1))
                     let maximum = max(0, document.bounds.height - clip.bounds.height)
                     let y = min(maximum, row.minY + relative)

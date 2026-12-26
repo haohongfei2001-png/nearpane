@@ -29,6 +29,7 @@ final class VoiceArchiveBuffer {
     @ObservationIgnored private(set) var document: VoiceArchiveDocument
     @ObservationIgnored private(set) var text: String
     @ObservationIgnored private var lastRead: VoiceArchiveDocument
+    @ObservationIgnored weak var editor: VoiceArchiveTextView?
     @ObservationIgnored private var writer: Task<Void, Never>?
     @ObservationIgnored private var delay: Task<Void, Never>?
     private(set) var failure: String?
@@ -123,13 +124,28 @@ final class VoiceArchiveBuffer {
         await flush(module: module)
     }
 
+    func adoptReviewedVersion(module: VoiceModule) async {
+        guard failure != nil, writer == nil, !conflicts.isEmpty else { return }
+        write(module, coalesce: false, reviewed: conflicts, keepSaved: true)
+        await flush(module: module)
+    }
+
     // The profile's stop barrier drains accepted edits before it closes the
     // store. It does not race a passive reopen or borrow a microphone session.
-    func commit(to store: SaytileStore, module: VoiceModule, reviewed: [Conflict] = []) throws {
+    func commit(to store: SaytileStore, module: VoiceModule, reviewed: [Conflict] = [],
+                keeping saved: [UUID: VoiceArchiveEntry] = [:]) throws {
         guard module.archiveWrites[id] === self else { return }
         guard document.text.utf16.elementsEqual(text.utf16) else { throw StoreError.invalidBoundary }
+        let adopting = saved.isEmpty ? nil : editor
+        if let adopting, !adopting.canAdopt(replacing: text) {
+            throw StoreError.database("请先完成正在输入的文字，再重新核对。")
+        }
         let approved = reviewed == conflicts ? Dictionary(uniqueKeysWithValues: reviewed.map { ($0.id, $0.current) }) : [:]
-        let edits = document.entries.compactMap { entry -> PanelRowEdit? in
+        // Never turn an accepted stored version into a new user revision.
+        // Keep the entire local buffer intact until the other edits have committed.
+        var entries = document.entries
+        if !saved.isEmpty { entries = entries.map { saved[$0.id] ?? $0 } }
+        let edits = entries.compactMap { entry -> PanelRowEdit? in
             let original = entry.value.recording.text
             guard !original.utf16.elementsEqual(entry.displayText.utf16) else { return nil }
             return PanelRowEdit(id: entry.id, before: approved[entry.id] ?? original, after: entry.displayText)
@@ -139,12 +155,17 @@ final class VoiceArchiveBuffer {
             // atomically. It never clears drafts or replaces original audio.
             let stored = try store.editArchiveParagraph(id: id, edits: edits)
             let committed = Dictionary(uniqueKeysWithValues: stored.map { ($0.id, VoiceArchiveEntry($0)) })
-            document = VoiceArchiveDocument(entries: document.entries.map { committed[$0.id] ?? $0 })
+            entries = entries.map { committed[$0.id] ?? $0 }
+        }
+        if !edits.isEmpty || !saved.isEmpty {
+            document = VoiceArchiveDocument(entries: entries)
+            text = document.text
+            adopting?.showAdoptedText(text)
         }
         if !conflicts.isEmpty { conflicts = [] }
         failure = nil
         module.archiveWrites[id] = nil
-        if !edits.isEmpty { module.archiveEditDidCommit() }
+        if !edits.isEmpty || !saved.isEmpty { module.archiveEditDidCommit() }
     }
 
     func retain(_ error: Error) {
@@ -152,7 +173,7 @@ final class VoiceArchiveBuffer {
         failure = "这段修改尚未保存。" + error.localizedDescription
     }
 
-    private func write(_ module: VoiceModule, coalesce: Bool, reviewed: [Conflict] = []) {
+    private func write(_ module: VoiceModule, coalesce: Bool, reviewed: [Conflict] = [], keepSaved: Bool = false) {
         guard writer == nil else { return }
         if coalesce {
             delay = Task { do { try await Task.sleep(for: .milliseconds(160)) } catch {} }
@@ -164,7 +185,20 @@ final class VoiceArchiveBuffer {
             do {
                 while module.archiveWrites[id] === self {
                     try await module.withArchiveRead { store in
-                        try self.commit(to: store, module: module, reviewed: reviewed)
+                        var saved = [UUID: VoiceArchiveEntry]()
+                        if keepSaved, reviewed == conflicts {
+                            for conflict in reviewed {
+                                guard let current = try await store.archiveEntryForEditing(conflict.id, filter: .all),
+                                      current.paragraphID == id,
+                                      current.recording.text.utf16.elementsEqual(conflict.current.utf16) else {
+                                    throw StoreError.database("保存的文字已变化，请重新核对。")
+                                }
+                                saved[conflict.id] = VoiceArchiveEntry(current)
+                            }
+                            // A keystroke while the store was being read retires this choice.
+                            guard reviewed == conflicts else { return }
+                        }
+                        try self.commit(to: store, module: module, reviewed: reviewed, keeping: saved)
                     }
                 }
             } catch {
@@ -227,6 +261,7 @@ struct VoiceArchiveInlineEditor: NSViewRepresentable {
         view.onFocus = nil
         _ = view.finishMarkedText()
         view.endEditingSession()
+        view.displayedBuffer = nil
         view.onEdit = nil
         view.delegate = nil
     }
@@ -235,6 +270,12 @@ struct VoiceArchiveInlineEditor: NSViewRepresentable {
 @MainActor
 final class VoiceArchiveTextView: NSTextView, NSTextViewDelegate {
     private let history = UndoManager()
+    weak var displayedBuffer: VoiceArchiveBuffer? {
+        didSet {
+            if oldValue?.editor === self { oldValue?.editor = nil }
+            displayedBuffer?.editor = self
+        }
+    }
     private var focused = false
     private var composing = false
     private var search = ""
@@ -248,14 +289,30 @@ final class VoiceArchiveTextView: NSTextView, NSTextViewDelegate {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     func receive(_ document: VoiceArchiveDocument, buffer: VoiceArchiveBuffer, query: String, first: Bool) {
+        if displayedBuffer !== buffer { displayedBuffer = buffer }
         guard !focused, !hasMarkedText(), !composing else { return }
         buffer.accept(document)
-        let replaced = !string.utf16.elementsEqual(buffer.text.utf16)
+        present(buffer.text, query: query, first: first)
+    }
+
+    // A click on a SwiftUI button need not resign the native editor. Apply
+    // the reviewed text synchronously before the next keystroke can arrive.
+    func canAdopt(replacing previous: String) -> Bool {
+        !hasMarkedText() && !composing && string.utf16.elementsEqual(previous.utf16)
+    }
+
+    func showAdoptedText(_ text: String) {
+        present(text, query: search, first: false)
+    }
+
+    private func present(_ text: String, query: String, first: Bool) {
+        let replaced = !string.utf16.elementsEqual(text.utf16)
         if replaced {
             changingModel = true
             defer { changingModel = false }
             history.removeAllActions()
-            string = buffer.text
+            replacement = nil
+            string = text
             invalidateIntrinsicContentSize()
         }
         let locate = search != query
