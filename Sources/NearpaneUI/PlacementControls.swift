@@ -18,6 +18,7 @@ struct PreferenceGroup<Content: View>: View {
     @Environment(\.paneAppearance) private var appearance
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.displayScale) private var scale
     @ViewBuilder let content: () -> Content
     var body: some View {
         VStack(alignment: .leading, spacing: 0, content: content)
@@ -26,8 +27,8 @@ struct PreferenceGroup<Content: View>: View {
             .background {
                 let shape = RoundedRectangle(cornerRadius: 17, style: .continuous)
                 let strong = appearance.highContrast || contrast == .increased
-                shape.fill(.white.opacity(scheme == .dark ? 0.075 : 0.74))
-                    .overlay(shape.strokeBorder(.primary.opacity(strong ? 0.46 : 0.09), lineWidth: strong ? 1 : 0.7))
+                shape.fill(.white.opacity(scheme == .dark ? 0.085 : 0.78))
+                    .overlay(shape.strokeBorder(.primary.opacity(strong ? 0.68 : 0.08), lineWidth: strong ? 1 : 1 / max(scale, 1)))
             }
     }
 }

@@ -131,7 +131,7 @@ public struct SettingsView: View {
             let page = navigation.workspacePage
             HStack(spacing: 0) {
                 sidebar.frame(width: sidebarWidth)
-                Divider().opacity(sidebarContrast == .increased || host.configuration.paneAppearance.highContrast ? 0.85 : 0.46)
+                Divider().opacity(sidebarContrast == .increased || host.configuration.paneAppearance.highContrast ? 0.85 : 0.30)
                 ZStack(alignment: .topLeading) {
                     // Retain the original scroll view, text system and undo manager
                     // across a visit. A cold preferences launch mounts no archive.
@@ -168,7 +168,19 @@ public struct SettingsView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background { Rectangle().fill(.clear) }
+                .background {
+                    // Tint only the work area. Keep the navigation column on
+                    // the same native blur, and never double the window alpha.
+                    let depth = solid ? 1 : material.materialOpacity
+                    let dark = colorScheme == .dark
+                    let upper = dark ? Color(red: 0.25, green: 0.36, blue: 0.55) : Color(red: 0.45, green: 0.58, blue: 0.85)
+                    let lower = dark ? Color(red: 0.04, green: 0.07, blue: 0.16) : Color(red: 0.42, green: 0.52, blue: 0.78)
+                    let radius = WorkbenchVisualPolicy.panelRadius
+                    UnevenRoundedRectangle(bottomTrailingRadius: radius, topTrailingRadius: radius, style: .continuous)
+                        .fill(LinearGradient(colors: [upper.opacity(0.036 * depth), lower.opacity((dark ? 0.19 : 0.087) * depth)],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .allowsHitTesting(false)
+                }
             }
             .environment(\.workbenchLayout, layout)
             // The window reference only needs attachment, never a hit region.
@@ -227,6 +239,8 @@ public struct SettingsView: View {
         let owner: SettingsView
         @Environment(\.workbenchLayout) var layout
         private var navigation: SettingsNavigation { owner.navigation }
+        @SettingsState private var backHover = false
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         private func backButton(_ title: String, action: @escaping () -> Void) -> some View {
             Button(action: action) {
@@ -235,12 +249,16 @@ public struct SettingsView: View {
                     Text("返回" + title).lineLimit(1)
                 }
                 .padding(.horizontal, 12).frame(height: 34)
-                .background(.primary.opacity(0.052), in: Capsule())
+                .background {
+                    Capsule().fill(.primary.opacity(backHover ? 0.07 : 0))
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: backHover)
+                }
                 .contentShape(Capsule())
             }.buttonStyle(.plain)
+                .onHover { backHover = $0 }
                 .accessibilityLabel("返回" + title)
                 .accessibilityIdentifier("main-go-back")
-                .padding(.leading, 5)
+                .padding(.leading, 2)
         }
 
         var body: some View {
@@ -297,7 +315,7 @@ public struct SettingsView: View {
                                            identifier: "main-nav-settings", glyph: .settings) { navigation.select(.settings) }
                 }
             }
-            .padding(.horizontal, 12).padding(.top, 30)
+            .padding(.horizontal, 12).padding(.top, 32)
             .padding(.bottom, layout.navigationInset)
         }
 
@@ -355,7 +373,7 @@ public struct SettingsView: View {
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         func body(content: Content) -> some View {
             let dark = scheme == .dark
-            let amount = selected ? (dark ? 0.115 : 0.078) : (hovering ? (dark ? 0.054 : 0.035) : 0)
+            let amount = selected ? (dark ? 0.13 : 0.066) : (hovering ? (dark ? 0.054 : 0.032) : 0)
             content.background {
                 Capsule().fill(Color.primary.opacity(amount))
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.13), value: amount)
@@ -450,11 +468,11 @@ public struct SettingsView: View {
                                   action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                WorkbenchGlyph(glyph, size: navigation.section == .settings ? 19 : 21, selected: selected, fallback: symbol)
+                WorkbenchGlyph(glyph, size: navigation.section == .settings ? 19 : 20, selected: selected, fallback: symbol)
                     .foregroundStyle(BoardSymbolStyle(accent: selected ? host.configuration.accent.color : nil,
                                                       fallback: Color(nsColor: SidebarTextColor.secondary)))
                     .frame(width: 22).accessibilityHidden(true)
-                Text(title).font(.system(size: 14, weight: selected ? .semibold : .regular)).lineLimit(1)
+                Text(title).font(.system(size: 14, weight: selected ? .medium : .regular)).lineLimit(1)
                     .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
                 Spacer(minLength: 0)
                 if let warning {
