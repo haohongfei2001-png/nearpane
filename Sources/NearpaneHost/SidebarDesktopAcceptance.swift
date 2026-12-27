@@ -353,6 +353,7 @@ import SaytileKit
                 let panelURL = output.appendingPathComponent(scene.name + "-sidebar.png")
                 try capture(arguments: ["-x", "-o", "-l", String(panel.windowNumber), panelURL.path], target: panelURL)
                 var result = try imageReceipt(panelURL)
+                result["method"] = "WindowServer screencapture"
                 result["scene"] = scene.name; result["spaceCount"] = scene.count; result["edge"] = scene.edge.rawValue
                 result["documentLayout"] = scene.documentLayout
                 result["previewGrouping"] = scene.groupMemberCounts == nil
@@ -376,15 +377,6 @@ import SaytileKit
                     let desktopURL = output.appendingPathComponent(scene.name + "-desktop.png")
                     try capture(arguments: ["-x", "-D", "1", desktopURL.path], target: desktopURL)
                     result["desktop"] = try imageReceipt(desktopURL)
-                } else {
-                    let contextURL = output.appendingPathComponent(scene.name + "-context.png")
-                    let mainTop = NSScreen.screens.first?.frame.maxY ?? CGFloat(screen.frame.height)
-                    let context = panel.frame.insetBy(dx: -8, dy: -8)
-                        .intersection(NSRect(x: screen.frame.x, y: screen.frame.y,
-                                             width: screen.frame.width, height: screen.frame.height)).integral
-                    let rect = "\(Int(context.minX)),\(Int(mainTop - context.maxY)),\(Int(context.width)),\(Int(context.height))"
-                    try capture(arguments: ["-x", "-R" + rect, contextURL.path], target: contextURL)
-                    result["context"] = try imageReceipt(contextURL)
                 }
                 result["captureBoundary"] = ["passed": true, "before": beforeCapture,
                     "after": try native.validateCaptureState()]

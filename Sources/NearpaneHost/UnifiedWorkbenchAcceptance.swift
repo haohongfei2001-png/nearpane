@@ -2197,40 +2197,21 @@ enum UnifiedWorkbenchAcceptance {
             let data = try Data(contentsOf: target)
             guard process.terminationStatus == 0, let image = NSBitmapImageRep(data: data),
                   image.pixelsWide > 20, image.pixelsHigh > 20 else { throw Failure("No window pixels for " + name) }
-            // Capture the composited window region as well. Keep process,
-            // layer, alpha and geometry only, never unrelated window titles.
-            func stack(_ list: [[String: Any]]) -> [[String: Any]] {
-                list.compactMap { row in
-                    guard let rect = rect(row), area.intersects(rect),
-                          let pid = row[kCGWindowOwnerPID as String] as? Int32 else { return nil }
-                    return ["pid": pid, "number": row[kCGWindowNumber as String] as? Int ?? -1,
-                        "layer": row[kCGWindowLayer as String] as? Int ?? 0,
-                        "bundle": NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? "",
-                        "alpha": row[kCGWindowAlpha as String] as? Double ?? -1, "bounds": NSStringFromRect(rect)]
-                }
-            }
-            let composite = output.appendingPathComponent("\(name)-\(second)s-composited.png")
-            let compositeShot = Process()
-            compositeShot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-            compositeShot.arguments = ["-x", "-R\(Int(area.minX)),\(Int(area.minY)),\(Int(area.width)),\(Int(area.height))", composite.path]
-            compositeShot.standardError = FileHandle.nullDevice
-            try compositeShot.run()
-            compositeShot.waitUntilExit()
-            let after = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
-            guard compositeShot.terminationStatus == 0, FileManager.default.fileExists(atPath: composite.path),
-                  let body = nativeTextEditor("notebook-editor-document", in: window) else {
-                throw Failure("Missing composited warehouse window or native body")
+            // Record our own window and accessibility geometry only. A region
+            // capture can include unrelated windows covering the notebook.
+            guard let body = nativeTextEditor("notebook-editor-document", in: window) else {
+                throw Failure("Missing native body")
             }
             let bodyRect = window.convertToScreen(body.convert(body.visibleRect, to: nil))
             let point = CGPoint(x: bodyRect.midX, y: bodyRect.maxY - min(16, bodyRect.height / 2))
             let hit = window.contentView?.accessibilityHitTest(point) as? NSObject
             let hitRole = (hit as? any NSAccessibilityProtocol)?.accessibilityRole()?.rawValue ?? ""
             let pairing: [String: Any] = ["hostPID": getpid(), "window": window.windowNumber,
-                "before": stack(rows), "after": stack(after), "body": NSStringFromRect(bodyRect),
+                "frontLayer101": overlays, "body": NSStringFromRect(bodyRect),
                 "axPoint": NSStringFromPoint(point), "windowAXRole": hitRole,
                 "windowAXClass": hit.map { NSStringFromClass(type(of: $0)) } ?? "",
                 "sampleDurationMS": (ProcessInfo.processInfo.systemUptime - start - elapsed) * 1000,
-                "composited": composite.lastPathComponent, "isolated": target.lastPathComponent]
+                "isolated": target.lastPathComponent]
             try JSONSerialization.data(withJSONObject: pairing, options: [.sortedKeys, .prettyPrinted])
                 .write(to: output.appendingPathComponent("\(name)-\(second)s-window-stack.json"))
             frames.append(["file": target.lastPathComponent, "method": "WindowServer screencapture",

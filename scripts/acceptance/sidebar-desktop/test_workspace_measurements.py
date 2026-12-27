@@ -143,12 +143,18 @@ class WorkspaceMeasurementsTests(unittest.TestCase):
     def test_retained_receipt_hash_csv_and_panel_only_capture_scope(self):
         self.native["fullDesktopCaptured"] = False
         for shot in self.native["screenshots"]:
-            shot["context"] = shot.pop("desktop")
+            shot.pop("desktop")
         path = self.directory / "native-desktop-visual-receipt.json"
         path.write_text(json.dumps(self.native))
         report = build_report(path)
         self.assertEqual(report["nativeReceiptSHA256"], hashlib.sha256(path.read_bytes()).hexdigest())
         self.assertFalse(report["fullDesktopCaptured"])
+        self.assertTrue(all(row["contextScreenshot"] is None for row in report["rows"]))
+        for key in ("context", "desktop"):
+            self.native["screenshots"][0][key] = {}
+            with self.assertRaisesRegex(ValueError, "Unexpected local desktop"):
+                summarize(self.native, self.directory)
+            del self.native["screenshots"][0][key]
         write_report(report, self.directory)
         with (self.directory / "workspace-area-study.csv").open() as stream:
             rows = list(csv.DictReader(stream))

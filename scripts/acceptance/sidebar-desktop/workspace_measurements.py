@@ -128,7 +128,11 @@ def summarize(native: dict, directory: Path) -> dict:
         require(shot.get("noteFixtureLineCount") == 24 and isinstance(shot.get("noteFixtureSHA256"), str),
                 "Missing declared long-note fixture identity")
         sidebar = verified_image(shot, directory)
-        context = verified_image(shot.get("desktop" if native["fullDesktopCaptured"] else "context"), directory)
+        if native["fullDesktopCaptured"]:
+            context = verified_image(shot.get("desktop"), directory)
+        else:
+            require("desktop" not in shot and "context" not in shot, "Unexpected local desktop capture")
+            context = None
         rows.append({
             "scene": shot.get("scene"), "domain": domain, "contentKind": kind,
             "screenshotFixtureIDs": screenshot_ids, "entryCount": count, "appearance": appearance,

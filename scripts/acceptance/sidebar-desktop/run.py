@@ -81,6 +81,7 @@ def run(repo: Path, output: Path, candidate: Path, args: argparse.Namespace) -> 
                "scope": "Native desktop visual evidence; owned document fixtures; no Spaces dispatch qualification"}
     try:
         require_exact_clean_candidate(candidate, source)
+        receipt["candidateSHA256"] = hashlib.sha256((candidate / "Contents/MacOS/NearpaneHost").read_bytes()).hexdigest()
         stage.mkdir(parents=True)
         subprocess.run(["/usr/bin/ditto", str(candidate), str(app)], check=True)
         info = app / "Contents/Info.plist"

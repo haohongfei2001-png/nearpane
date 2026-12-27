@@ -20,7 +20,7 @@
 
 | 编号 | 等级 | 状态 | 影响与下一步 | 依据 |
 |---|---|---|---|---|
-| NP-023-VOICE-PROFESSIONAL | P2 | 待修 | 两轮六段专业合成文件，分别使用 12 个进程录入和重开。每轮六段开头和完整 PCM 全部一致，三段短句准确。专业样本仅 8/16 个关键事实正确，2/6 段全部关键事实正确。清晰样本已错录编号和金额，加噪后术语及中英混合也会错。不以原音保存成功代替准确性，不自动改写数字。 | [文件回放](scripts/acceptance/native-spaces/p4-file-corpus.py) [评分测试](scripts/acceptance/native-spaces/test_p4_file_corpus.py) |
+| NP-023-VOICE-PROFESSIONAL | P2 | 待修 | 三轮六段专业合成文件，分别使用 12 个进程录入和重开。每轮六段开头和完整 PCM 全部一致，三段短句准确。专业样本仅 8/16 个关键事实正确，2/6 段全部关键事实正确。清晰样本已错录编号和金额，加噪后术语及中英混合也会错。12 月 27 日在 7cf13a68 复验，独立对同一 PCM 运行系统渐进和整段转录也错识编号与金额。尚不能区分合成发音与模型误差，不推断实麦效果。不自动改写数字，后续用经授权的不同本地识别路径和新盲样对照。 | [文件回放](scripts/acceptance/native-spaces/p4-file-corpus.py) [评分测试](scripts/acceptance/native-spaces/test_p4_file_corpus.py) |
 
 ### 待核风险
 
