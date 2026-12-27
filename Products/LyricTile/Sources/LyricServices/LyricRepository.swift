@@ -414,7 +414,10 @@ public actor LyricRepository {
         index.notFoundUntil.removeValue(forKey: negativeCacheKey(recording))
         do { try saveIndex(reclaimAutomaticSpace: true) }
         catch { index = previous; throw error }
-        if let automatic, !index.bindings.values.contains(automatic.file), !index.automatic.values.contains(where: { $0.file == automatic.file }) { try? FileManager.default.removeItem(at: safeURL(file: automatic.file, protected: false)) }
+        if let automatic, !index.bindings.values.contains(automatic.file),
+           !index.automatic.values.contains(where: { $0.file == automatic.file }) {
+            try? removeEnvelope(file: automatic.file)
+        }
         if active?.fingerprint == recording.fingerprint { selectionRevision &+= 1 }
     }
 
@@ -455,9 +458,7 @@ public actor LyricRepository {
             let protectedNames = Set(index.bindings.values)
             for file in try FileManager.default.contentsOfDirectory(at: automaticURL, includingPropertiesForKeys: nil)
                 where !protectedNames.contains(file.lastPathComponent) {
-                if let envelope = try? safeURL(file: file.lastPathComponent, protected: false) {
-                    try FileManager.default.removeItem(at: envelope)
-                }
+                try removeEnvelope(file: file.lastPathComponent)
             }
         } catch { throw LyricRepositoryError.storageUnavailable }
         for source in sources { await source.clearMemoryCache() }
@@ -668,20 +669,19 @@ public actor LyricRepository {
                 for file in files where !referenced.contains(file.lastPathComponent) {
                     // This directory may contain unrelated recovery files;
                     // only reap names created by the automatic envelope store.
-                    if let envelope = try? safeURL(file: file.lastPathComponent, protected: false) {
-                        try? FileManager.default.removeItem(at: envelope)
-                    }
+                    try? removeEnvelope(file: file.lastPathComponent)
                 }
             }
         } catch let error as LyricRepositoryError { throw error }
         catch { throw LyricRepositoryError.storageUnavailable }
     }
     private func createPrivateDirectory(_ url: URL) throws {
-        var isDirectory: ObjCBool = false
-        if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) {
-            guard isDirectory.boolValue else { throw LyricRepositoryError.storageUnavailable }
+        var info = stat()
+        if lstat(url.path, &info) == 0 {
+            guard info.st_mode & S_IFMT == S_IFDIR else { throw LyricRepositoryError.storageUnavailable }
             return
         }
+        guard errno == ENOENT else { throw LyricRepositoryError.storageUnavailable }
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true,
                                                 attributes: [.posixPermissions: 0o700])
     }
@@ -738,7 +738,7 @@ public actor LyricRepository {
                 .subtracting(replacement.automatic.values.map(\.file))
                 .subtracting(replacement.bindings.values)
             index = replacement
-            for file in obsolete { try? FileManager.default.removeItem(at: safeURL(file: file, protected: false)) }
+            for file in obsolete { try? removeEnvelope(file: file) }
         } catch let error as LyricRepositoryError { throw error }
         catch { throw LyricRepositoryError.storageUnavailable }
     }
@@ -750,6 +750,26 @@ public actor LyricRepository {
             throw LyricRepositoryError.corruptDocument
         }
         return (protected ? protectedURL : automaticURL).appendingPathComponent(file)
+    }
+    /// An automatic copy and a saved binding can have the same file name.
+    /// Anchor removal to the actual directory, even if its path changed
+    /// since load. An envelope is a regular file, never a tree to recurse into.
+    private func removeEnvelope(file: String, protected: Bool = false) throws {
+        guard let url = try? safeURL(file: file, protected: protected) else { return }
+        let flags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC
+        let root = open(storageURL.path, flags)
+        guard root >= 0 else { throw LyricRepositoryError.storageUnavailable }
+        defer { close(root) }
+        let directory = openat(root, url.deletingLastPathComponent().lastPathComponent, flags)
+        guard directory >= 0 else { throw LyricRepositoryError.storageUnavailable }
+        defer { close(directory) }
+        var info = stat()
+        guard fstatat(directory, file, &info, AT_SYMLINK_NOFOLLOW) == 0 else {
+            if errno == ENOENT { return }
+            throw LyricRepositoryError.storageUnavailable
+        }
+        guard info.st_mode & S_IFMT == S_IFREG else { return }
+        if unlinkat(directory, file, 0) != 0 && errno != ENOENT { throw LyricRepositoryError.storageUnavailable }
     }
     private func writeEnvelope(_ document: LyricDomain.Document, raw: RawLyricPayload?, protected: Bool) throws -> (String, Int) {
         var file = filename(document)
@@ -876,7 +896,7 @@ public actor LyricRepository {
         let previous = index
         let (file, bytes) = try writeEnvelope(document, raw: raw, protected: false)
         guard bytes <= policy.maximumBytes else {
-            try? FileManager.default.removeItem(at: safeURL(file: file, protected: false))
+            try? removeEnvelope(file: file)
             return
         }
         let now = Date()
@@ -890,14 +910,14 @@ public actor LyricRepository {
         do { try saveIndex() }
         catch {
             index = previous
-            try? FileManager.default.removeItem(at: safeURL(file: file, protected: false))
+            try? removeEnvelope(file: file)
             throw error
         }
         // Delete superseded/evicted files only once the replacement index
         // is durable. A crash before cleanup is handled on the next open.
         let retained = Set(index.automatic.values.map(\.file)).union(index.bindings.values)
         for obsolete in Set(previous.automatic.values.map(\.file)).union([file]).subtracting(retained) {
-            try? FileManager.default.removeItem(at: safeURL(file: obsolete, protected: false))
+            try? removeEnvelope(file: obsolete)
         }
     }
     private func storeBinding(_ document: LyricDomain.Document, raw: RawLyricPayload?,
@@ -911,7 +931,7 @@ public actor LyricRepository {
         catch {
             index = previous
             if !previous.bindings.values.contains(file) {
-                try? FileManager.default.removeItem(at: safeURL(file: file, protected: true))
+                try? removeEnvelope(file: file, protected: true)
             }
             throw error
         }
