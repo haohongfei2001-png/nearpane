@@ -277,6 +277,36 @@ import NearpaneCore
         #expect(defaults.string(forKey: "NearpaneLastLibraryPage") == "screenshotArchive")
     }
 
+    @Test func unavailableLibrariesCannotBecomeBackTargets() {
+        let navigation = SettingsNavigation()
+        navigation.page = .lyricReader
+        navigation.showVoiceArchive()
+        navigation.recoverUnavailableDestination(availablePages: [.general, .modules])
+        #expect(navigation.backTitle == nil)
+        navigation.showScreenshotArchive()
+        navigation.recoverUnavailableDestination(availablePages: [.general, .modules])
+        #expect(!navigation.canGoBack)
+        navigation.goBack()
+        #expect(navigation.page == .screenshotArchive)
+        navigation.recoverUnavailableDestination(availablePages: [.screenshotArchive, .general, .modules])
+        #expect(navigation.page == .screenshotArchive && !navigation.canGoBack)
+    }
+
+    @Test func disabledLibraryIsSkippedWhenReturningThroughSettings() {
+        let navigation = SettingsNavigation()
+        navigation.page = .modules
+        navigation.showVoiceArchive()
+        navigation.showScreenshotArchive()
+        navigation.showGeneral()
+        let remaining: [SettingsPage] = [.screenshotArchive, .modules, .general]
+        navigation.recoverUnavailableDestination(availablePages: remaining)
+        navigation.exitSettings(availablePages: remaining)
+        #expect(navigation.page == .screenshotArchive)
+        #expect(navigation.backTitle == "模块")
+        navigation.goBack()
+        #expect(navigation.page == .modules && !navigation.canGoBack)
+    }
+
     @Test func emptyLibraryNeverRedirectsToSettingsAndRetainsTheUsersLastPage() {
         let navigation = SettingsNavigation()
         navigation.showScreenshotArchive()

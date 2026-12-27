@@ -288,6 +288,14 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     /// Close an unavailable module destination without replacing the user's last
     /// library/settings route. Re-enabling the module makes that exact route available again.
     func recoverUnavailableDestination(availablePages: [SettingsPage]) {
+        // Keep the last library as a bookmark, never as a Back action to a
+        // disabled archive. Settings temporarily holds its own copy of the stack.
+        func unavailable(_ step: BackStep) -> Bool {
+            let page = step.destination.page
+            return page.section == .library && !availablePages.contains(page)
+        }
+        if history.contains(where: unavailable) { history.removeAll(where: unavailable) }
+        originHistory.removeAll(where: unavailable)
         guard !availablePages.contains(destination.page) else { return }
         let fallback: SettingsPage?
         if destination.page.section == .library || destination.page == .data {

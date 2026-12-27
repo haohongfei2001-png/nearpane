@@ -249,7 +249,9 @@ public struct SettingsView: View {
                 // section heading on the same baseline as the content group.
                 Group {
                     if navigation.section == .settings {
-                        backButton(navigation.returnLabel) {
+                        let page = navigation.workspacePage
+                        let emptyOrigin = page.section == .library && !owner.isAvailable(page)
+                        backButton(emptyOrigin ? "仓库" : navigation.returnLabel) {
                             navigation.exitSettings(availablePages: owner.availablePages)
                         }.keyboardShortcut(.cancelAction)
                     } else if let title = navigation.backTitle {
