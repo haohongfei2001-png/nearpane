@@ -118,7 +118,7 @@
 | NP-022-NOTE-EMPTY-DAY-BREAK | P2 | 已修待验 | 跨时区按 7 日、6 日、7 日依次写「甲」「乙」「丙」，删除中间的「乙」后，空日期仍在复制和查找中产生换行。Mac 原生编辑器实测只剩一个日期标题，正常导出为「甲丙」，私有剪贴板却是两行，搜两行也能命中。按相邻非空段的实际日期生成分隔，保留撤销所需的空段，验撤销、重开、真实换行。 145 修订。跨过空日期时按真实可见段决定换行。 | [日期边界](https://github.com/haohongfei2001-png/nearpane/blob/675f12c6f96d1dcbb4a0ec0b8f068a9938028b7f/Sources/NearpaneUI/NotebookTextProjection.swift#L22-L34) [可见日期](https://github.com/haohongfei2001-png/nearpane/blob/675f12c6f96d1dcbb4a0ec0b8f068a9938028b7f/Sources/NearpaneUI/NotebookTextProjection.swift#L280-L291) [复制](https://github.com/haohongfei2001-png/nearpane/blob/675f12c6f96d1dcbb4a0ec0b8f068a9938028b7f/Sources/NearpaneUI/NotebookTextEditor.swift#L761-L771) [查找](https://github.com/haohongfei2001-png/nearpane/blob/675f12c6f96d1dcbb4a0ec0b8f068a9938028b7f/Sources/NearpaneUI/NotebookTextSearch.swift#L24-L47) |
 | NP-022-TASK-EXPORT-BOUNDARIES | P2 | 已修待验 | 多行待办的续行看起来像独立已完成项。Mac 临时库实测，一条未完成待办「买米」换行接「[x] 交费」，与两条独立待办「买米」未完成、「交费」已完成，另存文字逐字节相同。救援和隔离导出都应区分续行与状态标记。验空行、缩进、勾选符号及连续多条。 145 修订。多行待办的后续行缩进，区分正文和新条目。 | [救援文字](https://github.com/haohongfei2001-png/nearpane/blob/675f12c6f96d1dcbb4a0ec0b8f068a9938028b7f/Sources/NearpaneUI/NotebookRecoveryText.swift#L79-L85) [隔离导出](https://github.com/haohongfei2001-png/nearpane/blob/675f12c6f96d1dcbb4a0ec0b8f068a9938028b7f/Sources/NearpaneUI/NotebookExport.swift#L69-L75) |
 | NP-022-TASK-UNDO-CONTEXT | P2 | 已修待验 | 完成或删除待办四秒后只剩「撤销」，没有目标名称。切到另一处编辑或连续操作同类任务后，无法辨认它对应哪一项。Mac 离屏 240 pt 板实测，添加框从 188 缩至 102 pt，提示消失后仍只恢复到 146 pt。保持撤销可达，悬停和朗读说明操作与目标，避免长期挤占输入框。验跨窗口、同类连续操作和窄板。 145 修订。按当前撤销目标更新窄板文案和朗读。 连续删除按实际目标名称核对原生按钮，旧撤销动作不能消费新目标。 | [提示计时](https://github.com/haohongfei2001-png/nearpane/blob/675f12c6f96d1dcbb4a0ec0b8f068a9938028b7f/Sources/NearpaneUI/TaskRecovery.swift#L102-L113) [按钮名称](https://github.com/haohongfei2001-png/nearpane/blob/675f12c6f96d1dcbb4a0ec0b8f068a9938028b7f/Sources/NearpaneUI/TaskRecovery.swift#L163-L182) [输入栏](https://github.com/haohongfei2001-png/nearpane/blob/675f12c6f96d1dcbb4a0ec0b8f068a9938028b7f/Sources/NearpaneUI/TaskBoardCard.swift#L169-L181) [仓库共用](https://github.com/haohongfei2001-png/nearpane/blob/675f12c6f96d1dcbb4a0ec0b8f068a9938028b7f/Sources/NearpaneUI/NotebookLibraryView.swift#L555-L562) |
-| NP-022-RAIL | P1 | 回归 | 缩略图悬停与空间变化使侧栏反复缩放，竖排两板不齐，短栏截断按键。缩略图预留、竖向共用档位、完整键滚动和紧凑间距。按可用区过滤无关窗口。双列宽度不足改为单列，上下停靠按实占高度避让。核对连续悬停、截图接管、无相机双键、受限拖宽和解除限额恢复。 | [L12][迭代022] |
+| NP-022-RAIL | P1 | 回归 | 缩略图悬停与空间变化使侧栏反复缩放，竖排两板不齐，短栏截断按键。缩略图预留、竖向共用档位、完整键滚动和紧凑间距。按可用区过滤无关窗口。双列宽度不足改为单列，上下停靠按实占高度避让。核对连续悬停、截图接管、无相机双键、受限拖宽和解除限额恢复。 [022 公证包](https://github.com/haohongfei2001-png/nearpane/actions/runs/52054858438)在 macOS 26.7.3 下三轮悬停及移出共 206 点，高度 220 pt、零重叠。未覆盖第三方窗口最小化后退出或升级。 | [L12][迭代022] |
 | NP-022-BOARD-DRAG | P1 | 回归 | 普通按钮板无法纵移，竖板与呈现板出现多余短条。留白拖动、分屏保存、无明示短条的边缘缩放。检查手势取消、误点与重新打开。 | [L13][迭代022] |
 | NP-022-SCREEN | P1 | 已修待验 | 切换屏幕时面板缩小或局部闪现。统一提交原生外框、玻璃与内容布局。系统状态未知时保留有效预留，切换桌面丢弃旧读取，同屏 Dock 显隐保留展开工具。复测不同缩放、负坐标与连续往返，真实多屏和 Space 转场需现场核对。 | [L14][迭代022] |
 | NP-022-MODULES | P1 | 回归 | 模块页丢失卡片层次，启停和移除后的分组难辨，向后拖一位不生效。复核卡片排布、真实安装状态、奇偶与相邻移动，检查示意图隐私和语音准备入口。缺包恢复键计入序号，支持直接停用。复测窄卡片、恢复与历史入口互不误触。 | [L15][迭代022] |
@@ -272,6 +272,7 @@
 | NP-LYRICS-PERSISTENCE-001 | P1 | 已修待验 | 重开核对手选结果、来源和绑定，切换播放器或编辑歌词后保留用户选择。 | [L418][回归] |
 | NP-011-LYRICS-TIMING-001 | P1 | 已修待验 | 核对播放、跳转和切歌时的逐行同步、空格与缩进，区分真正无时间轴的曲目。 022 悬停进度刷新服从下一歌词边界，短句不再等到下次固定刷新。 | [L418][回归] [L28][复用022] |
 | NP-011-LYRICS-OFFLINE-MENU-001 | P1 | 待核 | 验断网菜单、离线阅读与恢复联网，不反复查询、误覆盖手选来源或卡住。 | [L418][回归] |
+| NP-011-LYRICS-RANGE-001 | P1 | 待核 | 022 公证包 8e356ea0 在 46–47 行连续拖选两次出现选区可见但复制未更新。左方向键清空、核对松手的对照通过正反拖选、重复复制和越界滚动。023 合并时保留搜索、定位与选区，分别用鼠标和键盘清空后复验剪贴板及暂停位置。 | [022 修复](https://github.com/haohongfei2001-png/nearpane/commit/113cccaf) [鼠标](https://github.com/haohongfei2001-png/nearpane/actions/runs/52052655148) [对照](https://github.com/haohongfei2001-png/nearpane/actions/runs/52055677471) |
 | NP-020-LYRIC-OPTIN | P1 | 回归 | 缺旧字段时保留关闭联网的选择，未知格式不覆盖，检查实际查询次数。 | [L326][资料] |
 | NP-020-LYRIC-SAVE | P1 | 已修待验 | 格式未知时保留可核验的播放器与字号，不确定的目标暂停跟随，实测主动切换和重开。 | [L370][恢复] |
 | NP-020-PLAYER-GUIDE | P2 | 回归 | 主动权限引导仅列适用目标，手动管理仍能看到已安装的播放器。 | [L333][资料] |
@@ -307,10 +308,10 @@
 
 | 编号 | 等级 | 状态 | 影响与下一步 | 依据 |
 |---|---|---|---|---|
-| NP-020-FOOTPRINT | P2 | 暂缓 | 区分资料、资源与缓存占用，核对实际差值，不按年龄清除原件、草稿或登录。 | [L228][风险] |
-| NP-020-DOT-SIZE | P2 | 暂缓 | 同架构对照下载、安装和 Chromium 常驻开销，减包后复验身份、登录、附件与语音。022 避免重复 view 尺寸更新；三次 Mac 隔离场景收起 7 s 的 Electron 工作集之和约 153–362 MiB，四进程、保留原页面；非独占内存、非同负载正式服务对比，不能据此宣称性能提升。 | [L291][主窗] |
-| NP-020-VISUAL | P2 | 暂缓 | 继续非阻塞视觉精修。用户尺寸、主要操作及跨板连续性出现实际退化时另按风险处理。 | [L286][主窗] |
-| NP-020-OPERATIONS | P2 | 暂缓 | 补英文、可访问性及长期指标，统计继续按构建和用户意愿控制。 | [L263][系统] |
+| NP-020-FOOTPRINT | P2 | 暂缓 | 转 0.0.23 跟进。区分资料、资源与缓存占用，核对实际差值，不按年龄清除原件、草稿或登录。 | [L228][风险] |
+| NP-020-DOT-SIZE | P2 | 暂缓 | 转 0.0.23 跟进。同架构对照下载、安装和 Chromium 常驻开销，减包后复验身份、登录、附件与语音。022 避免重复 view 尺寸更新；三次 Mac 隔离场景收起 7 s 的 Electron 工作集之和约 153–362 MiB，四进程、保留原页面；非独占内存、非同负载正式服务对比，不能据此宣称性能提升。 | [L291][主窗] |
+| NP-020-VISUAL | P2 | 暂缓 | 转 0.0.23 跟进。继续非阻塞视觉精修。用户尺寸、主要操作及跨板连续性出现实际退化时另按风险处理。 | [L286][主窗] |
+| NP-020-OPERATIONS | P2 | 暂缓 | 转 0.0.23 跟进。补英文、可访问性及长期指标，统计继续按构建和用户意愿控制。 | [L263][系统] |
 
 ## 2. Beta R4 独立待办
 
