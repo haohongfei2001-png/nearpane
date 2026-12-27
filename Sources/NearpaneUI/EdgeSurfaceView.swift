@@ -419,9 +419,11 @@ public struct EdgeSurfaceView: View {
                         .monospacedDigit().lineLimit(1).minimumScaleFactor(0.72)
                         .accessibilityLabel(formattedTime)
                     if let id = host.configuration.clockTimeZoneID, let zone = TimeZone(identifier: id) {
-                        Text(LocalClock.time(tick.date, zone: zone)).font(.system(size: 12)).monospacedDigit()
-                            .lineLimit(1).minimumScaleFactor(0.8)
-                            .foregroundStyle(.secondary)
+                        HStack(spacing: 5) {
+                            Text(ClockDetails.location(zone, at: tick.date)).truncationMode(.tail)
+                            Text(LocalClock.time(tick.date, zone: zone)).monospacedDigit().layoutPriority(1)
+                        }.font(.system(size: 12)).lineLimit(1).minimumScaleFactor(0.8)
+                            .foregroundStyle(.secondary).help(id)
                     } else {
                         Text(tick.date, format: .dateTime.month(.abbreviated).day()).font(.system(size: 12))
                             .lineLimit(1).minimumScaleFactor(0.8)

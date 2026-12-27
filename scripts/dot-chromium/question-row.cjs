@@ -82,9 +82,14 @@ exports.styles = `
         &[data-np-dot="stop"] .composer-wrap div:has(> .justify-self-end) > div:has(.ProseMirror) {
           display: none !important
         }
-        &[data-np-dot="stop"] .justify-self-end button:only-child {
-          appearance: none !important; border: 0 !important; color: inherit !important;
-          background-color: color-mix(in srgb, currentColor 9%, transparent) !important; cursor: pointer
+        &[data-np-dot="stop"] .justify-self-end {
+          gap: 2px !important;
+          & button {
+            appearance: none !important; border: 0 !important; color: inherit !important;
+            background-color: transparent !important; cursor: pointer;
+            &:last-child { background-color: color-mix(in srgb, currentColor 9%, transparent) !important }
+            &:hover { background-color: color-mix(in srgb, currentColor 16%, transparent) !important }
+          }
         }
       }
       &[data-np-tools] > .conversation-footer > .h-0 > button {
@@ -127,7 +132,10 @@ exports.mount = function mountQuestionRow(enabled) {
     button:active { background:color-mix(in srgb, currentColor 12%, transparent) }
     button:focus-visible { outline: 2px solid currentColor; outline-offset:-2px }
     button:first-child { min-width:0; flex:1; justify-content:flex-start; padding:0 3px }
-    div[data-stop] button:first-child { margin-right:36px }
+    div[data-stop] button:first-child { margin-right:calc(var(--np-key) + 6px) }
+    div[data-pair] button:first-child { margin-right:calc(2 * var(--np-key) + 8px) }
+    button:disabled { cursor:default }
+    button:disabled:hover { background:transparent }
     span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:14px; font-weight:600 }
     button:last-child::after {
       content:""; width:3px; height:3px; border-radius:50%; background:currentColor;
@@ -182,7 +190,10 @@ exports.mount = function mountQuestionRow(enabled) {
     if (!pane) return
     const activeTask = !!busy()
     const blank = !composing && empty()
-    const stop = activeTask && footer.querySelector('.justify-self-end ' + stopSelector + ':only-child')
+    // During handoff the provider may keep a second control beside Stop.
+    // Keep both native hit targets and reserve their space in the heading.
+    const stop = activeTask && footer.querySelector('.justify-self-end > ' + stopSelector +
+      ':last-child:is(:first-child,button:first-child + button)')
     const reading = prompt && blank && !writing && !tools && (!activeTask || stop)
     const mode = reading ? (stop ? 'stop' : 'read') :
       blank && !tools && !activeTask && field.isContentEditable ? 'empty' : 'write'
@@ -199,6 +210,7 @@ exports.mount = function mountQuestionRow(enabled) {
     title.disabled = !field.isContentEditable
     again.hidden = mode !== 'read'
     bar.toggleAttribute('data-stop', mode === 'stop')
+    bar.toggleAttribute('data-pair', mode === 'stop' && !!stop.previousElementSibling)
     paste.hidden = mode !== 'empty'
     more.setAttribute('aria-expanded', String(tools))
     more.title = tools ? '收起操作' : '更多操作'
