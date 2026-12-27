@@ -54,6 +54,11 @@ body:not(.full):not(.compact) span {
   body:not(.full):not(.compact) span {line-height:1.25}
   body:not(.full):not(.compact) button {height:26px;padding:0 4px}
 }
+@media (max-width:199px) {
+  /* A classic scrollbar can leave 117 px after returning from enlarged
+     text. Fit four 13 px lines plus end clearance in the 55 px strip. */
+  body:not(.full):not(.compact) span {line-height:max(13px,1.08em);padding-block:0 2px}
+}
 @media (max-height:35px) {
   body.compact aside {gap:3px;padding:0 4px}
   body.compact span {max-height:100%;line-height:13px}
