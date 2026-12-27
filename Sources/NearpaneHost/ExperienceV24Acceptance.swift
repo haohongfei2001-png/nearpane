@@ -1987,6 +1987,13 @@ import RiftletCapture
         return buttons.count == 1 ? buttons[0] : nil
     }
 
+    // AppKit's local monitor also sees unrelated and delayed input. A release
+    // can witness only this press, and only after we actually posted it.
+    static func matchesClick(tag: Int64, received: Int64?, down: Bool, posted: Bool,
+                             sawDown: Bool, sawUp: Bool) -> Bool {
+        received == tag && posted && !sawUp && (down != sawDown)
+    }
+
     static func click(_ identifier: String, in window: NSWindow,
                       inKeyPadding: Bool = false, captureTargetSide: CGFloat = 56,
                       requireTopmost: Bool = true,
@@ -2042,6 +2049,8 @@ import RiftletCapture
             }
             let expectedWindowNumber = window.windowNumber
             let started = ProcessInfo.processInfo.systemUptime
+            let clickTag = Int64.random(in: 1...Int64.max)
+            var otherPanelEvents = 0
             var downPostedAt: TimeInterval?, upPostedAt: TimeInterval?
             var downReceived = false, upReceived = false, expectedHit = false
             var nativeResultObserved = false
@@ -2052,6 +2061,7 @@ import RiftletCapture
                 let detail: [String: Any] = [
                     "status": status, "control": identifier, "windowNumber": expectedWindowNumber,
                     "postedPoint": NSStringFromPoint(point), "controlFrameBeforePost": NSStringFromRect(current),
+                    "otherPanelEvents": otherPanelEvents,
                     "waitedForInputOwnership": waitingForInput,
                     "topWindowAtObservation": NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0),
                     "ignoresMouseEvents": window.ignoresMouseEvents, "activeSpace": window.isOnActiveSpace,
@@ -2074,7 +2084,13 @@ import RiftletCapture
             let monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { event in
                 MainActor.assumeIsolated {
                     let isDown = event.type == .leftMouseDown
-                    guard isDown ? !downReceived : !upReceived else { return }
+                    guard matchesClick(tag: clickTag,
+                                       received: event.cgEvent?.getIntegerValueField(.eventSourceUserData),
+                                       down: isDown, posted: (isDown ? downPostedAt : upPostedAt) != nil,
+                                       sawDown: downReceived, sawUp: upReceived) else {
+                        if event.windowNumber == expectedWindowNumber { otherPanelEvents += 1 }
+                        return
+                    }
                     let received = ProcessInfo.processInfo.systemUptime
                     let screenPoint = event.window?.convertPoint(toScreen: event.locationInWindow)
                     let liveFrame = physicalControlFrame(identifier, in: window)
@@ -2101,6 +2117,7 @@ import RiftletCapture
                 let quartz = CGPoint(x: point.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - point.y)
                 guard let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: quartz,
                                           mouseButton: .left) else { throw Failure("No mouse event") }
+                event.setIntegerValueField(.eventSourceUserData, value: clickTag)
                 if type == .leftMouseDown { downPostedAt = ProcessInfo.processInfo.systemUptime }
                 else { upPostedAt = ProcessInfo.processInfo.systemUptime }
                 event.post(tap: .cghidEventTap)
@@ -2141,6 +2158,7 @@ import RiftletCapture
                 }
                 try await Task.sleep(for: .milliseconds(10))
             }
+            guard otherPanelEvents == 0 else { throw Failure("Overlapping input on fixture: " + diagnostic("FAIL")) }
             guard upReceived || nativeResultObserved else {
                 throw Failure("Physical mouse-up had no delivery or native-control result witness: " + diagnostic("FAIL"))
             }

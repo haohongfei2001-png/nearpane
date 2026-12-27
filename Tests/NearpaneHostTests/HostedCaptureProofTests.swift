@@ -27,6 +27,23 @@ import Testing
         }
     }
 
+    @Test func onlyThePostedClickCanProveItsOwnRelease() {
+        func matches(_ received: Int64?, down: Bool, posted: Bool = true,
+                     sawDown: Bool = true, sawUp: Bool = false) -> Bool {
+            ExperienceV24Acceptance.matchesClick(tag: 42, received: received, down: down,
+                posted: posted, sawDown: sawDown, sawUp: sawUp)
+        }
+        #expect(!matches(nil, down: true, sawDown: false))
+        #expect(!matches(41, down: true, sawDown: false))
+        #expect(!matches(42, down: false, sawDown: false))
+        #expect(matches(42, down: true, sawDown: false))
+        #expect(!matches(42, down: true))
+        #expect(!matches(42, down: false, posted: false))
+        #expect(!matches(43, down: false))
+        #expect(matches(42, down: false))
+        #expect(!matches(42, down: false, sawUp: true))
+    }
+
     @Test func cursorObstructionRestartsTheWholePreflight() {
         var proof = ExperienceV24Acceptance.HostedCaptureProof()
         let samples: [ExperienceV24Acceptance.HostedCaptureProof.Sample] = [

@@ -25,6 +25,13 @@ enum UnifiedWorkbenchAcceptance {
         var checks: [[String: Any]] = []
         var pictures: [[String: Any]] = []
         var mainWindowGeometry: [[String: Any]] = []
+        let priorTrayEvent = modules.tray.acceptanceEvent
+        var cameraPresses = 0
+        modules.tray.acceptanceEvent = { event in
+            if event == "trayButton" { cameraPresses += 1 }
+            priorTrayEvent?(event)
+        }
+        defer { modules.tray.acceptanceEvent = priorTrayEvent }
         let originalPreferences = host.registry.preferences
         let originalCounts = try CandidateProfile.inspectStores(in: session.support, counts: true)
         let originalNumber = window.windowNumber
@@ -83,6 +90,7 @@ enum UnifiedWorkbenchAcceptance {
                 "applicationEventLoopRunning": NSApp.isRunning,
                 "applicationActive": NSApp.isActive,
                 "activationPolicy": NSApp.activationPolicy().rawValue,
+                "cameraPresses": cameraPresses,
                 "assistiveAccessibilityEnvironmentEnabled": NativeVerificationAccessibility.isEnabled,
                 "accessibilityScope": "Public SwiftUI accessibilityEnabled environment on DEBUG CI alpha fixture views; normal product defaults, system permissions and player lease unchanged",
                 "accessibilityDispatch": "Public native AX press via NSAccessibilityProtocol or an exact BOOL selector bridge; semantic identifier, role, native enabled state, dispatch return and product-state result are required",
@@ -379,8 +387,18 @@ enum UnifiedWorkbenchAcceptance {
                         try check("screenshot-domain-has-three-reachable-modes", switched,
                                   detail: "A physical Region press changes the live mode and moves Cancel to the Region slot. Window and Full Screen stay accessible, with the saved default unchanged.", required: true)
                         pictures.append(try await capture(panel, name: "12b-sidebar-switched-to-screenshots", to: output))
+                        let beforeCancel = cameraPresses
                         try await cancelCamera(in: panel, name: "capture-cancel-preserves-image-tray")
+                        guard let camera = nativeControlFrame(cameraID, in: panel) else {
+                            throw Failure("No restored camera after cancel.")
+                        }
+                        let hovered = await movePointer(to: .init(x: camera.midX, y: camera.midY))
+                        try check("cancel-and-hover-do-not-restart-capture", hovered && cameraPresses == beforeCancel
+                                  && !modules.tray.captureSessionActive && modules.tray.captureSelection == nil,
+                                  detail: "Pointer movement alone must leave the restored camera idle.", required: true)
                         try await activateCamera(in: panel, name: "camera-restarts-default-on-open-tray")
+                        try check("one-press-one-capture", cameraPresses == beforeCancel + 1,
+                                  detail: "Only the next physical press can reopen window selection.", required: true)
                         try check("capture-replaces-notebook-key",
                                   nativeControlFrame("nearpane-domain-" + BuiltinCatalog.memo, in: panel) == nil,
                                   detail: "Capture owns the whole selector until cancelled.", required: true)
