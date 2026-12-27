@@ -1,4 +1,5 @@
 'use strict'
+const questionRow = require('./question-row.cjs')
 const allowed = new Set([
   'chatgpt.com', 'www.chatgpt.com', 'auth.openai.com', 'auth0.openai.com',
   'auth.chatgpt.com', 'appleid.apple.com', 'account.apple.com'
@@ -178,8 +179,8 @@ exports.onboardingObservation = previous => `new Promise(resolve => {
   check()
 })`
 
-// Layout-only rules for the official conversation document. No access to
-// page data, no synthetic actions, no selectors based on localized labels.
+// Scope the base layout and optional question row to the official
+// conversation route. Leave authentication and consent pages untouched.
 exports.boardStyle = (url, home) => {
   const base = home.pathname.replace(/\/$/, '')
   if (url.origin !== home.origin || (url.pathname !== base && !url.pathname.startsWith(base + '/'))) return ''
@@ -348,7 +349,7 @@ exports.boardStyle = (url, home) => {
         & .messages-scroll { overscroll-behavior-y: auto !important }
       }
     }
-  `
+  ` + questionRow.styles
 }
 
 // Runs only in the layout world. The site's own spacer keeps the most recent
@@ -390,13 +391,29 @@ function observeFooter(enabled) {
 // CSS belongs to the current document and route, including client-side
 // navigation. Serialise asynchronous inserts and removals so a late result
 // cannot style the next page or accumulate duplicate style sheets.
-exports.boardStyleSync = (wc, styleFor) => {
+exports.boardStyleSync = (wc, styleFor, paste) => {
   let desired = '', applied = '', key, revision = 0, scheduled = false
   let pending = Promise.resolve()
   const trackFooter = async enabled => {
     try {
-      await wc.executeJavaScriptInIsolatedWorld(1001, [{ code: `(${observeFooter})(${enabled})` }])
+      await wc.executeJavaScriptInIsolatedWorld(1001, [{
+        code: `(${observeFooter})(${enabled});(${questionRow.mount})(${enabled})`
+      }])
+      if (enabled && paste && key) void listenForPaste(key)
     } catch { /* Navigation or an unavailable observer leaves the CSS fallback. */ }
+  }
+  // One waiter per installation. Removing the isolated row resolves the old
+  // waiter with false; destruction and navigation discard its execution world.
+  async function listenForPaste(installation) {
+    try {
+      while (installation === key && !wc.isDestroyed()) {
+        const request = await wc.executeJavaScriptInIsolatedWorld(1001, [
+          { code: 'globalThis.waitForDotPaste?.()' }
+        ])
+        if (request !== true || installation !== key || !desired) return
+        await paste(wc)
+      }
+    } catch { /* A replaced page must not receive a previous paste request. */ }
   }
   const remove = async value => {
     if (!value || wc.isDestroyed()) return true

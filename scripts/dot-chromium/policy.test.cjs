@@ -119,7 +119,12 @@ test('compact rules only reflow official conversation pages at native scale', ()
   assert.ok(style.includes('main:has(> [role="log"]):has(> :is(form, footer)'))
   assert.match(style, /max-block-size: 100dvh/)
   assert.match(style, /flex-wrap: wrap/)
-  assert.doesNotMatch(style, /zoom|scale\(|display:\s*none|visibility:\s*hidden/)
+  const {styles} = require('./question-row.cjs')
+  assert.ok(style.endsWith(styles))
+  assert.doesNotMatch(style, /zoom|scale\(|visibility:\s*hidden/)
+  assert.doesNotMatch(style.slice(0, -styles.length), /display:\s*none/)
+  assert.ok(styles.trim().startsWith('body:has(main.thread-pane[data-np-dot] > .conversation-footer .composer-wrap)'))
+  assert.ok(styles.includes('&:not([data-np-tools])'))
   for (const path of ['/auth', '/dots-other', 'https://example.org/dots']) {
     assert.equal(boardStyle(new URL(path, home), home), '')
   }
@@ -1326,6 +1331,35 @@ test('compact CSS follows same-document navigation and consent, without duplicat
   assert.deepEqual(trackers.slice(2), [[1001,true],[1001,true],[1001,false]])
 })
 
+test('replacing or suspending the question row retires any pending paste', async () => {
+  const { boardStyleSync } = require('./policy.cjs')
+  let installs = 0, pastes = 0
+  const requests = []
+  const wc = {
+    isDestroyed: () => false,
+    insertCSS: async () => 'install-' + ++installs,
+    removeInsertedCSS: async () => {},
+    executeJavaScriptInIsolatedWorld: async (_, [{code}]) => {
+      if (code === 'globalThis.waitForDotPaste?.()') return new Promise(r => requests.push(r))
+    }
+  }
+  const sync = boardStyleSync(wc, () => 'compact', () => pastes++)
+  const url = 'https://chatgpt.com/dots'
+  await sync(url)
+  await sync(url, { newDocument: true })
+  requests.shift()(true)
+  await turn()
+  assert.equal(pastes, 0)
+  requests.shift()(true)
+  await turn()
+  assert.equal(pastes, 1)
+  await sync(url, { suspended: true })
+  requests.shift()(true)
+  await turn()
+  assert.equal(pastes, 1)
+  assert.equal(requests.length, 0)
+})
+
 test('back and a failed provisional navigation cannot bypass visible draft protection', async () => {
   const { run, dialog } = powerFixture(false)
   run("root.draftAtRisk = true; root.paintingError = true; root.painted = false; root.resumeURL = 'https://chatgpt.com/dots/thread-123'")
@@ -1368,4 +1402,30 @@ test('unchanged geometry does not trigger another Chromium view resize', () => {
   assert.equal(run('resizeCount'), 0)
   run("panel.getContentSize = () => [236,153]; layout(); layout()")
   assert.equal(run('resizeCount'), 1)
+})
+
+test('the explicit paste gesture stays in the active and focused Dot document', async () => {
+  const {context} = shellFixture(async () => {})
+  const run = code => require('node:vm').runInContext(code, context)
+  run(`let pasted = 0, visible = true, focused = true, confirmed = true
+    let url = 'https://chatgpt.com/dots'
+    const frame = {}, target = root.webContents
+    root.painted = true
+    panel.isVisible = () => visible
+    Object.assign(target, {mainFrame:frame, focusedFrame:frame,
+      isFocused: () => focused, getURL: () => url, paste: () => pasted++,
+      executeJavaScriptInIsolatedWorld: async (id, [script]) =>
+        id === 1001 && script.code === 'globalThis.consumeDotPaste?.()' && confirmed
+    })`)
+  await run('pasteIntoQuestion(target)')
+  assert.equal(run('pasted'), 1)
+  for (const change of ['editRevision++','visible=false','focused=false','target.focusedFrame={}',
+    'root.login={}', 'root.onboarding=true', 'root.navigating=true', "url='https://chatgpt.com/settings'"]) {
+    await run(`visible=focused=true; root.login=root.onboarding=root.navigating=false
+      url='https://chatgpt.com/dots'; target.focusedFrame=frame
+      {const pending=pasteIntoQuestion(target); ${change}; pending}`)
+    assert.equal(run('pasted'), 1, change)
+  }
+  await run("url='https://chatgpt.com/dots'; confirmed=false; pasteIntoQuestion(target)")
+  assert.equal(run('pasted'), 1)
 })

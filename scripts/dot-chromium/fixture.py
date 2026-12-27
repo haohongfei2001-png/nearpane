@@ -618,6 +618,7 @@ async function requestSystemAudio() { return true }
         document.body.prepend(shell)
       })()`)
       try {
+        // TEST_QUESTION_ROW
         for (const [width,height] of [[236,153],[236,134],[184,172],[236,230],[236,440],[510,400],[236,114],[236,96],[236,58]]) {
           await showBoard({x:pos.x+24,y:pos.y+24,width,height}, 'embedded thread')
           // A resize changes the viewport before the next ResizeObserver
@@ -1140,6 +1141,11 @@ async function requestSystemAudio() { return true }
     """
     marker = '  initializeContent()'
     assert marker in text
+    # Exercise the real single-row installation before explicitly taking it
+    # down to run all the previous editor, measured-spacer and portrait tests.
+    marker_row = '// TEST_QUESTION_ROW'
+    assert test.count(marker_row) == 1
+    test = test.replace(marker_row, Path(__file__).with_name('fixture-row.cjs').read_text())
     text = text.replace(marker, marker+test)
     # Keep the QA name and paths independent of either shipping profile.
     start = text.index("app.setName('Nearpane Dot')")
