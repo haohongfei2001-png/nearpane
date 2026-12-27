@@ -136,3 +136,24 @@ for (const change of [
   assert.equal(qualifiedRelease({...signed143, verification: {...signed143.verification, realMusicPlayback: true, realScreenshotAttachment: true}, ...change}), null);
 }
 console.log("PASS: 143 requires the signed install, recovery and outgoing upgrade scope and exact bytes");
+
+const signed145 = {
+  ...signed143, version: "0.0.22", build: 145,
+  sourceCommit: "c4e072a1e3e29460c840c0157d0ecb43e63fedf4",
+  releaseURL: "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.22",
+  download: {"url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.22/Nearpane-0.0.22-145-arm64.dmg", "bytes": 209772585, "sha256": "1d3c6798034690065a941be17630b673e4d3cff9595601e77c5f00eb78975f6c"},
+  verification: {...signed143.verification, realMusicPlayback:true, realScreenshotAttachment:false},
+};
+assert(qualifiedRelease(signed145));
+for (const key of Object.keys(signed145.verification)) {
+  assert.equal(qualifiedRelease({...signed145, verification:{...signed145.verification, [key]:!signed145.verification[key]}}),null);
+}
+for (const change of [
+  {sourceCommit:"a".repeat(40)}, {version:"0.0.23"}, {build:146}, {minimumMacOS:"25.0"},
+  {download:{...signed145.download, sha256:"b".repeat(64)}},
+  {download:{...signed145.download, bytes:signed145.download.bytes-1}},
+  {download:{...signed145.download, url:signed143.download.url}},
+  {acceptanceScope:{...signed145.acceptanceScope, limitation:" "}},
+  {acceptanceScope:{...signed145.acceptanceScope, fullProductAcceptance:"PASS"}}
+]) assert.equal(qualifiedRelease({...signed145, ...change}),null);
+console.log("PASS: 145 exact signed download, scoped results and explicit limitations");

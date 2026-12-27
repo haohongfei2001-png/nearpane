@@ -2,19 +2,19 @@
 
 ## 1. 当前未关闭的 Stable 问题
 
-**当前正式版**　[0.0.21（143）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.21) 于 2026-12-26 发布。验收限安装和升级，未完成完整产品验收。[验收范围](docs/release/0.0.21/UPDATE-RELEASE.json) · [成品与更新源](docs/release/0.0.21/PUBLICATION.json) · [使用说明](docs/release/0.0.21/INSTALL.md) · [隐私说明](docs/release/0.0.21/PRIVACY.md)
+**当前正式版**　[0.0.22（145）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.22) 于 2026-12-27 发布。验收限安装和升级，未完成完整产品验收。[验收范围](docs/release/0.0.22/UPDATE-RELEASE.json) · [成品与更新源](docs/release/0.0.22/PUBLICATION.json) · [使用说明](docs/release/0.0.22/INSTALL.md) · [隐私说明](docs/release/0.0.22/PRIVACY.md)
 
-**范围**　按实际候选和上一正式版验证。编号中的版本仅表示首次登记。142 和 144 是隔离测试构建，不是正式版。发行状态以 [Releases](https://github.com/haohongfei2001-png/nearpane/releases) 和对应成品回执为准。
+**范围**　按实际候选和上一正式版验证。编号中的版本仅表示首次登记。142、144 和 146 是隔离测试构建，不是正式版。发行状态以 [Releases](https://github.com/haohongfei2001-png/nearpane/releases) 和对应成品回执为准。
 
-**优先处理**　先排查启动、退出、升级、资料和权限。台前调度开启时对照组也未确认最小化，不能归因于产品。真实账号、授权延续、混合缩放、整屏截图、真实曲库和长期资源仍有证据缺口。语音按授权仅做静音、文件和模拟状态验证。[0.0.21 发行交接][交接] · [141 → 143 升级基线](docs/release/0.0.21/UPDATE-RELEASE.json)
+**优先处理**　145 已核对安装、重启和六条升级路径。隔离测试机的台前调度下，已最小化的外部窗口在退出升级后保持原状。按本版限定发行决定，保留未验项目，交给 23 版继续跟进。账号延续、系统授权变化、语音输入、资料恢复与回退、跨屏等尚未完整验证。播放器退出见 [NP-023-MUSIC-EXIT](https://github.com/haohongfei2001-png/nearpane/commit/fe6bd67d587bbb7d5897a1774b9d0d95b16550e9)。
 
 **读表**　待修表示有明确缺陷，已修待验表示改动仍缺目标环境验证，待核表示风险或结果尚不确定，回归表示已有分项证据仍需确认候选，暂缓仅限已授权范围。等级代表后果，状态不自动解除[发行检查](REVIEW_CENTER.md)。同场景可合测，分编号记录实际结果。依据链接标明旧表原始行号，历史结论限于受测版本。
 
 **维护**　同一根因只改原行。只保留当前影响、下一步和可回查的依据。关闭时把编号、版本、提交、成品身份、环境、实测结论和链接移到[历史记录](ISSUE_HISTORY.md)或对应版本记录，保留仍有效的回归。未复现、跳过与未执行均不算通过。
 
-### 0.0.22 新增 · 仅限开发分支
+### 0.0.22 开发与验收记录
 
-[dev/stable-022][开发022] 从 143（5ecb8d32）及其说明修订 79dce9fd 分出。分支验收仅适用于对应源码和测试资料，不改变 143、R4 或更新源。每项按所列依据复查合并结果，账号、线上附件、真实收音、混合物理屏与正式升级仍需分别核实。
+[dev/stable-022][开发022] 从 143（5ecb8d32）及其说明修订 79dce9fd 分出。下列分支验收仅适用于对应源码和测试资料。正式成品的验证范围以 [145 发行记录](docs/release/0.0.22/UPDATE-RELEASE.json) 为准。
 
 - [首轮及 Dot 复测][首轮022]　27 组 330 项原生专项和离线 Dot 复测通过。操作条超时首次原因仍待跟踪，临时网页与合成信号不代替真实账号。
 - [第二轮原始记录][二轮022]　[8440806c 产品审查](https://github.com/haohongfei2001-png/nearpane/actions/runs/51934662403)和[开发包回归](https://github.com/haohongfei2001-png/nearpane/actions/runs/51934664423)通过。Mac 上 13 组记事本输入组合修复前均失败，修复后通过。扩大范围后发现窄窗及宽窗清空搜索偶发回顶，保留 1 pt 误差修复并复测。36 组 251 项通过，另重复 3 轮重点场景。云端主测试实际通过 2,387 项，条件跳过 22 项，失败 0 项。原生全屏 148 项、浏览器全屏 37 项、普通窗口避让 8 项、窗口截图及连续 6 轮区域截图通过，另测退出恢复 4 项通过。两种整屏截图仍未执行，详见 NP-SCREENSHOT-NATIVE-EXPERIENCE-001。该次测试早于空间管理、Dot 紧凑布局及语音侧栏整合。
