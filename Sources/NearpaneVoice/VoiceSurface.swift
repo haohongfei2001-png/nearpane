@@ -484,11 +484,11 @@ private struct TranscriptViewport: ViewModifier {
                 let count = floor((remaining + spacing) / (line + spacing))
                 if count < 1 { return index == 0 ? available : used }
                 if reference {
-                    // TextKit advances 18.72 points per row at the default size.
-                    // Round only the first visible baseline boundary, never every
-                    // line. The paragraph's own height has already been rounded.
+                    // Align the first visible line once, to the nearest pixel.
+                    // Always rounding up turns 262.08 into 263 at 1×. The reader
+                    // would then mask a whole line as a clipped predecessor.
                     let skipped = max(0, (height / line).rounded() - count)
-                    let top = (skipped * line * scale).rounded(.up) / scale
+                    let top = (skipped * line * scale).rounded() / scale
                     return min(available, used + gap + height - top)
                 }
                 return used + gap + count * (line + spacing) - spacing

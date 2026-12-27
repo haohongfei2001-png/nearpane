@@ -918,7 +918,8 @@ struct SidebarVisualV2RenderTests {
         await module.waitForTransition()
     }
 
-    @Test func voiceLongTranscriptKeepsWholeLinesAtTheLatestPosition() async throws {
+    @Test(arguments: [false, true])
+    func voiceLongTranscriptKeepsWholeLinesAtTheLatestPosition(singleScale: Bool) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try SaytileStore(directory: root)
@@ -959,12 +960,15 @@ struct SidebarVisualV2RenderTests {
                     .surfaceCard(width: width, settings: .init(), moduleID: BuiltinCatalog.voice)
             }.frame(width: width, height: height)
                 .environment(\.colorScheme, .light)
+                // Exercise the 1× layout even on a Mac with only a Retina panel.
+                .transformEnvironment(\.displayScale) { if singleScale { $0 = 1 } }
                 .transaction { $0.disablesAnimations = true }
                 .environment(\.accessibilityEnabled, true)
         }
         let (panel, hosting) = try await mounted(snapshot(161), size: CGSize(width: 240, height: 161),
                                                   publishAccessibility: true)
         defer { panel.close() }
+        let prefix = singleScale ? "voice-1x" : "voice"
         var initialText: TranscriptLine.TextView?
         for height: CGFloat in [161, 144, 68, 80, 112, 124, 182, 240, 280, 163] {
             let width: CGFloat = height == 182 ? 192 : 240
@@ -977,10 +981,13 @@ struct SidebarVisualV2RenderTests {
             if let initialText { #expect(initialText === text) } else { initialText = text }
             let clip = text.visibleRect
             let lines = try lineFrames(text)
-            let visible = lines.filter { $0.intersects(clip) }
+            // TextKit advances by 18.72 pt. A fractional intersection that
+            // cannot reach the centre of a single pixel is not a visible row.
+            let halfPixel = 0.5 / (singleScale ? 1 : panel.backingScaleFactor)
+            let visible = lines.filter { $0.intersection(clip).height > halfPixel }
             let last = try #require(lines.last)
-            _ = try bitmap(hosting, name: "voice-long-\(Int(height))")
-            let frame = clip.insetBy(dx: -0.5, dy: -0.5)
+            let pixels = try bitmap(hosting, name: "\(prefix)-long-\(Int(height))")
+            let frame = clip.insetBy(dx: -0.5, dy: -halfPixel)
             let first = try #require(visible.first)
             #expect(frame.contains(first), "First line \(first) in \(clip) at \(height) pt")
             #expect(frame.contains(last), "Last line \(last) in \(clip) at \(height) pt")
@@ -990,6 +997,20 @@ struct SidebarVisualV2RenderTests {
                 - VoiceControlMetrics.captureSize.height - DisplaySettings.voiceFooterGap - 1
             let capacity = Int(floor((space - last.height) / pitch)) + 1
             #expect(visible.count == capacity, "Expected \(capacity) full lines at \(height) pt")
+            // Check actual ink, too. A geometrically present line can still be
+            // clipped by drawTranscript; at one row that leaves a blank board.
+            for row in [first, last] {
+                let rect = text.convert(row, to: hosting).insetBy(dx: 1, dy: 1)
+                let y = hosting.isFlipped ? rect.minY : hosting.bounds.height - rect.maxY
+                let scale = CGFloat(pixels.pixelsWide) / hosting.bounds.width
+                let hasInk = (Int(y * scale)..<Int((y + rect.height) * scale)).contains { py in
+                    (Int(rect.minX * scale)..<Int(rect.maxX * scale)).contains { px in
+                        guard let color = pixels.colorAt(x: px, y: py)?.usingColorSpace(.deviceRGB) else { return false }
+                        return color.alphaComponent > 0.8 && color.brightnessComponent < 0.5
+                    }
+                }
+                #expect(hasInk, "No rendered text in \(row) at \(height) pt")
+            }
             #expect(text.string == sample && module.capture == .paused)
         }
 
@@ -1000,7 +1021,7 @@ struct SidebarVisualV2RenderTests {
         await module.refresh()
         try await Task.sleep(for: .milliseconds(150))
         hosting.layoutSubtreeIfNeeded()
-        _ = try bitmap(hosting, name: "voice-short-after-long")
+        _ = try bitmap(hosting, name: "\(prefix)-short-after-long")
         let rows = nativeViews(in: hosting).compactMap { $0 as? TranscriptLine.TextView }
         let latest = try #require(rows.first { $0.string == "还要多带一卷胶片。" })
         #expect(latest.visibleRect.insetBy(dx: -0.5, dy: -0.5).contains(latest.bounds))
