@@ -459,6 +459,7 @@ private struct TranscriptViewport: ViewModifier {
     let fontSize: Double?
     let lineSpacing: Double?
     @ViewState private var heights: [CGFloat] = []
+    @Environment(\.displayScale) private var scale
 
     func body(content: Content) -> some View {
         GeometryReader { proxy in
@@ -475,12 +476,21 @@ private struct TranscriptViewport: ViewModifier {
             let gap = index == 0 ? 0 : Self.paragraphGap
             let remaining = available - used - gap
             if height > remaining {
-                let line = fontSize == nil && lineSpacing == nil
-                    ? ceil(VoiceControlMetrics.transcriptLineHeight)
+                let reference = fontSize == nil && lineSpacing == nil
+                let line = reference
+                    ? VoiceControlMetrics.transcriptLineHeight
                     : Self.metrics.defaultLineHeight(for: transcriptFont(fontSize))
                 let spacing = lineSpacing ?? 0
                 let count = floor((remaining + spacing) / (line + spacing))
                 if count < 1 { return index == 0 ? available : used }
+                if reference {
+                    // TextKit advances 18.72 points per row at the default size.
+                    // Round only the first visible baseline boundary, never every
+                    // line. The paragraph's own height has already been rounded.
+                    let skipped = max(0, (height / line).rounded() - count)
+                    let top = (skipped * line * scale).rounded(.up) / scale
+                    return min(available, used + gap + height - top)
+                }
                 return used + gap + count * (line + spacing) - spacing
             }
             used += gap + height
