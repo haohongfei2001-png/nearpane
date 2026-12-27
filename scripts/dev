@@ -53,7 +53,7 @@ def git(*args):
 # dependencies and every nested tree (including design assets) remain inputs.
 EDITORIAL = {b"ISSUE_CENTER.md", b"ISSUE_HISTORY.md", b"AGENTS.md", b"DEVELOPMENT_STANDARD.md",
              b"EFFICIENCY_CENTER.md", b"REVIEW_CENTER.md", b"PRODUCT_CONSTITUTION.md",
-             b"PRODUCT_DEFINITION.md", b"README.md"}
+             b"PERFORMANCE_EXPERIENCE_CENTER.md", b"PRODUCT_DEFINITION.md", b"README.md"}
 
 
 def test_inputs(source):
@@ -518,6 +518,9 @@ def main():
     doctor_cmd = actions.add_parser("doctor", help="local worktrees and build tools")
     doctor_cmd.add_argument("--ci", action="store_true", help="include active Stable runs and HEAD results")
     doctor_cmd.add_argument("--paths", nargs="+", default=[], help="planned repo-relative files")
+    metrics = actions.add_parser("experience", help="analyze interaction and resource measurements offline")
+    metrics.add_argument("file", type=Path, help="JSON rows or productCases evidence")
+    metrics.add_argument("--full", action="store_true", help="require all paired 0.0.23+ metric groups")
     review = actions.add_parser("review", help="triage product risks and check active Stable IDs")
     review.add_argument("--all", action="store_true", help="show all release review scenarios")
     review.add_argument("--target", help="compare a parallel commit with the common ancestor, without checkout")
@@ -548,6 +551,9 @@ def main():
             return doctor(args.ci, args.paths, args.series)
         if args.action == "report":
             return report_for(args)
+        if args.action == "experience":
+            import experience
+            return experience.inspect_file(args.file, args.full)
         if args.action == "review":
             return product_review.scan(args.all, args.base, args.target, args.series)
         result = execute(args)

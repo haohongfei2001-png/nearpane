@@ -75,6 +75,20 @@ class DevTests(unittest.TestCase):
         latest = (self.root / ".build/dev/latest").read_text()
         return json.loads((self.root / latest / "report.json").read_text())
 
+    def test_experience_uses_real_cli_without_creating_a_release_receipt(self):
+        shutil.copy(Path(__file__).with_name("experience.py"), self.scripts)
+        sample = self.root / "measurement.json"
+        rows = [dict(kind="input", source="test trace", hz=60, candidate=[[18], [24]])]
+        sample.write_text(json.dumps(rows))
+        report = json.loads(self.cli("experience", str(sample)))
+        self.assertEqual(report["scope"], "diagnostic only")
+        self.assertEqual(report["results"][0]["candidate"]["glyph"]["median"], 21)
+        self.assertIn("20 samples", self.cli("experience", "--full", str(sample), code=1))
+        rows[0]["candidate"] = [[55]] * 20
+        sample.write_text(json.dumps({"productCases": {"version_delta": {"experience": rows}}}))
+        self.assertIn("glyph p95", self.cli("experience", str(sample), code=1))
+        self.assertFalse((self.root / ".build/dev/latest").exists())
+
     def test_product_triage(self):
         (self.root / "Sources").mkdir()
         (self.root / "Sources/App.swift").write_text("return .terminateCancel")
