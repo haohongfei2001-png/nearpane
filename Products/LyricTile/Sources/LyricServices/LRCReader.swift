@@ -136,11 +136,25 @@ enum LRCReader {
         var segmentText = ""
         var lastMarker: Int64?
         var outputUTF16Count = 0
+        // Scan each angle-delimited region at most once. Literal "<" is legal
+        // lyric text, including unclosed markup. Repeatedly searching the
+        // remaining suffix (or copying it to inspect ":") can turn a bounded
+        // input into quadratic work. Cache the last colon before the same
+        // closing delimiter to preserve the original recognition rule.
+        var searchedMarkerRegion = false
+        var markerClose: String.Index?
+        var markerLastColon: String.Index?
         while cursor < input.endIndex {
-            if input[cursor] == "<", let close = input[cursor...].firstIndex(of: ">") {
-                let raw = String(input[input.index(after: cursor)..<close])
-                if raw.first?.isNumber == true && raw.contains(":") {
-                    let stamp = try LyricTime.clockMS(raw)
+            if input[cursor] == "<" {
+                if !searchedMarkerRegion || markerClose.map({ $0 < cursor }) == true {
+                    markerClose = input[cursor...].firstIndex(of: ">")
+                    markerLastColon = markerClose.flatMap { input[cursor..<$0].lastIndex(of: ":") }
+                    searchedMarkerRegion = true
+                }
+                let rawStart = input.index(after: cursor)
+                if let close = markerClose, let lastColon = markerLastColon,
+                   rawStart < close, lastColon >= rawStart, input[rawStart].isNumber {
+                    let stamp = try LyricTime.clockMS(String(input[rawStart..<close]))
                     if let previous = lastMarker, stamp < previous { throw invalid("Enhanced LRC times go backwards.") }
                     if let start = activeStart, !segmentText.isEmpty {
                         tokens.append(.init(text: segmentText, location: activeLocation, start: start, end: nil))
