@@ -247,15 +247,23 @@ struct DesktopSurface: View {
         }
     }
 
-    // When the old origin no longer exists, AppKit otherwise pins the user
-    // to the last remaining card. Keep valid positions, including on growth.
-    static func lostRosterPosition(from old: ScrollGeometry, to new: ScrollGeometry, horizontal: Bool) -> Bool {
-        guard old.containerSize == new.containerSize else { return false }
-        let offset = horizontal ? old.visibleRect.minX : old.visibleRect.minY
-        let previous = horizontal ? old.contentSize.width : old.contentSize.height
-        let extent = horizontal ? new.contentSize.width : new.contentSize.height
-        let viewport = horizontal ? new.containerSize.width : new.containerSize.height
-        return extent > 0 && previous > extent + 1 && offset > max(0, extent - viewport) + 1
+    // Only a shorter list in the same layout can invalidate its old origin.
+    // A change of display, card scale or axis is not a deletion.
+    struct RosterScroll: Equatable {
+        let geometry: ScrollGeometry
+        let display: String?
+        let card: CGSize
+        let horizontal: Bool
+
+        func lostOrigin(from old: Self) -> Bool {
+            guard display == old.display, card == old.card, horizontal == old.horizontal,
+                  geometry.containerSize == old.geometry.containerSize else { return false }
+            let offset = horizontal ? old.geometry.visibleRect.minX : old.geometry.visibleRect.minY
+            let previous = horizontal ? old.geometry.contentSize.width : old.geometry.contentSize.height
+            let extent = horizontal ? geometry.contentSize.width : geometry.contentSize.height
+            let viewport = horizontal ? geometry.containerSize.width : geometry.containerSize.height
+            return extent > 0 && previous > extent + 1 && offset > max(0, extent - viewport) + 1
+        }
     }
 
     @ViewBuilder private var roster: some View {
@@ -300,8 +308,10 @@ struct DesktopSurface: View {
                             }
                         }
                         .scrollPosition($rosterPosition)
-                        .onScrollGeometryChange(for: ScrollGeometry.self) { $0 } action: { old, new in
-                            if Self.lostRosterPosition(from: old, to: new, horizontal: horizontal) {
+                        .onScrollGeometryChange(for: RosterScroll.self) { [displayID, previewSize, horizontal] in
+                            RosterScroll(geometry: $0, display: displayID, card: previewSize, horizontal: horizontal)
+                        } action: { old, new in
+                            if new.lostOrigin(from: old) {
                                 rosterPosition.scrollTo(edge: horizontal ? .leading : .top)
                             }
                         }

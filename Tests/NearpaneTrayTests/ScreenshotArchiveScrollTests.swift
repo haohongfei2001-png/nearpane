@@ -71,23 +71,43 @@ struct ScreenshotArchiveScrollTests {
         let originalAction = try #require(node("screenshot-library-copy", in: window))
         #expect(!frame(action).intersects(frame(originalAction)))
         try #require(board.setString("before", forType: .string))
+        func notice() -> String {
+            guard let value = node("screenshot-archive-copy-notice", in: window) else { return "" }
+            return ["accessibilityLabel", "accessibilityValue", "accessibilityTitle"]
+                .compactMap { property(value, $0) as? String }.first { !$0.isEmpty } ?? ""
+        }
+        // A silent clipboard can also mean no text or a rejected copy. Wait
+        // for real completion, including when a newer external copy must win.
+        func finish(_ expected: String, externalCopy: Bool = false) async throws -> Duration {
+            let button = try #require(node(copy, in: window))
+            let start = ContinuousClock.now
+            try #require(press(button))
+            if externalCopy {
+                board.clearContents()
+                try #require(board.setString("later", forType: .string))
+            }
+            var message = ""
+            repeat {
+                try await Task.sleep(for: .milliseconds(25))
+                message = notice()
+            } while (message.isEmpty || message == "正在识别文字…") && ContinuousClock.now < start.advanced(by: .seconds(12))
+            let elapsed = start.duration(to: .now)
+            try #require(message == expected, "OCR feedback after \(elapsed)")
+            #expect(elapsed < .seconds(12))
+            return elapsed
+        }
         try #require(press(action))
         window.contentView?.layoutSubtreeIfNeeded()
-        try #require(press(try #require(node(copy, in: window))))
-        try await Task.sleep(for: .milliseconds(250))
+        let cancel = try #require(node(copy, in: window))
+        try #require(notice() == "正在识别文字…")
+        try #require(press(cancel))
+        try await until("cancel text recognition", diagnostics: notice) { notice() == "已取消文字识别" }
         #expect(board.string(forType: .string) == "before")
-        let start = ContinuousClock.now
-        try #require(press(try #require(node(copy, in: window))))
-        while board.string(forType: .string) == "before", ContinuousClock.now < start.advanced(by: .seconds(12)) {
-            try await Task.sleep(for: .milliseconds(25))
-        }
-        print("SCREENSHOT_DETAIL_LOCAL_TEXT \(start.duration(to: .now))")
+        let elapsed = try await finish("已复制图片中的文字")
+        print("SCREENSHOT_DETAIL_LOCAL_TEXT \(elapsed)")
         let text = try #require(board.string(forType: .string))
         #expect(text.contains("截图文字") && text.contains("4287") && text.contains("本机识别") && text.contains("ABC"))
-        try #require(press(try #require(node(copy, in: window))))
-        board.clearContents()
-        try #require(board.setString("later", forType: .string))
-        try await Task.sleep(for: .seconds(1))
+        _ = try await finish("剪贴板已更新，本次未复制。", externalCopy: true)
         #expect(board.string(forType: .string) == "later")
         #expect(try Data(contentsOf: media.appendingPathComponent(name)) == original)
         #expect(navigation.selectedID == row.id)

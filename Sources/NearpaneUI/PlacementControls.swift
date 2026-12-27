@@ -180,20 +180,30 @@ struct SidebarThicknessSetting: View {
     }
 }
 
-struct PlacementSwitch: View {
-    let title: String
-    @Binding var value: Bool
+// Keep one semantic control with the same binding and disabled state
+// as the switch's pointer and keyboard actions.
+struct PreferenceSwitch: View {
+    let title: LocalizedStringKey
+    let height: CGFloat
+    @Binding var isOn: Bool
+    @Environment(\.isEnabled) private var enabled
 
-    init(_ title: String, isOn: Binding<Bool>) {
+    init(_ title: LocalizedStringKey, height: CGFloat = 52, isOn: Binding<Bool>) {
         self.title = title
-        self._value = isOn
+        self.height = height
+        _isOn = isOn
     }
 
     var body: some View {
-        HStack {
-            Text(title).accessibilityHidden(true)
-            Spacer()
-            Toggle(title, isOn: $value).labelsHidden().toggleStyle(.switch).controlSize(.small)
+        Toggle(isOn: $isOn) {
+            Text(title).frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture { if enabled { isOn.toggle() } }
         }
+            .toggleStyle(.switch).controlSize(.small)
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(Text(title))
+            .accessibilityAction { if enabled { isOn.toggle() } }
     }
 }

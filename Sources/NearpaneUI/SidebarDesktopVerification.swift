@@ -908,7 +908,14 @@ import NearpaneCore
         guard let hit, hit.window === panel else { throw CocoaError(.coderInvalidValue) }
         let screenPoint = panel.convertPoint(toScreen: point)
         var dispatched: [[String: Any]] = []
-        for _ in 0..<4 {
+        // The next scene retains three cards. On a portrait screen those
+        // cards can still scroll beyond 640 pt. Exercise a genuinely lost origin.
+        let retained = fixture.groups.prefix(3).compactMap { beforeCards[$0.id] }
+        guard retained.count == 3 else { throw CocoaError(.coderInvalidValue) }
+        let span = retained.reduce(CGRect.null) { $0.union($1) }.height
+        let retainedLimit = max(0, span - visible.height)
+        let wheelCount = max(4, Int(ceil((retainedLimit + 2) / 160)))
+        for _ in 0..<wheelCount {
             guard let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel,
                 wheelCount: 1, wheel1: -160, wheel2: 0, wheel3: 0) else { throw CocoaError(.coderInvalidValue) }
             event.location = CGPoint(x: screenPoint.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - screenPoint.y)
@@ -926,13 +933,15 @@ import NearpaneCore
                 afterCards[id].map { abs($0.width - frame.width) <= 1 && abs($0.height - frame.height) <= 1 } == true
             }
         let moved = abs(clip.bounds.origin.y - beforeOrigin.y) > 1
-        guard moved, panel.frame == beforePanel, sameSizes, groupCardsFitExpectedSize else {
+        guard moved, clip.bounds.origin.y > retainedLimit + 1,
+              panel.frame == beforePanel, sameSizes, groupCardsFitExpectedSize else {
             throw NSError(domain: "Nearpane.DesktopVisual", code: 3, userInfo: [NSLocalizedDescriptionKey:
                 "Native Spaces wheel input did not preserve card geometry while moving its real viewport."])
         }
         return ["passed": true, "beforeOrigin": NSStringFromPoint(beforeOrigin),
             "afterOrigin": NSStringFromPoint(clip.bounds.origin), "windowFrame": NSStringFromRect(panel.frame),
-            "fixedCardSizes": sameSizes, "panelFrameUnchanged": panel.frame == beforePanel,
+            "threeCardScrollLimit": retainedLimit, "fixedCardSizes": sameSizes,
+            "panelFrameUnchanged": panel.frame == beforePanel,
             "nativeWheelDispatches": dispatched, "systemHIDInjection": false, "directScrollOffsetWrite": false,
             "selectedState": "First visual group is selected explicitly by fixture, not by a native engine observation",
             "scope": "In-process public AppKit wheel dispatch at the hit-tested production group scroller"]

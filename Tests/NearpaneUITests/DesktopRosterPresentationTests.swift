@@ -27,20 +27,25 @@ import NearpaneCore
 @MainActor struct DesktopRosterPresentationTests {
     @Test(arguments: [true, false])
     func onlyRemovedScrollPositionsReturnToTheFirstCard(horizontal: Bool) {
-        func geometry(_ length: CGFloat, _ origin: CGFloat, viewport: CGFloat = 144) -> ScrollGeometry {
-            ScrollGeometry(contentOffset: horizontal ? CGPoint(x: origin, y: 0) : CGPoint(x: 0, y: origin),
+        func sample(_ length: CGFloat, _ origin: CGFloat, viewport: CGFloat = 144,
+                    display: String = "A", height: CGFloat = 162) -> DesktopSurface.RosterScroll {
+            let geometry = ScrollGeometry(contentOffset: horizontal ? CGPoint(x: origin, y: 0) : CGPoint(x: 0, y: origin),
                 contentSize: horizontal ? CGSize(width: length, height: 240) : CGSize(width: 240, height: length),
                 contentInsets: EdgeInsets(),
                 containerSize: horizontal ? CGSize(width: viewport, height: 240) : CGSize(width: 240, height: viewport))
+            return .init(geometry: geometry, display: display, card: CGSize(width: 240, height: height), horizontal: horizontal)
         }
-        let eight = geometry(1349, 640), three = geometry(501, 357)
-        #expect(DesktopSurface.lostRosterPosition(from: eight, to: three, horizontal: horizontal))
+        let eight = sample(1349, 640), three = sample(501, 357)
+        #expect(three.lostOrigin(from: eight))
         for offset in [CGFloat(0), 120, 357] {
-            #expect(!DesktopSurface.lostRosterPosition(from: geometry(1349, offset), to: three, horizontal: horizontal))
+            #expect(!three.lostOrigin(from: sample(1349, offset)))
         }
-        #expect(!DesktopSurface.lostRosterPosition(from: three, to: eight, horizontal: horizontal))
-        #expect(!DesktopSurface.lostRosterPosition(from: eight, to: eight, horizontal: horizontal))
-        #expect(!DesktopSurface.lostRosterPosition(from: eight, to: geometry(501, 319, viewport: 182), horizontal: horizontal))
+        #expect(!eight.lostOrigin(from: three))
+        #expect(!eight.lostOrigin(from: eight))
+        #expect(!sample(501, 319, viewport: 182).lostOrigin(from: eight))
+        #expect(!sample(501, 357, display: "B").lostOrigin(from: eight))
+        #expect(!sample(442, 298, height: 142).lostOrigin(from: sample(484, 340, height: 156)))
+        #expect(!sample(1259, 640, height: 414).lostOrigin(from: sample(3368, 640, height: 414)))
     }
 
     #if DEBUG

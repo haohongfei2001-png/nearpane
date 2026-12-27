@@ -16,11 +16,10 @@ struct FullscreenToolPreferencesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            PlacementSwitch("全屏时显示纵向按钮板", isOn: enabled)
-                .frame(minHeight: 55)
+            PreferenceSwitch("全屏时显示纵向按钮板", height: 55, isOn: enabled)
                 .help("从按钮之间或周围的留白上下拖动，位置按显示器保留。")
                 .disabled(host.configurationProtected)
-                .toggleStyle(.switch).accessibilityIdentifier("np.fullscreen.enabled")
+                .accessibilityIdentifier("np.fullscreen.enabled")
             if enabled.wrappedValue {
                 if host.configuration.displays[display]?.fullscreenTools.verticalFraction != nil {
                     Button("恢复自动选位") {

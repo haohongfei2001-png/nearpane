@@ -29,7 +29,7 @@ FILTERS = {
               "WorkspacePanelTests/minimizedExpansionKeepsNaturalLengthAndConfiguredAnchorsOnEveryEdge|"
               "WorkspacePanelTests/upperMiddleAndLowerColumnButtonsDirectlyChooseTheirDomainsOnEveryEdge|"
               "CompactRailPlacementTests|BoardDragGestureTests|DomainButtonBoardTests|Fullscreen.*Tests|PanelResizeGripTests|FullscreenRailAnchoringTests"),
-    "visual": ("PreferenceAccessibilityTests|WorkbenchVisualPolicyTests|SettingsPlacementPersistenceTests|"
+    "visual": ("DesktopRosterPresentationTests|PreferenceAccessibilityTests|WorkbenchVisualPolicyTests|SettingsPlacementPersistenceTests|"
                "SettingsPreferencePersistenceTests|PaneAppearanceTests|SidebarVisual.*Tests|SettingsExperienceTests|TaskPresentationContinuityTests|DomainButtonBoardTests|PanelGlassSettingsTests|SurfaceGlassTests|RefinedPlacementTests|MainWindowNavigationTests"),
     "screenshot": ("TrayCaptureSessionTests|WindowCaptureBackendTests|CaptureConsentTests|TrayThumbnailTests|"
                    "LocalScreenshotDraftTests|Screenshot.*Tests|FilteredScreenshotCaptureTests|DomainButtonBoardTests|TrayLayoutTests|TrayWarehouseTests"),
@@ -39,11 +39,14 @@ FILTERS = {
 
 # Cases inside broad filters must have their own pass, even if siblings ran.
 REQUIRED_CASES = {
-    "screenshot": ("TrayWarehouseTests/feedbackCannotCropTheFirstPairOrMoveTheHeldImage",),
+    "screenshot": ("TrayWarehouseTests/feedbackCannotCropTheFirstPairOrMoveTheHeldImage",
+                   "ScreenshotArchiveScrollTests/copyTextFromTheActualDetailKeepsOriginalAndRespectsCancellation"),
     "panel": ("CompactRailPlacementTests/minimizedSelectorFitsDotAtTopAndBottomWithoutChangingTheSavedStrip",
               "CompactRailPlacementTests/dotByItselfHasANonemptySurfaceOnEachEdge",
               "BoardDragGestureTests/ordinaryClickInPaddingStillOperatesOneRealSwiftUIButton"),
-    "visual": ("PreferenceAccessibilityTests/actionsSurviveNestedScrollContentWithoutKeyboardFocus",),
+    "visual": ("PreferenceAccessibilityTests/actionsSurviveNestedScrollContentWithoutKeyboardFocus",
+               "PreferenceAccessibilityTests/settingReceivesOneClickAcrossTheLabelAndSwitch",
+               "DesktopRosterPresentationTests/onlyRemovedScrollPositionsReturnToTheFirstCard"),
 }
 
 

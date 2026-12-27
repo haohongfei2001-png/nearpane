@@ -13,11 +13,11 @@ from unittest.mock import patch
 
 SUITES = """DotWebPanelTests BoardDragGestureTests CompactRailPlacementTests WorkspacePanelTests
 DomainButtonBoardTests FullscreenRailAnchoringTests PanelResizeGripTests
-PreferenceAccessibilityTests PaneAppearanceTests SidebarVisualV2RenderTests
+DesktopRosterPresentationTests PreferenceAccessibilityTests PaneAppearanceTests SidebarVisualV2RenderTests
 WorkbenchVisualPolicyTests SettingsPlacementPersistenceTests SettingsPreferencePersistenceTests
 TrayCaptureSessionTests WindowCaptureBackendTests CaptureConsentTests TrayThumbnailTests
 SettingsExperienceTests TaskPresentationContinuityTests PanelGlassSettingsTests SurfaceGlassTests RefinedPlacementTests
-MainWindowNavigationTests LocalScreenshotDraftTests ScreenshotArchiveBrowsingTests
+MainWindowNavigationTests LocalScreenshotDraftTests ScreenshotArchiveBrowsingTests ScreenshotArchiveScrollTests
 FilteredScreenshotCaptureTests TrayLayoutTests TrayWarehouseTests ChineseLyricCoverageTests
 HostLyricsPresentationTests FullscreenLyricMountTests""".split()
 CASES = {
@@ -28,7 +28,10 @@ CASES = {
     "CompactRailPlacementTests": ["minimizedSelectorFitsDotAtTopAndBottomWithoutChangingTheSavedStrip",
                                   "dotByItselfHasANonemptySurfaceOnEachEdge"],
     "BoardDragGestureTests": ["ordinaryClickInPaddingStillOperatesOneRealSwiftUIButton"],
-    "PreferenceAccessibilityTests": ["actionsSurviveNestedScrollContentWithoutKeyboardFocus"],
+    "PreferenceAccessibilityTests": ["actionsSurviveNestedScrollContentWithoutKeyboardFocus",
+                                     "settingReceivesOneClickAcrossTheLabelAndSwitch"],
+    "DesktopRosterPresentationTests": ["onlyRemovedScrollPositionsReturnToTheFirstCard"],
+    "ScreenshotArchiveScrollTests": ["copyTextFromTheActualDetailKeepsOriginalAndRespectsCancellation"],
 }
 TOTAL = len(SUITES) + sum(map(len, CASES.values()))
 
@@ -202,7 +205,7 @@ class DevTests(unittest.TestCase):
 
     def test_targeted_coverage(self):
         for group, suite in (("visual", "PaneAppearanceTests"), ("panel", "CompactRailPlacementTests"),
-                             ("visual", "SettingsPlacementPersistenceTests"),
+                             ("visual", "SettingsPlacementPersistenceTests"), ("visual", "DesktopRosterPresentationTests"),
                              ("screenshot", "TrayWarehouseTests"), ("screenshot", "TrayCaptureSessionTests"),
                              ("screenshot", "WindowCaptureBackendTests")):
             with self.subTest(group=group):
@@ -211,10 +214,12 @@ class DevTests(unittest.TestCase):
                 self.assertIn(suite, command[command.index("--filter") + 1].split("|"))
 
     def test_missing_case_despite_other_passes_in_same_suite(self):
-        case = CASES["TrayWarehouseTests"][0]
         original = self.runner.read_text()
-        self.runner.write_text(original.replace(case + "()", "unrelated()"))
-        self.assertIn("screenshot/TrayWarehouseTests/" + case, self.cli("verify", "screenshot", code=1))
+        for suite, group in (("TrayWarehouseTests", "screenshot"), ("ScreenshotArchiveScrollTests", "screenshot"),
+                             ("PreferenceAccessibilityTests", "visual"), ("DesktopRosterPresentationTests", "visual")):
+            case = CASES[suite][-1]
+            self.runner.write_text(original.replace(case + "()", "unrelated()"))
+            self.assertIn(f"{group}/{suite}/{case}", self.cli("verify", group, code=1))
         self.runner.write_text(original)
         case = CASES["WorkspacePanelTests"][0]
         self.cli("verify", "panel")

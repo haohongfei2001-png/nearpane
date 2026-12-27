@@ -446,6 +446,7 @@ enum ArchiveBrowserFeedback: Equatable {
                     .accessibilityIdentifier("screenshot-archive-deletion-notice")
             } else if let copyNotice {
                 Text(copyNotice).font(.caption).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("screenshot-archive-copy-notice")
             }
             if currentFailure && currentSnapshot {
                 HStack {

@@ -91,16 +91,16 @@ struct PaneAppearanceSettings: View {
                 VStack(alignment: .leading, spacing: 9) {
                     Text("全部显示器").font(.system(size: 13, weight: .semibold)).padding(.leading, 4)
                     PreferenceGroup {
-                        PlacementSwitch("降低透明度", isOn: Binding(get: { systemOpaque || saved.opaque }, set: { value in
+                        PreferenceSwitch("降低透明度", isOn: Binding(get: { systemOpaque || saved.opaque }, set: { value in
                             Task { await host.updatePaneAppearance { $0.opaque = value } }
                         }))
-                        .disabled(systemOpaque).frame(minHeight: 52)
+                        .disabled(systemOpaque)
                         .accessibilityIdentifier("pane-reduce-transparency")
                         Divider()
-                        PlacementSwitch("增强对比度", isOn: Binding(get: { systemContrast == .increased || saved.highContrast }, set: { value in
+                        PreferenceSwitch("增强对比度", isOn: Binding(get: { systemContrast == .increased || saved.highContrast }, set: { value in
                             Task { await host.updatePaneAppearance { $0.highContrast = value } }
                         }))
-                        .disabled(systemContrast == .increased).frame(minHeight: 52)
+                        .disabled(systemContrast == .increased)
                         .accessibilityIdentifier("pane-increase-contrast")
                     }
                     if systemOpaque || systemContrast == .increased {

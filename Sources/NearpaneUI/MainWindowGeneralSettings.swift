@@ -6,32 +6,6 @@ import SwiftUI
 
 private typealias ViewState<Value> = State<Value>
 
-// Keep one semantic control with the same binding and disabled state
-// as the switch's pointer and keyboard actions.
-struct GeneralSwitch: View {
-    let title: LocalizedStringKey
-    @Binding var isOn: Bool
-    @Environment(\.isEnabled) private var enabled
-
-    init(_ title: LocalizedStringKey, isOn: Binding<Bool>) {
-        self.title = title
-        _isOn = isOn
-    }
-
-    var body: some View {
-        Toggle(isOn: $isOn) {
-            Text(title).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-                .contentShape(Rectangle())
-                .onTapGesture { if enabled { isOn.toggle() } }
-        }
-            .toggleStyle(.switch)
-            .contentShape(Rectangle())
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(Text(title))
-            .accessibilityAction { if enabled { isOn.toggle() } }
-    }
-}
-
 extension HostSession {
     // Keep menu entries reachable without overwriting the user's idle preference.
     public var hasMenuTools: Bool {
@@ -57,7 +31,7 @@ struct MainWindowGeneralSettings: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 section("启动") {
-                    GeneralSwitch("登录时打开 Nearpane", isOn: Binding(get: { loginStatus == .enabled || loginStatus == .requiresApproval }, set: { updateLogin($0) }))
+                    PreferenceSwitch("登录时打开 Nearpane", isOn: Binding(get: { loginStatus == .enabled || loginStatus == .requiresApproval }, set: { updateLogin($0) }))
                         .disabled(loginChanging || loginStatus == nil)
                         .accessibilityIdentifier("settings-login-item")
                     if loginStatus == .requiresApproval {
@@ -76,7 +50,7 @@ struct MainWindowGeneralSettings: View {
                     if let loginIssue { Text(loginIssue).font(.caption).foregroundStyle(.secondary).padding(.bottom, 12) }
                 }
                 section("菜单栏与按钮板") {
-                    GeneralSwitch("在菜单栏显示 Nearpane 图标", isOn: Binding(get: { host.menuBarIconVisible }, set: { visible in
+                    PreferenceSwitch("在菜单栏显示 Nearpane 图标", isOn: Binding(get: { host.menuBarIconVisible }, set: { visible in
                         Task { if await host.setShowsMenuBarIcon(visible) { menuVisibilityChanged(host.menuBarIconVisible) } }
                     })).disabled(host.hasMenuTools).accessibilityIdentifier("settings-menu-bar-icon")
                     if !host.menuBarIconVisible {
@@ -85,7 +59,7 @@ struct MainWindowGeneralSettings: View {
                             .accessibilityIdentifier("settings-quit-nearpane")
                     }
                     Divider()
-                    GeneralSwitch("显示 dot", isOn: Binding(get: { host.configuration.showsDotShortcut }, set: { visible in
+                    PreferenceSwitch("显示 dot", isOn: Binding(get: { host.configuration.showsDotShortcut }, set: { visible in
                         Task { await host.setShowsDotShortcut(visible) }
                     }))
                     .accessibilityIdentifier("settings-dot-shortcut")
@@ -108,7 +82,7 @@ struct MainWindowGeneralSettings: View {
                 if host.usage.available {
                     VStack(alignment: .leading, spacing: 9) {
                         section("隐私") {
-                            GeneralSwitch("分享使用统计", isOn: Binding(get: { host.usage.enabled },
+                            PreferenceSwitch("分享使用统计", isOn: Binding(get: { host.usage.enabled },
                                 set: { host.usage.setEnabled($0) }))
                                 .accessibilityIdentifier("settings-share-usage")
                         }
@@ -180,8 +154,7 @@ struct PublicBoundarySettings: View {
                         .frame(minHeight: 55)
                         .accessibilityIdentifier("settings-space-management-avoidance")
                 } else {
-                    PlacementSwitch("让其他窗口避开侧栏", isOn: Binding(get: { boundary.enabled }, set: { boundary.setEnabled($0) }))
-                        .frame(minHeight: 55)
+                    PreferenceSwitch("让其他窗口避开侧栏", height: 55, isOn: Binding(get: { boundary.enabled }, set: { boundary.setEnabled($0) }))
                         .accessibilityIdentifier("settings-public-boundary-enabled")
                 }
             }
