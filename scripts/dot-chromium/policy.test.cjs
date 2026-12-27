@@ -224,7 +224,7 @@ test('label and marker mutations update provider visibility without scanning inc
 })
 
 // Exercise the host shell without creating a renderer.
-function shellFixture(flushStore, voice = false, board = false, name = 'nearpane-dot', loadStatus = async () => {}) {
+function shellFixture(flushStore, voice = false, board = false, name = 'nearpane-dot', loadStatus = async () => {}, flags = []) {
   const paths = {}
   const worker = new (require('node:events').EventEmitter)()
   const vm = require('node:vm')
@@ -256,8 +256,8 @@ function shellFixture(flushStore, voice = false, board = false, name = 'nearpane
     setBounds() {}
   }
   const context = vm.createContext({
-    __dirname, URL, process: { argv: board ? ['--nearpane-board'] : [] }, setImmediate,
-    require: id => id === 'electron' ? { app, dialog, Menu, powerMonitor, WebContentsView: LocalControls,
+    __dirname, URL, nativeTheme: { shouldUseDarkColors: false }, process: { argv: board ? ['--nearpane-board', ...flags] : flags }, setImmediate,
+    require: id => id === 'electron' ? { app, dialog, Menu, powerMonitor, nativeTheme: context.nativeTheme, WebContentsView: LocalControls,
         screen: { getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1280, height: 800 } }) } } :
       id === './package.json' ? { name } :
       id === 'node:worker_threads' ? { Worker: class { constructor() { return worker } } } :
@@ -269,7 +269,7 @@ function shellFixture(flushStore, voice = false, board = false, name = 'nearpane
       cookies: { flushStore() { calls.push('cookies'); return flushStore() } }
     },
     panelStub: { isDestroyed: () => false, destroy: () => calls.push('destroy'),
-      hide() {}, contentView: { removeChildView() {} } },
+      hide() {}, setHasShadow(value) { this.shadow = value }, contentView: { setBackgroundColor(value) { this.color = value }, removeChildView() {} } },
     pageStub: { clearDelay() {}, webContents: {
       isAudioMuted: () => false, setAudioMuted() {},
       isDestroyed: () => calls.includes('closed'), close: () => calls.push('closed')
@@ -1056,8 +1056,8 @@ test('a crashed local status strip is replaced once without reopening the websit
 })
 
 test('only the shipping build uses the 141 login profile and partition', () => {
-  function launch(name) {
-    const { app, paths, context } = shellFixture(async () => {}, false, false, name)
+  function launch(name, flags = []) {
+    const { app, paths, context } = shellFixture(async () => {}, false, true, name, undefined, flags)
     return [app.name, paths, require('node:vm').runInContext('partition', context)]
   }
   assert.deepEqual(launch('nearpane-dot'), ['Nearpane Dot', {}, 'persist:dot'])
@@ -1068,6 +1068,9 @@ test('only the shipping build uses the 141 login profile and partition', () => {
     const dir = '/test/' + title
     assert.deepEqual(launch('nearpane-dot-' + suffix), [title, {userData: dir, sessionData: dir}, partition])
   }
+  const rehearsal = '/test/Nearpane Dot Acceptance'
+  assert.deepEqual(launch('nearpane-dot', ['--nearpane-isolated']),
+    ['Nearpane Dot Acceptance', {userData: rehearsal, sessionData: rehearsal}, 'development-memory'])
   assert.throws(() => launch('unknown'), /Unknown dot package/)
 })
 
@@ -1462,4 +1465,20 @@ test('the explicit paste gesture stays in the active and focused Dot document', 
   }
   await run("url='https://chatgpt.com/dots'; confirmed=false; pasteIntoQuestion(target)")
   assert.equal(run('pasted'), 1)
+})
+
+test('only a conversation uses the transparent host surface', () => {
+  const { context } = shellFixture(async () => {}, false, true)
+  const run = code => require('node:vm').runInContext(code, context)
+  for (const state of ['root.login = {}', 'root.login = null; root.onboarding = true',
+                       'root.onboarding = false; popup = {}']) {
+    run(state + '; syncBackdrop(active())')
+    assert.equal(run('panel.contentView.color'), '#ffffff')
+    assert.equal(run('panel.shadow'), true)
+  }
+  run('nativeTheme.shouldUseDarkColors = true; syncBackdrop(active())')
+  assert.equal(run('panel.contentView.color'), '#1c1c1e')
+  run('popup = undefined; syncBackdrop(root)')
+  assert.equal(run('panel.contentView.color'), '#00000000')
+  assert.equal(run('panel.shadow'), false)
 })
