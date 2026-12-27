@@ -33,7 +33,7 @@ struct HostLifecycleTests {
         await host.handle(.setEnabled(BuiltinCatalog.notes, true))
         await host.handle(.setEnabled(BuiltinCatalog.clock, true))
         await host.handle(.move(BuiltinCatalog.clock, -1))
-        await host.handle(.setPinned(BuiltinCatalog.clock, false))
+        await host.handle(.setInStatusMenu(BuiltinCatalog.clock, true))
         await host.handle(.expand(BuiltinCatalog.notes))
         let old = try #require(host.bus.moduleSnapshots[BuiltinCatalog.notes])
         host.stop(); host.stop()

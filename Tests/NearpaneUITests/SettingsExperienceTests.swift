@@ -124,6 +124,59 @@ import LyricPlayback
         #expect(!navigation.canGoBack)
     }
 
+    @Test func menuAndBoardShareASelectionAndNeverDuplicateAnEntry() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("module-menu-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        var saved = HostConfiguration()
+        saved.modules = [.init(id: BuiltinCatalog.memo, enabled: true),
+                         .init(id: BuiltinCatalog.tasks, enabled: true, inStatusMenu: true)]
+        let store = MemoryConfigurationStore(saved)
+        let modules = EmbeddedModules(support: root, testSession: root)
+        let host = HostSession(store: store, includeSampleModules: false, coreFactories: modules.factories,
+            publicRelease: true)
+        await host.start()
+        defer { host.stop() }
+        let tasks = BuiltinCatalog.tasks, memo = BuiltinCatalog.memo, dot = DualSurfacePolicy.dot
+        func entries() -> [String] { modules.statusEntries(host: host, panels: nil).map(\.id) }
+        func press(_ id: String) -> Bool { modules.activateStatusEntry(id, host: host, panels: nil) }
+        let selection = modules.domainSelection
+        selection.setMinimized(true)
+        #expect(entries() == [tasks])
+        #expect(!press(memo))
+        #expect(press(tasks))
+        #expect(selection.activeModuleID == tasks && selection.prefersColumn)
+        #expect(modules.statusEntries(host: host, panels: nil).first?.selected == true)
+        #expect(WorkbenchEntryAction.activate(memo, host: host, modules: modules, selection: selection))
+        #expect(selection.activeModuleID == memo)
+        #expect(press(tasks))
+        #expect(selection.activeModuleID == tasks)
+        #expect(press(tasks))
+        #expect(selection.activeModuleID == nil)
+        #expect(await host.setShowsDotShortcut(true))
+        #expect(await host.setDotInStatusMenu(true))
+        #expect(entries() == [tasks, dot])
+        #expect(press(dot))
+        #expect(selection.activeModuleID == dot)
+        #expect(await host.handle(.setInStatusMenu(memo, true)) == .accepted)
+        #expect(entries() == [memo, tasks, dot])
+        #expect(await host.moveModule(tasks, before: memo))
+        #expect(entries() == [tasks, memo, dot])
+        #expect(selection.activeModuleID == dot)
+        let source = WorkbenchComposition(host: host, modules: modules, display: nil, selection: selection)
+        #expect(source.selectorIDs.isEmpty && source.activeID == dot)
+        let frame = SurfaceRect(width: 1440, height: 900)
+        let screen = ScreenGeometry(id: "menu-only", frame: frame, visibleFrame: frame)
+        let placement = try #require(WorkbenchPlacement(screen: screen, settings: .init(), edge: .right,
+            source: source, obstacles: [], wasCompact: false, floating: false))
+        #expect(placement.layout.buttonBoard == nil && placement.layout.activeModuleID == dot)
+        #expect(await host.handle(.setInStatusMenu(tasks, false)) == .accepted)
+        #expect(!press(tasks))
+        let restored = try JSONDecoder().decode(HostConfiguration.self, from: JSONEncoder().encode(store.value))
+        #expect(restored.dotInStatusMenu)
+        #expect(await host.setShowsDotShortcut(false))
+        #expect(!press(dot))
+    }
+
     @Test func disabledModulesHideTheirOwnRepositoryPagesWithoutStartingThem() async {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("module-repository-availability-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

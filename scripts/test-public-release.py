@@ -117,14 +117,15 @@ def acceptance_fixture(root):
     cases["version_delta"].update(baseline="prior release", conditions="test setup")
     cases["design_integration"].update(baseline="prior release", designReference="accepted design", conditions="same size")
     for key in ("NP-022-ARCHIVE-SCROLL", "NP-022-RAIL", "NP-022-SCREEN"):
-        samples = [dict(ms=i * 10, phase=phase) for i, phase in enumerate(("before", "during", "after"))]
+        phases = ("before", "during", "during", "after") if key == "NP-022-RAIL" else ("before", "during", "after")
+        samples = [dict(ms=i * 10, phase=phase) for i, phase in enumerate(phases)]
         for i, sample in enumerate(samples):
             if key == "NP-022-ARCHIVE-SCROLL":
                 sample.update(scrollPt=i * 12, frameMs=8.3)
             elif key == "NP-022-RAIL":
-                sample.update(heightPt=240, overlapPt2=0)
+                sample.update(heightPt=182 if i == 2 else 240, availablePt=239 if i == 2 else 280, overlapPt2=0)
             else:
-                sample.update(display="A" if i == 0 else "B", frameMs=8.3, complete=True)
+                sample.update(display="B" if i == 1 else "A", frameMs=8.3, complete=True)
         cases[key].update(conditions="two screens, 120 Hz, test data", timeline=samples)
     evidence.write_text(json.dumps(dict(sourceRevision="a"*40, executableSHA256="b"*64, productCases=cases,
                                         checks=dict.fromkeys(release.REQUIRED_CHECKS, "PASS"))))
@@ -261,6 +262,10 @@ class PublicReleaseGates(unittest.TestCase):
                 ("NP-022-RAIL", lambda item: item["timeline"][1].update(heightPt=182)),
                 ("NP-022-RAIL", lambda item: item["timeline"][1].update(overlapPt2=1)),
                 ("NP-022-RAIL", lambda item: item["timeline"][1].update(ms=0)),
+                ("NP-022-RAIL", lambda item: item["timeline"][2].update(heightPt=240, availablePt=280)),
+                ("NP-022-RAIL", lambda item: item["timeline"][-1].update(heightPt=182, availablePt=239)),
+                ("NP-022-RAIL", lambda item: item["timeline"][2].update(heightPt=181)),
+                ("NP-022-SCREEN", lambda item: item["timeline"][-1].update(display="B")),
                 ("NP-022-SCREEN", lambda item: item.pop("timeline")),
                 ("NP-022-SCREEN", lambda item: item["timeline"].pop(1)),
                 ("NP-022-SCREEN", lambda item: item["timeline"][1].update(phase="after")),
@@ -669,11 +674,12 @@ class PublicReleaseGates(unittest.TestCase):
                         zipped.writestr(bad, b"outside")
                 with self.assertRaises(ValueError): release.verify_resource_archive_paths(archive, "Riftlet.nearmodule")
 
-    def test_catalog_has_only_two_official_modules_and_music_preinstalled(self):
+    def test_catalog_preinstalls_both_verified_modules(self):
         release.validate_catalog(catalog())
         for mutate in (
             lambda c: c["modules"].append(copy.deepcopy(c["modules"][0])),
-            lambda c: c["modules"][1].update(preinstalled=True),
+            lambda c: c["modules"][1].update(preinstalled=False),
+            lambda c: c["modules"][0].update(preinstalled=False),
             lambda c: c["modules"][0].update(url="https://github.com/haohongfei2001-png/nearpane/releases/latest/download/appcast.xml"),
             lambda c: c["modules"][0].update(url=c["modules"][0]["url"].replace(release.MODULE_TAG, release.TAG)),
             lambda c: c["modules"][0].update(teamID="WRONGTEAM0"),

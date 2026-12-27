@@ -14,16 +14,16 @@ public enum PublicReleasePreset {
     public static var isActive: Bool {
         Bundle.main.object(forInfoDictionaryKey: "NearpaneReleasePreset") as? String == version
     }
-    /// Only independently downloaded modules belong in the signed module catalog.
+    /// Only separately installable modules belong in the signed module catalog.
     public static let moduleIDs: Set<String> = [BuiltinCatalog.lyrics, BuiltinCatalog.screenshots]
     /// Embedded capabilities are registered by the Host and are not installable packages.
-    static let hostModuleOrder = [BuiltinCatalog.screenshots, BuiltinCatalog.memo,
-                                  BuiltinCatalog.lyrics, BuiltinCatalog.tasks, BuiltinCatalog.voice,
-                                  BuiltinCatalog.spaceManagement]
+    static let hostModuleOrder = [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.voice,
+                                  BuiltinCatalog.screenshots, BuiltinCatalog.lyrics, BuiltinCatalog.spaceManagement]
     public static let hostModuleIDs = Set(hostModuleOrder)
-    public static let initiallyEnabled: Set<String> = [BuiltinCatalog.lyrics, BuiltinCatalog.memo]
-    public static let version = "0.0.22"
-    public static let build = 145
+    public static let initiallyEnabled: Set<String> = [BuiltinCatalog.memo, BuiltinCatalog.tasks,
+        BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.lyrics]
+    public static let version = "0.0.23"
+    public static let build = 146
     public static let teamID = "ZB9D4T66QB"
     public static let downloadPage = URL(string: "https://nearpane.com/#download")!
 }

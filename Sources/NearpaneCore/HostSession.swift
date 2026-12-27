@@ -41,13 +41,6 @@ public final class HostSession {
         guard fullscreenStatus[display] != message else { return }
         fullscreenStatus[display] = message
     }
-    /// Transient placement feedback for the existing Sidebar settings. Never
-    /// persisted: removing a display or its controller removes its message.
-    public private(set) var sidebarPlacementStatus: [String: String] = [:]
-    public func reportSidebarPlacement(_ message: String?, on display: String) {
-        guard sidebarPlacementStatus[display] != message else { return }
-        sidebarPlacementStatus[display] = message
-    }
     public let diagnostics: Diagnostics
     public let bus: SnapshotBus
     public let registry: ModuleRegistry
@@ -225,7 +218,7 @@ public final class HostSession {
                 }
                 lastAction = result
                 return result
-            case .setEnabled, .setPinned, .move:
+            case .setEnabled, .setInStatusMenu, .move:
                 lastAction = .rejected(.configurationWriteFailed)
                 return .rejected(.configurationWriteFailed)
             default: break
@@ -245,7 +238,7 @@ public final class HostSession {
                 }
                 if await persistModulePreferences() { if isRunning { presentationChanged?() } }
                 else { result = .rejected(.configurationWriteFailed) }
-            case .setPinned, .move:
+            case .setInStatusMenu, .move:
                 if await persistModulePreferences() { if isRunning { presentationChanged?() } }
                 else { result = .rejected(.configurationWriteFailed) }
             default: break
@@ -255,14 +248,8 @@ public final class HostSession {
         return result
     }
 
-    @discardableResult public func setFavorite(_ id: String, _ favorite: Bool) async -> Bool {
-        guard isRunning, !configurationProtected else { return false }
-        do {
-            try registry.setFavorite(id, favorite)
-            let saved = await persistModulePreferences()
-            if saved, isRunning { presentationChanged?() }
-            return saved
-        } catch { return false }
+    @discardableResult public func setDotInStatusMenu(_ inMenu: Bool) async -> Bool {
+        await persistSettings(change: { $0.dotInStatusMenu = inMenu })
     }
 
     @discardableResult public func restoreDefaultModuleOrder() async -> Bool {

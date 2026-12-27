@@ -98,7 +98,13 @@ def validate_fresh_module_choices(modules, build=BUILD, version=VERSION):
     require(all(type(entry.get("enabled")) is bool for entry in modules), "Invalid module enablement")
     require(len(modules) == len(expected) and {entry["id"] for entry in modules} == expected,
             "Unexpected first-run module choices")
-    require({entry["id"] for entry in modules if entry["enabled"]} == {LYRICS, NOTEBOOK},
+    enabled = {LYRICS, NOTEBOOK}
+    if tuple(map(int, version.split("."))) >= (0, 0, 23):
+        enabled.update((TASKS, VOICE, RIFTLET))
+        require([e["id"] for e in modules if e["enabled"] and e["id"] != LYRICS] ==
+                [NOTEBOOK, TASKS, VOICE, RIFTLET] and all(e.get("inStatusMenu", False) is False for e in modules),
+                "Unexpected initial board order or placement")
+    require({entry["id"] for entry in modules if entry["enabled"]} == enabled,
             "Incorrect initial enabled modules")
 
 
@@ -303,16 +309,21 @@ class Smoke:
         require((generation / "profile.version").read_bytes() == b"Nearpane P5.3\n", "Unexpected profile marker")
         config = self.read_json(generation / "Nearpane/host-configuration.json")
         modules = sorted(config["modules"], key=lambda value: value["id"])
-        validate_fresh_module_choices(modules, self.build, self.version)
+        validate_fresh_module_choices(config["modules"], self.build, self.version)
         installed = generation / "Nearpane/Modules/Installed"
-        require({path.name for path in installed.iterdir()} == {LYRICS}, "Unexpected first-run installed modules")
-        receipt = self.read_json(installed / LYRICS / "install-receipt.json")
+        expected = {LYRICS, RIFTLET} if tuple(map(int, self.version.split("."))) >= (0, 0, 23) else {LYRICS}
+        require({path.name for path in installed.iterdir()} == expected, "Unexpected first-run installed modules")
+        for item in self.catalog["modules"]:
+            if item["id"] not in expected:
+                continue
+            receipt = self.read_json(installed / item["id"] / "install-receipt.json")
+            require(item["preinstalled"] is True and receipt["id"] == item["id"] and
+                    receipt["archiveSHA256"] == item["sha256"] and receipt["version"] == item["version"],
+                    "Installed module receipt differs from the signed catalog")
         lyric = next(item for item in self.catalog["modules"] if item["id"] == LYRICS)
-        require(receipt["id"] == LYRICS and receipt["archiveSHA256"] == lyric["sha256"] and
-                receipt["version"] == lyric["version"], "Installed music receipt differs from the signed catalog")
         return {"root": str(root), "active": active, "moduleChoices": modules,
                 "musicInstallReceiptSHA256": digest(installed / LYRICS / "install-receipt.json"),
-                "musicArchiveSHA256": receipt["archiveSHA256"], "generationCount": len(list((root / "generations").iterdir()))}
+                "musicArchiveSHA256": lyric["sha256"], "generationCount": len(list((root / "generations").iterdir()))}
 
     def writer_held(self):
         path = self.support / "Nearpane Alpha Profiles/writer.lock"

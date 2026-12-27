@@ -189,7 +189,7 @@ struct FullscreenToolSettingsTests {
         let enabled = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.files,
                        BuiltinCatalog.lyrics, BuiltinCatalog.memo, BuiltinCatalog.tasks]
         let buttonsOnly = try #require(FullscreenWorkspaceLayout(on: screen, settings: settings,
-            enabledModuleIDs: enabled, activeModuleID: nil, favoriteButtonCount: 4,
+            enabledModuleIDs: enabled, activeModuleID: nil, buttonCount: 4,
             usesDualSurface: true))
         #expect(buttonsOnly.content.voice.height == 0)
         #expect(buttonsOnly.content.screenshots.height == 0)
@@ -197,7 +197,7 @@ struct FullscreenToolSettingsTests {
 
         let screenshot = try #require(FullscreenWorkspaceLayout(on: screen, settings: settings,
             enabledModuleIDs: enabled, activeModuleID: BuiltinCatalog.screenshots,
-            favoriteButtonCount: 4, usesDualSurface: true))
+            buttonCount: 4, usesDualSurface: true))
         #expect(screenshot.content.screenshots.height > 0)
         #expect(screenshot.content.voice.height == 0)
         #expect(screenshot.content.screenshots.y >= 76)
@@ -208,13 +208,13 @@ struct FullscreenToolSettingsTests {
             enabledModuleIDs: [], usesDualSurface: true) == nil)
         #expect(FullscreenWorkspaceLayout(on: screen(0, 0), settings: .init(),
             enabledModuleIDs: [BuiltinCatalog.desktop], activeModuleID: BuiltinCatalog.desktop,
-            favoriteButtonCount: 1, usesDualSurface: true) == nil)
+            buttonCount: 1, usesDualSurface: true) == nil)
         #expect(FullscreenWorkspaceLayout(on: screen(0, 0), settings: .init(),
             enabledModuleIDs: [BuiltinCatalog.desktop, BuiltinCatalog.lyrics, BuiltinCatalog.files],
-            favoriteButtonCount: 1, usesDualSurface: true) == nil)
+            buttonCount: 1, usesDualSurface: true) == nil)
         let music = try #require(FullscreenWorkspaceLayout(on: screen(0, 0), settings: .init(),
             enabledModuleIDs: [BuiltinCatalog.desktop, BuiltinCatalog.lyrics], lyricsHeight: 192,
-            favoriteButtonCount: 1, usesDualSurface: true))
+            buttonCount: 1, usesDualSurface: true))
         #expect(music.visibleModuleIDs == [BuiltinCatalog.lyrics])
         #expect(music.content.buttonBoard == nil)
         #expect(music.content.frame(for: BuiltinCatalog.lyrics)?.height == 192)
@@ -229,26 +229,26 @@ struct FullscreenToolSettingsTests {
             settings.edge = edge
             let fullscreen = try #require(FullscreenWorkspaceLayout(on: screen(0, 0), settings: settings,
                 enabledModuleIDs: ids, trayRows: 2, activeModuleID: BuiltinCatalog.screenshots,
-                favoriteButtonCount: 4, trayImageCount: 4,
-                buttonBoardExpanded: true, captureSessionActive: true, usesDualSurface: true))
+                buttonCount: 4, trayImageCount: 4,
+                captureSessionActive: true, usesDualSurface: true))
             let shared = DualSurfaceLayout(width: fullscreen.referenceWidth, height: fullscreen.referenceHeight,
                 settings: settings, content: .toolsOnly, enabledModuleIDs: ids,
-                favoriteButtonCount: 4, activeModuleID: BuiltinCatalog.screenshots,
-                overflowExpanded: true, captureSessionActive: true, trayRows: 2, trayImageCount: 4,
+                buttonCount: 4, activeModuleID: BuiltinCatalog.screenshots,
+                captureSessionActive: true, trayRows: 2, trayImageCount: 4,
                 edge: edge, spaceCount: 0)
             #expect(fullscreen.content == shared.content)
             #expect(fullscreen.width == shared.width)
             #expect(fullscreen.height == shared.height + FullscreenWorkspaceLayout.headerHeight)
             let buttons = try #require(FullscreenWorkspaceLayout(on: screen(0, 0), settings: settings,
-                enabledModuleIDs: ids, favoriteButtonCount: 4, usesDualSurface: true))
+                enabledModuleIDs: ids, buttonCount: 4, usesDualSurface: true))
             #expect(buttons.referenceWidth == fullscreen.referenceWidth)
             #expect(buttons.referenceHeight == fullscreen.referenceHeight)
         }
     }
 
-    @Test func moreKeepsTheClosedSurfaceScreenOriginUntilItsGrowthNeedsScreenClamping() throws {
+    @Test func scrollableSelectorKeepsTheSameScreenOriginAsFourEntries() throws {
         let rect = SurfaceRect(x: 0, y: 0, width: 1440, height: 900)
-        let screen = ScreenGeometry(id: "overflow-origin", frame: rect, visibleFrame: rect)
+        let screen = ScreenGeometry(id: "scroll-origin", frame: rect, visibleFrame: rect)
         let ids = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, "fixture.extra",
                    BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.clock, "fixture.sample"]
         for edge in SurfaceEdge.allCases {
@@ -256,9 +256,9 @@ struct FullscreenToolSettingsTests {
             settings.edge = edge
             settings.fullscreenTools.corner = .topLeft
             let closed = try #require(FullscreenWorkspaceLayout(on: screen, settings: settings,
-                enabledModuleIDs: ids, favoriteButtonCount: 4, usesDualSurface: true))
+                enabledModuleIDs: ids, buttonCount: 4, usesDualSurface: true))
             let open = try #require(FullscreenWorkspaceLayout(on: screen, settings: settings,
-                enabledModuleIDs: ids, favoriteButtonCount: 4, buttonBoardExpanded: true,
+                enabledModuleIDs: ids, buttonCount: ids.count,
                 usesDualSurface: true))
             let closedFrame = try #require(settings.fullscreenToolFrame(on: screen,
                 expanded: true, count: 1, workspace: closed))
@@ -273,11 +273,10 @@ struct FullscreenToolSettingsTests {
         right.edge = .top
         right.fullscreenTools.corner = .topRight
         let expanded = try #require(FullscreenWorkspaceLayout(on: screen, settings: right,
-            enabledModuleIDs: ids, favoriteButtonCount: 4, buttonBoardExpanded: true,
+            enabledModuleIDs: ids, buttonCount: ids.count,
             usesDualSurface: true))
         let frame = try #require(right.fullscreenToolFrame(on: screen,
             expanded: true, count: 1, workspace: expanded))
-        // Growth from a right-aligned base has no free space to its right.
         #expect(frame.x == rect.width - FullscreenRailMetrics.edgeInset - expanded.width)
         #expect(frame.y + frame.height == rect.height - FullscreenRailMetrics.edgeInset)
     }

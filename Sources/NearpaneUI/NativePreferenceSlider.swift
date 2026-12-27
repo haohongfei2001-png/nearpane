@@ -8,12 +8,31 @@ struct NativePreferenceSlider: NSViewRepresentable {
     let identifier: String
     @Binding var value: Double
     let range: ClosedRange<Double>
+    var step: Double? = nil
     let editing: (Bool) -> Void
 
     final class Control: NSSlider {
         var editing: ((Bool) -> Void)?
         var change: ((Double) -> Void)?
+        var step: Double?
         private(set) var trackingPointer = false
+
+        override func accessibilityPerformIncrement() -> Bool {
+            guard let step else { return super.accessibilityPerformIncrement() }
+            return move(by: step)
+        }
+
+        override func accessibilityPerformDecrement() -> Bool {
+            guard let step else { return super.accessibilityPerformDecrement() }
+            return move(by: -step)
+        }
+
+        private func move(by delta: Double) -> Bool {
+            guard isEnabled else { return false }
+            doubleValue = min(maxValue, max(minValue, doubleValue + delta))
+            changed()
+            return true
+        }
 
         override func mouseDown(with event: NSEvent) {
             guard isEnabled else { return }
@@ -26,7 +45,13 @@ struct NativePreferenceSlider: NSViewRepresentable {
             super.mouseDown(with: event)
         }
 
-        @objc func changed() { change?(doubleValue.rounded()) }
+        @objc func changed() {
+            if let step, !trackingPointer {
+                let offset = doubleValue - minValue
+                doubleValue = minValue + (offset / step).rounded() * step
+            }
+            change?(doubleValue)
+        }
     }
 
     func makeNSView(context: Context) -> Control {
@@ -40,6 +65,7 @@ struct NativePreferenceSlider: NSViewRepresentable {
     }
 
     func updateNSView(_ slider: Control, context: Context) {
+        slider.step = step
         slider.editing = editing
         slider.change = { [binding = $value] in binding.wrappedValue = $0 }
         slider.setAccessibilityLabel(label)

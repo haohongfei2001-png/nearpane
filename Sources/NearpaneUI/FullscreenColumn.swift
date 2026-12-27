@@ -25,17 +25,16 @@ struct FullscreenColumn {
         let safe = screen.visibleFrame
         let inset = FullscreenRailMetrics.edgeInset
         let usable = CGRect(x: safe.x, y: safe.y, width: safe.width, height: safe.height).insetBy(dx: inset, dy: inset)
-        guard usable.width > WorkbenchViewport.columnInset, usable.height >= WorkbenchViewport.columnWidth else { return nil }
+        guard usable.width > WorkbenchViewport.columnInset, usable.height >= WorkbenchButtonGrid.minimumHeight else { return nil }
         let corner = settings.fullscreenTools.corner
         let edge = settings.edge ?? .right
         let left = edge == .left || (edge.isHorizontal && (corner == .topLeft || corner == .bottomLeft))
         let top = edge == .top || (!edge.isHorizontal && (corner == .topLeft || corner == .topRight))
         side = left ? .left : .right
         defaultFraction = top ? 0 : 1
-        let length = WorkbenchVisualPolicy.width(in: safe.width, settings: settings)
-        railWidth = WorkbenchButtonGrid(count: buttons, horizontal: false, thickness: length).height
+        railWidth = buttons == 0 ? 0 : WorkbenchViewport.columnWidth
         let insetForKeys = musicOnly ? 0 : railWidth + DualSurfacePolicy.boardGap
-        let width = min(usable.width, WorkbenchVisualPolicy.width(in: safe.width, settings: settings) + insetForKeys)
+        let width = min(usable.width, WorkbenchVisualPolicy.continuousWidth(in: safe.width, settings: settings) + insetForKeys)
         workspaceWidth = width - insetForKeys
         let strip = CGRect(x: left ? usable.minX : usable.maxX - width, y: usable.minY, width: width, height: usable.height)
         // Probe the *expanded* width even when collapsed. Opening the board
@@ -49,7 +48,7 @@ struct FullscreenColumn {
                 return [
                     CGRect(x: band.minX, y: band.minY, width: width, height: max(0, rect.minY - band.minY)),
                     CGRect(x: band.minX, y: rect.maxY, width: width, height: max(0, band.maxY - rect.maxY))
-                ].filter { $0.height >= WorkbenchViewport.columnWidth }
+                ].filter { $0.height >= WorkbenchButtonGrid.minimumHeight }
             }
         }
         guard let best = ranges.max(by: { $0.height < $1.height }) else { return nil }

@@ -48,7 +48,7 @@ def stage(source, output):
                      info["NearpaneMinimumHostBuild"], info["NearpaneMaximumHostBuild"]) ==
                     (module_id, "0.0.12", "132", 132, 132), "Unexpected signed module manifest")
             target = bundle / "Contents/Resources"
-            if preinstalled:
+            if slug == "lyrics":
                 release.signed_binary_inventory(bundle, distribution=True)
                 release.compare_music_payloads(resources / "MediaRemote", target / "MediaRemote")
                 clock = "PlaybackClockQualification.json"

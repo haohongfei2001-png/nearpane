@@ -91,33 +91,27 @@ struct SidebarThicknessSetting: View {
         let extent = horizontal ? screen.visibleFrame.height : screen.visibleFrame.width
         let current = horizontal ? WorkbenchVisualPolicy.height(in: extent, settings: settings)
                                  : WorkbenchVisualPolicy.width(in: extent, settings: settings)
-        let range = horizontal ? WorkbenchVisualPolicy.heightRange(in: extent) : WorkbenchVisualPolicy.widthRange(in: extent)
+        let limits = settings.panelExtentRange(for: horizontal ? .panelHeight : .panelWidth, on: screen, edge: edge)
+        let range = limits.lowerBound...WorkbenchButtonGrid.snapped(limits.upperBound, minimum: limits.lowerBound)
         let value = draft ?? current
         let track = Binding(get: { draft ?? current }, set: { new in
-            draft = new.rounded()
+            let snapped = WorkbenchButtonGrid.snapped(new, minimum: range.lowerBound)
+            draft = snapped
             // Accessibility and keyboard adjustments may not start a tracking session.
-            if !dragging { commit(new, at: edge) }
+            if !dragging { commit(snapped, at: edge) }
         })
         VStack(spacing: 0) {
             PlacementMiniature(screen: screen, edge: edge, thickness: value, avoids: avoids, select: select)
                 .frame(height: previewHeight)
-                .padding(.top, 20).padding(.bottom, 39)
-                .overlay(alignment: .bottom) {
-                    if !dragging {
-                        Text("点按预览图的四边切换停靠位置").font(.caption).foregroundStyle(.secondary).padding(.bottom, 9)
-                    } else {
-                        let remaining = max(0, extent - (avoids ? value + DesktopWorkArea.avoidanceClearance : 0))
-                        Text(avoids ? "窗口可用\(horizontal ? "高度" : "宽度")约 \(Int(remaining)) pt" : "窗口可与侧栏重叠")
-                            .font(.caption).monospacedDigit().foregroundStyle(.secondary).padding(.bottom, 9)
-                    }
-                }
+                .padding(.vertical, 20)
             PreferenceGroup {
                 HStack {
                     Text(horizontal ? "高度" : "宽度")
                     Spacer(minLength: 12)
                     HStack(spacing: 14) {
                         NativePreferenceSlider(label: horizontal ? "侧栏高度" : "侧栏宽度",
-                                               identifier: "sidebar-width", value: track, range: range) { active in
+                                               identifier: "sidebar-width", value: track, range: range,
+                                               step: WorkbenchButtonGrid.railPitch) { active in
                             dragging = active
                             if active {
                                 revision &+= 1
@@ -132,7 +126,7 @@ struct SidebarThicknessSetting: View {
                 }.frame(minHeight: 55)
                 Divider()
                 HStack {
-                    let w = horizontal ? WorkbenchVisualPolicy.width(in: screen.visibleFrame.width, settings: settings) : value
+                    let w = horizontal ? WorkbenchVisualPolicy.continuousWidth(in: screen.visibleFrame.width, settings: settings) : value
                     let h = horizontal ? value : settings.preferredNotebookHeight
                     Text("呈现板").foregroundStyle(.secondary)
                     Text("\(Int(w.rounded())) × \(Int(h.rounded())) pt")

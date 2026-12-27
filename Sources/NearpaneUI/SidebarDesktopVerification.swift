@@ -414,7 +414,6 @@ import NearpaneCore
             throw CocoaError(.coderInvalidValue)
         }
         let selection = controller.domainSelection
-        let favorites = DualSurfacePolicy.favorites(preferences.filter { $0.id != BuiltinCatalog.lyrics })
         expectedDomain = domain
         func activate(_ identifier: String) async throws {
             guard try await press(identifier, panel) else {
@@ -425,17 +424,11 @@ import NearpaneCore
         if domain == BuiltinCatalog.lyrics {
             // Music has no control. Close the foreground tool and let the
             // live playback state decide whether the workspace is occupied.
-            if selection.overflowExpanded { try await activate("nearpane-domain-overflow-close") }
             if let active = selection.activeModuleID {
                 try await activate(active == BuiltinCatalog.screenshots ? "tray-collapse-workspace" : "nearpane-domain-" + active)
             }
         } else if selection.activeModuleID != domain {
-            if !selection.overflowExpanded && !favorites.contains(where: { $0.id == domain }) {
-                try await activate("nearpane-domain-more")
-            }
             try await activate("nearpane-domain-" + domain)
-        } else if selection.overflowExpanded {
-            try await activate("nearpane-domain-overflow-close")
         }
         guard selectedWorkspaceIsVisible else { throw CocoaError(.coderInvalidValue) }
         // Exposure follows EdgeSurfaceView. Never start the preview source
@@ -492,7 +485,7 @@ import NearpaneCore
 
     private var selectedWorkspaceIsVisible: Bool {
         let selection = controller.domainSelection
-        guard let expectedDomain, !selection.overflowExpanded, controller.window?.isVisible == true else { return false }
+        guard let expectedDomain, controller.window?.isVisible == true else { return false }
         if expectedDomain == BuiltinCatalog.lyrics {
             return selection.activeModuleID == nil &&
                 WorkbenchComposition(host: host, modules: modules, display: nil, selection: selection).activeID == expectedWorkspaceID

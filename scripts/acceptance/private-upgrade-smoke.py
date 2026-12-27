@@ -66,12 +66,16 @@ TARGET_NAME = f"Nearpane-{TARGET_VERSION}-{TARGET_BUILD}-arm64.zip"
 def preserved_choices(before, after, source, target):
     # A fresh registered module is added on the next save. A read-only
     # restart may still have the exact predecessor list on disk.
+    # A missing location in an old document means board, never a user menu choice.
     for choices in (before, after):
-        if not all(set(i) == {"enabled", "id", "pinned"} and type(i["id"]) is str
+        if not all(set(i) - {"inStatusMenu"} == {"enabled", "id", "pinned"} and
+                   type(i.get("inStatusMenu", False)) is bool and type(i["id"]) is str
                    and type(i["enabled"]) is bool and type(i["pinned"]) is bool for i in choices):
             return False
         if len({i["id"] for i in choices}) != len(choices):
             return False
+    before = [{"inStatusMenu": False, **i} for i in before]
+    after = [{"inStatusMenu": False, **i} for i in after]
     if after == before:
         return True
     if not (int(source) < 145 <= int(target)):
@@ -80,7 +84,7 @@ def preserved_choices(before, after, source, target):
     added = [item for item in after if item["id"] == space]
     return (not any(item["id"] == space for item in before)
             and len(added) == 1 and added[0].get("enabled") is False
-            and added[0].get("pinned") is False
+            and added[0].get("pinned") is False and not added[0]["inStatusMenu"]
             and [item for item in after if item["id"] != space] == before)
 
 

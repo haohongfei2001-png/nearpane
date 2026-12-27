@@ -299,7 +299,6 @@ public final class EdgeWindowController: NSWindowController {
     }
 
     func removePlacement() {
-        if let placement { host.reportSidebarPlacement(nil, on: placement.screen.id) }
         guard placement != nil || window?.isVisible == true else {
             updateInteraction(hidden: true)
             return
@@ -400,7 +399,6 @@ public final class EdgeWindowController: NSWindowController {
     }
     public func place(on screen: ScreenGeometry, primary: String, content: PanelContent) {
         if let placement, placement.screen != screen || placement.primary != primary {
-            if placement.screen.id != screen.id { host.reportSidebarPlacement(nil, on: placement.screen.id) }
             let sameDisplay = placement.primary == primary && placement.screen.id == screen.id &&
                 placement.screen.frame == screen.frame && placement.screen.backingScale == screen.backingScale &&
                 placement.screen.rotationDegrees == screen.rotationDegrees
@@ -449,7 +447,7 @@ public final class EdgeWindowController: NSWindowController {
         selection.setMinimized(userMinimized)
         let source = WorkbenchComposition(host: host, modules: modules, display: display, selection: selection)
         let nextRailBinding = source.selectorIDs + [source.captureActive ? "capture" : "selector",
-            selection.overflowExpanded ? "more" : "standard", userMinimized ? "manual" : "adaptive"]
+            userMinimized ? "manual" : "adaptive"]
         if railBinding != nextRailBinding {
             clearRailGesture()
             railBinding = nextRailBinding
@@ -475,14 +473,8 @@ public final class EdgeWindowController: NSWindowController {
                 wasCompact: autoCompact, floating: floating, resizing: resizing, maximumPanelThickness: thicknessLimit) else {
             let blocked = !nativeStageThumbnailFrames.isEmpty && source.visibleButtonCount > 0
             placementNeedsRecovery = blocked
-            host.reportSidebarPlacement(blocked
-                ? "系统缩略图占满了当前边缘，侧栏暂时无法显示。请在此选择其他停靠位置；原有宽度与资料已保留。"
-                : nil, on: screen.id)
             hasPlacement = false; hide(); return
         }
-        host.reportSidebarPlacement(presentation.constraintMessage, on: screen.id)
-        surface.toolTip = presentation.constraintMessage
-        surface.setAccessibilityHelp(presentation.constraintMessage)
         placementNeedsRecovery = presentation.viewport.workspaceSuppressed
         appliedStageThumbnailFrames = obstacles
         appliedOrdinaryWindowThicknessLimit = thicknessLimit
@@ -497,15 +489,14 @@ public final class EdgeWindowController: NSWindowController {
         dockedRailOriginY = presentation.dockedRailOriginY
         if let panel = window as? EdgePanel {
             if let board = layout.buttonBoard, let railTravel, railTravel.travel > 0,
-               layout.overflowBoard == nil, !captureSuppressed {
+               !captureSuppressed {
                 let alignment: PanelAnchor = edge.isHorizontal ? (edge == .bottom ? .bottom : .top) : config.anchor
                 panel.boardDrag.configure(board: CGRect(x: board.x, y: frame.height - board.y - board.height,
                                                        width: board.width, height: board.height),
-                                          buttons: source.regularButtonCount, captureIndex: source.activeCameraIndex,
+                                          buttons: max(1, source.regularButtonCount), captureIndex: source.activeCameraIndex,
                                           liveVoiceIndex: source.reservedVoiceIndex, alignment: alignment,
-                                          column: column, thickness: board.width,
-                                          transposedLength: column ? presentation.viewport.selectorLength : nil,
-                                          reservesCamera: source.selectorIDs.contains(BuiltinCatalog.screenshots),
+                                          column: column || edge.isHorizontal, thickness: board.width,
+                                          transposedLength: column || edge.isHorizontal ? board.height : nil,
                                           collapseButton: layout.trayCollapse(capturing: source.captureActive)?
                                               .windowRect(height: frame.height), in: panel)
             } else { panel.boardDrag.configure(board: nil, buttons: 0) }
@@ -551,7 +542,7 @@ public final class EdgeWindowController: NSWindowController {
             range: presentation.resizeRange,
             enabled: !floating && (!column || temporarilyExpanded))
         configureNotebookGrip(layout: layout, viewport: presentation.viewport, size: size,
-                              enabled: !edge.isHorizontal && !floating && layout.overflowBoard == nil,
+                              enabled: !edge.isHorizontal && !floating,
                               anchor: config.anchor)
         // Commit the hosting constraints and glass against the same native
         // frame before a Space switch can expose the next layer transaction.
@@ -636,9 +627,14 @@ public final class EdgeWindowController: NSWindowController {
 
     private func resize(to requested: CGFloat, from start: CGFloat, ended: Bool) {
         guard hasPlacement, let placement, let edge = display.presentationEdge else { return }
-        let value = edge.isHorizontal && display.viewport?.column != nil
-            ? WorkbenchButtonGrid.railLength(available: DisplaySettings.notebookHeightRange.upperBound,
-                                              manual: requested) : requested
+        let value: Double
+        if edge.isHorizontal {
+            value = WorkbenchButtonGrid.railLength(available: DisplaySettings.notebookHeightRange.upperBound, manual: requested)
+        } else if display.viewport?.column == nil {
+            value = WorkbenchButtonGrid.snapped(requested, minimum: WorkbenchButtonGrid.minimumWidth)
+        } else {
+            value = requested
+        }
         let id = placement.screen.id
         let generation = UUID()
         dragGeneration = generation
@@ -691,9 +687,8 @@ public final class EdgeWindowController: NSWindowController {
             let prefs = DualSurfacePolicy.enabled(host.registry.preferences, content: placement.content)
                 .filter { pref in pref.id != BuiltinCatalog.lyrics && host.registry.manifests.contains { $0.id == pref.id } }
             guard let id = prefs.first(where: { $0.id == lastDomain })?.id ?? prefs.first?.id else { return }
-            domainSelection.selectManually(id, favoriteIDs: Set(DualSurfacePolicy.favorites(prefs).map(\.id)))
+            domainSelection.selectManually(id)
         }
-        domainSelection.collapseOverflow()
         place(on: placement.screen, primary: placement.primary, content: placement.content)
     }
 

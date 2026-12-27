@@ -8,7 +8,10 @@ private typealias ViewState<T> = State<T>
 /// Read the mature Saytile footprint from the pinned shared UI. These are
 /// desktop points, not a zoom factor applied to the entire voice panel.
 enum VoiceControlMetrics {
-    private static var reference: VoicePanelMetrics { VoicePanelMetrics(width: 240) }
+    private static var reference: VoicePanelMetrics { VoicePanelMetrics(width: WorkbenchVisualPolicy.panelWidth) }
+    private static let panel = VoicePanelLayout(size: CGSize(width: WorkbenchVisualPolicy.panelWidth,
+                                                             height: WorkbenchVisualPolicy.panelHeight), inRail: false)
+    static var transcriptLineHeight: CGFloat { ReferencePanelStyle.lineHeight * reference.typeScale }
     static var captureSize: CGSize { CGSize(width: reference.voiceWidth, height: reference.controlHeight) }
     static var copySize: CGSize { CGSize(width: reference.copyWidth, height: reference.controlHeight) }
     static var glyphScale: CGFloat { reference.scale }
@@ -23,7 +26,8 @@ enum VoiceControlMetrics {
     // Nearpane's transcript rows have zero native inset, so the expanded
     // surface supplies the same breathing room without moving the footer.
     static var transcriptTop: CGFloat { reference.topPadding + 6 * reference.typeScale }
-    static var transcriptSide: CGFloat { ReferencePanelStyle.textInset * reference.scale }
+    static var transcriptLeading: CGFloat { panel.transcriptFrame.minX + 2 }
+    static var transcriptTrailing: CGFloat { panel.cardFrame.maxX - panel.transcriptFrame.maxX + 2 }
 }
 
 /// Saytile's overlap-aware copy outline. The shared target keeps this one shape
@@ -52,63 +56,41 @@ struct VoiceCopyMark: Shape {
     }
 }
 
-/// A small neutral glass bezel with the highlight and lower shadow of the
-/// existing Saytile control. Hover/press change contrast, never its footprint.
-struct VoiceGlassControlStyle: ButtonStyle {
-    let copy: Bool
-    var bound = false
+/// The shared Saytile bezel and pressed state. Keep the system accessibility
+/// overrides on the host without introducing a second control design.
+struct VoiceCaptureStyle: ButtonStyle {
     @ViewState private var hovered = false
-    @Environment(\.isEnabled) private var enabled
     @Environment(\.isFocused) private var focused
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.accessibilityReduceTransparency) private var opaque
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
-        let dark = scheme == .dark
-        let increased = contrast == .increased
-        let shape = RoundedRectangle(cornerRadius: copy ? 13 * VoiceControlMetrics.glyphScale
-                                                       : VoiceControlMetrics.captureCornerRadius, style: .continuous)
-        let top = dark ? 0.115 : (copy ? 0.65 : 0.58)
-        let bottom = dark ? 0.08 : (copy ? 0.36 : 0.29)
-        let pressed = configuration.isPressed && enabled
+        let strong = focused || contrast == .increased
         configuration.label
-            .foregroundStyle(Color(nsColor: copy ? SidebarTextColor.secondary : SidebarTextColor.primary))
-            .background {
-                Group {
-                    if opaque {
-                        shape.fill(Color(nsColor: .controlBackgroundColor))
-                    } else {
-                        shape.fill(LinearGradient(colors: [.white.opacity(top), .white.opacity(bottom)],
-                                                  startPoint: .top, endPoint: .bottom))
-                    }
-                }
-                .overlay {
-                    shape.fill(pressed ? .black.opacity(dark ? 0.14 : 0.055)
-                                       : .white.opacity(hovered && enabled ? (dark ? 0.045 : 0.12) : 0))
-                }
-                .overlay {
-                    shape.strokeBorder(LinearGradient(colors: [.white.opacity(dark ? 0.16 : 0.65),
-                                                               .white.opacity(dark ? 0.04 : 0.22)],
-                                                      startPoint: .top, endPoint: .bottom), lineWidth: 0.7)
-                }
-                // Depth belongs to the bezel, not the copy outline or waveform.
-                // Pressing settles this small surface without dimming its mark.
-                .shadow(color: .black.opacity(dark ? 0.10 : 0.05),
-                        radius: pressed ? 0.5 : 1.4, x: 0, y: pressed ? 0.25 : 0.8)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-            }
+            .background { VoiceControlBackground(copy: false) }
             .overlay {
-                shape.strokeBorder(bound && !increased && !focused ? Color.accentColor :
-                                    Color.primary.opacity(focused ? 0.65 : increased || bound ? 0.65 : 0.055),
-                                   lineWidth: bound || focused ? 1.5 : 1)
+                Capsule().strokeBorder(Color.gray.opacity(strong ? 0.65 : hovered ? 0.24 : 0),
+                                       lineWidth: strong ? 2 : 1)
                     .allowsHitTesting(false)
             }
-            .opacity(enabled ? 1 : 0.46)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: pressed)
+            .opacity(configuration.isPressed ? 0.62 : 1)
             .onHover { hovered = $0 }
+    }
+}
+
+struct VoiceControlBackground: View {
+    let copy: Bool
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+
+    var body: some View {
+        ReferenceControlSurface(copy: copy, scale: VoiceControlMetrics.glyphScale)
+            .background {
+                if opaque {
+                    RoundedRectangle(cornerRadius: copy ? 13 * VoiceControlMetrics.glyphScale
+                                     : VoiceControlMetrics.captureCornerRadius, style: .continuous)
+                        .fill(Color(nsColor: .controlBackgroundColor))
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }

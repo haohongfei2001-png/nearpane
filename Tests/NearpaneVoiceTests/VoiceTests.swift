@@ -125,7 +125,20 @@ struct VoiceTests {
                 == VoiceSurface.captureButtonSize(in: .init(width: 240, height: 192), settings: settings))
     }
 
-    @Test func editingDemandsRoomOnTheSameBoardWithoutStartingCapture() async throws {
+    @Test func footerMatchesSharedSaytileLayoutAtEverySupportedSize() {
+        for size in [CGSize(width: 240, height: 124), CGSize(width: 240, height: 144), CGSize(width: 414, height: 298)] {
+            let layout = VoicePanelLayout(size: size, inRail: false)
+            #expect(VoiceControlMetrics.copySize == layout.copyFrame.size)
+            #expect(VoiceControlMetrics.captureSize == layout.captureFrame.size)
+            #expect(VoiceControlMetrics.leading == layout.copyFrame.minX)
+            #expect(abs(size.width - layout.captureFrame.maxX - VoiceControlMetrics.trailing) < 0.01)
+            #expect(VoiceControlMetrics.bottom == layout.captureFrame.minY)
+            #expect(abs(layout.transcriptFrame.minX + 2 - VoiceControlMetrics.transcriptLeading) < 0.01)
+            #expect(abs(size.width - layout.transcriptFrame.maxX + 2 - VoiceControlMetrics.transcriptTrailing) < 0.01)
+        }
+    }
+
+    @Test func editingRetainsTheSameBoardWithoutStartingCapture() async throws {
         let dir = directory()
         defer { try? FileManager.default.removeItem(at: dir) }
         let module = VoiceModule(directory: dir)
@@ -133,12 +146,12 @@ struct VoiceTests {
         let editor = UUID(), otherSurface = UUID()
         module.setBoardEditing(true, surface: editor)
         module.setBoardEditing(false, surface: otherSurface)
-        #expect(module.sidebarMinimumHeight == 144 && !module.panelIsCompact)
+        #expect(module.sidebarMinimumHeight == 124 && !module.panelIsCompact)
         #expect(module.capture == .paused && !module.active)
         module.setBoardEditing(false, surface: editor)
         #expect(module.panelIsCompact && module.capture == .paused)
-        // A denied microphone may retain room for its actual permission action.
-        #expect(module.sidebarMinimumHeight == 80)
+        #expect(module.latestPreview.isEmpty)
+        #expect(module.sidebarMinimumHeight == 124)
     }
 
     func directory() -> URL {

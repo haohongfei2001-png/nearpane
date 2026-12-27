@@ -3818,3 +3818,10 @@ macOS 26.7.2（25G332），Apple 芯片，临时用户资料和开发工程包�
 
 - **NP-010-QUIT-UPDATE-BLOCK-001**　46b83047 在云端全屏返回与关闭目标各通过 7 项，台前调度关闭时最小化组合通过 10 项，开启时无宿主对照也没有观察到最小化。另在两种状态单独执行两次总览后普通退出，双窗口各读回两次，日志清空。原失败、双屏重排和安装更新均保留。
 - **NP-NOTE-SEARCH-FOCUS-001**　46b83047 真实窗口查找、拼音两入口共 10 次首击、退出前后全文一致通过。分支后续引入 dot，afb40c91 本机专项 283 项通过。测试范围及回执见[开发核验](docs/release/0.0.19/DEVELOPMENT.md)。
+
+
+## 2026-12-27 · 转入常设验收的设计回归
+
+以下为 23 版整合前的原记录。原受测版本、环境、条件和附件见各编号链接。现由[审查中心](REVIEW_CENTER.md#每版必验的设计与交互)按相同编号在每个最终候选实操，未据此宣布新版本通过。跨屏尚待实机核对，继续列在当前问题中。
+
+[NP-022-RAIL](https://github.com/haohongfei2001-png/nearpane/blob/0000218d5517a3ededbd810ff02cc7c136cefeca/ISSUE_CENTER.md#L115) · [NP-022-BOARD-DRAG](https://github.com/haohongfei2001-png/nearpane/blob/0000218d5517a3ededbd810ff02cc7c136cefeca/ISSUE_CENTER.md#L116) · [NP-022-MODULES](https://github.com/haohongfei2001-png/nearpane/blob/0000218d5517a3ededbd810ff02cc7c136cefeca/ISSUE_CENTER.md#L118) · [NP-022-ARCHIVE-SCROLL](https://github.com/haohongfei2001-png/nearpane/blob/0000218d5517a3ededbd810ff02cc7c136cefeca/ISSUE_CENTER.md#L119) · [NP-022-VOICE-DAYS](https://github.com/haohongfei2001-png/nearpane/blob/0000218d5517a3ededbd810ff02cc7c136cefeca/ISSUE_CENTER.md#L120) · [NP-022-WRITE-TODAY](https://github.com/haohongfei2001-png/nearpane/blob/0000218d5517a3ededbd810ff02cc7c136cefeca/ISSUE_CENTER.md#L121) · [NP-022-RAIL-PROOF](https://github.com/haohongfei2001-png/nearpane/blob/0000218d5517a3ededbd810ff02cc7c136cefeca/ISSUE_CENTER.md#L122)

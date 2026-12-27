@@ -31,7 +31,7 @@ import NearpaneCore
     func configure(board rect: CGRect?, buttons: Int, captureIndex: Int? = nil,
                    liveVoiceIndex: Int? = nil, alignment: PanelAnchor = .top,
                    column: Bool = true, thickness: Double? = nil, transposedLength: Double? = nil,
-                   reservesCamera: Bool = true, collapseButton: CGRect? = nil, in panel: NSWindow? = nil) {
+                   collapseButton: CGRect? = nil, in panel: NSWindow? = nil) {
         guard let rect, !rect.isEmpty, buttons > 0 else {
             board = .null
             centres = []
@@ -41,8 +41,7 @@ import NearpaneCore
         }
         let grid = WorkbenchButtonGrid(count: buttons, horizontal: false,
             thickness: column ? WorkbenchViewport.columnWidth : (thickness ?? rect.width), captureIndex: captureIndex,
-            transposedLength: transposedLength, railViewportHeight: column ? rect.height : nil,
-            reservesCamera: reservesCamera)
+            transposedLength: transposedLength, railViewportHeight: column ? rect.height : nil)
         let spare = max(0, rect.height - grid.height)
         let inset = alignment == .top ? 0 : (alignment == .center ? spare / 2 : spare)
         let top = rect.maxY - inset
@@ -52,6 +51,9 @@ import NearpaneCore
         var regions = occupied.map { index -> CGRect in
             let key = grid.frames[index]
             let x = left + key.x + key.width / 2 - 16
+            if grid.width > rect.width {
+                return CGRect(x: rect.minX, y: top - key.y - key.height / 2 - 16, width: rect.width, height: 32)
+            }
             if grid.height > rect.height {
                 // Unknown scroll offset. Keep each icon lane native even
                 // halfway between rows. Both outer strips remain draggable.

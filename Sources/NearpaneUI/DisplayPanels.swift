@@ -56,6 +56,17 @@ import NearpaneCore
         !stopped && !withdrawingForTermination && !suspended && !systemManagesWindows && !wallpaperHeld && !wallpaperAwaitingOrdinary && missionControl == .ordinary
     }
     public var missionControlDispatchState: String { missionControl.rawValue }
+
+    /// The menu targets the same selection as the currently presented rail.
+    var menuSelection: DualSurfaceSelection {
+        fullscreen.isVisible ? fullscreen.menuSelection : (domains?.domainSelection ?? primary.domainSelection)
+    }
+    var presentsFullscreenTools: Bool { fullscreen.isVisible }
+
+    func commitMenuSelection() {
+        if fullscreen.isVisible { fullscreen.commitMenuSelection() }
+        else { refresh?() }
+    }
     public var isSidebarMinimized: Bool {
         if fullscreen.isVisible { return fullscreen.isCollapsed }
         if primary.placementNeedsRecovery { return true }

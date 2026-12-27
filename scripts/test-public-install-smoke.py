@@ -162,6 +162,20 @@ class InstallationCandidateAdmission(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     smoke.validate_fresh_module_choices(modules + [{"id": smoke.FILES, "enabled": False}], build, version)
 
+    def test_023_new_profiles_have_four_ordered_keys_and_upgrades_keep_old_locations(self):
+        fresh = [dict(id=i, enabled=i != smoke.SPACE_MANAGEMENT, pinned=True, inStatusMenu=False)
+                 for i in (smoke.NOTEBOOK, smoke.TASKS, smoke.VOICE, smoke.RIFTLET, smoke.LYRICS, smoke.SPACE_MANAGEMENT)]
+        smoke.validate_fresh_module_choices(fresh, 146, "0.0.23")
+        for bad in (fresh[::-1], fresh[1:], [dict(fresh[0], inStatusMenu=True)] + fresh[1:],
+                    [dict(fresh[0], enabled=False)] + fresh[1:]):
+            with self.assertRaises(ValueError):
+                smoke.validate_fresh_module_choices(bad, 146, "0.0.23")
+        old = [dict(id=smoke.TASKS, enabled=False, pinned=False)]
+        for new in (old, [dict(old[0], inStatusMenu=False)]):
+            self.assertTrue(upgrade.preserved_choices(old, new, 145, 146))
+        for new in (dict(old[0], inStatusMenu=True), dict(old[0], enabled=True), dict(old[0], inStatusMenu=0)):
+            self.assertFalse(upgrade.preserved_choices(old, [new], 145, 146))
+
     def test_native_copy_proof_receives_the_same_fixed_version_and_build(self):
         driver = smoke.Smoke.__new__(smoke.Smoke)
         driver.args, driver.session = self.args, Path("install-session")

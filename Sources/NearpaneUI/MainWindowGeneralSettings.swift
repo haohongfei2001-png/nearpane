@@ -61,11 +61,20 @@ struct MainWindowGeneralSettings: View {
                     Button("退出 Nearpane") { NSApp.terminate(nil) }
                         .accessibilityIdentifier("settings-quit-nearpane")
                 }
-                GeneralSwitch("显示 dot 按钮", isOn: Binding(get: { host.configuration.showsDotShortcut }, set: { visible in
+                GeneralSwitch("显示 dot", isOn: Binding(get: { host.configuration.showsDotShortcut }, set: { visible in
                     Task { await host.setShowsDotShortcut(visible) }
                 }))
                 .accessibilityIdentifier("settings-dot-shortcut")
-                .help("右键打开本地截图草稿。网页使用麦克风时，收起前请先保存草稿。")
+                if host.configuration.showsDotShortcut {
+                    Picker("dot 入口", selection: Binding(get: { host.configuration.dotInStatusMenu }, set: { inMenu in
+                        Task { await host.setDotInStatusMenu(inMenu) }
+                    })) {
+                        Text("按钮板").tag(false)
+                        Text("状态栏菜单").tag(true)
+                    }
+                    .pickerStyle(.menu)
+                    .accessibilityIdentifier("settings-dot-entry")
+                }
             }
             if host.usage.available {
                 Section {

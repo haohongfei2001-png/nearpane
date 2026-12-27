@@ -231,7 +231,7 @@ import SaytileKit
         #expect(modules.workRect == nil && modules.windowPreviews.currentDesktop == nil)
         #if canImport(NearpaneVoice)
         #expect(modules.factories.keys.contains(BuiltinCatalog.voice))
-        #expect(!PublicReleasePreset.initiallyEnabled.contains(BuiltinCatalog.voice))
+        #expect(PublicReleasePreset.initiallyEnabled.contains(BuiltinCatalog.voice))
         #expect(!modules.voice.active && !modules.voice.isListening)
         #else
         #expect(!modules.factories.keys.contains(BuiltinCatalog.voice))

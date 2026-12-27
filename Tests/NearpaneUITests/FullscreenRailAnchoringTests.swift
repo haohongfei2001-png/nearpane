@@ -51,7 +51,7 @@ import NearpaneCore
                 settings.fullscreenTools.corner = corner
                 let workspace = try #require(FullscreenWorkspaceLayout(on: screen, settings: settings,
                     enabledModuleIDs: [BuiltinCatalog.screenshots, BuiltinCatalog.lyrics], lyricsHeight: 192,
-                    activeModuleID: BuiltinCatalog.screenshots, favoriteButtonCount: 2, usesDualSurface: true))
+                    activeModuleID: BuiltinCatalog.screenshots, buttonCount: 2, usesDualSurface: true))
                 // One restore control, optionally one live capture cancel. The
                 // large count also retains the geometry helper's clipping check.
                 for count in [1, 2, 40] {

@@ -106,7 +106,7 @@ struct SurfaceCardGeometry {
 
     static func cardPaths(layout: SurfaceLayout, width: Double, settings: DisplaySettings) -> Path {
         Path { path in
-            let boards = [layout.buttonBoard, layout.overflowBoard].compactMap { $0 }
+            let boards = layout.buttonBoard.map { [$0] } ?? []
             for section in [layout.voice, layout.screenshots] + Array(layout.additionalTools.values) + boards where section.height > 0 {
                 let frame = frame(in: section, width: width, settings: settings)
                 guard !frame.isEmpty else { continue }

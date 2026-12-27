@@ -20,7 +20,7 @@ PREFIX = 'stable-development/'
 APP = 'Nearpane.app/Contents/'
 MODULES = {
     'com.holdsnow.nearpane.lyrictile': ('lyrics', True),
-    'com.holdsnow.nearpane.riftlet': ('riftlet', False),
+    'com.holdsnow.nearpane.riftlet': ('riftlet', True),
 }
 
 

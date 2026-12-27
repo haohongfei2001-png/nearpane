@@ -20,6 +20,56 @@ import AppKit
     func snapshot() -> ModuleProjection { .init(message: "") }
 }
 
+/// Activation is shared by the button board and native menu. Neither can
+/// allocate another workspace or change a module's persistent placement.
+@MainActor enum WorkbenchEntryAction {
+    @discardableResult
+    static func activate(_ id: String, host: HostSession, modules: EmbeddedModules?,
+                         selection: DualSurfaceSelection, panels: DisplayPanels? = nil) -> Bool {
+        NotebookTextEditor.finishSidebarEditing()
+        if id != BuiltinCatalog.screenshots {
+            if selection.activeModuleID == BuiltinCatalog.screenshots {
+                modules?.retireScreenshotBoardPresentation()
+            }
+            #if canImport(NearpaneTray)
+            modules?.tray.endBoardCapture()
+            #endif
+        }
+        if id != DualSurfacePolicy.dot &&
+            ModulePresentation.needsRecovery(id, registry: host.registry, installation: modules?.installation) {
+            if selection.activeModuleID == id { selection.closeDomain() }
+            return false
+        }
+        if id == BuiltinCatalog.screenshots {
+            host.usage.used(.screenshot)
+            #if canImport(NearpaneTray)
+            if let tray = modules?.tray, tray.builtInCaptureDisabled || tray.captureSettingsUnavailable {
+                if selection.activeModuleID == id { modules?.retireScreenshotBoardPresentation() }
+                selection.toggle(id)
+                panels?.commitMenuSelection()
+                return true
+            }
+            #endif
+            selection.selectManually(id)
+            // With all entries in the menu, expose the actual tray before
+            // asking it to capture. A hidden tray rightly rejects capture.
+            panels?.commitMenuSelection()
+            #if canImport(NearpaneTray)
+            modules?.tray.startBoardCapture()
+            #endif
+        } else {
+            if id == DualSurfacePolicy.dot { host.usage.used(.dot) }
+            if selection.activeModuleID != id {
+                if id == BuiltinCatalog.memo { host.usage.used(.notebook) }
+                if id == BuiltinCatalog.tasks { host.usage.used(.tasks) }
+            }
+            selection.toggle(id)
+            panels?.commitMenuSelection()
+        }
+        return true
+    }
+}
+
 /// One object per domain, shared by the registry and the surface. Content never enters the Host bus.
 @MainActor
 public final class EmbeddedModules {
@@ -34,6 +84,31 @@ public final class EmbeddedModules {
     let moduleSwitches = ModuleSwitchCoordinator()
     let domainSelection = DualSurfaceSelection()
     public var selectedDomainID: String? { domainSelection.activeModuleID }
+
+    public func statusEntries(host: HostSession, panels: DisplayPanels?) -> [(id: String, title: String, selected: Bool)] {
+        let selected = (panels?.menuSelection ?? domainSelection).activeModuleID
+        let fullscreen = panels?.presentsFullscreenTools == true
+        var entries: [(String, String, Bool)] = []
+        for preference in DualSurfacePolicy.enabled(host.registry.preferences, fullscreen: fullscreen)
+            where preference.inStatusMenu && DualSurfacePolicy.hasButton(preference.id) {
+            let id = preference.id
+            guard let module = host.registry.manifests.first(where: { $0.id == id }),
+                  !ModulePresentation.needsRecovery(id, registry: host.registry, installation: installation)
+            else { continue }
+            entries.append((id, ModulePresentation.title(module), selected == id))
+        }
+        if host.configuration.showsDotShortcut && host.configuration.dotInStatusMenu {
+            entries.append((DualSurfacePolicy.dot, "dot", selected == DualSurfacePolicy.dot))
+        }
+        return entries
+    }
+
+    @discardableResult public func activateStatusEntry(_ id: String, host: HostSession, panels: DisplayPanels?) -> Bool {
+        guard host.isRunning, !host.configuration.surfaceHidden,
+              statusEntries(host: host, panels: panels).contains(where: { $0.id == id }) else { return false }
+        return WorkbenchEntryAction.activate(id, host: host, modules: self,
+            selection: panels?.menuSelection ?? domainSelection, panels: panels)
+    }
     public let installation: OfficialModuleStore?
     public let boundary: PublicBoundaryAvoidance?
     public let permissions = ProductPermissions()

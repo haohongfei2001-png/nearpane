@@ -93,11 +93,11 @@ struct ModuleRegistryTests {
         h.registry.collapse()
         try h.registry.expand("a")
         #expect(h.bus.moduleSnapshots["a"]?.snapshot.refreshCount == 1)
-        try h.registry.setPinned("a", false)
+        try h.registry.setInStatusMenu("a", true)
         #expect(h.registry.expandedID == "a")
         #expect(h.registry.states["a"] == .expanded)
         h.registry.collapse()
-        try h.registry.expand("a") // More is presentation, not a runtime restriction.
+        try h.registry.expand("a") // Entry placement does not affect the runtime.
         #expect(h.bus.moduleSnapshots["a"]?.snapshot.refreshCount == 1)
     }
 

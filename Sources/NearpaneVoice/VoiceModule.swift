@@ -372,9 +372,7 @@ public final class VoiceModule: HostModule {
     // board and never changes capture intent or the stored transcript schema.
     private var editingBoardSurfaces = Set<UUID>()
     public var isEditingOnBoard: Bool { !editingBoardSurfaces.isEmpty }
-    public var sidebarMinimumHeight: Double {
-        isEditingOnBoard ? 144 : 80
-    }
+    public var sidebarMinimumHeight: Double { WorkbenchButtonGrid.minimumHeight }
     func setBoardEditing(_ editing: Bool, surface: UUID) {
         if editing { editingBoardSurfaces.insert(surface) }
         else { editingBoardSurfaces.remove(surface) }
@@ -412,7 +410,7 @@ public final class VoiceModule: HostModule {
     }
     public var isListening: Bool { capture == .speaking || capture == .listening }
     public var latestPreview: String {
-        guard let last = boardParagraphs.last else { return "点收音键开始说话" }
+        guard let last = boardParagraphs.last else { return "" }
         return String(last.text.suffix(160))
     }
 

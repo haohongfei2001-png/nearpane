@@ -380,9 +380,7 @@ struct IntegratedHostTests {
         #expect(window.frame.width == 240 && window.frame.height > 0 && window.frame.height < 960 && !window.isVisible)
         let hosting = try #require(content.subviews.first { $0 is NSHostingView<EdgeSurfaceView> })
         for (moduleID, state) in [(BuiltinCatalog.voice, "voice"), (BuiltinCatalog.screenshots, "screenshots")] {
-            controller.domainSelection.selectManually(moduleID,
-                favoriteIDs: Set(DualSurfacePolicy.favorites(host.registry.preferences).map(\.id)))
-            controller.domainSelection.collapseOverflow()
+            controller.domainSelection.selectManually(moduleID)
             controller.place(on: screen, primary: screen.id, content: .full)
             hosting.layoutSubtreeIfNeeded(); hosting.displayIfNeeded()
             #expect(controller.window === window && hosting.bounds.size == window.frame.size && !window.isVisible)
@@ -420,7 +418,7 @@ struct IntegratedHostTests {
             let fullFrame = try #require(settings.panel(on: screen, fallbackEdge: host.configuration.edge))
             let composition = DualSurfaceLayout(width: rect.width, height: fullFrame.height,
                 settings: settings, content: .full, enabledModuleIDs: preferences.map(\.id),
-                favoriteButtonCount: DualSurfacePolicy.favorites(preferences).count,
+                buttonCount: DualSurfacePolicy.buttons(preferences).count,
                 activeModuleID: moduleID, voiceCompact: domains.voiceCompact,
                 trayRows: domains.trayRowCount, trayImageCount: domains.trayImageCount,
                 trayFeedbackHeight: domains.trayFeedbackHeight,
@@ -434,8 +432,7 @@ struct IntegratedHostTests {
             if moduleID == BuiltinCatalog.screenshots {
                 // Three images fit in two rows. The camera belongs to the selector,
                 // so mounting the tray cannot charge an extra capture header.
-                let images = domains.trayRowCount
-                #expect(layout.screenshots.height == (images > 1 ? 144 : 76) + domains.trayFeedbackHeight)
+                #expect(layout.screenshots.height == WorkbenchVisualPolicy.panelHeight)
                 #expect(!tray.captureSessionActive)
             }
             if moduleID == BuiltinCatalog.memo {

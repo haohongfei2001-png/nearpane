@@ -192,6 +192,7 @@ struct TaskBoardCard: View {
                 if notebook.issue != nil { NotebookSaveStatus(notebook: notebook) }
             } else {
                 ScrollView { NotebookSaveStatus(notebook: notebook) }
+                    .scrollIndicators(.never)
             }
         }
     }

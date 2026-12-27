@@ -369,6 +369,7 @@ private struct LocalDraftView: View {
                         }
                     }
             }
+            .scrollIndicators(.never)
             .padding(10)
             .background(paper.fill(.white.opacity(dark ? 0.075 : 0.68)))
             .overlay(paper.strokeBorder(.primary.opacity(strong ? 0.50 : 0.10), lineWidth: strong ? 1 : 0.6)

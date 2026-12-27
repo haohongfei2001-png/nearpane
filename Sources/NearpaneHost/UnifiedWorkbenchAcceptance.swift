@@ -412,61 +412,54 @@ enum UnifiedWorkbenchAcceptance {
                           allModuleOrder.firstIndex(of: BuiltinCatalog.desktop)! < allModuleOrder.firstIndex(of: BuiltinCatalog.screenshots)! &&
                           allModuleOrder.firstIndex(of: BuiltinCatalog.clock)! < allModuleOrder.firstIndex(of: BuiltinCatalog.voice)!,
                           detail: "The same production move command places Spaces and clock at user-selected positions; the following native image records the result. Not a physical drag test.")
-                let clockWasPinned = host.registry.preferences.first { $0.id == BuiltinCatalog.clock }?.pinned == true
-                let unpinnedClock = await host.setFavorite(BuiltinCatalog.clock, false)
-                try check("overflow-current-domain-fixture", unpinnedClock &&
-                          !DualSurfacePolicy.favorites(host.registry.preferences.filter { $0.id != BuiltinCatalog.lyrics }).contains { $0.id == BuiltinCatalog.clock },
-                          detail: "The isolated fixture uses an enabled clock outside the saved favorites, so selection must start in More.", required: true)
-                let preferencesBeforeOverflowUse = host.registry.preferences
+                // Move a running module exactly once. A menu action uses the same panel
+                // and does not temporarily insert a duplicate button or open Settings.
+                guard let menu else { throw Failure("A native status menu is required.") }
+                let clock = BuiltinCatalog.clock
+                let page = navigation.selectedPageIdentifier
+                let originalLocation = host.registry.preferences.first { $0.id == clock }?.inStatusMenu == true
+                let relocated = await host.handle(.setInStatusMenu(clock, true))
+                let menuSnapshot = host.registry.preferences
                 edge.place(on: screen, primary: screen.id, content: .full)
                 edge.presentIfNeeded()
+                guard let panel = edge.window else { throw Failure("No live panel for the native menu.") }
+                panel.appearance = NSAppearance(named: .aqua)
+                func menuItem(_ id: String) -> NSMenuItem? {
+                    menu.delegate?.menuNeedsUpdate?(menu)
+                    return menu.items.first { $0.representedObject as? String == id }
+                }
+                func pressClock() throws {
+                    guard let item = menuItem(clock), let action = item.action,
+                          NSApp.sendAction(action, to: item.target, from: item)
+                    else { throw Failure("The native clock entry was not actionable.") }
+                }
+                try pressClock()
+                try await waitForDomains([clock], in: panel)
+                try check("menu-entry-unique", relocated == .accepted &&
+                          !DualSurfacePolicy.buttons(host.registry.preferences).contains { $0.id == clock } &&
+                          menuItem(clock)?.state == .on &&
+                          nativeControlFrame("nearpane-domain-" + clock, in: panel) == nil &&
+                          nativeControlFrame("nearpane-domain-more", in: panel) == nil &&
+                          navigation.selectedPageIdentifier == page && singleMainWindow(),
+                          detail: "Native NSMenuItem target/action selects only the clock on the existing workspace.", required: true)
+                pictures.append(try await capture(panel, name: "13-clock-domain-with-all-tools-enabled", to: output))
+                try await selectDomain(BuiltinCatalog.voice, in: panel)
+                try check("board-switches-menu-domain", menuItem(clock)?.state == .off && edge.window === panel &&
+                          host.registry.preferences == menuSnapshot,
+                          detail: "A physical voice key click replaces the menu selection without changing entry placement.", required: true)
+                try pressClock()
+                try await waitForDomains([clock], in: panel)
+                try pressClock()
+                try await waitForDomains([BuiltinCatalog.lyrics], in: panel)
+                try check("menu-entry-repeat-closes", menuItem(clock)?.state == .off &&
+                          host.registry.preferences == menuSnapshot && singleMainWindow(),
+                          detail: "Repeating the menu selection closes the clock and allows playback to resume.", required: true)
+                let restored = await host.handle(.setInStatusMenu(clock, originalLocation))
+                edge.place(on: screen, primary: screen.id, content: .full)
+                try check("menu-entry-restored", restored == .accepted && (menuItem(clock) != nil) == originalLocation &&
+                          host.registry.preferences.map(\.id) == allModuleOrder,
+                          detail: "Moving an entry back restores its original position and removes the empty menu group.", required: true)
                 if let panel = edge.window {
-                    panel.appearance = NSAppearance(named: .aqua)
-                    try await ExperienceV24Acceptance.click("nearpane-domain-more", in: panel)
-                    try await ExperienceV24Acceptance.click("nearpane-domain-" + BuiltinCatalog.clock, in: panel)
-                    try await waitForDomains([BuiltinCatalog.clock], in: panel)
-                    let currentControlsVisible = try await visibleAccessibilityControls(
-                        ["nearpane-domain-" + BuiltinCatalog.clock, "nearpane-domain-more"], in: panel,
-                        diagnostics: output, name: "overflow-current-domain-controls")
-                    try check("overflow-current-domain-remains-visible", currentControlsVisible &&
-                              nativeControlFrame("nearpane-domain-overflow-close", in: panel) == nil &&
-                              visibleDomainIDs(in: panel) == [BuiltinCatalog.clock],
-                              detail: "After physical More and clock clicks, the uncovered clock workspace and its enabled current-domain button are visible alongside a separate More control. The native image records its selected appearance.", required: true)
-                    pictures.append(try await capture(panel, name: "13-clock-domain-with-all-tools-enabled", to: output))
-                    try await ExperienceV24Acceptance.click("nearpane-domain-" + BuiltinCatalog.clock, in: panel)
-                    try await waitForDomains([BuiltinCatalog.lyrics], in: panel)
-                    try check("overflow-current-domain-repeat-closes", visibleDomainIDs(in: panel) == [BuiltinCatalog.lyrics] &&
-                              nativeControlFrame("nearpane-domain-" + BuiltinCatalog.clock, in: panel) == nil &&
-                              nativeControlFrame("nearpane-domain-more", in: panel) != nil &&
-                              host.registry.preferences == preferencesBeforeOverflowUse,
-                              detail: "A physical repeat directly closes the nonfavorite domain and restores the playing music card, retaining More and all saved module preferences.", required: true)
-                    try await ExperienceV24Acceptance.click("nearpane-domain-more", in: panel)
-                    let moreKeys = allModuleOrder.filter { $0 != BuiltinCatalog.lyrics }.map { "nearpane-domain-" + $0 } + ["nearpane-domain-overflow-close"]
-                    let reopenedKeys = try await visibleAccessibilityControls(moreKeys, in: panel,
-                        diagnostics: output, name: "overflow-controls-after-current-close")
-                    try check("overflow-remains-reachable-after-current-close", reopenedKeys &&
-                              edge.window === panel && visibleDomainIDs(in: panel).isEmpty,
-                              detail: "The retained More button physically opens the same-window overlay after the current domain is closed.", required: true)
-                    try await selectDomain(BuiltinCatalog.clock, in: panel)
-                    let restoredClockFavorite = await host.setFavorite(BuiltinCatalog.clock, clockWasPinned)
-                    try check("overflow-current-domain-fixture-restored", restoredClockFavorite &&
-                              host.registry.preferences.first { $0.id == BuiltinCatalog.clock }?.pinned == clockWasPinned,
-                              detail: "Restore the fixture's original clock favorite choice before continuing the existing all-module scenes.", required: true)
-                    try await ExperienceV24Acceptance.click("nearpane-domain-more", in: panel)
-                    // A SwiftUI group can be flattened into AXScrollArea.
-                    // Require the entire live selector, including its final row,
-                    // inside the actual panel after the queued height refit.
-                    let uncoveredKeys = try await visibleAccessibilityControls(moreKeys, in: panel,
-                        diagnostics: output, name: "overflow-all-domain-controls")
-                    try check("all-modules-overflow", panel.isVisible && singleMainWindow() && uncoveredKeys &&
-                              visibleDomainIDs(in: panel).isEmpty,
-                              detail: "All enabled controls and Close are visible in the same panel, covering the workspace.", required: true)
-                    pictures.append(try await capture(panel, name: "13-all-tools-button-overlay", to: output))
-                    try await ExperienceV24Acceptance.click("nearpane-domain-overflow-close", in: panel)
-                    try await waitForDomains([BuiltinCatalog.clock], in: panel)
-                    try check("overflow-close-restores-clock", edge.window === panel && singleMainWindow() &&
-                              nativeControlFrame("nearpane-domain-more", in: panel) != nil,
-                              detail: "Closing the overlay restores the selected clock in the original panel.", required: true)
                     // This acceptance Host deliberately has no real desktop
                     // reader. Supply the same marked, non-actionable observation
                     // used by the native roster tests before expecting cards.
@@ -537,8 +530,9 @@ enum UnifiedWorkbenchAcceptance {
                     let width = WorkbenchVisualPolicy.panelWidth
                     let height = WorkbenchVisualPolicy.panelHeight
                     let gap = DualSurfacePolicy.boardGap
-                    let expectedWidth = side.isHorizontal ? 2 * width + gap : width
-                    let expectedHeight = side.isHorizontal ? height : height + gap + WorkbenchVisualPolicy.keyStripThickness
+                    let strip = WorkbenchVisualPolicy.keyStripThickness
+                    let expectedWidth = side.isHorizontal ? strip + gap + width : width
+                    let expectedHeight = side.isHorizontal ? width : height + gap + strip
                     let topAnchored = side == .bottom || abs(frame.maxY - visible.y - visible.height) <= 1
                     try check("sidebar-native-edge-" + side.rawValue,
                               panel.isVisible && abs(clearance) <= 1 && topAnchored &&
@@ -844,11 +838,6 @@ enum UnifiedWorkbenchAcceptance {
             return shown.width > 1 && shown.height > 1
         }
         let rows = nativeSemanticFrames(in: window)
-        // The covering function board makes the workspace inaccessible even
-        // when an embedded native editor remains mounted underneath it.
-        guard !rows.contains(where: {
-            $0.identifier == "nearpane-domain-overflow-close" && visible($0.frame)
-        }) else { return [:] }
         let prefix = "nearpane-domain-workspace-"
         var frames: [String: NSRect] = [:]
         for row in rows where row.identifier.hasPrefix(prefix) && visible(row.frame) {
@@ -925,28 +914,19 @@ enum UnifiedWorkbenchAcceptance {
         throw Failure("Visible domains did not match \(expected.sorted()): \(visibleDomainIDs(in: window).sorted())")
     }
 
-    /// Use the shipping More and domain buttons via observed physical CGEvents.
+    /// Use the shipping domain buttons via observed physical CGEvents.
     /// A missing control or an inert click fails; there is no selection fallback.
     static func selectDomain(_ moduleID: String, in window: NSWindow) async throws {
         let identifier = "nearpane-domain-" + moduleID
         let alreadySelected = visibleDomainIDs(in: window) == [moduleID]
         if !alreadySelected {
             let deadline = ContinuousClock.now.advanced(by: .seconds(3))
-            while nativeControlFrame(identifier, in: window) == nil &&
-                  nativeControlFrame("nearpane-domain-more", in: window) == nil && ContinuousClock.now < deadline {
+            while nativeControlFrame(identifier, in: window) == nil && ContinuousClock.now < deadline {
                 try await Task.sleep(for: .milliseconds(40))
             }
-            if nativeControlFrame(identifier, in: window) == nil {
-                try await ExperienceV24Acceptance.click("nearpane-domain-more", in: window)
-            }
             try await ExperienceV24Acceptance.click(identifier, in: window)
-        } else if nativeControlFrame("nearpane-domain-overflow-close", in: window) != nil {
-            try await ExperienceV24Acceptance.click("nearpane-domain-overflow-close", in: window)
         }
         try await waitForDomains([moduleID], in: window)
-        guard nativeControlFrame("nearpane-domain-overflow-close", in: window) == nil else {
-            throw Failure("The selected domain is still covered by the function overlay: " + moduleID)
-        }
     }
 
     static func nativeTextEditor(_ identifier: String, in window: NSWindow) -> NSTextView? {

@@ -26,7 +26,7 @@ enum SettingsModuleLifecycleAcceptance {
         }.value
         let moduleRoot = session.support.appendingPathComponent("Nearpane/Modules")
         let store = OfficialModuleStore(root: moduleRoot,
-            catalog: catalog, hostBuild: PublicReleasePreset.build,
+            catalog: catalog, hostBuild: PublicReleasePreset.build, bundledDirectory: fixture,
             verifySignature: { bundle, item in
                 // The production trust check is not weakened: only this DEBUG
                 // instance substitutes an explicit local ad-hoc fixture seal.
@@ -107,7 +107,7 @@ enum SettingsModuleLifecycleAcceptance {
                 "bundleName": bundleName, "archiveName": archiveName, "sha256": digest(bytes), "byteCount": bytes.count,
                 "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-\(PublicReleasePreset.version)-\(PublicReleasePreset.build)/\(archiveName)",
                 "teamID": PublicReleasePreset.teamID, "minimumHostBuild": PublicReleasePreset.build,
-                "maximumHostBuild": PublicReleasePreset.build, "preinstalled": id == BuiltinCatalog.lyrics
+                "maximumHostBuild": PublicReleasePreset.build, "preinstalled": true
             ])
         }
         let bytes = try JSONSerialization.data(withJSONObject: [

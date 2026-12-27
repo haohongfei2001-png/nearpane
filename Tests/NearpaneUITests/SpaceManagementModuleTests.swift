@@ -95,7 +95,7 @@ import Testing
         #expect(boundary.enabled == basicAvoidance)
         #expect(DualSurfacePolicy.enabled(host.registry.preferences).isEmpty)
         #expect(!DualSurfacePolicy.hasButton(id) && host.registry.pinnedModules.isEmpty)
-        #expect(await host.setFavorite(id, true) == false)
+        #expect(await host.handle(.setInStatusMenu(id, true)) != .accepted)
         let requirements = modules.permissionRequirements(host: host)
         #expect(requirements.map(\.id) == [.accessibility])
         #expect(requirements.first?.modules == [id])

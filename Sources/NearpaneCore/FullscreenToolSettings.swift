@@ -97,9 +97,8 @@ public struct FullscreenWorkspaceLayout: Equatable, Sendable {
                  voiceCompact: Bool = false, trayRows: Int = 0, trayFeedbackHeight: Double = 0, fileRows: Int = 0, fileFeedbackHeight: Double = 0,
                  lyricsHeight: Double = 0, notesHeight: Double = 128,
                  notesMinimumHeight: Double = 80, voiceMinimumHeight: Double = 80,
-                 activeModuleID: String? = nil, favoriteButtonCount: Int = 0,
+                 activeModuleID: String? = nil, buttonCount: Int = 0,
                  trayImageCount: Int = 0, trayHasHistory: Bool = false,
-                 buttonBoardExpanded: Bool = false, showsActiveOverflowButton: Bool = false,
                  captureSessionActive: Bool = false,
                  usesDualSurface: Bool = false) {
         guard screen.visibleFrame.geometry.isValid else { return nil }
@@ -124,14 +123,13 @@ public struct FullscreenWorkspaceLayout: Equatable, Sendable {
                     DualSurfacePolicy.hasButton($0) && seen.insert($0).inserted
             }
             let selected = activeModuleID.flatMap { enabled.contains($0) ? $0 : nil }
-            let playing = selected == nil && !buttonBoardExpanded && lyricsHeight.isFinite && lyricsHeight > 0
+            let playing = selected == nil && lyricsHeight.isFinite && lyricsHeight > 0
                 && enabledModuleIDs.contains(BuiltinCatalog.lyrics)
             guard !enabled.isEmpty || playing else { return nil }
             let layout = DualSurfaceLayout(width: referenceWidth, height: referenceHeight,
                 settings: settings, content: .toolsOnly, enabledModuleIDs: enabled,
-                favoriteButtonCount: min(favoriteButtonCount, enabled.count),
-                activeModuleID: playing ? BuiltinCatalog.lyrics : selected, overflowExpanded: buttonBoardExpanded,
-                showsActiveOverflowButton: showsActiveOverflowButton,
+                buttonCount: min(buttonCount, enabled.count),
+                activeModuleID: playing ? BuiltinCatalog.lyrics : selected,
                 captureSessionActive: captureSessionActive, voiceCompact: voiceCompact,
                 trayRows: trayRows, trayImageCount: trayImageCount, trayHasHistory: trayHasHistory,
                 trayFeedbackHeight: trayFeedbackHeight, fileRows: fileRows,

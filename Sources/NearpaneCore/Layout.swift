@@ -62,7 +62,6 @@ public struct SurfaceLayout: Equatable, Sendable {
     public let contentWidth: Double
     public let contentHeight: Double
     public var buttonBoard: SurfaceRect? = nil
-    public var overflowBoard: SurfaceRect? = nil
 
     public var windowArea: SurfaceRect {
         guard let moduleRail else { return desktop }
@@ -91,14 +90,7 @@ public struct SurfaceLayout: Equatable, Sendable {
              isHorizontal: isHorizontal, collapsedTools: collapsedTools, spaceCardSize: spaceCardSize,
              contentWidth: width.isFinite ? max(0, width) : 0,
              contentHeight: height.isFinite ? max(0, height) : 0,
-             buttonBoard: buttonBoard, overflowBoard: overflowBoard)
-    }
-
-    public func withButtonBoards(buttonBoard: SurfaceRect?, overflowBoard: SurfaceRect?) -> Self {
-        var next = self
-        next.buttonBoard = buttonBoard
-        next.overflowBoard = overflowBoard
-        return next
+             buttonBoard: buttonBoard)
     }
 
     func withAdditionalTool(_ moduleID: String, frame: SurfaceRect) -> Self {
@@ -109,7 +101,7 @@ public struct SurfaceLayout: Equatable, Sendable {
                     railCapacity: railCapacity, overflowCount: overflowCount,
                     isHorizontal: isHorizontal, collapsedTools: collapsedTools, spaceCardSize: spaceCardSize,
                     contentWidth: contentWidth, contentHeight: contentHeight,
-                    buttonBoard: buttonBoard, overflowBoard: overflowBoard)
+                    buttonBoard: buttonBoard)
     }
 
     /// Keep the native glass mask aligned if a physically tiny surface must scroll.
@@ -123,7 +115,7 @@ public struct SurfaceLayout: Equatable, Sendable {
                     railCapacity: railCapacity, overflowCount: overflowCount,
                     isHorizontal: isHorizontal, collapsedTools: collapsedTools, spaceCardSize: spaceCardSize,
                     contentWidth: contentWidth, contentHeight: contentHeight,
-                    buttonBoard: buttonBoard.map(shift), overflowBoard: overflowBoard.map(shift))
+                    buttonBoard: buttonBoard.map(shift))
     }
 }
 

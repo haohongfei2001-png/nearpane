@@ -35,12 +35,12 @@ HOST_ID = "com.holdsnow.nearpane.alpha"
 DOWNLOAD_BASE = "https://github.com/haohongfei2001-png/nearpane/releases/download/" + MODULE_TAG
 MODULES = (
     ("lyrics", "com.holdsnow.nearpane.lyrictile", "LyricTile.nearmodule", True),
-    ("riftlet", "com.holdsnow.nearpane.riftlet", "Riftlet.nearmodule", False),
+    ("riftlet", "com.holdsnow.nearpane.riftlet", "Riftlet.nearmodule", True),
 )
 REQUIRED_CHECKS = (
     "clean_install", "first_launch_no_unrelated_permissions", "real_music_playback",
     "real_music_pause_resume_seek_switch_exit", "real_artwork_and_lyrics",
-    "riftlet_download_install", "system_screenshot_collection", "real_browser_attachment",
+    "riftlet_offline_install", "system_screenshot_collection", "real_browser_attachment",
     "multiple_attachments_and_drag", "permission_deny_reauthorize_recover",
     "module_disable_delete_reinstall", "combined_modules", "four_edges_light_dark",
     "restart_and_data_preservation", "host_avoidance_disable_and_nonblocking_exit",
@@ -510,7 +510,7 @@ def reuse_published_modules(candidate, app, output, lock):
         bundle = modules / item["bundleName"]
         bundle_signature(bundle, item["bundleIdentifier"], distribution=True)
         target = bundle / "Contents/Resources"
-        if item["preinstalled"]:
+        if item["id"] == "com.holdsnow.nearpane.lyrictile":
             signed_binary_inventory(bundle, distribution=True)
             compare_music_payloads(resources / "MediaRemote", target / "MediaRemote")
             qualification = resources / "PlaybackClockQualification.json"
@@ -738,7 +738,7 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
     seal(app, HOST_ID, PUBLIC_ENTITLEMENTS)
     verification = verify_app(app, distribution=distribution)
     # Re-run the Host's strict public-resource check only after the signed
-    # catalog and bundled music archive have been assembled into the final App.
+    # catalog and bundled module archives have been assembled into the final App.
     cmd(app / "Contents/MacOS/NearpaneHost", "--verify-bundled-resources")
     require(source_state() == (revision, state), "Source changed while creating the candidate")
     architecture = archive_architecture(verification["architectures"])

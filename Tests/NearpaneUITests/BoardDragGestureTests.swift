@@ -137,7 +137,7 @@ struct BoardDragGestureTests {
             let drag = panel.boardDrag
             let board = CGRect(x: 0, y: 0, width: idle.width, height: gridHeight)
             for camera in 0..<count {
-                let grid = WorkbenchButtonGrid(count: count, horizontal: false, thickness: 68, captureIndex: camera)
+                let grid = WorkbenchButtonGrid(count: count, horizontal: false, thickness: 68, captureIndex: camera, railViewportHeight: gridHeight)
                 for voice in 0..<count where voice != camera {
                     drag.configure(board: board, buttons: count, captureIndex: camera, liveVoiceIndex: voice, in: panel)
                     for launch in TrayCapture.menuCases {

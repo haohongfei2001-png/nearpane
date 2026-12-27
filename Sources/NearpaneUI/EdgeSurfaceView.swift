@@ -40,9 +40,6 @@ public struct EdgeSurfaceView: View {
                 preference.id != BuiltinCatalog.lyrics && host.registry.manifests.contains { $0.id == preference.id }
             }
     }
-    private var favoriteDomainIDs: Set<String> {
-        Set(DualSurfacePolicy.favorites(eligiblePreferences).map(\.id))
-    }
     private var selectedModuleNeedsRecovery: Bool {
         guard let id = domainSelection.activeModuleID else { return false }
         return ModulePresentation.needsRecovery(id, registry: host.registry, installation: modules?.installation)
@@ -67,11 +64,11 @@ public struct EdgeSurfaceView: View {
             #if canImport(NearpaneTray)
             busy = busy || (display?.fileBoardSession ?? localFileBoardSession).hasActiveInteraction
             #endif
-            return domainSelection.presentAutomatically(id, favoriteIDs: favoriteDomainIDs,
+            return domainSelection.presentAutomatically(id,
                 interactionInProgress: busy, preservingIntent: revision)
         }
         #endif
-        domainSelection.selectManually(id, favoriteIDs: favoriteDomainIDs)
+        domainSelection.selectManually(id)
         return true
     }
 
@@ -94,7 +91,6 @@ public struct EdgeSurfaceView: View {
             selection.adoptCurrentDomain(BuiltinCatalog.files)
             // The compact selector retains a transient Files key, while
             // removing the More overlay leaves the new workspace usable.
-            selection.collapseOverflow()
         }) else { return false }
         fileDropTargeted = false
         return true
@@ -175,11 +171,6 @@ public struct EdgeSurfaceView: View {
         .onChange(of: visibleLayout, initial: true) { _, next in display?.updateMaterial?(next, notesHeight) }
         .onChange(of: notesHeight) { _, next in display?.updateMaterial?(visibleLayout, next) }
         .onChange(of: selectedEdge) { _, _ in
-            scrollOffset = 0
-            proxy.scrollTo(captureScrollAnchor, anchor: .topLeading)
-        }
-        .onChange(of: composition.overflowBoard != nil) { _, _ in
-            display?.boardChanged?()
             scrollOffset = 0
             proxy.scrollTo(captureScrollAnchor, anchor: .topLeading)
         }
@@ -276,15 +267,15 @@ public struct EdgeSurfaceView: View {
     private func moduleContents(composition: DualSurfaceLayout, preferences: [ModulePreference]) -> some View {
         let layout = composition.content
         let activeID = composition.activeModuleID
-        let showsOverflow = composition.overflowBoard != nil
         let selectorEdge = composition.column ?? (selectedEdge.isHorizontal ? .right : selectedEdge)
-        let transposedLength = composition.column == nil ? nil : display?.viewport?.selectorLength ?? WorkbenchVisualPolicy.panelWidth
+        let transposedLength = composition.column != nil || selectedEdge.isHorizontal
+            ? composition.buttonBoard?.height : nil
         return ZStack(alignment: .topLeading) {
             if let id = activeID, let rect = layout.frame(for: id) {
                 let viewport = composition.workspaceViewport ?? rect
                 workspaceViewport(id: id, layout: layout, rect: rect, viewport: viewport)
                     .background(alignment: .topLeading) {
-                        DomainWorkspaceInteraction(active: id != BuiltinCatalog.lyrics && !showsOverflow && !domainSelection.manuallySelected) {
+                        DomainWorkspaceInteraction(active: id != BuiltinCatalog.lyrics && !domainSelection.manuallySelected) {
                             domainSelection.adoptCurrentDomain(id)
                         }
                         .frame(width: rect.width, height: rect.height)
@@ -295,8 +286,6 @@ public struct EdgeSurfaceView: View {
                     .accessibilityIdentifier("nearpane-domain-workspace-" + id)
                     .place(in: viewport)
                     .id(id)
-                    .accessibilityHidden(showsOverflow)
-                    .allowsHitTesting(!showsOverflow)
             }
             if let rect = composition.buttonBoard {
                 DomainButtonBoard(host: host, selection: domainSelection, preferences: preferences,
@@ -306,9 +295,6 @@ public struct EdgeSurfaceView: View {
                     showsDotShortcut: composition.showsDotShortcut,
                     keyAlignment: composition.column == nil ? .top : columnKeyAlignment, transposedLength: transposedLength)
                     .place(in: rect)
-                    .opacity(showsOverflow ? 0 : 1)
-                    .allowsHitTesting(!showsOverflow)
-                    .accessibilityHidden(showsOverflow)
             }
             if let seam = composition.trayCollapse(capturing: captureActive) {
                 TrayCollapseControl(symbol: seam.symbol) {
@@ -319,14 +305,6 @@ public struct EdgeSurfaceView: View {
                 }
                 .place(in: seam.rect)
             }
-            if let rect = composition.overflowBoard {
-                DomainButtonOverflowBoard(host: host, selection: domainSelection, preferences: preferences,
-                    edge: selectorEdge, thickness: selectorEdge.isHorizontal ? rect.height : rect.width,
-                    settings: settings, modules: modules,
-                    captureSessionActive: captureActive, transposedLength: transposedLength)
-                    .place(in: rect)
-                    .zIndex(50)
-            }
         }
     }
 
@@ -336,8 +314,8 @@ public struct EdgeSurfaceView: View {
         // mounted as the column appears. Only fixed-size controls need a
         // separate scroll viewport on displays shorter than the controls.
         if id == DualSurfacePolicy.dot {
-            DotBoardSurface(presented: display?.interactionVisible == true && !host.configuration.surfaceHidden
-                            && !domainSelection.overflowExpanded, selection: domainSelection)
+            DotBoardSurface(presented: display?.interactionVisible == true && !host.configuration.surfaceHidden,
+                            selection: domainSelection)
                 .padding(.horizontal, 2).padding(.top, 2).padding(.bottom, 8)
                 .frame(width: viewport.width, height: viewport.height)
                 .surfaceCard(width: viewport.width, settings: settings, moduleID: id)
@@ -571,7 +549,7 @@ private struct TrayCollapseControl: View {
 extension DualSurfaceLayout {
     func trayCollapse(capturing: Bool) -> TrayCollapsePlacement? {
         guard activeModuleID == BuiltinCatalog.screenshots, !capturing,
-              overflowBoard == nil, let buttonBoard else { return nil }
+              let buttonBoard else { return nil }
         return TrayCollapsePlacement(board: buttonBoard, column: column, horizontal: content.isHorizontal)
     }
 }

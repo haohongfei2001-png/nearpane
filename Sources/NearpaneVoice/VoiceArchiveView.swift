@@ -426,7 +426,7 @@ private struct VoiceArchiveBrowser: View {
 
     var body: some View {
         list.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.never)
         .onChange(of: query) { resetPage() }
         .onChange(of: module.archiveLocation.pinnedOnly) { resetPage() }
         .onChange(of: module.archiveLocation.includeHistory) { if !query.isEmpty { resetPage() } }

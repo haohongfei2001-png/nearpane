@@ -165,11 +165,11 @@ struct DotWebPanelTests {
                 let w = horizontal ? 800.0 : 240
                 let h = horizontal ? 300.0 : 540
                 let layout = DualSurfaceLayout(width: w, height: h, settings: .init(), content: .full,
-                    enabledModuleIDs: [], favoriteButtonCount: 0, activeModuleID: id,
+                    enabledModuleIDs: [], buttonCount: 0, activeModuleID: id,
                     showsDotShortcut: true, edge: edge, viewport: .init(width: w, height: h, column: column))
                 let board = try #require(layout.buttonBoard)
                 let rect = try #require(layout.content.frame(for: id))
-                #expect(layout.activeModuleID == id && layout.overflowBoard == nil)
+                #expect(layout.activeModuleID == id)
                 #expect(rect.width == 240 && rect.height == (column == nil ? 144 : 240))
                 if column != nil { #expect(rect.height == board.height && rect.y == board.y) }
                 #expect(rect.x >= 0 && rect.y >= 0 && rect.x + rect.width <= layout.width &&

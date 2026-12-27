@@ -43,7 +43,7 @@ struct PublicBoundaryRecoveryTests {
         let panels = DisplayPanels(host: host, primary: controller, present: { _ in })
         defer { panels.stop(); controller.close(); host.stop() }
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
-        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.domainSelection.selectManually(BuiltinCatalog.memo)
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
         var presentation = PublicBoundaryPresentation()
         var publications = 0

@@ -334,6 +334,7 @@ public struct TrayCaptureModeBoard: View {
                                            fallback: key.symbol(selected: selected))
                         }
                     }
+                        .scaleEffect(key.frame.height < 56 ? 0.82 : 1)
                         .contentTransition(.identity)
                         .frame(width: key.frame.width, height: key.frame.height)
                         .contentShape(Rectangle())

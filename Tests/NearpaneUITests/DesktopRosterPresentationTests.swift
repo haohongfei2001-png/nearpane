@@ -131,7 +131,6 @@ import NearpaneCore
             await host.handle(.setEnabled(BuiltinCatalog.voice, voice))
             await host.handle(.setEnabled(BuiltinCatalog.screenshots, tray))
             await host.handle(.setEnabled(clock, pinClock))
-            await host.handle(.setPinned(clock, pinClock))
             let now = Date(), up = ProcessInfo.processInfo.systemUptime
             let windows = (1...count).map { n in
                 let r = SurfaceRect(x: Double(4 * n), y: 20, width: 1640, height: n.isMultiple(of: 2) ? 560 : 720)
@@ -149,8 +148,7 @@ import NearpaneCore
             try #require(host.bus.acceptDesktop(sample))
             let content: PanelContent = voice || tray || (pinClock && primary) ? .full : .spacesOnly
             controller.place(on: screen, primary: primary ? screen.id : "other-display", content: content)
-            controller.domainSelection.selectManually(BuiltinCatalog.desktop, favoriteIDs: [])
-            controller.domainSelection.collapseOverflow()
+            controller.domainSelection.selectManually(BuiltinCatalog.desktop)
             controller.place(on: screen, primary: primary ? screen.id : "other-display", content: content)
             // The live roster intentionally renders only for a presented panel. Exercise
             // that existing lifecycle with synthetic observations and no domain services.
@@ -161,7 +159,7 @@ import NearpaneCore
             let preferences = DualSurfacePolicy.enabled(host.registry.preferences, content: content)
             let composition = DualSurfaceLayout(width: fullPanel.width, height: fullPanel.height,
                 settings: settings, content: content, enabledModuleIDs: preferences.map(\.id),
-                favoriteButtonCount: DualSurfacePolicy.favorites(preferences).count,
+                buttonCount: DualSurfacePolicy.buttons(preferences).count,
                 activeModuleID: BuiltinCatalog.desktop, edge: .right, spaceCount: count,
                 displayAspectRatio: frame.width / frame.height,
                 viewport: .init(width: fullPanel.width, height: fullPanel.height))
@@ -186,7 +184,7 @@ import NearpaneCore
             // Window images keep their own size and offset inside that stable canvas;
             // the old per-window card heights and 18pt captions no longer apply.
             let scale = CGFloat(pixels.pixelsWide) / hosting.bounds.width
-            let inset = 8.0, cardWidth = 220.0, rowGap = 8.0
+            let inset = 8.0, cardWidth = WorkbenchVisualPolicy.panelWidth, rowGap = 8.0
             let displayScale = (cardWidth - 2 * inset) / frame.width
             let cardHeight = frame.height * displayScale + 2 * inset
             #expect(layout.spaceCardSize.width == cardWidth)

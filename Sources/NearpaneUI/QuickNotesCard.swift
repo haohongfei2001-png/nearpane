@@ -104,6 +104,7 @@ struct QuickNotesCard: View {
                     }
             } else {
                 ScrollView { NotebookSaveStatus(notebook: notebook).padding(QuickNotesMetrics.inset) }
+                    .scrollIndicators(.never)
             }
             if notebook.readable, notebook.issue != nil {
                 NotebookSaveStatus(notebook: notebook, allowsRecoveryReview: false).padding(.horizontal, 12).padding(.bottom, 8)

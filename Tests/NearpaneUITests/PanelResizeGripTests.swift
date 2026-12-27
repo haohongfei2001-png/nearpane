@@ -16,7 +16,7 @@ struct PanelResizeGripTests {
         let metric: DisplayMetric = edge.isHorizontal ? .panelHeight : .panelWidth
         let original = edge.isHorizontal ? initial.height : initial.width
         // Deliberately avoid yielding until both releases have been accepted.
-        for delta: CGFloat in [32, -32] {
+        for delta: CGFloat in [58, -58] {
             let drag = try gesture(window, edge)
             try drag(.leftMouseDown, 0)
             try drag(.leftMouseDragged, delta)
@@ -45,7 +45,7 @@ struct PanelResizeGripTests {
         try #require(await host.updateDisplaySettings(id: main.id) { $0.measures[.panelHeight] = .init(192) })
         try #require(await host.setSurfaceMinimized(true))
         controller.place(on: main, primary: main.id, content: .toolsOnly)
-        controller.domainSelection.toggle(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.domainSelection.toggle(BuiltinCatalog.memo)
         controller.place(on: main, primary: main.id, content: .toolsOnly)
         let window = try #require(controller.window)
         let content = try #require(window.contentView)
@@ -57,15 +57,15 @@ struct PanelResizeGripTests {
         let drag = try gesture(window, edge, at: start)
         #expect(content.hitTest(innerPoint(window, edge)) is PanelResizeGrip)
         try drag(.leftMouseDown, 0)
-        for delta: CGFloat in [8, 16, 32] {
+        for delta: CGFloat in [8, 57, 58] {
             try drag(.leftMouseDragged, delta)
-            let stop: CGFloat = delta < 29 ? 182 : 240
+            let stop: CGFloat = delta < 58 ? 182 : 240
             #expect(window.frame.height == stop)
             let live = hit(stop)
             #expect(content.hitTest(live) is PanelResizeGrip)
             #expect(!(content.hitTest(CGPoint(x: window.frame.width - 12, y: live.y)) is PanelResizeGrip))
         }
-        try drag(.leftMouseUp, 32)
+        try drag(.leftMouseUp, 58)
         await Task.yield()
         #expect(await host.finishConfigurationSaving())
         #expect(store.value.displays[main.id]?.measures[.panelHeight]?.value == 240)
@@ -104,11 +104,13 @@ struct PanelResizeGripTests {
         let (host, store, controller) = await fixture(.right)
         defer { controller.removePlacement(); controller.close(); host.stop() }
         let panel = try #require(controller.window)
-        let layout = DualSurfaceLayout(width: 340, height: 320, enabledModuleIDs: [BuiltinCatalog.memo],
-            favoriteButtonCount: 1, activeModuleID: BuiltinCatalog.memo, notesHeight: 160, edge: .right)
+        var settings = DisplaySettings()
+        settings.notebookHeight = 160
+        let layout = DualSurfaceLayout(width: 240, height: 320, settings: settings,
+            enabledModuleIDs: [BuiltinCatalog.memo], buttonCount: 1, activeModuleID: BuiltinCatalog.memo, edge: .right)
         let notes = try #require(layout.content.frame(for: BuiltinCatalog.memo))
         let size = panel.frame.size
-        controller.configureNotebookGrip(layout: layout, viewport: .init(width: 340, height: 320),
+        controller.configureNotebookGrip(layout: layout, viewport: .init(width: 240, height: 320),
             size: size, enabled: true, anchor: .top)
         let view = try #require(panel.contentView)
         let grip = try #require(view.subviews.compactMap { $0 as? PanelResizeGrip }
@@ -125,7 +127,7 @@ struct PanelResizeGripTests {
         try #require(grip.dragging)
         #expect(host.panelPresentationSettings(on: main.id).preferredNotebookHeight == 210)
         let other = layout.content.contentHeight - notes.height
-        controller.configureNotebookGrip(layout: layout, viewport: .init(width: 340, height: other + 112),
+        controller.configureNotebookGrip(layout: layout, viewport: .init(width: 240, height: other + 124),
             size: size, enabled: true, anchor: .top)
         #expect(!grip.dragging && grip.isHidden && grip.superview == nil)
         #expect(host.panelPresentationSettings(on: main.id).preferredNotebookHeight == 144)
@@ -154,7 +156,7 @@ struct PanelResizeGripTests {
         await host.start()
         let controller = EdgeWindowController(host: host)
         controller.place(on: main, primary: main.id, content: .toolsOnly)
-        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.domainSelection.selectManually(BuiltinCatalog.memo)
         controller.place(on: main, primary: main.id, content: .toolsOnly)
         return (host, store, controller)
     }
@@ -221,7 +223,7 @@ struct PanelResizeGripTests {
         controller.ordinaryWindowThicknessLimit = 300
         controller.place(on: main, primary: main.id, content: .toolsOnly)
         let window = try #require(controller.window)
-        #expect(window.frame.width == 300)
+        #expect(window.frame.width == 298)
         let original = store.value
         let click = try gesture(window, edge)
         try click(.leftMouseDown, 0)
@@ -231,28 +233,28 @@ struct PanelResizeGripTests {
         let committed = try #require(controller.committedPresentation?.frame)
         let drag = try gesture(window, edge)
         try drag(.leftMouseDown, 0)
-        try drag(.leftMouseDragged, 40)
-        #expect(window.frame.width == 340 && controller.committedPresentation?.frame == committed)
+        try drag(.leftMouseDragged, 64)
+        #expect(window.frame.width == 356 && controller.committedPresentation?.frame == committed)
         #expect(store.value == original)
         // Another application's demand changes during the same physical
         // gesture. The preview continues; only release commits a new budget.
         controller.ordinaryWindowThicknessLimit = 280
         controller.place(on: main, primary: main.id, content: .toolsOnly)
-        #expect(window.frame.width == 340 && controller.committedPresentation?.frame == committed)
-        try drag(.leftMouseUp, 40)
+        #expect(window.frame.width == 356 && controller.committedPresentation?.frame == committed)
+        try drag(.leftMouseUp, 64)
         await Task.yield()
         #expect(await host.finishConfigurationSaving())
         controller.place(on: main, primary: main.id, content: .toolsOnly)
-        #expect(store.value.displays[main.id]?.measures[.panelWidth] == Measure(340))
-        #expect(window.frame.width == 280 && controller.committedPresentation?.frame == window.frame)
+        #expect(store.value.displays[main.id]?.measures[.panelWidth] == Measure(356))
+        #expect(window.frame.width == 240 && controller.committedPresentation?.frame == window.frame)
         controller.ordinaryWindowThicknessLimit = nil
         controller.place(on: main, primary: main.id, content: .toolsOnly)
-        #expect(window.frame.width == 340)
+        #expect(window.frame.width == 356)
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
     }
 
     @Test(arguments: [SurfaceEdge.left, .right])
-    func constrainedTwoLaneRailKeepsAllKeysAndTheReleasedWorkspaceWidth(_ edge: SurfaceEdge) async throws {
+    func constrainedSingleColumnKeepsTheSelectionAndReleasedWorkspaceWidth(_ edge: SurfaceEdge) async throws {
         let (host, store, controller) = await fixture(edge)
         defer { controller.removePlacement(); controller.close(); host.stop() }
         try #require(await host.setShowsDotShortcut(true))
@@ -268,29 +270,29 @@ struct PanelResizeGripTests {
         try #require(await host.setSurfaceMinimized(true))
         fit(nil)
         let original = store.value
-        for allowance in [68.0, 100, 127, 128] {
+        for allowance in [68.0, 100, 128, 239] {
             fit(allowance)
-            #expect(window.frame.width == (allowance < 128 ? 68 : 128))
+            #expect(window.frame.size == CGSize(width: 68, height: 240))
         }
-        controller.domainSelection.toggle(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.domainSelection.toggle(BuiltinCatalog.memo)
         fit(100)
         #expect(window.frame.width == 68 && controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
         fit(nil)
-        #expect(window.frame.width == 376 && store.value == original)
-        fit(360)
-        #expect(window.frame.width == 360)
+        #expect(window.frame.width == 316 && store.value == original)
+        fit(316)
+        #expect(window.frame.width == 316)
         let drag = try gesture(window, edge)
         try drag(.leftMouseDown, 0)
         try drag(.leftMouseDragged, 20)
-        #expect(window.frame.width == 380 && store.value == original)
+        #expect(window.frame.width == 336 && store.value == original)
         try drag(.leftMouseUp, 20)
         await Task.yield()
         #expect(await host.finishConfigurationSaving())
-        fit(360)
-        #expect(window.frame.width == 360)
-        #expect(store.value.displays[main.id]?.measures[.panelWidth] == Measure(244))
+        fit(316)
+        #expect(window.frame.width == 316)
+        #expect(store.value.displays[main.id]?.measures[.panelWidth] == Measure(260))
         fit(nil)
-        #expect(window.frame.width == 380)
+        #expect(window.frame.width == 336)
     }
 
     @Test(arguments: [SurfaceEdge.top, .bottom])
@@ -303,32 +305,32 @@ struct PanelResizeGripTests {
         controller.place(on: main, primary: main.id, content: .toolsOnly)
         let window = try #require(controller.window)
         let outer = edge == .top ? window.frame.maxY : window.frame.minY
-        #expect(window.frame.height == WorkbenchViewport.columnWidth && store.value == original)
+        #expect(window.frame.size == CGSize(width: 68, height: 124) && store.value == original)
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
         controller.ordinaryWindowThicknessLimit = 30
         controller.place(on: main, primary: main.id, content: .toolsOnly)
-        #expect(window.frame.height == WorkbenchViewport.columnWidth && store.value == original)
+        #expect(window.frame.size == CGSize(width: 68, height: 124) && store.value == original)
         #expect((edge == .top ? window.frame.maxY : window.frame.minY) == outer)
         controller.ordinaryWindowThicknessLimit = 160
         controller.place(on: main, primary: main.id, content: .toolsOnly)
-        #expect(window.frame.height == 160 && store.value == original)
+        #expect(window.frame.height == 124 && store.value == original)
         let committed = try #require(controller.committedPresentation?.frame)
         let drag = try gesture(window, edge)
         try drag(.leftMouseDown, 0)
-        try drag(.leftMouseDragged, 40)
-        #expect(window.frame.height == 200 && controller.committedPresentation?.frame == committed)
+        try drag(.leftMouseDragged, 64)
+        #expect(window.frame.height == 182 && controller.committedPresentation?.frame == committed)
         controller.ordinaryWindowThicknessLimit = 150
         controller.place(on: main, primary: main.id, content: .toolsOnly)
-        #expect(window.frame.height == 200 && store.value == original)
-        try drag(.leftMouseUp, 40)
+        #expect(window.frame.height == 182 && store.value == original)
+        try drag(.leftMouseUp, 64)
         await Task.yield()
         #expect(await host.finishConfigurationSaving())
         controller.place(on: main, primary: main.id, content: .toolsOnly)
-        #expect(store.value.displays[main.id]?.measures[.panelHeight] == Measure(200))
-        #expect(window.frame.height == 150)
+        #expect(store.value.displays[main.id]?.measures[.panelHeight] == Measure(182))
+        #expect(window.frame.height == 124)
         controller.ordinaryWindowThicknessLimit = nil
         controller.place(on: main, primary: main.id, content: .toolsOnly)
-        #expect(window.frame.height == 200)
+        #expect(window.frame.height == 182)
         #expect((edge == .top ? window.frame.maxY : window.frame.minY) == outer)
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
         try checkBoundary(window, main, host)
@@ -368,25 +370,25 @@ struct PanelResizeGripTests {
         let thickness = edge.isHorizontal ? initial.height : initial.width
         let drag = try gesture(window, edge)
         try drag(.leftMouseDown, 0)
-        for distance: CGFloat in [17, 48, 32] {
+        for distance: CGFloat in [17, 57, 58, 78, 64] {
             try drag(.leftMouseDragged, distance)
             #expect(anchor(window.frame) == anchor(initial))
-            #expect((edge.isHorizontal ? window.frame.height : window.frame.width) == thickness + distance)
+            #expect((edge.isHorizontal ? window.frame.height : window.frame.width) == thickness + (distance < 58 ? 0 : 58))
             #expect(store.value == original)
             try checkBoundary(window, main, host)
         }
         // The last drag frame may already have been processed while pressed.
         let held = window.frame
         #expect(settledFrames.isEmpty)
-        try drag(.leftMouseUp, 32)
+        try drag(.leftMouseUp, 64)
         #expect(settledFrames == [held])
         // A repeated mouse-up must not settle a finished gesture twice.
-        try drag(.leftMouseUp, 32)
+        try drag(.leftMouseUp, 64)
         await Task.yield()
         #expect(await host.finishConfigurationSaving())
         #expect(settledFrames == [held])
         let metric: DisplayMetric = edge.isHorizontal ? .panelHeight : .panelWidth
-        #expect(store.value.displays[main.id]?.measures[metric] == Measure(Double(thickness) + 32))
+        #expect(store.value.displays[main.id]?.measures[metric] == Measure(Double(thickness) + 58))
         #expect(store.value.displays[main.id]?.measures[edge.isHorizontal ? .panelWidth : .panelHeight] == nil)
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
         #expect(window.firstResponder === editor && editor.selectedRange() == NSRange(location: 2, length: 3))
@@ -394,38 +396,28 @@ struct PanelResizeGripTests {
         #expect(!window.isVisible && !window.isKeyWindow)
     }
 
-    @Test func crossingAButtonRowThresholdKeepsTheGrabbedEdgeUnderThePointerUntilRelease() async throws {
+    @Test func crossingTheNextWholeKeyThresholdPreservesOneRowAndTheOuterEdge() async throws {
         let (host, store, controller) = await fixture(.right)
         defer { controller.removePlacement(); controller.close(); host.stop() }
         let window = try #require(controller.window)
-        // Four full-size keys fit at 240 pt. Start just below that threshold,
-        // then cross it in both directions while the user still holds the grip.
-        #expect(await host.updateDisplaySettings(id: main.id) { $0.measures[.panelWidth] = Measure(232) })
+        try #require(await host.updateDisplaySettings(id: main.id) { $0.measures[.panelWidth] = Measure(297) })
         controller.place(on: main, primary: main.id, content: .toolsOnly)
-        try #require(window.frame.width == 232)
-        let short = ScreenGeometry(id: main.id, frame: main.frame,
-            visibleFrame: .init(x: 0, y: 620, width: 1440, height: 250), backingScale: main.backingScale)
-        let normalWidth = window.frame.width
-        controller.place(on: short, primary: short.id, content: .toolsOnly)
-        let column = window.frame
-        try #require(column.width == normalWidth + CGFloat(128 + DualSurfacePolicy.boardGap))
+        let initial = window.frame
+        try #require(initial.width == 240)
         let drag = try gesture(window, .right)
         try drag(.leftMouseDown, 0)
-        for distance: CGFloat in [2, 7, 8, 10, 4, 60] {
+        for distance: CGFloat in [-58, 57, 58, 60, 57, 60] {
             try drag(.leftMouseDragged, distance)
-            #expect(window.frame.minX == column.minX - distance && window.frame.maxX == column.maxX)
+            #expect(window.frame.width == (distance < 58 ? 240 : 298))
+            #expect(window.frame.maxX == initial.maxX && window.frame.height == initial.height)
             #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
         }
-        var extraFits = 0
-        controller.placementDidSettle = { extraFits += 1 }
         let held = window.frame
         try drag(.leftMouseUp, 60)
-        // Switching out of the column already changes the placement on release.
-        #expect(window.frame != held && extraFits == 0)
         await Task.yield()
         #expect(await host.finishConfigurationSaving())
-        #expect(window.frame.width == normalWidth + 60 && window.frame.maxX == column.maxX)
-        #expect(store.value.displays[main.id]?.measures[.panelWidth] == Measure(Double(normalWidth) + 60))
+        #expect(window.frame == held)
+        #expect(store.value.displays[main.id]?.measures[.panelWidth] == Measure(298))
         #expect(!store.value.surfaceMinimized && !window.isVisible)
     }
 
@@ -442,9 +434,9 @@ struct PanelResizeGripTests {
 
         let abandoned = try gesture(window, edge)
         try abandoned(.leftMouseDown, 0)
-        try abandoned(.leftMouseDragged, 48)
+        try abandoned(.leftMouseDragged, 69)
         #expect(controller.isResizing)
-        #expect((edge.isHorizontal ? window.frame.height : window.frame.width) == thickness + 48)
+        #expect((edge.isHorizontal ? window.frame.height : window.frame.width) == thickness + 58)
         #expect(controller.committedPresentation?.frame == initial && store.value == original)
 
         // Capture exposure, permission handoff and host withdrawal all share
@@ -455,7 +447,7 @@ struct PanelResizeGripTests {
         #expect(window.frame == initial && controller.committedPresentation?.frame == initial)
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
 
-        try abandoned(.leftMouseUp, 48)
+        try abandoned(.leftMouseUp, 69)
         await Task.yield()
         #expect(await host.finishConfigurationSaving())
         controller.place(on: main, primary: main.id, content: .toolsOnly)
@@ -465,16 +457,16 @@ struct PanelResizeGripTests {
         // gesture may replace the saved size and publish its reservation.
         let next = try gesture(window, edge)
         try next(.leftMouseDown, 0)
-        try next(.leftMouseDragged, 24)
+        try next(.leftMouseDragged, 60)
         let completed = window.frame
-        try next(.leftMouseUp, 24)
-        try next(.leftMouseUp, 24)
+        try next(.leftMouseUp, 60)
+        try next(.leftMouseUp, 60)
         controller.hide()
         await Task.yield()
         #expect(await host.finishConfigurationSaving())
         controller.place(on: main, primary: main.id, content: .toolsOnly)
         let metric: DisplayMetric = edge.isHorizontal ? .panelHeight : .panelWidth
-        #expect(store.value.displays[main.id]?.measures[metric] == Measure(Double(thickness) + 24))
+        #expect(store.value.displays[main.id]?.measures[metric] == Measure(Double(thickness) + 58))
         #expect(store.value.displays[main.id]?.measures[edge.isHorizontal ? .panelWidth : .panelHeight] == nil)
         #expect(settledFrames == [completed] && window.frame == completed)
         #expect(controller.committedPresentation?.frame == completed && !controller.isResizing)
@@ -524,27 +516,28 @@ struct PanelResizeGripTests {
         #expect(rail.width == CGFloat(WorkbenchViewport.columnWidth))
         #expect(!(window.contentView?.hitTest(innerPoint(window, .left)) is PanelResizeGrip))
         try checkBoundary(window, other, host)
-        controller.domainSelection.toggle(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.domainSelection.toggle(BuiltinCatalog.memo)
         controller.place(on: other, primary: other.id, content: .toolsOnly)
         let open = window.frame
         let drag = try gesture(window, .left)
         try drag(.leftMouseDown, 0)
-        try drag(.leftMouseDragged, 52)
-        try drag(.leftMouseUp, 52)
+        try drag(.leftMouseDragged, 64)
+        try drag(.leftMouseUp, 64)
         await Task.yield()
         #expect(await host.finishConfigurationSaving())
-        let width = open.width - CGFloat(WorkbenchViewport.columnInset) + 52
+        let width = open.width - CGFloat(WorkbenchViewport.columnInset) + 64
         #expect(store.value.displays[other.id]?.measures[.panelWidth] == Measure(Double(width)))
         #expect(store.value.displays[main.id]?.measures[.panelWidth] == nil)
-        #expect(window.frame.minX == rail.minX && window.frame.width == open.width + 52)
+        #expect(window.frame.minX == rail.minX && window.frame.width == open.width + 64)
         try checkBoundary(window, other, host)
-        controller.domainSelection.toggle(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.domainSelection.toggle(BuiltinCatalog.memo)
         controller.place(on: other, primary: other.id, content: .toolsOnly)
         #expect(window.frame.size == rail.size && store.value.surfaceMinimized)
         try checkBoundary(window, other, host)
         #expect(await host.setSurfaceMinimized(false))
         controller.place(on: other, primary: other.id, content: .toolsOnly)
-        #expect(window.frame.width == width && window.frame.minX == rail.minX)
+        #expect(window.frame.width == 298 && window.frame.minX == rail.minX)
+        #expect(store.value.displays[other.id]?.measures[.panelWidth] == Measure(304))
         #expect(!window.isVisible && !window.isKeyWindow)
     }
 
@@ -557,26 +550,26 @@ struct PanelResizeGripTests {
         let initialWidth = window.frame.width
         let drag = try gesture(window, edge)
         try drag(.leftMouseDown, 0)
-        try drag(.leftMouseDragged, 20)
+        try drag(.leftMouseDragged, 122)
         let held = window.frame
         let obstacle = CGRect(x: edge == .left ? held.minX : held.maxX - 110,
-            y: held.maxY - 240, width: 110, height: 140)
+            y: held.maxY - 380, width: 110, height: 140)
         for frames in [[obstacle], [], [obstacle]] {
             controller.nativeStageThumbnailFrames = frames
             controller.place(on: main, primary: main.id, content: .toolsOnly)
             #expect(window.frame == held)
         }
-        try drag(.leftMouseDragged, 12)
-        #expect(window.frame.width == initialWidth + 12)
+        try drag(.leftMouseDragged, 60)
+        #expect(window.frame.width == initialWidth + 58)
         #expect(window.frame.maxY == held.maxY)
         #expect(edge == .left ? window.frame.minX == held.minX : window.frame.maxX == held.maxX)
         #expect(store.value == original)
-        try drag(.leftMouseUp, 12)
+        try drag(.leftMouseUp, 60)
         await Task.yield()
         #expect(await host.finishConfigurationSaving())
         #expect(controller.hasPlacement && !window.frame.intersects(obstacle))
         #expect(window.frame.maxY == held.maxY)
-        #expect(store.value.displays[main.id]?.measures[.panelWidth] == Measure(Double(initialWidth) + 12))
+        #expect(store.value.displays[main.id]?.measures[.panelWidth] == Measure(Double(initialWidth) + 58))
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
     }
 
@@ -588,12 +581,12 @@ struct PanelResizeGripTests {
         let original = store.value
         let drag = try gesture(window, .right)
         try drag(.leftMouseDown, 0)
-        try drag(.leftMouseDragged, 48)
+        try drag(.leftMouseDragged, 67)
         let constrained = ScreenGeometry(id: main.id, frame: main.frame,
             visibleFrame: .init(x: 0, y: 30, width: 224, height: 840), backingScale: main.backingScale)
         controller.place(on: constrained, primary: main.id, content: .toolsOnly)
         #expect(window.frame.minX >= 0 && window.frame.maxX <= 224)
-        try drag(.leftMouseUp, 48)
+        try drag(.leftMouseUp, 67)
         await Task.yield()
         #expect(await host.finishConfigurationSaving())
         #expect(store.value == original)
@@ -610,7 +603,7 @@ struct PanelResizeGripTests {
         let screen = ScreenGeometry(id: main.id, frame: main.frame,
             visibleFrame: .init(x: 0, y: 30, width: 430, height: 840), backingScale: main.backingScale)
         controller.place(on: screen, primary: main.id, content: .toolsOnly)
-        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.domainSelection.selectManually(BuiltinCatalog.memo)
         controller.place(on: screen, primary: main.id, content: .toolsOnly)
         let window = try #require(controller.window)
         let initial = window.frame
@@ -640,14 +633,14 @@ struct PanelResizeGripTests {
         defer { controller.removePlacement(); controller.close(); host.stop() }
         #expect(await host.updateDisplaySettings(id: main.id) { $0.measures[.panelWidth] = Measure(420) })
         #expect(await host.setSurfaceMinimized(true))
-        controller.nativeStageThumbnailFrames = [.init(x: 1098, y: 720, width: 90, height: 150)]
+        controller.nativeStageThumbnailFrames = [.init(x: 1026, y: 720, width: 90, height: 150)]
         controller.place(on: main, primary: main.id, content: .toolsOnly)
-        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.domainSelection.selectManually(BuiltinCatalog.memo)
         controller.place(on: main, primary: main.id, content: .toolsOnly)
         let window = try #require(controller.window)
         let initial = window.frame
         let original = store.value
-        try #require(Double(initial.width) == 168 + WorkbenchViewport.columnInset)
+        try #require(Double(initial.width) == 240 + WorkbenchViewport.columnInset)
         #expect(Double(initial.maxY) == main.visibleFrame.y + main.visibleFrame.height)
         let drag = try gesture(window, .right)
         try drag(.leftMouseDown, 0)
@@ -676,7 +669,7 @@ struct PanelResizeGripTests {
         #expect(await host.updateDisplaySettings(id: main.id) { $0.measures[.panelWidth] = Measure(420) })
         #expect(await host.setSurfaceMinimized(true))
         controller.place(on: main, primary: main.id, content: .toolsOnly)
-        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.domainSelection.selectManually(BuiltinCatalog.memo)
         controller.place(on: main, primary: main.id, content: .toolsOnly)
         let window = try #require(controller.window)
         let expanded = window.frame

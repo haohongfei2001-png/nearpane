@@ -33,7 +33,7 @@ struct OrdinaryWindowSpaceTests {
         let controller = EdgeWindowController(host: host)
         let primary = floating ? "other-display" : screen.id
         controller.place(on: screen, primary: primary, content: .toolsOnly)
-        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.domainSelection.selectManually(BuiltinCatalog.memo)
         controller.place(on: screen, primary: primary, content: .toolsOnly)
         return (host, store, controller)
     }
@@ -45,36 +45,35 @@ struct OrdinaryWindowSpaceTests {
         let panel = try #require(controller.window)
         let original = panel.frame, saved = store.value
         func place() { controller.place(on: screen, primary: screen.id, content: .toolsOnly) }
-        controller.ordinaryWindowThicknessLimit = 300
+        controller.ordinaryWindowThicknessLimit = 320
         for _ in 0..<8 {
             place()
-            #expect(panel.frame.width == 300 && store.value == saved)
+            #expect(panel.frame.width == (minimized ? 320 : 298) && store.value == saved)
             #expect(edge == .left ? panel.frame.minX == original.minX : panel.frame.maxX == original.maxX)
         }
         #expect(!controller.placementNeedsRecovery)
-        #expect(host.sidebarPlacementStatus[screen.id]?.contains("暂时变窄") == true)
-        #expect(host.sidebarPlacementStatus["other-display"] == nil)
+        #expect(panel.contentView?.toolTip == nil)
         if !minimized {
             controller.ordinaryWindowThicknessLimit = 200
             place()
-            #expect(panel.frame.width == 200 && !controller.placementNeedsRecovery)
+            #expect(panel.frame.width == 68 && controller.placementNeedsRecovery)
         }
         controller.ordinaryWindowThicknessLimit = 120
         place()
         #expect(panel.frame.width == WorkbenchViewport.columnWidth && controller.placementNeedsRecovery)
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
-        controller.domainSelection.selectManually(BuiltinCatalog.screenshots, favoriteIDs: [BuiltinCatalog.screenshots])
+        controller.domainSelection.selectManually(BuiltinCatalog.screenshots)
         place()
         #expect(panel.frame.width == WorkbenchViewport.columnWidth && controller.hasPlacement)
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.screenshots)
         controller.ordinaryWindowThicknessLimit = 0
         place()
         #expect(panel.frame.width == WorkbenchViewport.columnWidth && controller.hasPlacement)
-        #expect(host.sidebarPlacementStatus[screen.id]?.contains("无法同时容纳") == true)
+        #expect(panel.contentView?.toolTip == nil)
         controller.ordinaryWindowThicknessLimit = nil
         place()
         #expect(panel.frame.width == original.width && !controller.placementNeedsRecovery)
-        #expect(host.sidebarPlacementStatus[screen.id] == nil && store.value == saved)
+        #expect(store.value == saved)
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.screenshots)
     }
 
@@ -86,22 +85,22 @@ struct OrdinaryWindowSpaceTests {
         let original = panel.frame, saved = store.value
         func place() { controller.place(on: screen, primary: screen.id, content: .toolsOnly) }
         func anchor(_ frame: CGRect) -> CGFloat { edge == .top ? frame.maxY : frame.minY }
-        #expect(original.height == 192)
+        #expect(original.height == 182)
         controller.ordinaryWindowThicknessLimit = 150
         for _ in 0..<8 {
             place()
-            #expect(panel.frame.height == 150 && anchor(panel.frame) == anchor(original))
+            #expect(panel.frame.height == 124 && anchor(panel.frame) == anchor(original))
             #expect(store.value == saved && !controller.placementNeedsRecovery)
         }
-        #expect(host.sidebarPlacementStatus[screen.id]?.contains("暂时降低高度") == true)
+        #expect(panel.contentView?.toolTip == nil)
         controller.ordinaryWindowThicknessLimit = 100
         place()
-        #expect(panel.frame.height == WorkbenchVisualPolicy.keyStripThickness && controller.placementNeedsRecovery)
+        #expect(panel.frame.height == 124 && !controller.placementNeedsRecovery)
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
-        // Both tools must collapse to the same intact strip below the shared minimum.
-        controller.domainSelection.selectManually(BuiltinCatalog.screenshots, favoriteIDs: [BuiltinCatalog.screenshots])
+        // Even a narrower temporary allowance cannot expose a partial control.
+        controller.domainSelection.selectManually(BuiltinCatalog.screenshots)
         place()
-        #expect(panel.frame.height == WorkbenchVisualPolicy.keyStripThickness && controller.placementNeedsRecovery)
+        #expect(panel.frame.height == 124 && !controller.placementNeedsRecovery)
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.screenshots)
         controller.ordinaryWindowThicknessLimit = DisplaySettings.notebookHeightRange.lowerBound
         place()
@@ -109,13 +108,12 @@ struct OrdinaryWindowSpaceTests {
         #expect(store.value == saved && anchor(panel.frame) == anchor(original))
         controller.ordinaryWindowThicknessLimit = 0
         place()
-        #expect(panel.frame.height == WorkbenchViewport.columnWidth && controller.hasPlacement)
-        #expect(host.sidebarPlacementStatus[screen.id]?.contains("无法同时容纳") == true)
+        #expect(panel.frame.height == 124 && controller.hasPlacement)
         controller.ordinaryWindowThicknessLimit = nil
         place()
         #expect(panel.frame.height == original.height && anchor(panel.frame) == anchor(original))
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.screenshots && !controller.placementNeedsRecovery)
-        #expect(host.sidebarPlacementStatus[screen.id] == nil && store.value == saved)
+        #expect(store.value == saved)
     }
 
     @Test func aFloatingSecondaryDoesNotTakeAnOrdinaryEdgeBudget() async throws {
@@ -126,6 +124,6 @@ struct OrdinaryWindowSpaceTests {
         controller.ordinaryWindowThicknessLimit = 0
         controller.place(on: screen, primary: "other-display", content: .toolsOnly)
         #expect(panel.frame == original && store.value == saved)
-        #expect(host.sidebarPlacementStatus[screen.id] == nil)
+        #expect(panel.contentView?.toolTip == nil)
     }
 }

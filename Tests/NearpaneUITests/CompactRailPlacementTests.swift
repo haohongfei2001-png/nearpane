@@ -41,14 +41,14 @@ struct CompactRailPlacementTests {
             let obstruction = CGRect(x: -1016, y: edge == .top ? 560 : 80, width: 68, height: 24)
             let shifted = try placed(obstacles: [obstruction])
             #expect(shifted.resizeGeometry.band.minX > obstruction.maxX)
-            selection.toggle(BuiltinCatalog.memo, favoriteIDs: Set(ids))
+            selection.toggle(BuiltinCatalog.memo)
             #expect(try placed().layout.buttonBoard?.height == 182)
             #expect(try placed().layout.workspaceViewport?.height == 182)
             #expect(try placed(limit: 170).layout.workspaceViewport?.height == 124)
             #expect(try placed(limit: 124).layout.workspaceViewport?.height == 124)
             for allowance in [0.0, 67, 100, 111, 112, 123] {
                 let short = try placed(limit: allowance)
-                #expect(short.layout.workspaceViewport == nil && short.frame.size == CGSize(width: 68, height: 68))
+                #expect(short.layout.workspaceViewport == nil && short.frame.size == CGSize(width: 68, height: 124))
                 #expect(selection.activeModuleID == BuiltinCatalog.memo)
             }
             #expect(try placed().layout.workspaceViewport?.height == 182)
@@ -64,7 +64,7 @@ struct CompactRailPlacementTests {
         for edge in SurfaceEdge.allCases {
             for column in [nil, SurfaceEdge.right] {
                 let layout = DualSurfaceLayout(width: 240, height: 420, enabledModuleIDs: [],
-                    favoriteButtonCount: 0, activeModuleID: nil, showsDotShortcut: true,
+                    buttonCount: 0, activeModuleID: nil, showsDotShortcut: true,
                     edge: edge, viewport: .init(width: 240, height: 420, column: column))
                 let board = try #require(layout.buttonBoard)
                 #expect(board.width == layout.width && board.height == layout.height)

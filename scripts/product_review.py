@@ -27,10 +27,10 @@ SCENARIOS = {
     "核对最终成品保留已验收设计，简化不损失层次、对齐和反馈": "design_integration",
     "模块卡片层次、启停与移除、相邻换序和恢复后的排布": "NP-022-MODULES",
     "语音只按日分隔，查找箭头归搜索，收藏和设置独立": "NP-022-VOICE-DAYS",
-    "跨日回到末尾按今天续写，不改旧日期、不留空段": "NP-022-WRITE-TODAY",
+    "跨日回到末尾按写作会话续写，不改旧日期、不留空段": "NP-022-WRITE-TODAY",
     "连续滚动无掉帧卡顿，清空搜索回到原段原行": "NP-022-ARCHIVE-SCROLL",
     "缩略图反复悬停不遮挡、不伸缩，真实空间跨档后可恢复": "NP-022-RAIL",
-    "双板上下齐，按整键换档，少键收紧且命中准确": "NP-022-RAIL-PROOF",
+    "单排整键向下取档，少键居中且档位不变，菜单切板与两键高取景可用": "NP-022-RAIL-PROOF",
     "普通和全屏可拖，边缘可调，无多余短条和误点": "NP-022-BOARD-DRAG",
     "真实跨屏和桌面往返，转场不突缩、闪烁、卡顿或切片": "NP-022-SCREEN",
 }
@@ -234,9 +234,14 @@ def validate_motion(key, item):
             raise ValueError("Invalid motion timeline: " + key)
         previous = sample["ms"]
         if key == "NP-022-RAIL":
-            if (not number(sample.get("heightPt")) or sample["heightPt"] <= 0 or
-                    sample["heightPt"] != samples[0]["heightPt"] or
+            height, available = sample.get("heightPt"), sample.get("availablePt")
+            if (not number(height) or not number(available) or available < 124 or
+                    height < 124 or (height - 124) % 58 != 0 or
                     not number(sample.get("overlapPt2")) or sample["overlapPt2"] != 0):
+                raise ValueError("Invalid rail geometry: " + key)
+            # During a hover only the true available span can change the stop.
+            expected = min(samples[0]["heightPt"], 124 + 58 * ((available - 124) // 58))
+            if height != expected:
                 raise ValueError("Unstable thumbnail hover: " + key)
         elif not number(sample.get("frameMs")) or sample["frameMs"] <= 0:
             raise ValueError("Missing frame interval: " + key)
@@ -245,10 +250,18 @@ def validate_motion(key, item):
                 raise ValueError("Incomplete transition: " + key)
         elif not number(sample.get("scrollPt")):
             raise ValueError("Missing scroll position: " + key)
-    if key != "NP-022-RAIL":
-        field = "display" if key == "NP-022-SCREEN" else "scrollPt"
-        if len({sample[field] for sample in samples}) < 2:
-            raise ValueError("No movement recorded: " + key)
+    if key == "NP-022-RAIL":
+        initial = samples[0]["heightPt"]
+        if (samples[-1]["heightPt"] != initial or
+                not any(s["heightPt"] < initial for s in samples) or
+                not any(s["availablePt"] == samples[0]["availablePt"] for s in samples[1:-1])):
+            raise ValueError("Missing stable hover, constraint or recovery: " + key)
+    elif key == "NP-022-SCREEN":
+        if samples[0]["display"] != samples[-1]["display"] or not any(
+                s["display"] != samples[0]["display"] for s in samples[1:-1]):
+            raise ValueError("Missing round trip: " + key)
+    elif len({s["scrollPt"] for s in samples}) < 2:
+        raise ValueError("No movement recorded: " + key)
 
 
 def observations(root, paths, package, digests):
@@ -269,17 +282,20 @@ def observations(root, paths, package, digests):
             data = json.loads(file.read_bytes())
         except (UnicodeError, ValueError):
             continue
-        if isinstance(data, dict) and isinstance(data.get("checks"), dict):
-            for name, outcome in data["checks"].items():
-                if path in paths.get(name, ()) and outcome == "PASS":
-                    attested.add(name)
-        if not isinstance(data, dict) or "productCases" not in data:
+        if not isinstance(data, dict):
             continue
+        checks = data.get("checks")
+        claims = {name for name, outcome in checks.items()
+                  if outcome == "PASS" and path in paths.get(name, ())} if isinstance(checks, dict) else set()
+        if not claims and "productCases" not in data:
+            continue
+        cases = data.get("productCases", {})
         if (data.get("sourceRevision") != package["sourceRevision"] or
                 data.get("executableSHA256") != package["app"]["executableSHA256"] or
-                not isinstance(data["productCases"], dict)):
+                not isinstance(cases, dict)):
             raise ValueError("Wrong review candidate: " + path)
-        for key, item in data["productCases"].items():
+        attested.update(claims)
+        for key, item in cases.items():
             if not isinstance(item, dict) or key in result:
                 raise ValueError("Ambiguous product case: " + key)
             check = evidence_check(key)

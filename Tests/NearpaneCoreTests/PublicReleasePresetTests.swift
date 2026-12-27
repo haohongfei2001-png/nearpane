@@ -2,14 +2,14 @@ import Testing
 @testable import NearpaneCore
 
 @MainActor struct PublicReleasePresetTests {
-    @Test func embeddedVoiceStartsOnlyAfterOptInAndRespectsDisable() async {
+    @Test func freshProfileStartsVoiceRuntimeAndRespectsExplicitDisable() async {
         let store = MemoryConfigurationStore()
         let voice = PublicPresetModule()
         let host = HostSession(store: store, includeSampleModules: false,
             coreFactories: [BuiltinCatalog.voice: { voice }], publicRelease: true,
             moduleMayStart: { _ in false })
         await host.start()
-        #expect(voice.starts == 0)
+        #expect(voice.starts == 1)
         #expect(await host.handle(.setEnabled(BuiltinCatalog.voice, true)) == .accepted)
         #expect(voice.starts == 1)
         host.stop()
@@ -22,7 +22,7 @@ import Testing
         host.stop()
     }
 
-    @Test func freshProfileStartsEmbeddedNotebookAndPreinstalledMusicOnly() async {
+    @Test func freshProfileHasFourToolsAndAutomaticMusic() async {
         let store = MemoryConfigurationStore()
         let music = PublicPresetModule(), tray = PublicPresetModule(), notebook = PublicPresetModule()
         let unreleased = PublicPresetModule()
@@ -32,22 +32,26 @@ import Testing
             BuiltinCatalog.lyrics: { music },
             BuiltinCatalog.screenshots: { tray },
             BuiltinCatalog.memo: { notebook },
-            BuiltinCatalog.voice: { unreleasedFactories += 1; return unreleased },
+            BuiltinCatalog.tasks: { PublicPresetModule() },
+            BuiltinCatalog.voice: { PublicPresetModule() },
             BuiltinCatalog.spaceManagement: { unreleasedFactories += 1; return unreleased },
             BuiltinCatalog.desktop: { unreleasedFactories += 1; return unreleased }
         ], publicRelease: true, moduleMayStart: { id in
             installationChecks.append(id)
-            return id != BuiltinCatalog.screenshots
+            return true
         })
         await host.start()
         #expect(Set(host.registry.manifests.map(\.id)) == PublicReleasePreset.hostModuleIDs)
         #expect(PublicReleasePreset.moduleIDs == Set([BuiltinCatalog.lyrics, BuiltinCatalog.screenshots]))
-        #expect(music.starts == 1 && tray.starts == 0 && notebook.starts == 1 && unreleasedFactories == 0)
-        #expect(store.value.modules.map(\.id) == [BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.lyrics,
-                                                    BuiltinCatalog.tasks, BuiltinCatalog.voice, BuiltinCatalog.spaceManagement])
-        #expect(DualSurfacePolicy.enabled(host.registry.preferences).map(\.id) == [BuiltinCatalog.memo, BuiltinCatalog.lyrics])
-        #expect(installationChecks == [BuiltinCatalog.lyrics])
-        #expect(await host.setFavorite(BuiltinCatalog.lyrics, true) == false)
+        #expect(music.starts == 1 && tray.starts == 1 && notebook.starts == 1 && unreleasedFactories == 0)
+        #expect(host.registry.states[BuiltinCatalog.voice] == .resident && host.registry.states[BuiltinCatalog.tasks] == .resident)
+        let entries = [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.voice, BuiltinCatalog.screenshots]
+        #expect(store.value.modules.map(\.id) == entries + [BuiltinCatalog.lyrics, BuiltinCatalog.spaceManagement])
+        #expect(DualSurfacePolicy.enabled(host.registry.preferences).map(\.id) == entries + [BuiltinCatalog.lyrics])
+        #expect(DualSurfacePolicy.buttons(host.registry.preferences).map(\.id) == entries)
+        #expect(installationChecks == [BuiltinCatalog.screenshots, BuiltinCatalog.lyrics])
+        #expect(host.permissions.requests.isEmpty)
+        #expect(await host.handle(.setInStatusMenu(BuiltinCatalog.lyrics, true)) == .rejected(.unsupported))
         #expect(await host.handle(.setEnabled(BuiltinCatalog.lyrics, false)) == .accepted)
         host.stop()
         await host.start()

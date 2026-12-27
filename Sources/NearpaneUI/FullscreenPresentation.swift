@@ -250,6 +250,21 @@ struct ExcludedSidebarPresentation {
     }
 
     var isVisible: Bool { visibleOn != nil }
+    var menuSelection: DualSurfaceSelection { tools.domainSelection }
+
+    // The last board key may live in the menu, leaving no mounted rail to
+    // deliver a SwiftUI selection callback. Bind the intent to this Space.
+    func commitMenuSelection() {
+        guard let id = visibleOn, let state = transitions[id], state.presentsOwnTools, safe(id) else { return }
+        if let domain = menuSelection.activeModuleID {
+            transitions[id]?.openOwnTools()
+            selection = (id, FullscreenToolKind(moduleID: domain) ?? .workspace, state.selectionGeneration)
+        } else {
+            transitions[id]?.hideTools()
+            selection = nil
+        }
+        refresh?()
+    }
     func hasNativePresentation(on display: String) -> Bool { transitions[display]?.phase == .native }
     var isCollapsed: Bool { visibleOn.map { transitions[$0]?.toolsOpen != true } ?? false }
 
