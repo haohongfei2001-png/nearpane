@@ -135,12 +135,34 @@ def evaluate(row, full, app):
             if current[key] > max(prior[key] + delta, prior[key] * 1.2):
                 alerts.append(key + " regression")
 
-    # A human can explain a comparison or isolated spike, never waive a failed budget.
+    result.update(kind=kind, hz=hz, failures=failures, alerts=alerts,
+                  status="FAIL" if failures else "REVIEW" if alerts else "MEASURED")
+    return result
+
+
+def review_retest(row, result, app):
+    # Keep the original samples and baseline. A retry cannot change the task,
+    # refresh rate or comparison, and must meet the complete sampling budget.
+    retry = row["retest"]
+    require(isinstance(retry, dict) and set(retry) == {"source", "candidate"},
+            "retest requires only a separate source and candidate samples")
+    require(isinstance(retry["source"], str) and retry["source"].strip() != row["source"].strip(),
+            "retest must reference a distinct capture")
+    measured = evaluate({**row, **retry}, True, app)
+    if row["kind"] == "idle":
+        require(all(retry["candidate"][key] == row["candidate"][key]
+                    for key in ("onDiskVersion", "onDiskBuild")), "different retest build")
+    result["retest"] = measured
+    result["failures"].extend("retest: " + issue for issue in measured["failures"])
+    result["alerts"].extend("retest: " + issue for issue in measured["alerts"])
     note = row.get("investigation")
     explained = isinstance(note, str) and note.strip().lower() not in ("", "pass", "ok", "todo", "n/a")
-    result.update(kind=kind, hz=hz, failures=failures, alerts=alerts,
-                  status="FAIL" if failures else "REVIEW" if alerts and not explained else "MEASURED")
-    return result
+    if result["failures"]:
+        result["status"] = "FAIL"
+    elif measured["alerts"] or (result["alerts"] and not explained):
+        result["status"] = "REVIEW"
+    else:
+        result["status"] = "MEASURED"
 
 
 def analyze(rows, *, full=False, app=None):
@@ -150,7 +172,10 @@ def analyze(rows, *, full=False, app=None):
         kind = row.get("kind") if isinstance(row, dict) else None
         require(isinstance(kind, str) and kind in REQUIRED, f"experience[{index}]: invalid kind")
         try:
-            results.append(evaluate(row, full, app))
+            result = evaluate(row, full, app)
+            if "retest" in row:
+                review_retest(row, result, app)
+            results.append(result)
         except ValueError as error:
             raise ValueError(f"experience[{index}] {kind}: {error}") from error
     if full:

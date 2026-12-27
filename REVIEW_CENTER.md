@@ -65,6 +65,6 @@
 1. `scripts/dev review --all --base <任务起点>` 查完整差异及本地可见的同版远端分支。开发系列取自分支，不取安装包版本。必要时加 `--series 023`。其他命名用 `scripts/dev review --all --target <分支>` 逐一查共同祖先以来的改动和独有或更高等级问题。CI 以推送起点、PR 或合并队列的实际范围检查。不能从扫描结果推定已集成或实机通过。
 2. 日常 `test`、`build`、`verify` 随附筛查。删除的保护、校验和测试用旧行号，新增风险用新行号，依赖补丁看应用后的语义。工具变更执行 `scripts/` 下对应的 `test-product-review.py`、`test-review-peers.py`、`test-dev.py`、`test-public-release.py` 和相关升级测试。
 3. 发行沿用 `acceptance-template.json`。在 `productReview` 写实际反例 `counterexample` 和上表五组判断，附观察及证据路径。`requiredCases`、`expectedChecks` 仅作提示。通过项从实测报告读取，不重抄。
-4. 证据 JSON（包括只含 `checks` 的共用报告）写同一候选的 `sourceRevision` 与 `executableSHA256`。在 `productCases` 按场景键或编号记录 `check`、`status` 和 `observed`。仅认对应类别。共用报告且无独立证据时，在 `checks` 逐项注明已通过的验收名称与 `PASS`。日志改名复制无效。
+4. 证据 JSON 写同一候选的 `sourceRevision` 与 `executableSHA256`。从 0.0.23 起，每个已验类别都须关联在 `checks` 具名给出 `PASS` 的报告，可共用一份。仅已批准的触控板主观手感限制可保留对应 `PARTIAL`。任一关联报告明示失败或结果矛盾，须查明并复验。日志与截图仅作辅助。在 `productCases` 按场景键或编号记录 `check`、`status` 和 `observed`，仅认对应类别。
 5. 更新时 `candidateRole` 为 `exiting`，立即、退出、取消重试对应 `installMode` 的 `immediate`、`on-quit`、`recovery`。`version_delta` 标明 `baseline` 和 `conditions`。只有明确授权暂缓的 P1 可在实测项与单独判断行同时填 `DEFERRED`，附观察、证据、`decidedBy`、`decisionRef` 和 `rationale`。
 6. 发布后回读公开 DMG 与 ZIP，官网部署后回读下载清单和更新源，再核对实际安装和使用。偏差登记并评估停推。只留脱敏证据，不入库凭据、私人内容或原始用户日志。

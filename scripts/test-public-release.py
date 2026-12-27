@@ -264,6 +264,9 @@ class PublicReleaseGates(unittest.TestCase):
             for error, mutate in (
                 ("drag", lambda r, c: r.pop("drag")),
                 ("input", lambda r, c: r["input"].update(candidate=[[55]] * 20, investigation="reviewed")),
+                ("input", lambda r, c: r["input"].update(candidate=[[32]] * 20, investigation="reviewed")),
+                ("input", lambda r, c: r["input"].update(candidate=[[32]] * 20, investigation="reviewed",
+                                                         retest=dict(source="repeat", candidate=[[32]] * 20))),
                 ("idle", lambda r, c: r["idle"]["candidate"].update(onDiskBuild="145")),
                 ("NP-022-ARCHIVE-SCROLL", lambda r, c: c["NP-022-ARCHIVE-SCROLL"]["timeline"][1].update(frameMs=100)),
                 ("NP-022-SCREEN", lambda r, c: c["NP-022-SCREEN"]["timeline"][1].update(frameMs=125)),
@@ -370,6 +373,48 @@ class PublicReleaseGates(unittest.TestCase):
             self.rewrite_cases(root, receipt, lambda cases: None)
             with self.assertRaisesRegex(ValueError, "Unscoped shared evidence"):
                 release.validate_acceptance(receipt, package, root)
+
+    def test_current_candidate_requires_named_consistent_check_even_for_unique_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            receipt, package = acceptance_fixture(root)
+            name = "real_music_playback"
+            log = root / "unique.log"
+            log.write_text("FAIL")
+            check = receipt["checks"][name]
+            check["evidence"] = [{"path": log.name, "sha256": release.sha(log)}]
+            # The prior release accepted a unique log. Keep historical receipts readable.
+            self.assertEqual(release.validate_acceptance(receipt, package, root), [])
+            package["app"].update(version="0.0.23", build=999)
+            self.rewrite_cases(root, receipt, lambda c: c["version_delta"].update(
+                experience=list(synthetic_experience().values())))
+            check["evidence"][0]["sha256"] = release.sha(log)
+            for pre in (True, False):
+                with self.assertRaisesRegex(ValueError, name):
+                    release.validate_acceptance(receipt, package, root, prepublish=pre)
+            evidence = root / "unique.json"
+            report = dict(sourceRevision=package["sourceRevision"],
+                          executableSHA256=package["app"]["executableSHA256"], checks={name: "PASS"})
+
+            def verify(data, *, shared=False, pre=False):
+                evidence.write_text(json.dumps(data))
+                check["evidence"] = [{"path": evidence.name, "sha256": release.sha(evidence)}]
+                if shared:
+                    check["evidence"].extend(receipt["checks"]["clean_install"]["evidence"])
+                return release.validate_acceptance(receipt, package, root, prepublish=pre)
+
+            for pre in (True, False):
+                self.assertEqual(verify(report, pre=pre), [])
+                for bad in (dict(report, checks={name: "FAIL"}), dict(report, checks={name: "PARTIAL"}),
+                            dict(report, status="BLOCKED"), dict(report, sourceRevision="wrong"),
+                            dict(report, executableSHA256="wrong")):
+                    for shared in (True, False):
+                        with self.subTest(bad=bad, shared=shared, pre=pre), self.assertRaises(ValueError):
+                            verify(bad, shared=shared, pre=pre)
+            accept_scroll_feel(receipt)
+            self.assertEqual(verify(report)[0]["status"], "PARTIAL")
+            self.assertEqual(verify(dict(report, checks={name: "PASS", "system_screenshot_collection": "PARTIAL"}),
+                                    shared=True)[0]["status"], "PARTIAL")
 
     def test_usage_requires_verified_build_and_distribution(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(release, "ROOT", Path(tmp)):

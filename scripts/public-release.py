@@ -1053,7 +1053,8 @@ def validate_acceptance(receipt, package, evidence_root, *, prepublish=False):
         if limitation is not None:
             accepted_limitations.append(limitation)
     issues = product_review.priorities(ROOT, package["sourceRevision"])
-    cases = product_review.observations(evidence_root, verified_paths, package, digests)
+    cases = product_review.observations(evidence_root, verified_paths, package, digests,
+                                        partial={item["check"] for item in accepted_limitations})
     accepted_limitations.extend(product_review.validate(receipt.get("productReview"), issues, verified_paths, cases))
     return accepted_limitations
 
@@ -1069,7 +1070,7 @@ def final_gate(output, acceptance, *, prepublish=False):
         path = output / name
         require(path.is_file() and sha(path) == expected["sha256"] and path.stat().st_size == expected["byteCount"],
                 "A final downloadable artifact changed: " + name)
-    receipt = json.loads(acceptance.read_bytes())
+    receipt = product_review.read_evidence(acceptance, product_review.requires_experience(verified))
     limitations = validate_acceptance(receipt, report, acceptance.parent, prepublish=prepublish)
     report.update(decision="READY_FOR_PUBLIC_READBACK" if prepublish else "GO",
                   realProductAcceptance="ACCEPTED_WITH_LIMITATION" if limitations else "PASS",

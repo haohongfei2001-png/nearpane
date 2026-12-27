@@ -275,8 +275,22 @@ def requires_experience(app):
     return tuple(map(int, version.split("."))) >= (0, 0, 23)
 
 
-def observations(root, paths, package, digests):
+def read_evidence(path, strict):
+    # The default JSON decoder silently keeps the last value of a repeated key.
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f"Duplicate evidence field {key} in {path.name}")
+            result[key] = value
+        return result
+
+    return json.loads(path.read_bytes(), object_pairs_hook=unique if strict else None)
+
+
+def observations(root, paths, package, digests, *, partial=()):
     """Only scoped JSON results can attest to named cases. Other logs are supporting material."""
+    strict = requires_experience(package["app"])
     result = {}
     # A batch receipt may be shared. A single unscoped log cannot be recycled
     # under different filenames as the only evidence for unrelated checks.
@@ -290,14 +304,28 @@ def observations(root, paths, package, digests):
         if file.suffix.lower() != ".json":
             continue
         try:
-            data = json.loads(file.read_bytes())
-        except (UnicodeError, ValueError):
+            data = read_evidence(file, strict)
+        except ValueError:
+            if strict:
+                raise
             continue
         if not isinstance(data, dict):
             continue
         checks = data.get("checks")
-        claims = {name for name, outcome in checks.items()
-                  if outcome == "PASS" and path in paths.get(name, ())} if isinstance(checks, dict) else set()
+        claims = set()
+        if isinstance(checks, dict):
+            for name in checks.keys() & paths.keys():
+                outcome = checks[name]
+                # A second attached report must not contradict the signed-off result,
+                # even if the failing report was linked under a different check.
+                if outcome != "PASS" and not (name in partial and outcome == "PARTIAL"):
+                    if strict:
+                        raise ValueError(f"Conflicting check {name} in {path}")
+                    continue
+                if path in paths[name]:
+                    claims.add(name)
+        if strict and data.get("status") in ("FAIL", "FAILED", "BLOCKED", "NOT_RUN", "INCOMPLETE"):
+            raise ValueError("Failed acceptance evidence: " + path)
         if not claims and "productCases" not in data:
             continue
         cases = data.get("productCases", {})
@@ -316,8 +344,8 @@ def observations(root, paths, package, digests):
             if key == "design_integration" and not nonempty(item.get("designReference")):
                 raise ValueError("Missing design reference: " + key)
             if key in ("NP-022-ARCHIVE-SCROLL", "NP-022-RAIL", "NP-022-SCREEN"):
-                validate_motion(key, item, check_stalls=requires_experience(package["app"]))
-            if key == "version_delta" and requires_experience(package["app"]):
+                validate_motion(key, item, check_stalls=strict)
+            if key == "version_delta" and strict:
                 import experience
                 experience.check(experience.analyze(item.get("experience"), full=True, app=package["app"]))
             if key in ("version_delta", "design_integration") and (
@@ -327,8 +355,12 @@ def observations(root, paths, package, digests):
             if key in MODES and (item.get("installMode") != MODES[key] or
                                  item.get("candidateRole") != "exiting"):
                 raise ValueError("Wrong update mode or direction: " + key)
+            if strict and item.get("status") not in ("PASS", "DEFERRED"):
+                raise ValueError("Unresolved product case: " + key)
             result[key] = (path, item.get("status"))
     for check, files in paths.items():
+        if strict and check not in attested:
+            raise ValueError("Missing candidate-bound check: " + check)
         if check not in attested and all(len(owners[digests[path]]) > 1 for path in files):
             raise ValueError("Unscoped shared evidence: " + check)
     return result

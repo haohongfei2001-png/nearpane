@@ -37,10 +37,30 @@ class ExperienceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "isolated"):
             experience.check([result])
         row.update(investigation="retained trace and compared second run")
-        experience.check(experience.analyze([row]))
+        with self.assertRaisesRegex(ValueError, "isolated"):
+            experience.check(experience.analyze([row]))
+        row.update(baseline=[[50, 100, 200]] * 20,
+                   retest=dict(source="second capture", candidate=[[50, 100, 200]] * 20))
+        result, = experience.analyze([row])
+        experience.check([result])
+        self.assertIn("feedback isolated delay", result["alerts"])
+        self.assertEqual(result["retest"]["candidate"]["feedback"]["max"], 50)
         row["candidate"][0] = [51, 101, 201]
         with self.assertRaisesRegex(ValueError, "feedback.*ready.*settled"):
             experience.check(experience.analyze([row]))
+
+    def test_retest_preserves_comparison_and_checks_both_runs(self):
+        row = self.row("input", [[32]] * 20, baseline=[[20]] * 20, investigation="background indexing")
+        retry = dict(source="second trace", candidate=[[21]] * 20)
+        self.assertEqual(experience.analyze([row])[0]["status"], "REVIEW")
+        for bad in (None, dict(retry, hz=60), dict(retry, source="instrument fixture "),
+                    dict(retry, baseline=[[32]] * 20), dict(retry, candidate=[[21]] * 19)):
+            with self.subTest(retry=bad), self.assertRaises(ValueError):
+                experience.analyze([{**row, "retest": bad}])
+        for ms, expected in ((21, "MEASURED"), (32, "REVIEW"), (51, "FAIL")):
+            result, = experience.analyze([{**row, "retest": dict(retry, candidate=[[ms]] * 20)}])
+            self.assertEqual(result["status"], expected)
+        self.assertEqual(experience.analyze([{**row, "retest": retry, "investigation": ""}])[0]["status"], "REVIEW")
 
     def test_do_not_promote_short_samples_or_accept_impossible_values(self):
         row = self.row("input", [[14]])
@@ -131,7 +151,7 @@ class ProductReviewTests(unittest.TestCase):
         # *both* checks. A generic path check cannot detect swapped labels.
         grant = "permission_deny_reauthorize_recover"
         paths = {grant: {"test.json"}, review.UPDATE: {"test.json"}}
-        package = {"sourceRevision": "test", "app": {"executableSHA256": "fixture"}}
+        package = {"sourceRevision": "test", "app": {"version": "0.0.23", "executableSHA256": "fixture"}}
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             def read(key, check):
@@ -147,7 +167,7 @@ class ProductReviewTests(unittest.TestCase):
                     read(key, wrong)
 
     def test_shared_checks_without_cases_still_bind_both_candidate_fields(self):
-        package = {"sourceRevision": "current", "app": {"executableSHA256": "binary"}}
+        package = {"sourceRevision": "current", "app": {"version": "0.0.23", "executableSHA256": "binary"}}
         paths = {"a": {"shared.json"}, "b": {"shared.json"}}
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -160,6 +180,11 @@ class ProductReviewTests(unittest.TestCase):
                 for value in (None, "old"):
                     with self.assertRaisesRegex(ValueError, "Wrong review candidate"):
                         read({**data, field: value})
+
+            # JSON parsers commonly discard the first result, silently hiding a failure.
+            (root / "shared.json").write_text(json.dumps(data).replace('"a": "PASS"', '"a": "FAIL", "a": "PASS"'))
+            with self.assertRaisesRegex(ValueError, "Duplicate evidence field a"):
+                review.observations(root, paths, package, {"shared.json": "digest"})
 
     def test_unknown_check_cannot_default_to_any_verified_file(self):
         for key in ("NP-UNBOUND", "NP-021-GRANT"):
