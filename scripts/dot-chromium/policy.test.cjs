@@ -241,9 +241,11 @@ function shellFixture(flushStore, voice = false, board = false, name = 'nearpane
     on() {}, whenReady: () => new Promise(() => {}), quit: () => calls.push('quit')
   }
   class LocalControls {
-    constructor() {
+    constructor({webPreferences}) {
       const wc = new (require('node:events').EventEmitter)()
       this.webContents = Object.assign(wc, {
+        throttled: webPreferences.backgroundThrottling !== false,
+        setBackgroundThrottling(value) { this.throttled = value },
         loadURL: loadStatus, setWindowOpenHandler() {}, send() {},
         setAudioMuted() {}, get session() { return context.sessionStub },
         isDestroyed: () => false, close: () => calls.push('controls closed')
@@ -674,6 +676,32 @@ test('the return menu preserves a live draft on cancellation and ignores a stale
   dialog.showMessageBox = async () => ({ response: 0 })
   await run('recoverPage(true)')
   assert.equal(run('destinations.join()'), 'https://chatgpt.com/dots')
+})
+
+test('a pending local strip finishes its first visible load without losing a login return', () => {
+  const { run, timers } = powerFixture(false)
+  const view = run("notify('附件已保存'); controls")
+  assert.equal(view.webContents.throttled, false)
+  run("message = ''; render()")
+  const first = run('retire')
+  assert.equal(timers.get(first), 1200)
+  first()
+  assert.equal(run('controls'), view)
+  const grace = run('retire')
+  assert.notEqual(grace, first)
+  assert.equal(timers.get(grace), 1200)
+  run("root.hint = '登录'; render()")
+  assert.ok(!timers.has(grace))
+  view.webContents.emit('did-finish-load')
+  assert.equal(view.webContents.throttled, true)
+  assert.equal(run('controls.ready'), true)
+  assert.equal(run('controls'), view)
+})
+
+test('an idle strip that never loads has a bounded lifetime', () => {
+  const { run } = powerFixture(false)
+  run("notify('附件已保存'); message = ''; render(); retire(); retire()")
+  assert.equal(run('controls'), undefined)
 })
 
 test('a cold status view cannot consume an attachment notice before first presentation', () => {
