@@ -13,4 +13,4 @@
 
 - `scripts/dev report` 核对本工作区最新回执。`report --suite panel visual` 或 `report --filter '原表达式'` 按范围查找，专项可由更大范围覆盖，自定义条件须原文相同。后续失败或跳过不能被旧成功掩盖。
 - REUSE? 仍需确认环境、场景与关联成品。RELATED 仅提示其他工作区或只改顶层说明的同输入开发测试，保留原提交与回执路径，退出码 2。可据此复查已验证的局部行为，不折算为当前构建或发行通过。脚本、依赖、包内文档、资源与测试输入变化后按影响重验。
-- `scripts/dev verify panel visual` 合并相关专项，另有 `screenshot`、`music`、`dot`。`test --filter 'BoardDragGestureTests'` 定向测试，`build` 仅构建并校验调试包，`verify all` 执行策略、全量原生和调试包检查。先读摘要，异常再读日志。
+- `scripts/dev verify panel visual` 合并相关专项，另有 `screenshot`、`music`、`dot`。`test --filter 'BoardDragGestureTests'` 定向测试，`build` 仅构建并校验调试包，`verify all` 执行策略、全量原生和调试包检查。已授权的本地 Mac 用 `scripts/dev verify all --desktop --wait` 串行执行隔离工作台、设置、桌面场景。重入时从最近一次同源码、工具、环境和包的完整步骤接续，失败项单独重做，保留跳过及失败。换机、换屏或条件变化需重新验证时先运行普通 `verify all`。只有当前会话的有效结果可复用，原速体验、真实账号和发行资格另核。

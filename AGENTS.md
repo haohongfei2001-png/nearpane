@@ -4,7 +4,7 @@
 
 从本轮目标和[现有问题](ISSUE_CENTER.md)开始，先核对 GitHub 目标分支、实际提交、在途 PR 与 CI。续做时只复查变化和缺口。产品意图以所有者最新明确裁决和[产品宪章](PRODUCT_CONSTITUTION.md)为准，按[主题索引](docs/governance/README.md)查相关设计。旧测试、旧版授权和聊天进度不改变现行规则。[历次裁决](https://github.com/haohongfei2001-png/nearpane/blob/a47a8ac66d42d3daa91dc54a1f43279b77a2e339/AGENTS.md)供追溯。
 
-每轮由本轮开发及集成负责人先读[实现中心](IMPLEMENTATION_CENTER.md)，自主统筹现有各中心、根因减法、实际产品实现、真实验收与收敛。除明确裁决和授权边界，不把常规判断或发现问题的责任交还所有者。
+每轮由本轮开发及集成负责人先读[实现中心](IMPLEMENTATION_CENTER.md)，自主统筹现有各中心、根因减法、实际产品实现、真实验收与收敛。保留所有者定义的产品行为、设计和体验预期。发现分歧，保持现状、在[问题中心](ISSUE_CENTER.md)标明“设计分歧”，交付时主动说明。其余常规判断和发现问题由开发者承担。
 
 - **开工**　遵循[开发规范](DEVELOPMENT_STANDARD.md)，使用独立工作区。按[额度控制中心](EFFICIENCY_CENTER.md)检查重叠和已有回执。只改本任务范围，推送前重查远端，禁止强推或覆盖在途工作。
 - **设计**　每次涉及界面或交互的开发、修复和集成，都先主动读取当前版本[审美中心](AESTHETIC_CENTER.md)中相关的判断和案例。遵守[长期设计原则](design/NEARPANE-DESIGN-FOUNDATION.md)和相应专项，自主决定未定细节，用实际界面和操作验证取舍。结合所有者反馈和验收结果，及时[更新可复用的审美判断](AESTHETIC_CENTER.md#怎么维护)。

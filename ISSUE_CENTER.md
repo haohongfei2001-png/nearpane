@@ -12,7 +12,7 @@
 
 ### 0.0.23 开发中 · dev/stable-023
 
-本版在 `dev/stable-023` 统一集成，已接入 [#126](https://github.com/haohongfei2001-png/nearpane/pull/126)、[#127](https://github.com/haohongfei2001-png/nearpane/pull/127) 和 [#128](https://github.com/haohongfei2001-png/nearpane/pull/128)。OCR 按本版 P1 验收。已继承 [22 正式源码](https://github.com/haohongfei2001-png/nearpane/tree/nearpane-v0.0.22)（c4e072a1）和[发行回执](docs/release/0.0.22/PUBLICATION.json)（bf180726）。145 的限定发行授权仅对 22 生效。账号、权限、跨屏与资料恢复等仍按场景验证。架构边界见[宪章](PRODUCT_CONSTITUTION.md#2-模块与资料归属)。
+本版在 `dev/stable-023` 统一集成，已接入 [#126](https://github.com/haohongfei2001-png/nearpane/pull/126)、[#127](https://github.com/haohongfei2001-png/nearpane/pull/127)、[#128](https://github.com/haohongfei2001-png/nearpane/pull/128)、[#130](https://github.com/haohongfei2001-png/nearpane/pull/130) 和 [#131](https://github.com/haohongfei2001-png/nearpane/pull/131)。OCR 按本版 P1 验收。已继承 [22 正式源码](https://github.com/haohongfei2001-png/nearpane/tree/nearpane-v0.0.22)（c4e072a1）和[发行回执](docs/release/0.0.22/PUBLICATION.json)（bf180726）。145 的限定发行授权仅对 22 生效。账号、权限、跨屏与资料恢复等仍按场景验证。架构边界见[宪章](PRODUCT_CONSTITUTION.md#2-模块与资料归属)。
 
 [23 版早期实测](https://github.com/haohongfei2001-png/nearpane/blob/0000218d5517a3ededbd810ff02cc7c136cefeca/ISSUE_CENTER.md#L27-L34) · [22 版分项结果](https://github.com/haohongfei2001-png/nearpane/blob/0000218d5517a3ededbd810ff02cc7c136cefeca/ISSUE_CENTER.md#L36-L48) · [转入常设场景的原记录](https://github.com/haohongfei2001-png/nearpane/blob/0000218d5517a3ededbd810ff02cc7c136cefeca/ISSUE_CENTER.md#L115-L122)。语音仅按授权使用静音、模拟及文件。真实多屏、账号、曲库等只认对应条件的证据。
 

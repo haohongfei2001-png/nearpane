@@ -22,6 +22,7 @@ import product_review
 ROOT = Path(__file__).resolve().parent.parent
 OUT = Path(".build/dev")
 APP = Path("build/debug/Nearpane.app")
+DESKTOP = ("unified-workbench", "stable-settings", "sidebar-desktop")
 FILTERS = {
     "dot": "DotWebPanelTests|Dot.*Tests",
     "panel": ("WorkspacePanelTests/minimizedColumnUsesFullSizeButtonsOnEveryEdge|"
@@ -31,13 +32,14 @@ FILTERS = {
     "visual": ("PreferenceAccessibilityTests|WorkbenchVisualPolicyTests|SettingsPlacementPersistenceTests|"
                "SettingsPreferencePersistenceTests|PaneAppearanceTests|SidebarVisual.*Tests|SettingsExperienceTests|DomainButtonBoardTests|PanelGlassSettingsTests|SurfaceGlassTests|RefinedPlacementTests|MainWindowNavigationTests"),
     "screenshot": ("TrayCaptureSessionTests|WindowCaptureBackendTests|CaptureConsentTests|TrayThumbnailTests|"
-                   "LocalScreenshotDraftTests|Screenshot.*Tests|FilteredScreenshotCaptureTests|DomainButtonBoardTests|TrayLayoutTests"),
+                   "LocalScreenshotDraftTests|Screenshot.*Tests|FilteredScreenshotCaptureTests|DomainButtonBoardTests|TrayLayoutTests|TrayWarehouseTests"),
     "music": "NearpaneLyricsTests|HostLyricsPresentationTests|FullscreenLyricMountTests",
 }
 
 
 # Cases inside broad filters must have their own pass, even if siblings ran.
 REQUIRED_CASES = {
+    "screenshot": ("TrayWarehouseTests/feedbackCannotCropTheFirstPairOrMoveTheHeldImage",),
     "panel": ("CompactRailPlacementTests/minimizedSelectorFitsDotAtTopAndBottomWithoutChangingTheSavedStrip",
               "CompactRailPlacementTests/dotByItselfHasANonemptySurfaceOnEachEdge",
               "BoardDragGestureTests/ordinaryClickInPaddingStillOperatesOneRealSwiftUIButton"),
@@ -52,6 +54,7 @@ def git(*args):
 # Only top-level editorial files. Packaged docs, fixtures, scripts, resources,
 # dependencies and every nested tree (including design assets) remain inputs.
 EDITORIAL = {b"ISSUE_CENTER.md", b"ISSUE_HISTORY.md", b"AGENTS.md", b"DEVELOPMENT_STANDARD.md",
+             b"IMPLEMENTATION_CENTER.md", b"AESTHETIC_CENTER.md",
              b"EFFICIENCY_CENTER.md", b"REVIEW_CENTER.md", b"PRODUCT_CONSTITUTION.md",
              b"PERFORMANCE_EXPERIENCE_CENTER.md", b"PRODUCT_DEFINITION.md", b"README.md"}
 
@@ -127,8 +130,6 @@ def doctor(ci=False, paths=(), series=None):
     head = git("rev-parse", "HEAD")
     print("Local worktrees:", "series " + series if series else "all (no series inferred, narrow with --series)")
     for path, label, sha in worktrees():
-        if series and product_review.branch_series(label) != series:
-            continue
         behind, ahead = git("rev-list", "--left-right", "--count", "HEAD..." + sha).split()
         dirty = edits(path)
         changed = set(dirty)
@@ -138,6 +139,11 @@ def doctor(ci=False, paths=(), series=None):
             peer = set(git(*opts, head + "..." + sha).split("\0"))
             changed.update(peer.intersection(git(*opts, head, sha).split("\0")))
             changed.discard("")
+        if series and product_review.branch_series(label) != series:
+            overlap = {p for p in changed & ours if not p.endswith(".md")}
+            if overlap:
+                print("CROSS-CHECK", label, sha[:10], "shared changes, verify scope:", *sorted(overlap)[:5])
+            continue
         differs = any((ROOT / f).is_file() and (not (path / f).is_file() or
                       (ROOT / f).read_bytes() != (path / f).read_bytes())
                       for f in ("scripts/dev", "scripts/product_review.py", "EFFICIENCY_CENTER.md"))
@@ -201,6 +207,9 @@ def plan(args):
     if args.action == "build" or full:
         steps += [("build", ["bash", "scripts/build-app.sh", "debug"]),
                   ("package", [sys.executable, "scripts/verify-packages.py", str(APP)])]
+    if getattr(args, "desktop", False):
+        steps.extend((group, [sys.executable, f"scripts/acceptance/{group}/run.py", str(APP)])
+                     for group in DESKTOP)
     return steps
 
 
@@ -283,6 +292,16 @@ def swift_result(path, suites):
     return result
 
 
+def desktop_evidence(name, source):
+    path = Path("build") / (name + "-evidence") / "runner-receipt.json"
+    receipt = json.loads(path.read_bytes())
+    session = receipt.get("fixtureSession") or receipt.get("session")
+    if (receipt.get("status") != "PASS" or receipt.get("sourceCommit") != source or not session
+            or receipt.get("fullDesktopCaptured") is True):
+        raise ValueError(f"{name}: incomplete or mismatched desktop evidence")
+    return dict(session=session, receipt=str(path), sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+
+
 def run_step(name, command, folder, locks, suites):
     path = folder / (name + ".log")
     start = time.monotonic()
@@ -290,6 +309,11 @@ def run_step(name, command, folder, locks, suites):
         path.touch()
         return dict(step=name, command=command, exit=2, seconds=0, bytes=0,
                     blocked=True, reason="Missing Node or required Chromium policy tests")
+    if name in DESKTOP:
+        try:
+            previous = desktop_evidence(name, snapshot())
+        except (OSError, ValueError):
+            previous = None
     with path.open("wb") as stream:
         try:
             code = subprocess.call(command, stdout=stream, stderr=subprocess.STDOUT,
@@ -314,6 +338,14 @@ def run_step(name, command, folder, locks, suites):
             result.update(exit=code or 1, reason="Incomplete Chromium policy tests")
     elif name == "package" and code == 0:
         result["bundle_sha256"] = bundle_digest(APP)
+    elif name in DESKTOP and not code:
+        try:
+            evidence = desktop_evidence(name, snapshot())
+            if previous and evidence["session"] == previous["session"]:
+                raise ValueError("No new native session")
+            result["desktop"] = evidence
+        except (OSError, ValueError) as error:
+            result.update(exit=1, reason=str(error))
     return result
 
 
@@ -372,8 +404,47 @@ def show(data):
                 print(line)
     if data.get("pending"):
         print("NOT RUN", *data["pending"])
-    print("Local checks only. Desktop, account, release and CI evidence separate.")
+    if any(step.get("desktop") for step in data["steps"]):
+        print("Isolated desktop checks only. Inspect visual quality, measurements and real-service gaps separately.")
+    else:
+        print("Local checks only. Desktop, account, release and CI evidence separate.")
     return data["exit"]
+
+
+def prior_steps(data):
+    # Resume only the most recent local run. Never resurrect a success across
+    # a later failure, a source change or a replaced app.
+    try:
+        folder = Path((OUT / "latest").read_text())
+        if folder.resolve().parent != OUT.resolve() or folder.is_symlink():
+            return {}
+        old = json.loads((folder / "report.json").read_text())
+        if (any(old.get(k) != data[k] for k in ("source", "runner", "environment"))
+                or "all" not in old.get("suites", []) or old.get("state") == "SOURCE_CHANGED"):
+            return {}
+        passed = {}
+        for step in old["steps"]:
+            name = step["step"]
+            if step["exit"]:
+                if name in DESKTOP:
+                    continue
+                break
+            log = folder / (name + ".log")
+            if hashlib.sha256(log.read_bytes()).hexdigest() != step.get("logSHA256"):
+                break
+            if name == "build" and not any(s.get("bundle_sha256") == bundle_digest(APP)
+                                            for s in old["steps"] if s["step"] == "package"):
+                break
+            if name in DESKTOP:
+                try:
+                    if desktop_evidence(name, data["source"]) != step["desktop"]:
+                        continue
+                except (OSError, ValueError):
+                    continue
+            passed[name] = (step, log)
+        return passed
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
 
 
 def execute(args):
@@ -383,6 +454,10 @@ def execute(args):
     with lock(OUT / "run.lock") as local, contextlib.ExitStack() as gui:
         locks = [local]
         source = snapshot()
+        desktop = getattr(args, "desktop", False)
+        if desktop and ("+dirty-" in source or os.getenv("GITHUB_ACTIONS") or
+                        os.getenv("NEARPANE_VISUAL_CANDIDATE_SOURCE")):
+            raise SystemExit("Use a clean local checkout for desktop acceptance.")
         if args.action != "build":
             common = Path(git("rev-parse", "--git-common-dir"))
             locks.append(gui.enter_context(lock(common / "nearpane-appkit.lock", args.wait)))
@@ -396,16 +471,30 @@ def execute(args):
                     environment=environment(), pending=[name for name, _ in steps],
                     runner=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                     state="INCOMPLETE", exit=2, steps=[])
+        previous = prior_steps(data) if desktop else {}
         save(data, folder)
         for name, command in steps:
-            step = run_step(name, command, folder, locks, getattr(args, "suite", []))
+            if name in DESKTOP and len(locks) == 1:
+                locks.append(gui.enter_context(lock(common / "nearpane-appkit.lock", args.wait)))
+            if desktop and (snapshot() != source or (name in DESKTOP and
+                    next(s["bundle_sha256"] for s in data["steps"] if s["step"] == "package") != bundle_digest(APP))):
+                data.update(state="SOURCE_CHANGED", exit=2)
+                break
+            if name in previous and previous[name][0]["command"] == command:
+                step, log = previous[name]
+                shutil.copyfile(log, folder / log.name)
+                step.setdefault("reusedFrom", str(log.parent))
+            else:
+                step = run_step(name, command, folder, locks, getattr(args, "suite", []))
+                if not step["exit"] and "all" in data["suites"]:
+                    step["logSHA256"] = hashlib.sha256((folder / (name + ".log")).read_bytes()).hexdigest()
             data["pending"].pop(0)
             if name == "test":
                 # Other worktrees may test during our isolated build and package checks.
                 gui.close()
                 locks = [local]
             data["steps"].append(step)
-            if step["exit"]:
+            if step["exit"] and name not in DESKTOP:
                 data.update(state="BLOCKED" if step.get("blocked") else "FAIL", exit=step["exit"])
                 break
             if snapshot() != source:
@@ -413,7 +502,9 @@ def execute(args):
                 break
             save(data, folder)
         else:
-            if any(step.get("skipped") for step in data["steps"]):
+            if any(step["exit"] for step in data["steps"]):
+                data.update(state="FAIL", exit=1)
+            elif any(step.get("skipped") for step in data["steps"]):
                 data.update(state="PARTIAL", exit=2)
             else:
                 data.update(state="PASS", exit=0)
@@ -488,6 +579,11 @@ def report_for(args):
                 continue
         stale = data["source"] != source or data["runner"] != runner or data.get("environment") != env
         for step in data["steps"]:
+            if not stale and "desktop" in step:
+                try:
+                    stale = desktop_evidence(step["step"], source) != step["desktop"]
+                except (ValueError, OSError):
+                    stale = True
             if not stale and "bundle_sha256" in step:
                 try:
                     stale = step["bundle_sha256"] != bundle_digest(APP)
@@ -532,6 +628,8 @@ def main():
     test.add_argument("--filter")
     verify = actions.add_parser("verify", help="one or more suites, or all + debug package")
     verify.add_argument("suite", nargs="+", choices=[*FILTERS, "all"])
+    verify.add_argument("--desktop", action="store_true",
+                        help="continue verify all through isolated native UI checks on the local Mac")
     for action in (test, verify):
         action.add_argument("--wait", action="store_true", help="wait locally for the AppKit lock")
     report = actions.add_parser("report", help="latest result or newest matching local scope")
@@ -539,6 +637,8 @@ def main():
     scope.add_argument("--suite", nargs="+", choices=[*FILTERS, "all"])
     scope.add_argument("--filter", help="exact filter from test --filter")
     args = parser.parse_args()
+    if getattr(args, "desktop", False) and args.suite != ["all"]:
+        parser.error("--desktop needs verify all")
     os.chdir(args.C)
     if not Path("scripts/test-native-appkit.sh").is_file() or Path(git("rev-parse", "--show-toplevel")) != Path.cwd():
         parser.error("expected a Nearpane worktree root")

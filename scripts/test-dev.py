@@ -18,9 +18,10 @@ WorkbenchVisualPolicyTests SettingsPlacementPersistenceTests SettingsPreferenceP
 TrayCaptureSessionTests WindowCaptureBackendTests CaptureConsentTests TrayThumbnailTests
 SettingsExperienceTests PanelGlassSettingsTests SurfaceGlassTests RefinedPlacementTests
 MainWindowNavigationTests LocalScreenshotDraftTests ScreenshotArchiveBrowsingTests
-FilteredScreenshotCaptureTests TrayLayoutTests ChineseLyricCoverageTests
+FilteredScreenshotCaptureTests TrayLayoutTests TrayWarehouseTests ChineseLyricCoverageTests
 HostLyricsPresentationTests FullscreenLyricMountTests""".split()
 CASES = {
+    "TrayWarehouseTests": ["feedbackCannotCropTheFirstPairOrMoveTheHeldImage"],
     "WorkspacePanelTests": ["minimizedColumnUsesFullSizeButtonsOnEveryEdge",
                             "minimizedExpansionKeepsNaturalLengthAndConfiguredAnchorsOnEveryEdge",
                             "upperMiddleAndLowerColumnButtonsDirectlyChooseTheirDomainsOnEveryEdge"],
@@ -135,8 +136,8 @@ class DevTests(unittest.TestCase):
             self.assertIn("design/021-rail", out)
             self.assertIn("reliability/021-core", out)
             self.assertEqual(out.count("OVERLAP 1 shared.swift"), 2)
-            self.assertNotIn("previous", out)
-            self.assertNotIn("audit/021-native", out)
+            self.assertIn("CROSS-CHECK dev/020-previous", out)
+            self.assertIn("CROSS-CHECK audit/021-native", out)
             self.assertIn("dev/020-previous", doctor("--series", "020"))
             self.assertIn("numeric", self.cli("doctor", "--series", "garbage", code=2))
 
@@ -200,13 +201,19 @@ class DevTests(unittest.TestCase):
     def test_targeted_coverage(self):
         for group, suite in (("visual", "PaneAppearanceTests"), ("panel", "CompactRailPlacementTests"),
                              ("visual", "SettingsPlacementPersistenceTests"),
-                             ("screenshot", "TrayCaptureSessionTests"), ("screenshot", "WindowCaptureBackendTests")):
+                             ("screenshot", "TrayWarehouseTests"), ("screenshot", "TrayCaptureSessionTests"),
+                             ("screenshot", "WindowCaptureBackendTests")):
             with self.subTest(group=group):
                 self.cli("verify", group)
                 command = self.receipt()["steps"][0]["command"]
                 self.assertIn(suite, command[command.index("--filter") + 1].split("|"))
 
     def test_missing_case_despite_other_passes_in_same_suite(self):
+        case = CASES["TrayWarehouseTests"][0]
+        original = self.runner.read_text()
+        self.runner.write_text(original.replace(case + "()", "unrelated()"))
+        self.assertIn("screenshot/TrayWarehouseTests/" + case, self.cli("verify", "screenshot", code=1))
+        self.runner.write_text(original)
         case = CASES["WorkspacePanelTests"][0]
         self.cli("verify", "panel")
         self.assertIn("WorkspacePanelTests/" + case, self.receipt()["steps"][0]["command"][-1])
@@ -366,6 +373,42 @@ class DevTests(unittest.TestCase):
         self.assertIn("STALE", self.cli("report", "--suite", "panel", code=2))
         self.assertEqual(self.receipt()["steps"][1]["command"][-2:], ["--filter", "DotWebPanelTests|Dot.*Tests"])
         self.assertEqual(len(self.receipt()["steps"]), 2)
+
+    def test_native_resume_honors_failed_session_and_does_not_hide_independent_results(self):
+        for name in ("unified-workbench", "stable-settings", "sidebar-desktop"):
+            path = self.scripts / "acceptance" / name / "run.py"
+            path.parent.mkdir(parents=True)
+            path.write_text("""
+import json, subprocess, uuid
+from pathlib import Path
+name = Path(__file__).parent.name
+out = Path("build") / (name + "-evidence")
+out.mkdir(exist_ok=True)
+state = "FAIL" if name == "stable-settings" and not (out / "retry").exists() else "PASS"
+head = subprocess.check_output(["git","rev-parse","HEAD"], text=True).strip()
+(out / "runner-receipt.json").write_text(json.dumps(dict(status=state,sourceCommit=head,session=str(uuid.uuid4()))))
+print(state)
+""")
+        for args in (["add", "."], ["-c","user.name=Test","-c","user.email=test@example.invalid","commit","-qm","native"]):
+            subprocess.run(["git", *args], cwd=self.root, check=True)
+        with patch.dict(os.environ, {"GITHUB_ACTIONS": "", "NEARPANE_VISUAL_CANDIDATE_SOURCE": ""}):
+            command = ["verify", "all", "--desktop"]
+            self.cli(*command, code=1)
+            self.assertEqual([s["exit"] for s in self.receipt()["steps"][-3:]], [0,1,0])
+            (self.root / "build/stable-settings-evidence/retry").touch()
+            self.cli(*command)
+            steps = self.receipt()["steps"]
+            self.assertEqual([s["step"] for s in steps if "reusedFrom" not in s], ["stable-settings"])
+            (self.root / "build/unified-workbench-evidence/runner-receipt.json").write_text("{}")
+            self.assertIn("STALE", self.cli("report", code=2))
+            self.cli(*command)
+            self.assertEqual([s["step"] for s in self.receipt()["steps"] if "reusedFrom" not in s],
+                             ["unified-workbench"])
+            (self.root / "build/debug/Nearpane.app/extra").touch()
+            self.cli(*command)
+            self.assertNotIn("reusedFrom", self.receipt()["steps"][-1])
+            (self.root / "untested").touch()
+            self.assertIn("clean local", self.cli(*command, code=1))
 
     def test_package_failure_and_replaced_binary(self):
         self.cli("build")
