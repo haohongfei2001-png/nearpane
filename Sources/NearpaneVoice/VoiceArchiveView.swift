@@ -9,6 +9,7 @@ private typealias ViewState<Value> = State<Value>
 struct VoiceArchiveRow: Identifiable, Equatable {
     let paragraph: TimelineParagraph
     let document: VoiceArchiveDocument
+    let readRevision: Int
     let matchedHistoricalText: Bool
     let matchPosition: Int64?
     var id: Int64 { paragraph.id }
@@ -19,9 +20,10 @@ struct VoiceArchiveRow: Identifiable, Equatable {
     // Compute once for the actual visible order, including the first hit
     // after filtering or paging. A saved civil day survives travel.
     init(paragraph: TimelineParagraph, document: VoiceArchiveDocument, matchedHistoricalText: Bool,
-         matchPosition: Int64?, after previous: TimelineParagraph? = nil) {
+         matchPosition: Int64?, readRevision: Int, after previous: TimelineParagraph? = nil) {
         self.paragraph = paragraph
         self.document = document
+        self.readRevision = readRevision
         self.matchedHistoricalText = matchedHistoricalText
         self.matchPosition = matchPosition
         let zone = TimeZone(secondsFromGMT: paragraph.groupUTCOffset) ?? .gmt
@@ -68,7 +70,7 @@ struct VoiceArchivePage: Equatable {
             defer { previous = row.paragraph }
             return VoiceArchiveRow(paragraph: row.paragraph, document: row.document,
                                    matchedHistoricalText: row.matchedHistoricalText, matchPosition: row.matchPosition,
-                                   after: previous)
+                                   readRevision: row.readRevision, after: previous)
         }
     }
 }
@@ -170,6 +172,7 @@ extension VoiceModule {
     func archivePage(_ window: TimelineWindow, query: String, limit: Int = 24,
                      pinnedOnly: Bool = false, includeHistory: Bool = true) async throws -> VoiceArchivePage {
         let query = VoiceArchiveTextSearch.normalized(query)
+        let readRevision = archiveEditingHistory.revision
         return try await withArchiveRead { store in
             let page = try await store.naturalArchivePage(window, query: query, pinnedOnly: pinnedOnly,
                                                           limit: limit, includeHistory: includeHistory)
@@ -206,7 +209,7 @@ extension VoiceModule {
                 }
                 rows.append(.init(paragraph: paragraph, document: document,
                                   matchedHistoricalText: current == nil && match != nil, matchPosition: match,
-                                  after: rows.last?.paragraph))
+                                  readRevision: readRevision, after: rows.last?.paragraph))
             }
             return VoiceArchivePage(rows: rows, hasOlder: page.hasOlder, hasNewer: page.hasNewer,
                                     query: query, pinnedOnly: pinnedOnly, window: window)

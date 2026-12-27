@@ -25,6 +25,8 @@ typealias VoiceArchiveDocument = PanelTimelineDocument<VoiceArchiveEntry>
 /// profile, independently of pending writes. Never retain native views or audio.
 @MainActor final class VoiceArchiveEditingHistory {
     private var recent = [VoiceArchiveBuffer]()
+    // Local saves can finish before the coalesced archive refresh is published.
+    fileprivate(set) var revision = 0
 
     func buffer(for row: VoiceArchiveRow) -> VoiceArchiveBuffer {
         recent.first { $0.id == row.id } ?? VoiceArchiveBuffer(row)
@@ -52,7 +54,7 @@ final class VoiceArchiveBuffer {
     }()
     @ObservationIgnored private(set) var document: VoiceArchiveDocument
     private(set) var text: String
-    @ObservationIgnored private var lastRead: VoiceArchiveDocument
+    @ObservationIgnored private var committedRevision: Int
     @ObservationIgnored weak var editor: VoiceArchiveTextView?
     @ObservationIgnored private var writer: Task<Void, Never>?
     @ObservationIgnored private var collectingCut = false
@@ -70,7 +72,7 @@ final class VoiceArchiveBuffer {
         id = row.id
         sourceRow = row
         document = row.document
-        lastRead = row.document
+        committedRevision = row.readRevision
         text = row.document.text
     }
 
@@ -82,14 +84,16 @@ final class VoiceArchiveBuffer {
         if history.isUndoRegistrationEnabled { history.disableUndoRegistration() }
     }
 
-    func accept(_ incoming: VoiceArchiveDocument) {
-        guard writer == nil, failure == nil, incoming != lastRead else { return }
+    func accept(_ row: VoiceArchiveRow) {
+        // A query started before this paragraph was saved may arrive on remount.
+        guard writer == nil, failure == nil, row.readRevision >= committedRevision else { return }
+        let incoming = row.document
+        guard incoming != document else { return }
         // Our own write changes revision IDs. Only invalidate inverses when
         // the underlying text or its mapping actually changed on another surface.
         if !document.entries.elementsEqual(incoming.entries, by: {
             $0.id == $1.id && $0.displayText.utf16.elementsEqual($1.displayText.utf16)
         }) { clearHistory() }
-        lastRead = incoming
         document = incoming
         text = incoming.text
     }
@@ -269,6 +273,8 @@ final class VoiceArchiveBuffer {
             entries = entries.map { committed[$0.id] ?? $0 }
         }
         if !edits.isEmpty || !saved.isEmpty {
+            module.archiveEditingHistory.revision += 1
+            committedRevision = module.archiveEditingHistory.revision
             document = VoiceArchiveDocument(entries: entries)
             text = document.text
             if !saved.isEmpty { clearHistory() }
@@ -360,7 +366,7 @@ struct VoiceArchiveInlineEditor: NSViewRepresentable {
             else if module.focusedArchiveEditor === view { module.focusedArchiveEditor = nil }
             focusChanged(active)
         }
-        view.receive(row.document, buffer: buffer, query: query)
+        view.receive(row, buffer: buffer, query: query)
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: VoiceArchiveTextView, context: Context) -> CGSize? {
@@ -415,10 +421,10 @@ final class VoiceArchiveTextView: NSTextView, NSTextViewDelegate {
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    func receive(_ document: VoiceArchiveDocument, buffer: VoiceArchiveBuffer, query: String) {
+    func receive(_ row: VoiceArchiveRow, buffer: VoiceArchiveBuffer, query: String) {
         if displayedBuffer !== buffer { displayedBuffer = buffer }
         guard !focused, !hasMarkedText(), !composing else { return }
-        buffer.accept(document)
+        buffer.accept(row)
         present(buffer.text, query: query)
     }
 

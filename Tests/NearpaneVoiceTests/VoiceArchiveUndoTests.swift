@@ -32,7 +32,7 @@ import SaytileKit
         editor.delegate = editor
         editor.clipboard = board
         editor.onEdit = { buffer.submit($0, module: module, change: $1) }
-        editor.receive(row.document, buffer: buffer, query: "")
+        editor.receive(row, buffer: buffer, query: "")
         try #require(editor.string == "甲乙丙丁戊己")
         let first = NSRange(location: 0, length: 1)
         editor.selectedRanges = [NSValue(range: first), NSValue(range: NSRange(location: 3, length: 2))]
@@ -96,7 +96,7 @@ import SaytileKit
             editor.allowsUndo = true
             editor.delegate = editor
             editor.onEdit = { buffer.submit($0, module: module, change: $1) }
-            editor.receive(row.document, buffer: buffer, query: query)
+            editor.receive(row, buffer: buffer, query: query)
             return editor
         }
         let row = try #require(try await module.archivePage(.latest, query: "天津").rows.first)
@@ -131,6 +131,56 @@ import SaytileKit
         let page = try await reopened.archivePage(.latest, query: "")
         #expect(page.rows.first?.document.entries.map(\.id) == ids)
         #expect(page.rows.first?.document.entries.map(\.displayText) == originals)
+    }
+
+    @Test func delayedReadAfterClearPreservesUndoUntilAnExternalEdit() async throws {
+        _ = NSApplication.shared
+        let directory = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try SaytileStore(directory: directory)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, update in
+            Issue.record("Archive edits must never start capture.")
+            return ScriptedInput(update)
+        })
+        try module.start()
+        await module.waitForTransition()
+        let recording = try await store.createRecording()
+        let ticket = try await store.beginRecognition(recordingID: recording.id)
+        _ = try await store.applyRecognition(ticket: ticket, text: "明天", isFinal: true)
+        try await store.finishRecording(id: recording.id)
+        let original = try #require(try await module.archivePage(.latest, query: "明").rows.first)
+        let buffer = module.archiveEditingHistory.buffer(for: original)
+        buffer.submit("明", module: module)
+        #expect(await module.finishDraftSaving())
+        // Hold the real intermediate result until both subsequent writes finish.
+        let delayed = try #require(try await module.archivePage(.latest, query: "明").rows.first)
+        #expect(delayed.document.text == "明")
+        buffer.history.undo()
+        #expect(await module.finishDraftSaving())
+        #expect(buffer.text == "明天")
+        buffer.submit("", module: module)
+        #expect(await module.finishDraftSaving())
+        let cleared = try #require(try await module.archivePage(.latest, query: "").rows.first)
+        #expect(cleared.document.text.isEmpty)
+        let view = VoiceArchiveTextView(frame: NSRect(x: 0, y: 0, width: 360, height: 80))
+        let retained = module.archiveEditingHistory.buffer(for: delayed)
+        view.receive(delayed, buffer: retained, query: "明")
+        #expect(view.string.isEmpty && retained.history.canUndo)
+        view.receive(cleared, buffer: retained, query: "")
+        #expect(view.undoManager?.canUndo == true)
+        view.undo(nil)
+        #expect(view.string == "明天")
+        #expect(await module.finishDraftSaving())
+        #expect(try await store.recording(id: recording.id)?.text == "明天")
+        #expect(retained.history.canRedo)
+
+        _ = try await store.saveEdit(recordingID: recording.id, text: "另一处修改")
+        let external = try #require(try await module.archivePage(.latest, query: "").rows.first)
+        view.receive(external, buffer: retained, query: "")
+        #expect(view.string == "另一处修改")
+        #expect(!retained.history.canUndo && !retained.history.canRedo)
+        module.stop()
+        await module.waitForTransition()
     }
 
     @Test func retryingQuitDoesNotDismissReviewOrOverwriteAnotherWriter() async throws {
