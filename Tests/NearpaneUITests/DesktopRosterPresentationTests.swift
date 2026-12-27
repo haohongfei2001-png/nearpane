@@ -25,6 +25,24 @@ import NearpaneCore
 }
 
 @MainActor struct DesktopRosterPresentationTests {
+    #if DEBUG
+    @Test(arguments: [SurfaceEdge.top, .bottom, .left, .right])
+    func nativeGroupCheckUsesTheBoardWidthOnEveryEdge(edge: SurfaceEdge) throws {
+        let ratio = 1470.0 / 956
+        for count in [1, 3, 8] {
+            let layout = DualSurfaceLayout(width: edge.isHorizontal ? 1470 : 240,
+                height: edge.isHorizontal ? 240 : 923, enabledModuleIDs: [BuiltinCatalog.desktop],
+                buttonCount: 1, activeModuleID: BuiltinCatalog.desktop, edge: edge,
+                spaceCount: count, displayAspectRatio: ratio)
+            let expected = try #require(SidebarDesktopVerification.expectedGroupCard(in: layout, displayAspectRatio: ratio))
+            #expect(expected.width == 240)
+            #expect(abs(expected.height - (224 / ratio + 16)) < 0.001)
+            #expect(abs(layout.content.spaceCardSize.width - expected.width) < 0.001)
+            #expect(abs(layout.content.spaceCardSize.height - expected.height) < 0.001)
+        }
+    }
+    #endif
+
     @Test func glassChangesTheBackdropWhileWindowPixelsAndCaptionInkStayOpaque() throws {
         let source = try #require(CGContext(data: nil, width: 80, height: 40, bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))

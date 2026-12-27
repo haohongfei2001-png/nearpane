@@ -456,10 +456,8 @@ import NearpaneCore
         expectedPanelFrame = expected.frame
         expectedEdge = edge
         expectedCompact = expected.autoCompact
-        let card = WorkbenchVisualPolicy.spaceCardSize(
-            thickness: edge.isHorizontal ? expected.viewport.height : expected.viewport.width,
-            displayAspectRatio: screen.frame.width / max(1, screen.frame.height), horizontal: edge.isHorizontal)
-        expectedCardSize = CGSize(width: card.width, height: card.height)
+        expectedCardSize = Self.expectedGroupCard(in: expected.layout,
+            displayAspectRatio: screen.frame.width / max(1, screen.frame.height))
         // A delivered window image is not proof that the NSPanel refitted after
         // new Spaces arrived. Observe the real frame across native UI turns;
         // never place or resize it here to manufacture a passing screenshot.
@@ -807,6 +805,17 @@ import NearpaneCore
         guard let expected = expectedPanelFrame, let actual = controller.window?.frame else { return false }
         return abs(actual.minX - expected.minX) <= 1 && abs(actual.minY - expected.minY) <= 1
             && abs(actual.width - expected.width) <= 1 && abs(actual.height - expected.height) <= 1
+    }
+
+    // Dual boards keep a fixed workspace. The docking edge changes the
+    // scroll axis, never the scale of a group. Calculate from the predicted
+    // workspace, independently of the rendered cards and their native frames.
+    static func expectedGroupCard(in layout: DualSurfaceLayout, displayAspectRatio: Double) -> CGSize? {
+        guard let workspace = layout.workspaceViewport, workspace.width > 0 else { return nil }
+        let inset = min(WorkbenchVisualPolicy.spaceCanvasInset, workspace.width / 2)
+        guard displayAspectRatio.isFinite, displayAspectRatio > 0 else { return nil }
+        return CGSize(width: workspace.width,
+                      height: (workspace.width - 2 * inset) / displayAspectRatio + 2 * inset)
     }
 
     private var groupCardsFitExpectedSize: Bool {
