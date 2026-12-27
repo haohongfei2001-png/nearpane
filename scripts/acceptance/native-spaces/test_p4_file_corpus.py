@@ -47,6 +47,31 @@ class ProfessionalQualityEvidence(unittest.TestCase):
         self.assertFalse(corpus.contains_fact("编号A一七二零","A一七二"))
         self.assertFalse(corpus.contains_fact("金额3025.50元5角","3025.50元"))
 
+    def test_signed_values_extended_ids_and_negations_are_not_matches(self):
+        item=corpus.PROFESSIONAL[0]
+        for sign in ("-", "−", "负", "負", "－"):
+            evidence=corpus.professional_score(item, "编号 A172.9，金额"+sign+"3025.50元。")
+            self.assertEqual(evidence["facts"], {"编号":False, "金额":False})
+        for text in ("编号不是A172", "编号A172-9", "编号A172/3"):
+            self.assertFalse(corpus.contains_fact(text, "A172"))
+        for text in ("请勿备份", "不要备份", "禁止备份", "不再备份", "无需进行备份"):
+            self.assertFalse(corpus.contains_fact(text, "备份"))
+        self.assertFalse(corpus.professional_score(corpus.PROFESSIONAL[2],
+            "请把 Swift 代码和 PDF 报告不要备份，然后确认提交。")["allFactsMatch"])
+
+    def test_only_explicitly_equivalent_yuan_jiao_forms_and_keep_edit_evidence(self):
+        item=corpus.PROFESSIONAL[0]
+        for amount in ("3,025元5角", "3025元五角", "3,025元五角"):
+            evidence=corpus.professional_score(item, "请核对编号 A172，金额"+amount+"。")
+            self.assertTrue(evidence["allFactsMatch"])
+            self.assertGreater(evidence["strictCER"],0)
+            self.assertTrue(evidence["syntheticEdits"])
+        for amount in ("3,025元6角", "30,25元五角", "13,025元五角", "3025元五角一分", "3025元五分"):
+            self.assertFalse(corpus.professional_score(item, "金额"+amount)["facts"]["金额"])
+        self.assertEqual(corpus.professional_score(item,item["phrase"])["syntheticEdits"], [])
+        self.assertEqual(corpus.synthetic_differences("编号a172","编号a173"),
+                         [{"expectedRange":[5,6], "heard":"3"}])
+
     def test_term_similarity_does_not_pass_and_punctuation_is_separate(self):
         item=corpus.PROFESSIONAL[1]
         evidence=corpus.professional_score(item,"南开大学的粒子物理论文使用蒙特卡洛积分和威尔孙系数")

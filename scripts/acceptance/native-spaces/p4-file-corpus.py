@@ -7,6 +7,7 @@ No physical audio device, network model, account, or real user recording is used
 from array import array
 import argparse
 import collections
+import difflib
 import hashlib
 import importlib
 import json
@@ -50,21 +51,40 @@ def contains_fact(text, candidate):
     # Preserve decimal dots and commas rather than normalizing them away.
     digits = "0-9零〇一二两三四五六七八九十百千万亿兆壹贰叁肆伍陆柒捌玖拾佰仟萬億"
     numeral = lambda c: bool(re.fullmatch("[" + digits + "]", c))
+    if not candidate:
+        return False
     left = right = ""
-    if candidate:
-        if numeral(candidate[0]):
-            left = "(?<![" + digits + "a-z.,])"
-        elif candidate[0].isascii() and candidate[0].isalnum():
-            left = r"(?<![a-z0-9])"
-        if numeral(candidate[-1]):
-            right = "(?![" + digits + "a-z])"
-        elif candidate[-1].isascii() and candidate[-1].isalnum():
-            right = r"(?![a-z0-9])"
-        elif candidate[-1] in "元角分" and numeral(candidate[0]):
-            # A further amount component changes the amount, even when the
-            # preceding part was an exact match.
-            right = "(?![" + digits + "]+[元角分])"
-    return bool(re.search(left + re.escape(candidate) + right, text))
+    pattern = re.escape(candidate)
+    # Only expand a declared whole yuan + single jiao spelling. Do not strip
+    # arbitrary commas, infer units or round an amount to the target value.
+    amount = re.fullmatch(r"([1-9][0-9]*)元([1-9])角", candidate)
+    if amount:
+        yuan, jiao = amount.groups()
+        grouped = format(int(yuan), ",")
+        pattern = f"(?:{yuan}|{grouped})元[{jiao}{'零一二三四五六七八九'[int(jiao)]}]角"
+    if numeral(candidate[0]):
+        left = "(?<![" + digits + "a-z.,+负負−-])"
+    elif candidate[0].isascii() and candidate[0].isalnum():
+        left = r"(?<![a-z0-9])"
+    if numeral(candidate[-1]):
+        right = "(?![" + digits + "a-z]|[.,/-][0-9])"
+    elif candidate[-1].isascii() and candidate[-1].isalnum():
+        right = r"(?![a-z0-9])"
+    elif candidate[-1] in "元角分" and numeral(candidate[0]):
+        right = "(?![" + digits + "]+[元角分])"
+    # This is a lexical check, not proof of sentence meaning. Direct negation
+    # cannot count as a match even if the original word remains intact.
+    for match in re.finditer(left + pattern + right, text):
+        if not re.search(r"(?:不是|并非|禁止|不要|不用|无需|不得|不可|勿|不|别|未)(?:再|进行)?$", text[:match.start()]):
+            return True
+    return False
+
+
+def synthetic_differences(expected, actual):
+    """Normalized text edits only for the fixed, generated file corpus."""
+    return [{"expectedRange": [i, j], "heard": actual[k:l][:32]}
+            for op, i, j, k, l in difflib.SequenceMatcher(None, expected, actual, autojunk=False).get_opcodes()
+            if op != "equal"]
 
 
 def professional_score(item, actual):
@@ -87,6 +107,7 @@ def professional_score(item, actual):
                                 and 0 < i < len(value)-1
                                 and value[i-1].isdigit() and value[i+1].isdigit()))
     return {"contentCER": distance / len(wanted) if wanted else None,
+            "syntheticEdits": synthetic_differences(raw_wanted, raw_heard),
             "strictCER": strict / len(raw_wanted) if raw_wanted else None,
             "characterEdits": distance, "facts": facts, "allFactsMatch": all(facts.values()),
             "punctuationSequenceMatches": punctuation(raw_wanted) == punctuation(raw_heard),
@@ -164,6 +185,8 @@ def run(output, professional=False):
                  "six fresh Saytile file processes, six independent store reopen processes, three unprimed Mandarin phrases"),
          "corpus":"professional-v1" if professional else "short-mandarin-v1",
          "physicalAudioDevices":0,"paidAPICalls":0,"modelInstallRequests":0,"installedHost":"NOT_RUN","cases":[]}
+    if professional:
+        out["scoring"] = "professional-facts-v2"
     output.parent.mkdir(parents=True,exist_ok=True)
     with output.open("x") as fp: json.dump(out,fp)
     def persist():
