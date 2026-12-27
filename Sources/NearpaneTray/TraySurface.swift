@@ -52,11 +52,13 @@ public struct TraySurface: View {
             let columns = imagesOnly || !edge.isHorizontal ? 2 : 1
             let width = TrayLayout.warehouseCellWidth(viewport: warehouseViewport.width, padding: pad,
                                                       gap: gap, displayScale: displayScale, columns: columns)
-            // Match the two-row viewport instead of leaving a fixed-height shelf
-            // at the top of a taller presentation. Preserve short scrolling rows.
+            // Two complete rows at both the four-image default and the shorter
+            // vertical rail. Never push the first pair behind the top edge.
             let usableRow = floor((warehouseViewport.height - 2 * pad - rowGap) * displayScale / 2) / displayScale
             let baseline = WorkbenchVisualPolicy.trayRowHeight
-            let rowHeight = imagesOnly ? min(78, max(baseline, usableRow)) : baseline
+            let compactRow = (WorkbenchButtonGrid.minimumHeight - 2 * WorkbenchVisualPolicy.trayInset
+                              - WorkbenchVisualPolicy.trayGap) / 2
+            let rowHeight = imagesOnly ? min(78, max(compactRow, usableRow)) : baseline
             let cell = CGSize(width: width, height: rowHeight)
             let entryHeight: CGFloat? = !showsCaptureControls && !imagesOnly && module.latestSlots == [.camera]
                 ? (width < 80 ? 57 : 40) : nil

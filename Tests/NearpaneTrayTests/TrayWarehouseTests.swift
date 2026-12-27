@@ -17,7 +17,8 @@ struct TrayWarehouseTests {
         #expect(TrayLayout.noticeAtSide(height: 184, padding: 6, notice: 40, rows: 2, gap: 8))
     }
 
-    @Test func feedbackCannotCropTheFirstPairOrMoveTheHeldImage() async throws {
+    @Test(arguments: [124.0, 144.0])
+    func feedbackCannotCropTheFirstPairOrMoveTheHeldImage(height: CGFloat) async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -31,12 +32,12 @@ struct TrayWarehouseTests {
         let id = try #require(tray.visibleIDs.first)
         let notice = "原图未拖出，请重试"
         tray.reportDragPreparationIssue(notice, assetID: id, session: session)
-        let window = NSWindow(contentRect: NSRect(x: 10_000, y: 10_000, width: 240, height: 144),
+        let window = NSWindow(contentRect: NSRect(x: 10_000, y: 10_000, width: 240, height: height),
                               styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         defer { window.orderOut(nil); window.close() }
         let host = NSHostingView(rootView: TraySurface(tray, left: false, settings: .init(), imagesOnly: true)
-            .frame(width: 240, height: 144))
+            .frame(width: 240, height: height))
         window.contentView = host
         window.orderFront(nil)
         func cells(_ view: NSView) -> [ThumbnailHit.HitView] {
@@ -50,7 +51,7 @@ struct TrayWarehouseTests {
         let all = cells(host)
         for cell in all {
             #expect(cell.visibleRect.height >= cell.bounds.height - 0.5)
-            #expect(cell.bounds.height >= 63)
+            #expect(cell.bounds.height == (height == 124 ? 53 : 63))
         }
         let hit = try #require(all.first { $0.row?.id == id })
         let original = hit.convert(hit.bounds, to: nil)
@@ -74,6 +75,10 @@ struct TrayWarehouseTests {
             host.layoutSubtreeIfNeeded()
             return cells(host).count == 4 && cells(host).allSatisfy { $0.bounds.width > original.width }
         }))
+        for cell in cells(host) {
+            #expect(cell.visibleRect.height >= cell.bounds.height - 0.5)
+            #expect(cell.bounds.height == (height == 124 ? 53 : 63))
+        }
     }
 
     private func image(_ index: Int, at date: Date, capturedAt: Date? = nil, importedAt: Date? = nil) -> ImportedAsset {
