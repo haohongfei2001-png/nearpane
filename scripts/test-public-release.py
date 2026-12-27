@@ -300,6 +300,31 @@ class PublicReleaseGates(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         release.validate_acceptance(receipt, package, root, prepublish=pre)
 
+    def test_design_comparison_needs_a_distinct_reference_and_actual_observations(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            receipt, package = acceptance_fixture(root)
+            package["app"].update(version="0.0.23", build=999)
+            self.rewrite_cases(root, receipt, lambda c: c["version_delta"].update(
+                experience=list(synthetic_experience().values())))
+
+            def compare(**changes):
+                design = dict(baseline="0.0.22", designReference="Saytile 原生转写面板",
+                              conditions="同一段文字，窄窗、深色", observed="未改变字号，切板后行距仍一致")
+                design.update(changes)
+                self.rewrite_cases(root, receipt, lambda c: c["design_integration"].update(design))
+
+            missing = dict(baseline="0.0.23", designReference="未核实", conditions="未对照", observed="未验")
+            for pre in (True, False):
+                for bad in (missing, *({k: v} for k, v in missing.items()), dict(baseline="nearpane-v0.0.23"),
+                            dict(baseline="A" * 8), dict(conditions=" 尚未实测。 "), dict(observed="NOT_RUN")):
+                    compare(**bad)
+                    with self.subTest(pre=pre, bad=bad), self.assertRaisesRegex(ValueError, "design_integration"):
+                        release.validate_acceptance(receipt, package, root, prepublish=pre)
+                for baseline in ("0.0.22", "c" * 40, "0.0.23 修复前 cccccccc"):
+                    compare(baseline=baseline)
+                    self.assertEqual(release.validate_acceptance(receipt, package, root, prepublish=pre), [])
+
     def test_design_evidence_is_required_before_and_after_publication(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -406,15 +431,44 @@ class PublicReleaseGates(unittest.TestCase):
             for pre in (True, False):
                 self.assertEqual(verify(report, pre=pre), [])
                 for bad in (dict(report, checks={name: "FAIL"}), dict(report, checks={name: "PARTIAL"}),
-                            dict(report, status="BLOCKED"), dict(report, sourceRevision="wrong"),
+                            dict(report, status="BLOCKED"), dict(report, status="PARTIAL"),
+                            dict(report, status="SKIPPED"), dict(report, status="RUNNING"),
+                            dict(report, status="MEASURED"), dict(report, sourceRevision="wrong"),
                             dict(report, executableSHA256="wrong")):
                     for shared in (True, False):
                         with self.subTest(bad=bad, shared=shared, pre=pre), self.assertRaises(ValueError):
                             verify(bad, shared=shared, pre=pre)
             accept_scroll_feel(receipt)
             self.assertEqual(verify(report)[0]["status"], "PARTIAL")
-            self.assertEqual(verify(dict(report, checks={name: "PASS", "system_screenshot_collection": "PARTIAL"}),
-                                    shared=True)[0]["status"], "PARTIAL")
+            partial = dict(report, checks={name: "PASS", "system_screenshot_collection": "PARTIAL"})
+            self.assertEqual(verify(partial, shared=True)[0]["status"], "PARTIAL")
+            # Approval on a different attachment cannot explain this report's partial status.
+            partial["status"] = "PARTIAL"
+            with self.assertRaises(ValueError):
+                verify(partial, shared=True)
+            receipt["checks"]["system_screenshot_collection"]["evidence"].append(check["evidence"][0])
+            self.assertEqual(verify(partial, shared=True)[0]["status"], "PARTIAL")
+
+    def test_overall_status_cannot_turn_an_incomplete_acceptance_into_a_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            receipt, package = acceptance_fixture(root)
+            package["app"].update(version="0.0.23", build=999)
+            self.rewrite_cases(root, receipt, lambda c: c["version_delta"].update(
+                experience=list(synthetic_experience().values())))
+            def validate(status, pre=False):
+                return release.validate_acceptance(dict(receipt, status=status), package, root, prepublish=pre)
+            for pre in (False, True):
+                self.assertEqual(validate("PASS", pre), [])
+                for status in ("PARTIAL", "ACCEPTED_WITH_LIMITATION", "SKIPPED", "FAIL", "NOT_RUN", None):
+                    with self.subTest(pre=pre, status=status), self.assertRaises(ValueError):
+                        validate(status, pre)
+            accept_scroll_feel(receipt)
+            for status in ("PARTIAL", "ACCEPTED_WITH_LIMITATION"):
+                self.assertEqual(validate(status)[0]["status"], "PARTIAL")
+            for status in ("FAIL", "SKIPPED", "NOT_RUN"):
+                with self.subTest(status=status), self.assertRaises(ValueError):
+                    validate(status)
 
     def test_usage_requires_verified_build_and_distribution(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(release, "ROOT", Path(tmp)):

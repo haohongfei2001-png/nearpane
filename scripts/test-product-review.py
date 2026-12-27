@@ -238,6 +238,23 @@ class ProductReviewTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Duplicate evidence field a"):
                 review.observations(root, paths, package, {"shared.json": "digest"})
 
+    def test_raw_measurement_can_support_but_not_contradict_a_named_report(self):
+        package = {"sourceRevision": "current", "app": {"version": "0.0.23", "executableSHA256": "binary"}}
+        paths = {"a": {"report.json", "raw.json"}}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "report.json").write_text(json.dumps(dict(sourceRevision="current",
+                executableSHA256="binary", checks={"a": "PASS"})))
+            def read(data):
+                (root / "raw.json").write_text(json.dumps(data))
+                return review.observations(root, paths, package, {"report.json": "r", "raw.json": "s"})
+            self.assertEqual(read({"status": "MEASURED"}), {})
+            self.assertEqual(read({"status": "PASS", "checks": [{"check": "window", "passed": True}]}), {})
+            for raw in ({"status": "RUNNING"}, {"status": "PARTIAL"}, {"status": "SKIPPED"},
+                        {"status": "PASS", "checks": [{"check": "window", "passed": False}]}):
+                with self.subTest(raw=raw), self.assertRaisesRegex(ValueError, "raw.json"):
+                    read(raw)
+
     def test_unknown_check_cannot_default_to_any_verified_file(self):
         for key in ("NP-UNBOUND", "NP-021-GRANT"):
             issues = {key: "P0"}
@@ -315,6 +332,11 @@ class ProductReviewTests(unittest.TestCase):
                 git("init","-q")
                 Path("Tests").mkdir()
                 Path("Sources").mkdir()
+                Path("design/proposals").mkdir(parents=True)
+                authority = Path("design/INTERACTION-SPEC.md")
+                authority.write_text("Keep first click focus.\n")
+                Path("PRODUCT_DEFINITION.md").write_text("Sidebar\n")
+                Path("design/proposals/README.md").write_text("Draft\n")
                 app = Path("Sources/App.swift")
                 test = Path("Tests/Exit.swift")
                 app.write_text("guard saveDocument() else { return .terminateCancel }\n")
@@ -323,11 +345,16 @@ class ProductReviewTests(unittest.TestCase):
                 git("commit","-qm","baseline")
                 app.write_text('// .terminateCancel\n/*\n .terminateCancel\n*/\nlet title = "terminateCancel"\n')
                 test.unlink()
+                authority.write_text("Move focus.\n")
+                Path("PRODUCT_DEFINITION.md").unlink()
+                Path("design/proposals/README.md").write_text("Still a draft.\n")
                 for new in (None,"HEAD"):
                     if new:
                         git("commit","-qam","change")
                     with patch("builtins.print"):
                         risks = review.triage("HEAD^" if new else "HEAD", new)
+                    self.assertCountEqual(next(v for k, v in risks.items() if k.startswith("产品或设计定义")),
+                                          ["PRODUCT_DEFINITION.md", "design/INTERACTION-SPEC.md"])
                     self.assertIn("删除保护或保存逻辑（旧版行号）", risks)
                     self.assertIn("移除测试或断言", risks)
                     self.assertNotIn("退出与安装被无关任务否决", risks)

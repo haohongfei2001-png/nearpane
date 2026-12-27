@@ -1056,6 +1056,11 @@ def validate_acceptance(receipt, package, evidence_root, *, prepublish=False):
     cases = product_review.observations(evidence_root, verified_paths, package, digests,
                                         partial={item["check"] for item in accepted_limitations})
     accepted_limitations.extend(product_review.validate(receipt.get("productReview"), issues, verified_paths, cases))
+    # Older receipts have no overall status. An explicit limitation must
+    # survive as a verified decision, never be promoted to a full pass.
+    status = receipt.get("status", "PASS")
+    require(status == "PASS" or (status in ("PARTIAL", "ACCEPTED_WITH_LIMITATION") and accepted_limitations),
+            "Unresolved overall acceptance status")
     return accepted_limitations
 
 
