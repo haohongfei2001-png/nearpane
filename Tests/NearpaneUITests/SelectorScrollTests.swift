@@ -72,34 +72,47 @@ struct SelectorScrollTests {
             }
             return nil
         }
-        func settle() async throws {
-            try await Task.sleep(for: .milliseconds(70))
+        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+        while panel.boardDrag.wheelTarget?.enclosingScrollView == nil && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
             root.layoutSubtreeIfNeeded()
         }
-        try await settle()
         let scroll = try #require(scrollView(root))
         let clip = scroll.contentView
         let point = NSPoint(x: size.width / 2, y: size.height / 2)
-        func wheel(_ delta: Int32) async throws {
-            let screenPoint = panel.convertPoint(toScreen: point)
-            let event = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1,
+        func wheelEvent(_ delta: Int32, at location: NSPoint, precise: Bool = false) throws -> NSEvent {
+            let screenPoint = panel.convertPoint(toScreen: location)
+            let event = try #require(CGEvent(scrollWheelEvent2Source: nil, units: precise ? .pixel : .line, wheelCount: 1,
                                              wheel1: delta, wheel2: 0, wheel3: 0))
             event.location = CGPoint(x: screenPoint.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - screenPoint.y)
-            let wheel = try #require(NSEvent(cgEvent: event))
-            #expect(panel.boardDrag.receive(wheel, in: panel))
-            try await settle()
-
+            if precise { event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1) }
+            return try #require(NSEvent(cgEvent: event))
+        }
+        func wheel(_ delta: Int32) throws {
+            panel.sendEvent(try wheelEvent(delta, at: point))
+            root.layoutSubtreeIfNeeded()
         }
         func offset() -> CGFloat { vertical ? clip.bounds.minY : clip.bounds.minX }
 
+        let trackpad = try wheelEvent(-12, at: point, precise: true)
+        let outside = try wheelEvent(-1, at: .init(x: -12, y: 10))
+        #expect(trackpad.hasPreciseScrollingDeltas)
+        #expect(!panel.boardDrag.receive(trackpad, in: panel))
+        #expect(!panel.boardDrag.receive(outside, in: panel))
         #expect(abs(offset()) < 1)
-        try await wheel(-1)
+        try wheel(-1)
         #expect(abs(offset() - 58) < 1)
-        for _ in 0..<3 { try await wheel(-1) }
+        for _ in 0..<3 { try wheel(-1) }
         #expect(abs(offset() - (vertical ? 174 : 58)) < 1)
-        for _ in 0..<4 { try await wheel(1) }
-        #expect(abs(offset()) < 1)
         #expect(selection.activeModuleID == ids.first)
+        let last = vertical ? CGPoint(x: 34, y: 33) : CGPoint(x: 207, y: 34)
+        let tap = try #require(BoardKeyTarget.tap(at: last, in: panel))
+        tap(last)
+        #expect(selection.activeModuleID == ids.last)
+        for _ in 0..<4 { try wheel(1) }
+        #expect(abs(offset()) < 1)
+        tap(last) // A release against a different key must not toggle either tool.
+        #expect(selection.activeModuleID == ids.last)
         #expect(panel.frame == original)
     }
 }

@@ -1523,6 +1523,7 @@ struct SidebarVisualV2RenderTests {
         device?.changed(.speaking, 0.65, nil)
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
+        var expectedCopy = text
         let cases: [(String, CGSize)] = [
             ("reading", CGSize(width: 240, height: 180)),
             ("full", CGSize(width: 240, height: 144)),
@@ -1575,11 +1576,14 @@ struct SidebarVisualV2RenderTests {
                         #expect(panel.frame.insetBy(dx: -1, dy: -1).contains(screenLine))
                     }
                 }
+                // Each mount must complete its own copy. A stale pasteboard value
+                // cannot prove the new button works or that the saved edit survived.
+                board.clearContents()
                 #expect(copy.accessibilityPerformPress())
-                for _ in 0..<10 where board.string(forType: .string) != text {
+                for _ in 0..<10 where board.string(forType: .string) != expectedCopy {
                     try await Task.sleep(for: .milliseconds(10))
                 }
-                #expect(board.string(forType: .string) == text)
+                #expect(board.string(forType: .string) == expectedCopy, "Copy at \(name), dark=\(dark)")
                 #expect(!nodes.contains { $0.accessibilityIdentifier() == "voice-expand" })
                 if dark && name == "minimum" {
                     let windows = Set(NSApp.windows.filter(\.isVisible).map(\.windowNumber))
@@ -1605,6 +1609,7 @@ struct SidebarVisualV2RenderTests {
                     try await performVoiceEdit("取消修改", in: panel)
                     for _ in 0..<40 where module.isEditingOnBoard { try await Task.sleep(for: .milliseconds(50)) }
                     #expect(!module.isEditingOnBoard && module.transcript == edited)
+                    expectedCopy = edited
                     #expect(Set(NSApp.windows.filter(\.isVisible).map(\.windowNumber)) == windows)
                     #expect(module.capture == .speaking)
                 }
