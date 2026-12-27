@@ -135,7 +135,8 @@ enum SidebarLyricsViewportAcceptance {
             "panelFrameUnchanged": true, "matureContentSizeUnchanged": true,
             "playbackCommandInvoked": false, "realPlayerSessionOwned": false,
             "screenshot": ["file": screenshot.lastPathComponent, "pixelsWide": bitmap.pixelsWide,
-                           "pixelsHigh": bitmap.pixelsHigh,
+                           "pixelsHigh": bitmap.pixelsHigh, "captureScale": panel.backingScaleFactor,
+                           "captureWidth": panel.frame.width, "captureHeight": panel.frame.height,
                            "sha256": SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()],
             "scope": "DEBUG controls presentation; actual native clip, disabled fixture AX frames and hit-tested AppKit wheel input; no playback qualification"]
         try save(result, to: output.appendingPathComponent(name + ".json"))

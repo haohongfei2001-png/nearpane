@@ -352,7 +352,7 @@ import SaytileKit
                     : nil
                 let panelURL = output.appendingPathComponent(scene.name + "-sidebar.png")
                 try capture(arguments: ["-x", "-o", "-l", String(panel.windowNumber), panelURL.path], target: panelURL)
-                var result = try imageReceipt(panelURL)
+                var result = try imageReceipt(panelURL, window: panel)
                 result["method"] = "WindowServer screencapture"
                 result["scene"] = scene.name; result["spaceCount"] = scene.count; result["edge"] = scene.edge.rawValue
                 result["documentLayout"] = scene.documentLayout
@@ -403,7 +403,7 @@ import SaytileKit
                         }
                         let url = output.appendingPathComponent(scene.name + "-writing-board.png")
                         try capture(arguments: ["-x", "-o", "-l", String(tool.windowNumber), url.path], target: url)
-                        return ["screenshot": try imageReceipt(url)]
+                        return ["screenshot": try imageReceipt(url, window: tool)]
                     }
                 }
                 if scene.checkCaptureMenu {
@@ -436,7 +436,7 @@ import SaytileKit
                     let beforeScrollCapture = try native.validateCaptureState()
                     let scrollURL = output.appendingPathComponent(scene.name + "-scrolled-sidebar.png")
                     try capture(arguments: ["-x", "-o", "-l", String(panel.windowNumber), scrollURL.path], target: scrollURL)
-                    result["scrolledSidebar"] = try imageReceipt(scrollURL)
+                    result["scrolledSidebar"] = try imageReceipt(scrollURL, window: panel)
                     result["scrolledCaptureBoundary"] = ["passed": true, "before": beforeScrollCapture,
                         "after": try native.validateCaptureState()]
                 }
@@ -635,7 +635,7 @@ import SaytileKit
         try capture(arguments: ["-x", "-o", "-l", String(panel.windowNumber), url.path], target: url)
         let result: [String: Any] = ["passed": true, "controls": zip(identifiers, frames).map {
             ["identifier": $0.0, "frame": NSStringFromRect($0.1)]
-        }, "screenshot": try imageReceipt(url), "captureInvoked": modules.tray.captureSelection != nil,
+        }, "screenshot": try imageReceipt(url, window: panel), "captureInvoked": modules.tray.captureSelection != nil,
             "windowNumber": original, "defaultMode": active,
             "idleCameraSlot": NSStringFromRect(idleCameraFrame), "activeCameraSlot": NSStringFromRect(slot),
             "scope": "Native camera action, three full-size targets and a replacement X at the camera position in the same panel"]
@@ -684,13 +684,19 @@ import SaytileKit
         }
     }
 
-    private static func imageReceipt(_ url: URL) throws -> [String: Any] {
+    private static func imageReceipt(_ url: URL, window: NSWindow? = nil) throws -> [String: Any] {
         let data = try Data(contentsOf: url)
         guard let image = NSBitmapImageRep(data: data), image.pixelsWide > 20, image.pixelsHigh > 20 else {
             throw Failure("Invalid native screenshot.")
         }
-        return ["file": url.lastPathComponent, "pixelsWide": image.pixelsWide, "pixelsHigh": image.pixelsHigh,
-                "sha256": SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()]
+        var result: [String: Any] = ["file": url.lastPathComponent, "pixelsWide": image.pixelsWide,
+            "pixelsHigh": image.pixelsHigh, "sha256": SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()]
+        if let window {
+            result["captureWidth"] = window.frame.width
+            result["captureHeight"] = window.frame.height
+            result["captureScale"] = window.backingScaleFactor
+        }
+        return result
     }
 }
 #endif

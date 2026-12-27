@@ -299,6 +299,22 @@ NATIVE_REPORTS = {
 }
 
 
+def verify_capture_size(data, row):
+    """Check the PNG itself. Stage Manager can return a valid thumbnail of a visible window."""
+    if len(data) < 33 or not data.startswith(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"):
+        raise ValueError("Invalid PNG header: " + row["file"])
+    pixels = (int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big"))
+    recorded = (row.get("pixelsWide"), row.get("pixelsHigh"))
+    if not all(type(n) is int and n > 0 for n in recorded) or pixels != recorded:
+        raise ValueError(f"PNG size {pixels} differs from receipt {recorded}: {row['file']}")
+    points = (row.get("captureWidth"), row.get("captureHeight"))
+    scale = row.get("captureScale")
+    if (type(scale) not in (int, float) or scale not in (1, 2)
+            or not all(type(n) in (int, float) and 0 < n < 2**31 for n in points)
+            or any(abs(px / scale - pt) > 2 for px, pt in zip(pixels, points))):
+        raise ValueError(f"Non-native window capture {pixels} px for {points} pt at {scale}x: {row['file']}")
+
+
 def desktop_evidence(name, source):
     """Recheck the persisted native result and images, also on resume and report."""
     root = Path("build") / (name + "-evidence")
@@ -349,8 +365,8 @@ def desktop_evidence(name, source):
         target = native / file
         require(not target.is_symlink() and target.is_file(), f"missing or linked screenshot {file}")
         data = target.read_bytes()
-        require(data.startswith(b"\x89PNG\r\n\x1a\n") and hashlib.sha256(data).hexdigest() == row.get("sha256"),
-                f"invalid or changed screenshot {file}")
+        require(hashlib.sha256(data).hexdigest() == row.get("sha256"), f"changed screenshot {file}")
+        verify_capture_size(data, row)
         # The sidebar's nested captures come from its explicit -l window calls.
         method = row.get("method", "WindowServer screencapture" if nested else None)
         if method == "Native NSView cacheDisplay of visible NSWindow (screen capture unavailable)":

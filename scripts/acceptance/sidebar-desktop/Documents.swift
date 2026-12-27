@@ -113,6 +113,9 @@ final class Documents: NSObject, NSApplicationDelegate {
             frames = groups.flatMap { documentFrames(in: area, count: $0, layout: layout) }
         } else { frames = documentFrames(in: area, count: windows.count, layout: layout) }
         requestedFrames = frames.map(\.integral)
+        // First ordering may reposition documents around the Stage Manager strip.
+        // Place only these owned local windows after the system has ordered them.
+        if localGallery { for window in windows.reversed() { window.orderFrontRegardless() } }
         for (index, window) in windows.enumerated() {
             window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
             window.setFrame(requestedFrames[index], display: true)
@@ -120,7 +123,7 @@ final class Documents: NSObject, NSApplicationDelegate {
                 text.backgroundColor = .textBackgroundColor; text.textColor = .textColor
             }
         }
-        for window in windows.reversed() { window.orderFrontRegardless() }
+        if !localGallery { for window in windows.reversed() { window.orderFrontRegardless() } }
         publish()
     }
     func documentFrames(in area: NSRect, count: Int, layout: String) -> [NSRect] {
@@ -214,7 +217,7 @@ final class Documents: NSObject, NSApplicationDelegate {
         if #available(macOS 15.0, *), localGallery {
             window.collectionBehavior = [.canJoinAllApplications]
         }
-        window.isMovable = false
+        window.isMovable = localGallery
         let scroll = NSScrollView(frame: .zero)
         scroll.hasVerticalScroller = true; scroll.autohidesScrollers = true; scroll.borderType = .noBorder
         let text = NSTextView(frame: NSRect(x: 0, y: 0, width: 700, height: 600))
