@@ -94,10 +94,9 @@ enum NotebookExport {
     /// a created/deleted task. Keep the actual persistent order and checkbox
     /// semantics used by the portable recovery text.
     @MainActor static func taskSnapshot(notebook: SidebarNotebook) -> Snapshot {
-        let text = notebook.taskRecords.map(NotebookRecoveryText.taskText).joined(separator: "\n")
         let notice = notebook.hasPartialJournalRecovery
             ? "Nearpane 当前待办文字副本（不完整）\n部分增量记录无法读取。以下仅包含当前可读取的待办。\n\n" : ""
-        return Snapshot(body: notice + text, dateMarkers: [])
+        return Snapshot(body: notice, dateMarkers: [], tasks: notebook.taskRecords)
     }
 
     /// Immutable content from the same projection the repository displays. Dates
@@ -111,7 +110,12 @@ enum NotebookExport {
         let body: String
         let dateMarkers: [DateMarker]
 
-        init(body: String, dateMarkers: [DateMarker]) {
+        // Capture value-semantic records at confirmation. The writer formats
+        // long task collections away from the UI thread.
+        private var tasks: [SidebarNotebook.Record]?
+
+        init(body: String, dateMarkers: [DateMarker], tasks: [SidebarNotebook.Record]? = nil) {
+            self.tasks = tasks
             self.body = body
             self.dateMarkers = dateMarkers
         }
@@ -122,6 +126,14 @@ enum NotebookExport {
         }
 
         var plainText: String {
+            if let tasks {
+                var output = body
+                for (index, task) in tasks.enumerated() {
+                    if index > 0 { output.append("\n") }
+                    output.append(NotebookRecoveryText.taskText(task))
+                }
+                return output
+            }
             guard !body.isEmpty else { return "" }
             let source = body as NSString
             var output = ""
@@ -193,7 +205,9 @@ enum NotebookExport {
         }
 
         let completion: @MainActor @Sendable (NSApplication.ModalResponse) -> Void = { response in
-            guard response == .OK, let url = panel.url else { return }
+            guard response == .OK, let url = panel.url,
+                  isolated != nil || (notebook.readable && (!tasks || !notebook.taskRecords.isEmpty))
+            else { return }
             // Capture the latest accepted text when the user confirms the file.
             // Export never submits an edit, changes dates or restarts a session.
             let snapshot = isolated ?? (tasks ? taskSnapshot(notebook: notebook) : Snapshot(notebook: notebook))

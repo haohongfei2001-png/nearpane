@@ -240,7 +240,12 @@ struct NotebookLibraryView: View {
                               set: { [notebook] in _ = notebook.updateContinuousText($0, asynchronously: true) }),
                 identifier: "notebook-editor-document",
                 fontSize: 15, lineSpacing: compact ? 6 : 8, foreground: SidebarTextColor.primary,
-                startsAtEnd: true, revision: notebook.textRevision,
+                startsAtEnd: true,
+                contextMenuActions: [.init(id: "notebook-insert-text", title: "插入文本文件…",
+                                           enabled: notebook.readable) { [weak editorSession, weak notebook] in
+                    if let notebook { editorSession?.choosePlainText(for: notebook) }
+                }],
+                revision: notebook.textRevision,
                 dateMarkers: notebook.documentDateMarkers, showsWritingDate: true, position: notebook.editingPosition,
                 session: editorSession,
                 documentHistory: notebook.documentHistory,

@@ -64,6 +64,25 @@ import Testing
         #expect(NotebookExport.taskSnapshot(notebook: notebook).plainText == "[ ] 后来修改\n[x] 已完成的任务")
     }
 
+    @Test func largeTaskExportDoesNotFollowLaterEdits() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        let rows = (0..<5000).map { SidebarNotebook.Record(body: "实验🧪 \($0)", kind: .task) }
+        try #require(notebook.edit { $0.taskRecords = rows })
+        let snapshot = NotebookExport.taskSnapshot(notebook: notebook)
+        let file = root.appendingPathComponent("tasks.txt")
+        notebook.exportWriter.enqueue(snapshot, to: file) { error in Issue.record("Export failed: \(error)") }
+        try #require(notebook.updateSidebarBody(rows[0].id, body: "导出后修改"))
+        await notebook.exportWriter.finish()
+        let expected = (0..<5000).map { "[ ] 实验🧪 \($0)" }.joined(separator: "\n")
+        #expect(try Data(contentsOf: file) == Data(expected.utf8))
+        try #require(await notebook.finishSaving())
+        let reopened = SidebarNotebook(directory: root)
+        #expect(reopened.taskRecords.count == 5000)
+        #expect(reopened.taskRecords.first?.body == "导出后修改")
+    }
+
     @Test func portableTaskSnapshotMarksPartialRecovery() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
