@@ -142,6 +142,8 @@ import LyricPlayback
         let selection = modules.domainSelection
         selection.setMinimized(true)
         #expect(entries() == [tasks])
+        #expect(await host.setShowsMenuBarIcon(false))
+        #expect(host.menuBarIconVisible && !host.configuration.showsMenuBarIcon)
         #expect(!press(memo))
         #expect(press(tasks))
         #expect(selection.activeModuleID == tasks && selection.prefersColumn)
@@ -175,6 +177,11 @@ import LyricPlayback
         #expect(restored.dotInStatusMenu)
         #expect(await host.setShowsDotShortcut(false))
         #expect(!press(dot))
+        #expect(host.menuBarIconVisible)
+        #expect(await host.handle(.setInStatusMenu(memo, false)) == .accepted)
+        #expect(!host.menuBarIconVisible && !store.value.showsMenuBarIcon)
+        #expect(await host.setShowsDotShortcut(true))
+        #expect(host.menuBarIconVisible && entries() == [dot])
     }
 
     @Test func disabledModulesHideTheirOwnRepositoryPagesWithoutStartingThem() async {

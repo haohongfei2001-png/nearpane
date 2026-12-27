@@ -33,14 +33,9 @@ enum SettingsModuleLifecycleAcceptance {
                 guard bundle.path.hasPrefix(moduleRoot.path + "/"),
                       bundle.lastPathComponent == item.bundleName else { throw OfficialModuleError.unsafePath }
                 try Self.runTool("/usr/bin/codesign", ["--verify", "--deep", "--strict", bundle.path])
-            }, fetch: { url in
-                let source = fixture.appendingPathComponent(url.lastPathComponent)
-                let download = fixture.appendingPathComponent("download-" + UUID().uuidString + ".zip")
-                try FileManager.default.copyItem(at: source, to: download)
-                return download
-            })
+            }, fetch: { _ in throw OfficialModuleError.unavailable })
+        await store.prepare(seedScreenshots: true)
         for id in [BuiltinCatalog.lyrics, BuiltinCatalog.screenshots] {
-            try await store.install(id)
             guard store.isInstalled(id), await store.permitsStart(id) else { throw Failure("Fixture installation failed: " + id) }
         }
         let evidence = try catalog.modules.map { item -> Facts in
@@ -478,7 +473,7 @@ enum SettingsModuleLifecycleAcceptance {
                 && removalSaved.modules.contains { $0.id == BuiltinCatalog.screenshots && !$0.enabled },
             ["userPayloadSHA256": remainingPayloads, "installedContainerRemoved": removed])
         let offered = try await offersReinstall(BuiltinCatalog.screenshots, in: window)
-        try require("removed-module-offers-install-control", offered)
+        try require("removed-module-offers-install-control", offered && installation.hasBundledArchive(BuiltinCatalog.screenshots))
         try await image("lifecycle-available-after-removal")
         try await action("settings-nav-memoArchive", "uninstalled-warehouse-recovers") {
             navigation.selectedSectionIdentifier == "library" && navigation.selectedPageIdentifier != "screenshotArchive"

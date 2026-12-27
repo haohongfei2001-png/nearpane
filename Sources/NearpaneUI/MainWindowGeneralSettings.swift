@@ -26,6 +26,18 @@ private struct GeneralSwitch: View {
     }
 }
 
+extension HostSession {
+    // Keep menu entries reachable without overwriting the user's idle preference.
+    public var hasMenuTools: Bool {
+        (configuration.showsDotShortcut && configuration.dotInStatusMenu) ||
+            registry.preferences.contains {
+                $0.enabled && $0.inStatusMenu && DualSurfacePolicy.hasButton($0.id)
+            }
+    }
+
+    public var menuBarIconVisible: Bool { configuration.showsMenuBarIcon || hasMenuTools }
+}
+
 struct MainWindowGeneralSettings: View {
     let host: HostSession
     let menuVisibilityChanged: (Bool) -> Void
@@ -54,10 +66,10 @@ struct MainWindowGeneralSettings: View {
                     .accessibilityIdentifier("settings-login-item-approval")
                 }
                 if let loginIssue { Text(loginIssue).font(.caption).foregroundStyle(.secondary) }
-                GeneralSwitch("在菜单栏显示 Nearpane 图标", isOn: Binding(get: { host.configuration.showsMenuBarIcon }, set: { visible in
-                    Task { if await host.setShowsMenuBarIcon(visible) { menuVisibilityChanged(host.configuration.showsMenuBarIcon) } }
-                })).accessibilityIdentifier("settings-menu-bar-icon")
-                if !host.configuration.showsMenuBarIcon {
+                GeneralSwitch("在菜单栏显示 Nearpane 图标", isOn: Binding(get: { host.menuBarIconVisible }, set: { visible in
+                    Task { if await host.setShowsMenuBarIcon(visible) { menuVisibilityChanged(host.menuBarIconVisible) } }
+                })).disabled(host.hasMenuTools).accessibilityIdentifier("settings-menu-bar-icon")
+                if !host.menuBarIconVisible {
                     Button("退出 Nearpane") { NSApp.terminate(nil) }
                         .accessibilityIdentifier("settings-quit-nearpane")
                 }

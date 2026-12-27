@@ -379,7 +379,7 @@ struct IntegratedHostTests {
         content.layoutSubtreeIfNeeded()
         #expect(window.frame.width == 240 && window.frame.height > 0 && window.frame.height < 960 && !window.isVisible)
         let hosting = try #require(content.subviews.first { $0 is NSHostingView<EdgeSurfaceView> })
-        for (moduleID, state) in [(BuiltinCatalog.voice, "voice"), (BuiltinCatalog.screenshots, "screenshots")] {
+        for (moduleID, state) in [(BuiltinCatalog.voice, "voice"), (BuiltinCatalog.screenshots, "screenshots"), (BuiltinCatalog.memo, "memo")] {
             controller.domainSelection.selectManually(moduleID)
             controller.place(on: screen, primary: screen.id, content: .full)
             hosting.layoutSubtreeIfNeeded(); hosting.displayIfNeeded()
@@ -439,7 +439,7 @@ struct IntegratedHostTests {
                 // A normal desktop never infers the notebook viewport from the
                 // seeded document. This fixture starts without a saved resize.
                 #expect(settings.notebookHeight == nil)
-                #expect(layout.frame(for: BuiltinCatalog.memo)?.height == 245)
+                #expect(layout.frame(for: BuiltinCatalog.memo)?.height == WorkbenchVisualPolicy.panelHeight)
             }
             #expect(layout.windowArea.height == 0)
             #expect(moduleID == BuiltinCatalog.voice ? layout.screenshots.height == 0 : layout.voice.height == 0)

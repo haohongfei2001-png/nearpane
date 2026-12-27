@@ -296,7 +296,7 @@ enum UnifiedWorkbenchAcceptance {
                         try check("compact-menu-camera", compact && abs(panel.frame.height - 124) <= 1,
                                   detail: "A native camera menu action fits three live targets into the two-key height.", required: true)
                         pictures.append(try await capture(panel, name: "13-menu-camera-two-key-height", to: output))
-                        try await ExperienceV24Acceptance.click("tray-capture-cancel", in: panel)
+                        try await ExperienceV24Acceptance.click("tray-capture-cancel", in: panel, captureTargetSide: 36)
                         await host.setDisplaySettings(previous, id: screen.id)
                         _ = await host.handle(.setInStatusMenu(selected, false))
                         edge.place(on: screen, primary: screen.id, content: .toolsOnly)

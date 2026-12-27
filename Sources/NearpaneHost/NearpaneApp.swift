@@ -1013,7 +1013,12 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             } catch { terminateAfterStartupFailure(); return }
         }
         #endif
-        session.presentationChanged = { [weak self] in self?.updatePanels() }
+        session.presentationChanged = { [weak self] in
+            guard let self else { return }
+            let visible = presentationPause.isActive || (host?.menuBarIconVisible ?? true)
+            if statusItem?.isVisible != visible { statusItem?.isVisible = visible }
+            updatePanels()
+        }
         updatePanels()
         traceFullscreenStartup("panels-updated")
         if passiveDisplayID == nil {
@@ -1313,7 +1318,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         item.button?.setAccessibilityLabel("Nearpane")
         item.menu = menu
         statusItem = item
-        item.isVisible = presentationPause.isActive || (host?.configuration.showsMenuBarIcon ?? true)
+        item.isVisible = presentationPause.isActive || (host?.menuBarIconVisible ?? true)
         if PublicReleasePreset.localPreview {
             item.length = 44
             item.button?.imagePosition = .imageLeading
@@ -1515,7 +1520,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     }
 
     private func applyDesktopSessionState() {
-        statusItem?.isVisible = presentationPause.isActive || (host?.configuration.showsMenuBarIcon ?? true)
+        statusItem?.isVisible = presentationPause.isActive || (host?.menuBarIconVisible ?? true)
         terminationFailurePanel?.presentationChanged()
         if presentationPause.isPrivate {
             NearpaneDataPanel.shared.concealForPresentation()

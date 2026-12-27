@@ -76,20 +76,20 @@ struct PublicBoundaryRecoveryTests {
             }
         }
         try send(.leftMouseDown, 0)
-        for delta: CGFloat in [17, 48, 32] {
+        for (delta, expected): (CGFloat, CGFloat) in [(17, 0), (58, 58), (117, 116), (90, 58)] {
             try send(.leftMouseDragged, delta)
-            #expect(window.frame.width == initial.width + delta && publications == 1)
+            #expect(window.frame.width == initial.width + expected && publications == 1)
             // Sample the same producer as DisplayPanels' periodic refresh.
             presentation.commit(panels.committedPresentationFrames, screens: [screen],
                 configuration: host.configuration, fullscreenDisplays: [])
             #expect(try presentation.reservations(configuration: host.configuration, screens: [screen]) == original)
         }
         let lastPreview = window.frame
-        try send(.leftMouseUp, 32)
+        try send(.leftMouseUp, 90)
         #expect(window.frame == lastPreview && publications == 2)
         let settled = try #require(presentation.reservations(configuration: host.configuration, screens: [screen]).first)
         #expect(settled.ordinary.x + settled.ordinary.width == lastPreview.minX - DesktopWorkArea.avoidanceClearance)
-        try send(.leftMouseUp, 32)
+        try send(.leftMouseUp, 90)
         #expect(publications == 2)
         await Task.yield()
         #expect(await host.finishConfigurationSaving())

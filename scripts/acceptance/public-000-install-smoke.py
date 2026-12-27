@@ -308,11 +308,14 @@ class Smoke:
         generation = root / "generations" / active
         require((generation / "profile.version").read_bytes() == b"Nearpane P5.3\n", "Unexpected profile marker")
         config = self.read_json(generation / "Nearpane/host-configuration.json")
-        modules = sorted(config["modules"], key=lambda value: value["id"])
-        validate_fresh_module_choices(config["modules"], self.build, self.version)
+        modules = config["modules"]
+        validate_fresh_module_choices(modules, self.build, self.version)
         installed = generation / "Nearpane/Modules/Installed"
         expected = {LYRICS, RIFTLET} if tuple(map(int, self.version.split("."))) >= (0, 0, 23) else {LYRICS}
         require({path.name for path in installed.iterdir()} == expected, "Unexpected first-run installed modules")
+        receipts = {}
+        require({item["id"] for item in self.catalog["modules"] if item["preinstalled"]} == expected,
+                "Incorrect set of preinstalled modules for this version")
         for item in self.catalog["modules"]:
             if item["id"] not in expected:
                 continue
@@ -320,10 +323,15 @@ class Smoke:
             require(item["preinstalled"] is True and receipt["id"] == item["id"] and
                     receipt["archiveSHA256"] == item["sha256"] and receipt["version"] == item["version"],
                     "Installed module receipt differs from the signed catalog")
-        lyric = next(item for item in self.catalog["modules"] if item["id"] == LYRICS)
+            receipts[item["id"]] = digest(installed / item["id"] / "install-receipt.json")
         return {"root": str(root), "active": active, "moduleChoices": modules,
-                "musicInstallReceiptSHA256": digest(installed / LYRICS / "install-receipt.json"),
-                "musicArchiveSHA256": lyric["sha256"], "generationCount": len(list((root / "generations").iterdir()))}
+                "installedReceiptSHA256": receipts, "generationCount": len(list((root / "generations").iterdir()))}
+
+    def verify_installed_signatures(self, profile):
+        installed = Path(profile["root"]) / "generations" / profile["active"] / "Nearpane/Modules/Installed"
+        for item in self.catalog["modules"]:
+            if item["id"] in profile["installedReceiptSHA256"]:
+                self.signature(installed / item["id"] / item["bundleName"], item["bundleIdentifier"])
 
     def writer_held(self):
         path = self.support / "Nearpane Alpha Profiles/writer.lock"
@@ -611,10 +619,10 @@ class Smoke:
         if not self.console_ready:
             raise Blocked("Package installation verified, but the fresh runner has no unlocked usable WindowServer session")
         first = self.launch("first-launch", require_window=True)
-        lyric = next(item for item in self.catalog["modules"] if item["id"] == LYRICS)
-        self.signature(Path(first["root"]) / "generations" / first["active"] /
-                       "Nearpane/Modules/Installed" / LYRICS / lyric["bundleName"], lyric["bundleIdentifier"])
+        self.verify_installed_signatures(first)
         self.receipt["checks"]["normalFirstLaunchAndBundledMusicInstallation"] = "PASS"
+        if RIFTLET in first["installedReceiptSHA256"]:
+            self.receipt["checks"]["bundledScreenshotInstallation"] = "PASS"
         self.save()
         self.terminate("first-normal-exit")
         self.receipt["checks"]["firstNormalExitAndWriterRelease"] = "PASS"
@@ -623,6 +631,7 @@ class Smoke:
         # menu-bar-only. Never manufacture an empty card or demand a main window.
         second = self.launch("restart", require_window=False)
         require(second == first, "Restart changed profile generation or installed/enabled module state")
+        self.verify_installed_signatures(second)
         self.receipt["checks"]["restartProfileAndModulePersistence"] = "PASS"
         self.terminate("restart-normal-exit")
         self.receipt["checks"]["restartNormalExitAndWriterRelease"] = "PASS"

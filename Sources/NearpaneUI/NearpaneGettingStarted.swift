@@ -107,8 +107,8 @@ struct NearpaneGettingStarted: View {
 
     @ViewBuilder private var help: some View {
         topic(language.text("切换工具", "Switch tools"),
-              language.text("在「模块」中安装并启用截图板，点侧栏相机截图，点 × 取消。播放音乐时，空闲侧栏会显示音乐板。",
-                "Turn tools on or off under 模块. Click a sidebar button to open a tool and click again to collapse it. Click × to cancel capture. Music appears during playback when the sidebar is idle."))
+              language.text("点相机截图，点 × 取消。在「模块」中可把不常用的入口移到状态栏菜单。从菜单或按钮板都能切换工作板。播放音乐时，空闲侧栏会显示音乐板。",
+                "Click the camera to capture and × to cancel. Move tools to the menu bar in Modules. Choose a tool from either the menu or the button strip to switch panels. Music appears during playback when the sidebar is idle."))
         topic(language.text("调整侧栏", "Adjust the sidebar"),
               language.text("在左右侧栏或全屏中，从按钮周围的留白上下拖动。拖动呈现板的内侧边缘可调大小。空间变窄时，在按钮板内滚动查看其余工具。",
                 "Drag the space around a button up or down on a side dock or in full screen. Drag the inner edge to resize the panel. Scroll within a short button strip to reach other tools."))
@@ -116,14 +116,14 @@ struct NearpaneGettingStarted: View {
               language.text("点收音键才开始录音。切板后右键点波形，选择「暂停收音」。取景时若看不到波形，右键点取景按钮板。复制时优先取选中文字，否则复制当前整段。",
                 "Click the microphone to start recording. On another board, right-click the waveform and choose 暂停收音. If capture controls replace the waveform, right-click the capture toolbar instead. Copy takes the selection or the current paragraph."))
         topic(language.text("dot 对话", "Chat with dot"),
-              language.text("在「设置 → 通用」开启 dot 按钮。登录后会回到原来的板幅。右键点 dot 可打开本地截图草稿。网页使用麦克风后，收起会结束录音并关闭该页面。",
-                "Enable dot under 设置 → 通用. Click to sign in on the web, or right-click for a local screenshot draft. After granting microphone access, hiding the page stops recording and closes it."))
+              language.text("在「设置 → 通用」开启 dot 按钮。登录后会回到原来的板幅。右键点按钮板上的 dot 可打开本地截图草稿。网页使用麦克风后，收起会结束录音并关闭该页面。",
+                "Enable dot under 设置 → 通用. Click to sign in on the web, or right-click the dot button on the strip for a local screenshot draft. After granting microphone access, hiding the page stops recording and closes it."))
         topic(language.text("权限与附加", "Permissions and attachments"),
               language.text("辅助功能用于窗口避让和全屏识别，屏幕录制用于主动截图。浏览器与播放器分别授权。回到这里检查状态。网页附加不可用时，可以直接拖入图片。",
                 "Accessibility (辅助功能) lets Nearpane adjust windows and detect full screen. Screen Recording (屏幕录制) enables capture. Approve browser and player access separately. Return here to check status. If a web attachment fails, drag the image into your draft."))
         topic(language.text("离线使用", "Work offline"),
-              language.text("记事本和待办保存在本机。下载模块、查找在线歌词和更新需要联网。恢复网络后可重试。缺少模块时，可在「模块」中恢复或停用，停用保留本机历史。",
-                "Notes and tasks are stored on this Mac. Retry module downloads, online lyrics and updates after reconnecting. In Modules, restore a missing tool or turn it off. Turning it off keeps your local history."))
+              language.text("记事本和待办保存在本机。随应用提供的截图板和音乐板可在「模块」中离线恢复。停用保留本机历史。在线歌词和更新需要联网。",
+                "Notes and tasks are stored on this Mac. In Modules, you can restore the bundled screenshot and music tools offline. Turning a tool off keeps its history. Online lyrics and updates need a connection."))
         topic(language.text("共享屏幕", "Share your screen"),
               language.text("共享前从「设置 → 关于与更新」打开「演示模式」，隐藏侧栏和主窗口。请自行检查其他应用和已经共享的画面。",
                 "Before sharing, choose 演示模式 in 设置 → 关于与更新 to hide the sidebar and main window. Check other apps and anything already shared separately."))

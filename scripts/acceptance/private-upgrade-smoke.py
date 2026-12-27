@@ -832,7 +832,7 @@ class Upgrade(install.Smoke):
         index=self.read_json(root/"profile-index.json")
         require(index["active"]==self.baseline_profile["active"],"Active profile generation changed")
         cfg=self.read_json(root/"generations"/index["active"]/"Nearpane/host-configuration.json")
-        modules=sorted(cfg["modules"],key=lambda x:x["id"])
+        modules=cfg["modules"]
         require(preserved_choices(self.baseline_profile["moduleChoices"], modules, BASE_BUILD, TARGET_BUILD),
                 "Module choices changed across update")
         return {"root":str(root),"active":index["active"],"moduleChoices":modules}

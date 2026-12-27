@@ -165,16 +165,28 @@ class InstallationCandidateAdmission(unittest.TestCase):
     def test_023_new_profiles_have_four_ordered_keys_and_upgrades_keep_old_locations(self):
         fresh = [dict(id=i, enabled=i != smoke.SPACE_MANAGEMENT, pinned=True, inStatusMenu=False)
                  for i in (smoke.NOTEBOOK, smoke.TASKS, smoke.VOICE, smoke.RIFTLET, smoke.LYRICS, smoke.SPACE_MANAGEMENT)]
-        smoke.validate_fresh_module_choices(fresh, 146, "0.0.23")
+        smoke.validate_fresh_module_choices(fresh, 147, "0.0.23")
         for bad in (fresh[::-1], fresh[1:], [dict(fresh[0], inStatusMenu=True)] + fresh[1:],
                     [dict(fresh[0], enabled=False)] + fresh[1:]):
             with self.assertRaises(ValueError):
-                smoke.validate_fresh_module_choices(bad, 146, "0.0.23")
+                smoke.validate_fresh_module_choices(bad, 147, "0.0.23")
         old = [dict(id=smoke.TASKS, enabled=False, pinned=False)]
         for new in (old, [dict(old[0], inStatusMenu=False)]):
-            self.assertTrue(upgrade.preserved_choices(old, new, 145, 146))
+            self.assertTrue(upgrade.preserved_choices(old, new, 145, 147))
         for new in (dict(old[0], inStatusMenu=True), dict(old[0], enabled=True), dict(old[0], inStatusMenu=0)):
-            self.assertFalse(upgrade.preserved_choices(old, [new], 145, 146))
+            self.assertFalse(upgrade.preserved_choices(old, [new], 145, 147))
+
+        ordered = old + [dict(id=smoke.VOICE, enabled=True, pinned=True)]
+        self.assertFalse(upgrade.preserved_choices(ordered, ordered[::-1], 145, 147))
+
+    def test_every_installed_module_is_signature_checked(self):
+        driver = smoke.Smoke.__new__(smoke.Smoke)
+        driver.catalog = {"modules": [dict(id=i, bundleName=i+".bundle", bundleIdentifier=i)
+                                      for i in (smoke.LYRICS, smoke.RIFTLET)]}
+        for ids in ([smoke.LYRICS], [smoke.LYRICS, smoke.RIFTLET]):
+            with patch.object(driver, "signature") as verify:
+                driver.verify_installed_signatures(dict(root="/test", active="new", installedReceiptSHA256=dict.fromkeys(ids)))
+                self.assertEqual([args[1] for args, _ in verify.call_args_list], ids)
 
     def test_native_copy_proof_receives_the_same_fixed_version_and_build(self):
         driver = smoke.Smoke.__new__(smoke.Smoke)

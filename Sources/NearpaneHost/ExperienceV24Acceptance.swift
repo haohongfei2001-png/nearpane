@@ -1988,7 +1988,7 @@ import RiftletCapture
     }
 
     static func click(_ identifier: String, in window: NSWindow,
-                      inKeyPadding: Bool = false,
+                      inKeyPadding: Bool = false, captureTargetSide: CGFloat = 56,
                       requireTopmost: Bool = true,
                       nativeControlResult: (@MainActor () -> Bool)? = nil,
                       afterMouseUp: (@MainActor () async throws -> Void)? = nil) async throws {
@@ -1999,7 +1999,7 @@ import RiftletCapture
         }
         func usableHitArea(_ frame: CGRect) -> Bool {
             if identifier == "tray-capture-cancel" || identifier.hasPrefix("tray-capture-mode-") {
-                return abs(frame.width - 56) <= 1 && abs(frame.height - 56) <= 1
+                return abs(frame.width - captureTargetSide) <= 1 && abs(frame.height - captureTargetSide) <= 1
             }
             return frame.width >= 20 && frame.height >= 20
         }

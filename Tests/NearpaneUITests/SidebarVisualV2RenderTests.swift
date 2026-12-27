@@ -1642,7 +1642,7 @@ struct SidebarVisualV2RenderTests {
                 }
             }
         } while ContinuousClock.now < end
-        Issue.record("Missing voice editor action " + title)
+        Issue.record("Missing voice editor action \(title)")
     }
 
     private func windowPixels() throws -> CGImage {

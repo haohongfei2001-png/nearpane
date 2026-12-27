@@ -51,7 +51,7 @@ final class ModuleSwitchCoordinator {
         issues[id] = nil
         if enabled, PublicReleasePreset.moduleIDs.contains(id),
            let installation = modules?.installation, !installation.isInstalled(id) {
-            issues[id] = "请先下载模块；安装完成后即可启用。"
+            issues[id] = "请先安装模块。"
             return
         }
         if [BuiltinCatalog.memo, BuiltinCatalog.tasks].contains(id), !enabled {

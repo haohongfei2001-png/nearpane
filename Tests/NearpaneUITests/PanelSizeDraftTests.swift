@@ -132,7 +132,7 @@ import Testing
         host.stop()
         await host.start()
         #expect(store.value.displays["main"] == expectedOther && host.configuration.displays[screen.id] == expectedEdited)
-        #expect(host.configuration.displays[screen.id]?.panel(on: screen, fallbackEdge: .right)?.width == 220)
+        #expect(host.configuration.displays[screen.id]?.panel(on: screen, fallbackEdge: .right)?.width == 240)
         #expect(host.registry.states == domainState)
         draft = PanelSizeDraft()
         let reset = try #require(draft.settings(over: edited, on: screen, edge: .right))
