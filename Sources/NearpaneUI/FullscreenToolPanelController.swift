@@ -317,7 +317,7 @@ struct FullscreenMenuScreenMeasurement: Equatable {
         if let board = layout.buttonBoard, !concealedForCapture, column.travel > 0 {
             gesture?.configure(board: CGRect(x: board.x, y: frame.height - board.y - board.height,
                                              width: board.width, height: board.height), buttons: max(1, source.regularButtonCount),
-                               captureIndex: source.activeCameraIndex, liveVoiceIndex: source.reservedVoiceIndex,
+                               captureIndex: source.activeCameraIndex, liveVoiceIndex: source.reservedVoiceIndex, firstVisible: display.firstVisibleKey,
                                transposedLength: viewport.width,
                                in: window)
         } else {

@@ -28,8 +28,13 @@ import NearpaneTray
         return captureActive ? max(3, count) : count
     }
     var reservedVoiceIndex: Int? {
-        guard captureActive, regularButtonCount >= 4, modules?.voiceKeyLive == true else { return nil }
+        #if canImport(NearpaneVoice)
+        guard captureActive, let voice = modules?.voice,
+              voice.isListening || voice.canPauseFromButtonBoard else { return nil }
         return selectorIDs.firstIndex(of: BuiltinCatalog.voice)
+        #else
+        return nil
+        #endif
     }
 
     init(host: HostSession, modules: EmbeddedModules?, display: SurfaceDisplay?, selection: DualSurfaceSelection) {

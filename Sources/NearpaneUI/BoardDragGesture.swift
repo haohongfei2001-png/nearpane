@@ -29,7 +29,7 @@ import NearpaneCore
     /// AppKit window coordinates, excluding the workspace and the gutter.
     /// The visible board can be taller than the keys, or a shorter scroller.
     func configure(board rect: CGRect?, buttons: Int, captureIndex: Int? = nil,
-                   liveVoiceIndex: Int? = nil, alignment: PanelAnchor = .top,
+                   liveVoiceIndex: Int? = nil, firstVisible: Int = 0, alignment: PanelAnchor = .top,
                    column: Bool = true, thickness: Double? = nil, transposedLength: Double? = nil,
                    collapseButton: CGRect? = nil, in panel: NSWindow? = nil) {
         guard let rect, !rect.isEmpty, buttons > 0 else {
@@ -39,15 +39,18 @@ import NearpaneCore
             cancel()
             return
         }
-        let grid = WorkbenchButtonGrid(count: buttons, horizontal: false,
-            thickness: column ? WorkbenchViewport.columnWidth : (thickness ?? rect.width), captureIndex: captureIndex,
+        let slots = SelectorSlots(entries: buttons, length: column ? rect.height : rect.width, firstVisible: firstVisible)
+        let voice = slots.voice(liveVoiceIndex)
+        let grid = WorkbenchButtonGrid(count: captureIndex == nil ? buttons : slots.count, horizontal: false,
+            thickness: column ? WorkbenchViewport.columnWidth : (thickness ?? rect.width),
+            captureIndex: captureIndex.map { slots.camera($0) },
             transposedLength: transposedLength, railViewportHeight: column ? rect.height : nil)
         let spare = max(0, rect.height - grid.height)
         let inset = alignment == .top ? 0 : (alignment == .center ? spare / 2 : spare)
         let top = rect.maxY - inset
         let left = rect.midX - grid.width / 2
-        let modes = grid.captureSlots(reserving: liveVoiceIndex)
-        let occupied = grid.frames.indices.filter { grid.captureSlot == nil || $0 == liveVoiceIndex || modes.contains($0) }
+        let modes = grid.captureSlots(reserving: voice)
+        let occupied = grid.frames.indices.filter { grid.captureSlot == nil || $0 == voice || modes.contains($0) }
         var regions = occupied.map { index -> CGRect in
             let key = grid.frames[index]
             let x = left + key.x + key.width / 2 - 16

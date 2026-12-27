@@ -494,7 +494,7 @@ public final class EdgeWindowController: NSWindowController {
                 panel.boardDrag.configure(board: CGRect(x: board.x, y: frame.height - board.y - board.height,
                                                        width: board.width, height: board.height),
                                           buttons: max(1, source.regularButtonCount), captureIndex: source.activeCameraIndex,
-                                          liveVoiceIndex: source.reservedVoiceIndex, alignment: alignment,
+                                          liveVoiceIndex: source.reservedVoiceIndex, firstVisible: display.firstVisibleKey, alignment: alignment,
                                           column: column || edge.isHorizontal, thickness: board.width,
                                           transposedLength: column || edge.isHorizontal ? board.height : nil,
                                           collapseButton: layout.trayCollapse(capturing: source.captureActive)?

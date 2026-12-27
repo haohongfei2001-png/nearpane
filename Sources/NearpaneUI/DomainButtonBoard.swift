@@ -22,6 +22,28 @@ private struct KeyRowSnap: ScrollTargetBehavior {
     }
 }
 
+/// Convert entry positions into the same visible slots for drawing and AppKit
+/// drag exclusion. An entry in the menu has no physical slot on the rail.
+struct SelectorSlots {
+    let start: Int
+    let count: Int
+
+    init(entries: Int, length: Double, firstVisible: Int) {
+        let capacity = max(2, Int((length - 8) / WorkbenchButtonGrid.railPitch))
+        count = min(entries, capacity)
+        start = min(max(0, firstVisible), max(0, entries - count))
+    }
+
+    func camera(_ index: Int?) -> Int {
+        min(max(0, count - 1), max(0, (index ?? 0) - start))
+    }
+
+    func voice(_ index: Int?) -> Int? {
+        guard count >= 4, let index, (start..<(start + count)).contains(index) else { return nil }
+        return index - start
+    }
+}
+
 private struct SelectorLayout: Layout {
     let grid: WorkbenchButtonGrid
 
@@ -78,6 +100,7 @@ struct DomainButtonBoard: View {
     let modules: EmbeddedModules?
     let captureSessionActive: Bool
     var showsDotShortcut = false
+    var display: SurfaceDisplay? = nil
     @BoardState private var recoveryID: String?
     @BoardState private var firstVisible = 0
     var keyAlignment: Alignment = .top
@@ -117,6 +140,10 @@ struct DomainButtonBoard: View {
                     let offset = vertical ? geometry.contentOffset.y : geometry.contentOffset.x
                     return max(0, Int((offset / WorkbenchButtonGrid.railPitch).rounded()))
                 } action: { _, index in firstVisible = index }
+                .onChange(of: firstVisible, initial: true) { _, index in
+                    display?.firstVisibleKey = index
+                    if showsModes { display?.boardChanged?() }
+                }
                 .onChange(of: bounds.size, initial: true) { _, _ in
                     if inset > 0, !showsModes, let id = selection.activeModuleID, directIDs.contains(id) || id == DualSurfacePolicy.dot {
                         proxy.scrollTo(id)
@@ -129,14 +156,11 @@ struct DomainButtonBoard: View {
             }
             #if canImport(NearpaneTray)
             if showsModes, let modules {
-                let capacity = max(2, Int((visible - 8) / WorkbenchButtonGrid.railPitch))
-                let start = min(firstVisible, max(0, regular - capacity))
-                let count = min(regular, capacity)
-                let index = manifests.firstIndex { $0.id == BuiltinCatalog.screenshots }
-                let slot = index.map { min(max(0, count - 1), max(0, $0 - start)) } ?? 0
-                let modes = WorkbenchButtonGrid(count: count, horizontal: vertical, thickness: visible,
-                                                captureIndex: slot, railViewportHeight: visible)
-                captureBoard(modes, modules: modules, start: start)
+                let slots = SelectorSlots(entries: regular, length: visible, firstVisible: firstVisible)
+                let camera = manifests.firstIndex { $0.id == BuiltinCatalog.screenshots }
+                let modes = WorkbenchButtonGrid(count: slots.count, horizontal: vertical, thickness: visible,
+                                                captureIndex: slots.camera(camera), railViewportHeight: visible)
+                captureBoard(modes, modules: modules, slots: slots)
             }
             #endif
         }
@@ -208,8 +232,8 @@ struct DomainButtonBoard: View {
     }
 
     #if canImport(NearpaneTray)
-    private func captureBoard(_ grid: WorkbenchButtonGrid, modules: EmbeddedModules, start: Int) -> some View {
-        let voiceIndex = manifests.firstIndex { $0.id == BuiltinCatalog.voice }.map { $0 - start }
+    private func captureBoard(_ grid: WorkbenchButtonGrid, modules: EmbeddedModules, slots: SelectorSlots) -> some View {
+        let voiceIndex = slots.voice(manifests.firstIndex { $0.id == BuiltinCatalog.voice })
         let control = CaptureVoiceControl(voice: modules.voice, slot: voiceIndex, keyCount: grid.frames.count)
         return ZStack(alignment: .topLeading) {
                 TrayCaptureModeBoard(module: modules.tray, grid: grid, accent: host.configuration.accent.color,
@@ -221,11 +245,12 @@ struct DomainButtonBoard: View {
                     }
                 if let index = control.reservedSlot {
                     let frame = grid.frames[index]
-                    domainButton(manifests[start + index])
+                    domainButton(manifests[slots.start + index])
                         .frame(width: frame.width, height: frame.height)
                         .offset(x: frame.x, y: frame.y)
                 }
             }
+            .onChange(of: control.reservedSlot) { _, _ in display?.boardChanged?() }
     }
     #endif
 

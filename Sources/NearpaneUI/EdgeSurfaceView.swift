@@ -292,7 +292,7 @@ public struct EdgeSurfaceView: View {
                     edge: selectorEdge, thickness: selectorEdge.isHorizontal ? rect.height : rect.width,
                     settings: settings, modules: modules,
                     captureSessionActive: captureActive,
-                    showsDotShortcut: composition.showsDotShortcut,
+                    showsDotShortcut: composition.showsDotShortcut, display: display,
                     keyAlignment: composition.column == nil ? .top : columnKeyAlignment, transposedLength: transposedLength)
                     .place(in: rect)
             }
