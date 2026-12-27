@@ -8,7 +8,7 @@ private typealias ViewState<Value> = State<Value>
 
 // Keep one semantic control with the same binding and disabled state
 // as the switch's pointer and keyboard actions.
-private struct GeneralSwitch: View {
+struct GeneralSwitch: View {
     let title: LocalizedStringKey
     @Binding var isOn: Bool
     @Environment(\.isEnabled) private var enabled
@@ -21,6 +21,8 @@ private struct GeneralSwitch: View {
     var body: some View {
         Toggle(isOn: $isOn) {
             Text(title).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture { if enabled { isOn.toggle() } }
         }
             .toggleStyle(.switch)
             .contentShape(Rectangle())

@@ -25,6 +25,24 @@ import NearpaneCore
 }
 
 @MainActor struct DesktopRosterPresentationTests {
+    @Test(arguments: [true, false])
+    func onlyRemovedScrollPositionsReturnToTheFirstCard(horizontal: Bool) {
+        func geometry(_ length: CGFloat, _ origin: CGFloat, viewport: CGFloat = 144) -> ScrollGeometry {
+            ScrollGeometry(contentOffset: horizontal ? CGPoint(x: origin, y: 0) : CGPoint(x: 0, y: origin),
+                contentSize: horizontal ? CGSize(width: length, height: 240) : CGSize(width: 240, height: length),
+                contentInsets: EdgeInsets(),
+                containerSize: horizontal ? CGSize(width: viewport, height: 240) : CGSize(width: 240, height: viewport))
+        }
+        let eight = geometry(1349, 640), three = geometry(501, 357)
+        #expect(DesktopSurface.lostRosterPosition(from: eight, to: three, horizontal: horizontal))
+        for offset in [CGFloat(0), 120, 357] {
+            #expect(!DesktopSurface.lostRosterPosition(from: geometry(1349, offset), to: three, horizontal: horizontal))
+        }
+        #expect(!DesktopSurface.lostRosterPosition(from: three, to: eight, horizontal: horizontal))
+        #expect(!DesktopSurface.lostRosterPosition(from: eight, to: eight, horizontal: horizontal))
+        #expect(!DesktopSurface.lostRosterPosition(from: eight, to: geometry(501, 319, viewport: 182), horizontal: horizontal))
+    }
+
     #if DEBUG
     @Test(arguments: [SurfaceEdge.top, .bottom, .left, .right])
     func nativeGroupCheckUsesTheBoardWidthOnEveryEdge(edge: SurfaceEdge) throws {

@@ -47,6 +47,7 @@ struct DesktopSurface: View {
     var horizontal = false
     var cardSize = SurfaceRect(width: 240, height: 142)
     @ViewState private var appBadges: [DesktopWindowKey: WindowAppBadges.Badge] = [:]
+    @ViewState private var rosterPosition = ScrollPosition()
     @ViewState private var appleStages = AppleNativeStages()
     @ViewState private var appleDrag = AppleNativeStageDrag()
     private let navigation = NativeSidebarNavigation.shared
@@ -246,6 +247,17 @@ struct DesktopSurface: View {
         }
     }
 
+    // When the old origin no longer exists, AppKit otherwise pins the user
+    // to the last remaining card. Keep valid positions, including on growth.
+    static func lostRosterPosition(from old: ScrollGeometry, to new: ScrollGeometry, horizontal: Bool) -> Bool {
+        guard old.containerSize == new.containerSize else { return false }
+        let offset = horizontal ? old.visibleRect.minX : old.visibleRect.minY
+        let previous = horizontal ? old.contentSize.width : old.contentSize.height
+        let extent = horizontal ? new.contentSize.width : new.contentSize.height
+        let viewport = horizontal ? new.containerSize.width : new.containerSize.height
+        return extent > 0 && previous > extent + 1 && offset > max(0, extent - viewport) + 1
+    }
+
     @ViewBuilder private var roster: some View {
         let departing = display?.pointer?.windowPreviews?.currentDesktop?.departingPictures
         if panelPresented,
@@ -285,6 +297,12 @@ struct DesktopSurface: View {
                                     feed: feed, windows: windows, current: current, split: split,
                                     now: now, uptime: uptime)
                                 #endif
+                            }
+                        }
+                        .scrollPosition($rosterPosition)
+                        .onScrollGeometryChange(for: ScrollGeometry.self) { $0 } action: { old, new in
+                            if Self.lostRosterPosition(from: old, to: new, horizontal: horizontal) {
+                                rosterPosition.scrollTo(edge: horizontal ? .leading : .top)
                             }
                         }
                         .scrollIndicators(.never)

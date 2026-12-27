@@ -6,6 +6,46 @@ import Testing
 
 @MainActor
 struct PreferenceAccessibilityTests {
+    @Test(arguments: [true, false])
+    func generalSettingReceivesOneClickAcrossTheLabelAndSwitch(enabled: Bool) async throws {
+        _ = NSApplication.shared
+        final class Trace {
+            var writes: [Bool] = []
+        }
+        let trace = Trace()
+        let panel = NSPanel(contentRect: NSRect(x: 30000, y: 30000, width: 420, height: 100),
+                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        defer { panel.orderOut(nil); panel.close() }
+        let row = PreferenceGroup {
+            GeneralSwitch("在菜单栏显示 Nearpane 图标", isOn: Binding(
+                get: { trace.writes.last ?? false }, set: { trace.writes.append($0) }))
+                .disabled(!enabled)
+        }
+        let view = NSHostingView(rootView: row.font(.system(size: 14)).controlSize(.small)
+            .padding(.horizontal, 24).frame(width: 420, height: 100))
+        panel.contentView = view
+        panel.orderFront(nil)
+        panel.makeKey()
+        view.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(100))
+        // Deliver only to this fixture window. Posting the pair together also
+        // supplies mouseUp to an NSSwitch that tracks inside mouseDown.
+        for (index, x) in [CGFloat(58), 292, 364].enumerated() {
+            for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                let event = try #require(NSEvent.mouseEvent(with: kind, location: NSPoint(x: x, y: 50),
+                    modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: panel.windowNumber, context: nil, eventNumber: index * 2 + (kind == .leftMouseDown ? 0 : 1),
+                    clickCount: 1, pressure: kind == .leftMouseDown ? 1 : 0))
+                NSApp.postEvent(event, atStart: false)
+            }
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(trace.writes.count == (enabled ? index + 1 : 0))
+        }
+        #expect(trace.writes == (enabled ? [true, false, true] : []))
+    }
+
+
     @Test func actionsSurviveNestedScrollContentWithoutKeyboardFocus() throws {
         final class Trace {
             var widths: [Double] = []
