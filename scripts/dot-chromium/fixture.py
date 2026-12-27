@@ -1251,11 +1251,24 @@ if __name__ == '__main__':
     results = []
     question_active = False
     question_receipts = []
+    submissions = []
     return_receipts = []
     cold_receipts = []
     cold_ready = threading.Event()
     class Page(BaseHTTPRequestHandler):
         def log_message(self, *args): pass
+        def do_POST(self):
+            if not question_active or self.path != '/qa-word':
+                return self.send_error(404)
+            submissions.append(True)
+            word = b'trade-off'
+            if self.headers.get('Content-Length') != str(len(word)) or self.rfile.read(len(word)) != word:
+                return self.send_error(400)
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/plain; charset=utf-8')
+            self.end_headers()
+            self.wfile.write('取舍。想得到一种好处，往往得放弃另一种好处。比如字越大，一屏能放的字越少。'.encode())
+
         def do_GET(self):
             if self.path == '/capability':
                 body = '<title>Local availability check</title>'
@@ -1426,6 +1439,8 @@ if __name__ == '__main__':
             finally:
                 if child.poll() is None: child.kill()
     question_active = False
+    if len(submissions) != 1:
+        raise RuntimeError(('expected exactly one word submission', len(submissions)))
     if question_receipts != [runtime]:
         raise RuntimeError(('missing or mismatched question receipt', question_receipts, runtime))
     print('PASS isolated question board', runtime, flush=True)

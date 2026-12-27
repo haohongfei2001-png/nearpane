@@ -1,5 +1,5 @@
-// Inlined into the offline-only Electron fixture. Real native clicks, synthetic
-// provider events and a synthetic paste target. Never read the system clipboard.
+// Inlined into the offline-only Electron fixture. On personal devices we
+// supply the synthetic word without touching the system pasteboard.
 {
   const inspect = body => wc.executeJavaScript(`(() => {
     const shell = document.querySelector('#embedded-test')
@@ -44,17 +44,27 @@
     try { await check(() => inspect('return ' + expect), 'question row: ' + label) }
     catch (error) {
       const geometry = await inspect(`
-        return [pane.dataset.npDot, ...[pane,footer,log,send,field,document.querySelector('#entry')].map(el=>{
+        return [pane.dataset.npDot, document.hasFocus(), document.activeElement === field,
+          field.contains(getSelection().anchorNode), field.textContent === 'trade-off', list.childElementCount,
+          ...[pane,footer,log,send,field,document.querySelector('#entry')].map(el=>{
           const r = el.getBoundingClientRect()
           return [r.x,r.y,r.width,r.height,hit(el)]
         })]
       `)
-      throw Error(error.message + ' ' + JSON.stringify(geometry))
+      throw Error(error.message + ' pastes=' + pastes + ' ' + JSON.stringify(geometry))
     }
   }
   const paste = wc.paste
+  const nativePaste = process.env.GITHUB_ACTIONS === 'true' &&
+    process.env.NEARPANE_DOT_TEST_PASTE === 'github-hosted'
+  if (nativePaste) require('electron').clipboard.writeText('trade-off')
   let pastes = 0
-  wc.paste = () => { pastes++; void wc.insertText('trade-off') }
+  wc.paste = () => {
+    pastes++
+    if (nativePaste) paste.call(wc)
+    else void wc.insertText('trade-off')
+  }
+  const painted = () => inspect("return new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))")
   try {
     await ready("innerWidth===236 && innerHeight===134 && pane.dataset.npDot === 'write' && hit(field) && hit(send)", 'first draft and send')
     await inspect(`
@@ -65,61 +75,104 @@
       shell.style.fontSize = '14px'
       send.setAttribute('aria-label','发送')
       send.parentElement.firstElementChild.setAttribute('aria-label','语音输入')
-      send.addEventListener('click', () => {
+      field.addEventListener('focus', () => getSelection().selectAllChildren(send), {once:true})
+      const received = new Promise(resolve => { shell.acceptWord = resolve })
+      send.onclick = async () => {
         const item = document.createElement('div')
         item.className = 'message-body'
+        item.dataset.messageId = 'word'
+        item.dataset.status = 'sending'
         item.textContent = field.textContent
         list.append(item)
         field.firstElementChild.textContent = ''
-      }, {once:true})
+        const response = await fetch('/qa-word', {method:'POST', body:item.textContent})
+        if (!response.ok) throw Error('unexpected submission')
+        const answer = document.createElement('div')
+        answer.className = 'message-body'
+        answer.id = 'explanation'
+        answer.textContent = await response.text()
+        await received
+        list.append(answer)
+        item.dataset.status = 'sent'
+      }
     `)
     await ready("pane.dataset.npDot === 'empty' && hit(field) && !hit(send)", 'empty field')
-    clickAt(70, 83)
-    await ready('document.activeElement === field', 'empty board focuses editor')
+    await ready('document.activeElement !== field', 'paste starts outside the editor')
     const [left,right,y] = await pasteBounds()
     if (!(right-left >= 26)) throw Error('paste hit area too narrow')
     const middle = Math.round((left+right)/2)
     clickAt(middle, y)
-    await ready("field.textContent === 'trade-off' && hit(send) && list.childElementCount === 0", 'paste without submit')
+    await ready("document.activeElement === field && field.textContent === 'trade-off' && hit(send) && list.childElementCount === 0", 'paste without submit')
     if (pastes !== 1) throw Error('unexpected paste count')
     const button = await inspect('const r=send.getBoundingClientRect();return [Math.round(r.x+r.width/2),Math.round(r.y+r.height/2)]')
     clickAt(right, y)
+    await painted()
     await ready("field.textContent === 'trade-off' && !list.childElementCount && send.getBoundingClientRect().left >= " + (right+4), 'repeated paste click cannot send')
     clickAt(...button)
-    await ready("pane.dataset.npDot === 'read' && list.childElementCount === 1", 'sent turn')
+    await ready("list.firstElementChild?.dataset.status === 'sending'", 'submitted word')
+    await painted()
+    await ready("pane.dataset.npDot === 'empty' && hit(field)", 'wait for confirmation before folding')
+    await inspect("shell.acceptWord()")
+    await ready("pane.dataset.npDot === 'read' && list.childElementCount === 2 && list.lastElementChild.textContent.startsWith('取舍。')", 'loopback response')
+    await inspect("send.onclick = null")
+    console.log('PASS one word round trip using ' + (nativePaste ? 'native clipboard' : 'synthetic insertion'))
     await inspect("pane.querySelector('[data-np-actions]').remove()")
     await ready("pane.querySelectorAll('[data-np-actions]').length === 1", 'remount after host replacement')
     await inspect("send.setAttribute('aria-label','停止生成');send.textContent='■'")
     await ready("hit(send) && hit(send.previousElementSibling) && !hit(field) && pane.dataset.npDot === 'stop' && pane.hasAttribute('data-np-busy')", 'stop action while generating')
     await inspect("send.previousElementSibling.remove();field.contentEditable='false'")
     await ready("hit(send) && !hit(field) && pane.dataset.npDot === 'stop'", 'streaming with temporarily disabled editor')
-    await inspect("send.setAttribute('aria-label','发送');send.textContent='↑';field.contentEditable='true'")
+    await inspect("send.setAttribute('aria-label','发送');send.textContent='↑'")
     await ready("pane.dataset.npDot === 'read'", 'reading after stop is gone')
     await inspect(`
-      const answer = document.createElement('div')
-      answer.className = 'message-body'
-      answer.id = 'explanation'
-      answer.textContent = '取舍。想得到一种好处，往往得放弃另一种好处。比如字越大，一屏能放的字越少。'
-      list.append(answer)
+      field.contentEditable = 'true'
+      field.replaceWith(field.cloneNode(true))
+      list.firstElementChild.replaceWith(list.firstElementChild.cloneNode(true))
     `)
+    await painted()
+    await ready("pane.dataset.npDot === 'read'", 'preserve the same turn through an editor and message remount')
     const first = "Math.abs(list.lastElementChild.getBoundingClientRect().top - log.getBoundingClientRect().top) < 2"
     await ready(first + ' && log.clientHeight === 100 && log.getBoundingClientRect().top === 34 && hit(list.lastElementChild)', 'short answer in one view')
     console.log('PASS explicit paste, sent question and short answer visible at 236×134')
     await inspect("list.lastElementChild.append('后续解释。'.repeat(80));log.scrollTop=log.scrollHeight")
     await ready(first, 'first line stays put as answer grows')
     await inspect("log.dispatchEvent(new WheelEvent('wheel',{bubbles:true}));log.scrollTop=log.scrollHeight;list.lastElementChild.append('完整末行')")
-    await inspect("return new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))")
+    await painted()
     await ready('log.scrollTop > 200', 'manual scrolling has priority')
     await inspect('log.scrollTop += list.lastElementChild.getBoundingClientRect().top - log.getBoundingClientRect().top')
     clickAt(middle,y)
     await ready("document.activeElement === field && hit(field) && "+first, 'ask again without shifting reply')
     clickAt(middle,y,2)
-    await inspect("return new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))")
+    await painted()
     if (pastes !== 1 || await inspect('return !!field.textContent')) throw Error('double click on title pasted')
     await wc.insertText('还有其他意思吗')
     await ready("pane.dataset.npDot === 'write' && hit(send)", 'follow-up draft')
     await inspect("field.firstElementChild.textContent = ''")
     await ready("pane.dataset.npDot === 'empty'", 'clearing is not sending')
+    await inspect(`
+      send.addEventListener('click', () => {
+        const old = list.firstElementChild.cloneNode(true)
+        list.prepend(old)
+        field.firstElementChild.textContent = ''
+      }, {once:true})
+      field.firstElementChild.textContent='trade-off'
+    `)
+    await ready("hit(send)", 'repeat an earlier word')
+    clickAt(...button)
+    await painted()
+    await ready("list.childElementCount === 3 && pane.dataset.npDot === 'empty' && hit(field)", 'prepended history is not a send')
+    await inspect(`
+      const row = document.createElement('div')
+      row.className = 'message-body'
+      row.dataset.messageStatus = 'pending'
+      row.textContent = 'trade-off'
+      list.append(row)
+    `)
+    await painted()
+    await ready("pane.dataset.npDot === 'empty'", 'unconfirmed message')
+    await inspect("list.lastElementChild.dataset.messageStatus='failed'")
+    await painted()
+    await ready("pane.dataset.npDot === 'empty' && hit(field)", 'failed send keeps input available')
     await inspect(`
       send.addEventListener('click', () => {
         const turn = document.createElement('div')
@@ -134,7 +187,35 @@
     clickAt(...button)
     await ready("pane.dataset.npDot === 'read' && list.lastElementChild.matches(':empty') && hit(pane.querySelector('#another'))", 'grouped question and reply before a spacer')
     await clickAction(49)
-    await ready("pane.dataset.npDot === 'empty' && hit(field)", 'ask again from grouped answer')
+    await ready("pane.dataset.npDot === 'empty' && hit(field) && document.activeElement === field", 'ask again from grouped answer')
+    await inspect("field.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))")
+    await ready("pane.dataset.npDot === 'read'", 'return to grouped answer')
+    await inspect("pane.querySelector('[data-author-role=user]').dataset.status='failed'")
+    await ready("pane.dataset.npDot === 'empty' && hit(field) && !pane.style.getPropertyValue('--np-tail')", 'a late rejection reopens the composer')
+    console.log('PASS message remount, duplicate history, pending and failed sends')
+    await inspect("list.replaceChildren(); field.blur()")
+    clickAt(70,83)
+    await ready('document.activeElement === field', 'empty board focuses editor')
+    // A native Enter during composition can coincide with a clearing editor
+    // and a matching DOM change. Neither event confirms a submission.
+    await inspect(`
+      field.firstElementChild.textContent = '取舍'
+      field.dispatchEvent(new CompositionEvent('compositionstart', {bubbles:true}))
+      field.addEventListener('keydown', e => {
+        if (e.key !== 'Enter') return
+        e.preventDefault()
+        const item = document.createElement('div')
+        item.className = 'message-body'
+        item.textContent = field.textContent
+        list.append(item)
+        field.firstElementChild.textContent = ''
+        field.dispatchEvent(new CompositionEvent('compositionend', {bubbles:true}))
+      }, {once:true})
+    `)
+    for (const type of ['keyDown','keyUp']) wc.sendInputEvent({type,keyCode:'Enter'})
+    await ready("list.firstElementChild?.textContent === '取舍'", 'composition Enter observed')
+    await painted()
+    await ready("pane.dataset.npDot === 'empty' && hit(field)", 'composition Enter is not a send')
     await clickAction(17)
     await ready("pane.hasAttribute('data-np-tools') && hit(shell.querySelector('.origin-top button')) && hit(field) && hit(pane.querySelector('.justify-self-start button'))", 'original profile and attachment controls')
     await inspect(`
@@ -162,8 +243,21 @@
       await ready('send.getBoundingClientRect().left >= ' + (end+4), 'separate paste and send at ' + width)
       await inspect("field.firstElementChild.textContent=''")
     }
-    await inspect("history.replaceState(null,'','/dots/slow?id=other');field.firstElementChild.textContent=''")
-    await ready("pane.dataset.npDot==='empty'", 'different conversation')
+    await inspect(`
+      send.onclick = () => {
+        const item = document.createElement('div')
+        item.className = 'message-body'
+        item.textContent = field.textContent
+        list.append(item)
+        field.firstElementChild.textContent = ''
+      }
+      field.firstElementChild.textContent = '新问题'
+    `)
+    await ready("hit(send)", 'draft before route change')
+    clickAt(...await inspect("const b=send.getBoundingClientRect();return [Math.round(b.x+b.width/2),Math.round(b.y+b.height/2)]"))
+    await ready("pane.dataset.npDot==='read' && !!pane.style.getPropertyValue('--np-tail')", 'title before route change')
+    await inspect("history.replaceState(null,'','/dots/slow?id=other')")
+    await ready("pane.dataset.npDot==='empty' && !pane.style.getPropertyValue('--np-tail')", 'different conversation')
     await inspect("history.replaceState(null,'','/dots/slow')")
     console.log('PASS long reply, follow-up, menu, attachment, five editor sizes and route change')
   } finally {

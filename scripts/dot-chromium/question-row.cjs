@@ -174,6 +174,14 @@ exports.mount = function mountQuestionRow(enabled) {
   let writing = false, tools = false, composing = false, frame, pasteReady, pasteRequest
   let anchor, pinned = false, lastEdit
   const normalize = text => text.replace(/\s+/g, ' ').trim()
+  const heading = text => text.length > 160 ? text.slice(0,159) + '…' : text
+  const roles = '[data-message-author-role],[data-author-role],.message-body'
+  const notUser = '[data-message-author-role]:not([data-message-author-role=user]),[data-author-role]:not([data-author-role=user]),[role=alert]'
+  const statuses = names => names.map(name =>
+    `[data-message-status="${name}" i],[data-status="${name}" i]`).join(',')
+  const failed = statuses(['failed','error','cancelled','canceled','rejected','retry']) + ',[role=alert]'
+  const sending = statuses(['pending','sending','queued'])
+  const marked = (row, selector) => row.closest(selector) || row.querySelector(selector)
   const routeKey = () => location.pathname + '?' + (new URL(location.href).searchParams.get('id') || '')
   const size = matchMedia('(min-width: 176px) and (min-height: 96px)')
   const empty = () => !field.textContent.trim() && !field.querySelector('img,video,[contenteditable=false]')
@@ -208,10 +216,10 @@ exports.mount = function mountQuestionRow(enabled) {
     pane.toggleAttribute('data-np-busy', activeTask)
     title.hidden = !reading
     title.disabled = !field.isContentEditable
-    again.hidden = mode !== 'read'
+    again.hidden = mode !== 'read' || !field.isContentEditable
     bar.toggleAttribute('data-stop', mode === 'stop')
     bar.toggleAttribute('data-pair', mode === 'stop' && !!stop.previousElementSibling)
-    paste.hidden = mode !== 'empty'
+    paste.hidden = mode !== 'empty' || !pasteReady
     more.setAttribute('aria-expanded', String(tools))
     more.title = tools ? '收起操作' : '更多操作'
     if (subject.textContent !== (prompt || '')) {
@@ -230,7 +238,13 @@ exports.mount = function mountQuestionRow(enabled) {
   }
   // The host receives a single trusted gesture bit, never the pasteboard.
   // Recheck focus in both processes before invoking the native paste command.
-  globalThis.waitForDotPaste = () => new Promise(resolve => { pasteReady = resolve })
+  globalThis.waitForDotPaste = () => new Promise(resolve => {
+    pasteRequest = undefined
+    pasteReady = resolve
+    if (pane) render()
+  })
+  const inEditor = selection => !!selection && field.contains(selection.anchorNode) &&
+    field.contains(selection.focusNode)
   function requestPaste(event) {
     if (!event.isTrusted || !pasteReady || !pane || paste.hidden || !document.hasFocus() ||
         !field.isContentEditable || !empty() || composing || busy()) return
@@ -240,17 +254,25 @@ exports.mount = function mountQuestionRow(enabled) {
         Math.hypot(event.clientX - lastEdit.x, event.clientY - lastEdit.y) < 5)) return
     const box = paste.getBoundingClientRect()
     if (box.width < 28 || box.height < 26 || document.elementFromPoint(box.x+box.width/2, box.y+box.height/2) !== host) return
+    const target = field
     edit()
-    if (document.activeElement !== field || !empty()) return
+    if (field !== target || document.activeElement !== target || !empty()) return
+    // DOM focus and the actual insertion point can disagree on first use.
+    // Only set a caret here, as part of the click on the empty editor.
+    const selection = window.getSelection()
+    if (!inEditor(selection)) selection?.collapse(field.querySelector('p') || field, 0)
+    if (!inEditor(selection)) return
     pasteRequest = field
     pasteReady(true)
     pasteReady = undefined
+    paste.hidden = true
   }
   globalThis.consumeDotPaste = () => {
     const target = pasteRequest
     pasteRequest = undefined
     return !!target && target === field && field.isConnected && field.isContentEditable && document.hasFocus() &&
-      document.activeElement === field && routeKey() === route && empty() && !composing
+      document.activeElement === field && routeKey() === route && empty() && !composing && !busy() &&
+      inEditor(window.getSelection())
   }
   function clearIntent() {
     clearTimeout(timer)
@@ -268,11 +290,17 @@ exports.mount = function mountQuestionRow(enabled) {
     // Only a newly appended outgoing message matching this explicit gesture
     // can turn into a heading. An empty editor alone is not a send.
     unpin()
-    pending = { text, added: new Set() }
+    // Loading history can insert the same word at the other end of the
+    // conversation. Bound this attempt to the current list and its tail.
+    let after = list?.lastElementChild
+    while (after?.matches(':empty')) after = after.previousElementSibling
+    pending = { text, list, after, added: new Set() }
     timer = setTimeout(clearIntent, 12000)
   }
   function confirm() {
     if (!pending || !list || !empty()) return
+    const { after } = pending
+    if (list !== pending.list || (after && !list.contains(after))) return clearIntent()
     // Some builds keep an empty spacer as the final child, or mount text
     // into an initially empty wrapper. Compare only newly inserted content.
     for (const part of pending.added) {
@@ -280,15 +308,18 @@ exports.mount = function mountQuestionRow(enabled) {
       // A single React commit can append a whole turn. Pin only the user
       // message, never a wrapper that includes the answer as well.
       const bodies = part.querySelectorAll('.message-bubble,.markdown-prose-text')
-      const roles = '[data-message-author-role],[data-author-role],.message-body'
       const candidates = bodies.length ? bodies : part.querySelectorAll(roles)
       for (const body of candidates.length ? candidates : [part]) {
-        if (body.closest('[data-message-author-role=assistant],[data-author-role=assistant],[role=alert]')) continue
+        if (after && (after.contains(body) ||
+            !(after.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING))) continue
+        if (body.closest(notUser)) continue
         if (normalize(body.textContent) !== pending.text) continue
-        prompt = pending.text.length > 160 ? pending.text.slice(0,159) + '…' : pending.text
+        const row = body.closest(roles) || body
+        if (marked(row, failed)) return clearIntent()
+        if (marked(row, sending)) continue
+        prompt = heading(pending.text)
         clearIntent()
-        const row = body.closest(roles)
-        anchor = row && normalize(row.textContent) === normalize(body.textContent) ? row : body
+        anchor = normalize(row.textContent) === normalize(body.textContent) ? row : body
         pinned = true
         writing = tools = false
         return
@@ -296,6 +327,21 @@ exports.mount = function mountQuestionRow(enabled) {
     }
   }
   function unpin() { pinned = false }
+  // A provider can replace an optimistic row, or reject it after first
+  // painting it. Only follow a stable identity within this conversation.
+  function reconcileTurn() {
+    if (!anchor) return
+    if (!list?.contains(anchor)) {
+      const id = anchor.closest('[data-message-id]')?.dataset.messageId
+      const next = id && list?.querySelector(`[data-message-id="${CSS.escape(id)}"]`)
+      anchor = next && heading(normalize(next.textContent)) === prompt ? next : undefined
+    }
+    if (!anchor || anchor.closest(notUser) || marked(anchor.closest(roles) || anchor, failed)) {
+      prompt = anchor = undefined
+      unpin()
+      pane.style.removeProperty('--np-tail')
+    }
+  }
   function resetTurn() {
     clearIntent()
     prompt = anchor = pasteRequest = lastEdit = undefined
@@ -305,15 +351,7 @@ exports.mount = function mountQuestionRow(enabled) {
   // Keep the first line at the top, including when a short response has
   // insufficient scroll range. Never delete earlier turns or a long answer.
   function positionReply() {
-    if (!anchor || !log || !list?.contains(anchor)) {
-      if (anchor && !anchor.isConnected) {
-        prompt = undefined
-        render()
-      }
-      anchor = undefined
-      pane.style.removeProperty('--np-tail')
-      return
-    }
+    if (!anchor || !log) return
     const start = anchor.getBoundingClientRect().bottom
     const previous = parseFloat(pane.style.getPropertyValue('--np-tail')) || 0
     const end = list.getBoundingClientRect().bottom - previous
@@ -348,12 +386,17 @@ exports.mount = function mountQuestionRow(enabled) {
       if (pane) release()
       return
     }
-    if (field !== next || !footer?.contains(next) || footer.parentElement !== pane) {
-      release()
+    const nextFooter = next.closest('.conversation-footer')
+    if (field !== next || footer !== nextFooter || nextFooter.parentElement !== pane) {
+      if (nextFooter.parentElement !== pane) release()
+      else {
+        field?.removeAttribute('data-np-hint')
+        pasteRequest = lastEdit = undefined
+        composing = false
+      }
       field = next
-      footer = next.closest('.conversation-footer')
+      footer = nextFooter
       pane = footer.parentElement
-      route = routeKey()
     }
     if (host.parentElement !== pane) pane.append(host)
     if (routeKey() !== route) { resetTurn(); route = routeKey() }
@@ -372,6 +415,7 @@ exports.mount = function mountQuestionRow(enabled) {
       spacer = sibling
       spacer.dataset.npSpacer = ''
     }
+    reconcileTurn()
     confirm()
     render()
     positionReply()
@@ -391,13 +435,15 @@ exports.mount = function mountQuestionRow(enabled) {
         }
       }
     }
-    if (!pane || !field.isConnected || !host.isConnected || pending ||
+    if (!pane || !field.isConnected || !host.isConnected || pending || (anchor && !anchor.isConnected) ||
         changes.some(change => footer.contains(change.target) ||
+          (anchor && (change.target.contains(anchor) || (anchor.closest(roles) || anchor).contains(change.target))) ||
           (change.type === 'childList' && (!log || !list?.isConnected ||
             change.target === log || !log.contains(change.target))))) queue()
   })
   observer.observe(document.documentElement, {subtree:true, childList:true, characterData:true, attributes:true,
-    attributeFilter:['contenteditable','aria-busy','aria-pressed','aria-label','title','data-recording','data-testid','data-attachment']})
+    attributeFilter:['contenteditable','aria-busy','aria-pressed','aria-label','title','data-recording','data-testid','data-attachment',
+      'data-status','data-message-status','data-message-author-role','data-author-role','role']})
   listen(document, 'click', intent, true)
   listen(document, 'keydown', intent, true)
   listen(document, 'compositionstart', e => { if (field?.contains(e.target)) composing = true }, true)

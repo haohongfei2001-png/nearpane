@@ -1371,7 +1371,9 @@ test('replacing or suspending the question row retires any pending paste', async
       if (code === 'globalThis.waitForDotPaste?.()') return new Promise(r => requests.push(r))
     }
   }
-  const sync = boardStyleSync(wc, () => 'compact', () => pastes++)
+  const sync = boardStyleSync(wc, () => 'compact', async () => {
+    if (++pastes === 1) throw Error('focus lost during paste')
+  })
   const url = 'https://chatgpt.com/dots'
   await sync(url)
   await sync(url, { newDocument: true })
@@ -1381,10 +1383,14 @@ test('replacing or suspending the question row retires any pending paste', async
   requests.shift()(true)
   await turn()
   assert.equal(pastes, 1)
+  assert.equal(requests.length, 1, 'wait for another gesture after a failed paste')
+  requests.shift()(true)
+  await turn()
+  assert.equal(pastes, 2)
   await sync(url, { suspended: true })
   requests.shift()(true)
   await turn()
-  assert.equal(pastes, 1)
+  assert.equal(pastes, 2)
   assert.equal(requests.length, 0)
 })
 
