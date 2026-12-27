@@ -44,6 +44,25 @@ struct SelectorSlots {
     }
 }
 
+/// Route a discrete wheel only inside this board. Trackpad phases, inertia
+/// and ordinary document scrolling stay with the native scroll view.
+struct SelectorWheel: NSViewRepresentable {
+    let vertical: Bool
+
+    final class Anchor: NSView {
+        var vertical = false
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            let drag = (window as? EdgePanel)?.boardDrag ?? (window as? ToolPanel)?.boardDrag
+            drag?.wheelTarget = self
+        }
+    }
+
+    func makeNSView(context: Context) -> Anchor { Anchor(frame: .zero) }
+    func updateNSView(_ anchor: Anchor, context: Context) { anchor.vertical = vertical }
+}
+
 private struct SelectorLayout: Layout {
     let grid: WorkbenchButtonGrid
 
@@ -131,6 +150,11 @@ struct DomainButtonBoard: View {
                 ScrollView(axis) {
                     SelectorLayout(grid: grid) { cells }
                         .padding(margins, -inset)
+                        .background {
+                            if inset > 0 && !showsModes {
+                                SelectorWheel(vertical: vertical).allowsHitTesting(false).accessibilityHidden(true)
+                            }
+                        }
                 }
                 .padding(margins, inset)
                 .scrollTargetBehavior(KeyRowSnap(vertical: vertical))

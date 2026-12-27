@@ -11,6 +11,30 @@ import NearpaneCore
     var isTracking: Bool { press != nil }
     var isDragging: Bool { press?.dragging == true }
 
+    weak var wheelTarget: SelectorWheel.Anchor?
+
+    private func stepSelector(_ event: NSEvent, in panel: NSWindow) -> Bool {
+        guard !event.hasPreciseScrollingDeltas, event.momentumPhase.isEmpty, event.phase.isEmpty,
+              event.modifierFlags.intersection([.control, .option, .command]).isEmpty,
+              let target = wheelTarget, target.window === panel, !target.isHiddenOrHasHiddenAncestor,
+              let scroll = target.enclosingScrollView, let document = scroll.documentView else { return false }
+        let clip = scroll.contentView
+        let point = event.window == nil ? panel.convertPoint(fromScreen: event.locationInWindow) : event.locationInWindow
+        guard clip.visibleRect.contains(clip.convert(point, from: nil)) else { return false }
+        let vertical = target.vertical
+        let delta = abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) ? event.scrollingDeltaX : event.scrollingDeltaY
+        let limit = vertical ? document.frame.height - clip.bounds.height : document.frame.width - clip.bounds.width
+        guard delta != 0, limit > 0 else { return false }
+        var origin = clip.bounds.origin
+        let step = WorkbenchButtonGrid.railPitch
+        let index = ((vertical ? origin.y : origin.x) / step).rounded()
+        let next = min(limit, max(0, (index + (delta < 0 ? 1 : -1)) * step))
+        if vertical { origin.y = next } else { origin.x = next }
+        clip.scroll(to: origin)
+        scroll.reflectScrolledClipView(clip)
+        return true
+    }
+
     private struct Press {
         let windowNumber: Int
         let tap: (@MainActor (CGPoint) -> Void)?
@@ -140,7 +164,10 @@ import NearpaneCore
         case .keyDown where event.keyCode == 53 && press != nil:
             cancel()
             return true
-        case .scrollWheel, .beginGesture, .magnify, .swipe, .rotate, .rightMouseDown, .otherMouseDown:
+        case .scrollWheel:
+            cancel()
+            return stepSelector(event, in: panel)
+        case .beginGesture, .magnify, .swipe, .rotate, .rightMouseDown, .otherMouseDown:
             cancel()
             return false
         default:

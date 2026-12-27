@@ -1,0 +1,105 @@
+import AppKit
+import SwiftUI
+import Testing
+import NearpaneCore
+@testable import NearpaneUI
+
+@MainActor @Suite(.serialized)
+struct SelectorScrollTests {
+    @Test func scrolledCameraAndVoiceUseOnlyTheirVisibleSlotsForDragging() throws {
+        _ = NSApplication.shared
+        let panel = EdgePanel(contentRect: CGRect(x: 0, y: 0, width: 240, height: 240),
+                              styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        defer { panel.close() }
+        let drag = panel.boardDrag
+        drag.changed = { _, _ in }
+        for vertical in [false, true] {
+            let board = CGRect(x: 0, y: 0, width: vertical ? 68 : 240, height: vertical ? 240 : 68)
+            // Six keys, two scrolled out, camera is the second visible key.
+            // The trailing gap becomes a native key only for an in-view pause action.
+            for voice in [nil, 0, 5] as [Int?] {
+                drag.configure(board: board, buttons: 6, captureIndex: 3,
+                               liveVoiceIndex: voice, firstVisible: 2, column: vertical)
+                for slot in 0..<4 {
+                    let centre = CGFloat(33 + slot * 58)
+                    let point = vertical ? CGPoint(x: 34, y: 240 - centre) : CGPoint(x: centre, y: 34)
+                    let event = try #require(NSEvent.mouseEvent(with: .leftMouseDown, location: point,
+                        modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                        windowNumber: panel.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+                    let claimed = drag.receive(event, in: panel)
+                    #expect(claimed == (slot == 3 && voice != 5))
+                    drag.cancel()
+                }
+            }
+        }
+        let compact = SelectorSlots(entries: 6, length: 124, firstVisible: 12)
+        #expect(compact.count == 2 && compact.start == 4)
+        #expect(compact.camera(5) == 1 && compact.voice(4) == nil)
+        let menuOnly = SelectorSlots(entries: 0, length: 124, firstVisible: 2)
+        #expect(menuOnly.start == 0 && menuOnly.camera(nil) == 0 && menuOnly.voice(0) == nil)
+    }
+
+
+    @Test(arguments: [false, true])
+    func ordinaryWheelReachesEveryToolWithoutChangingTheTask(vertical: Bool) async throws {
+        _ = NSApplication.shared
+        let ids = [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.voice,
+                   BuiltinCatalog.screenshots, BuiltinCatalog.clock]
+        let host = HostSession(store: MemoryConfigurationStore(), includeSampleModules: false)
+        let selection = DualSurfaceSelection(activeModuleID: ids[0])
+        let size = vertical ? CGSize(width: 68, height: 124) : CGSize(width: 240, height: 68)
+        let screen = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
+        let panel = EdgePanel(contentRect: .init(origin: .init(x: screen.maxX + 512, y: screen.maxY + 512), size: size),
+                              styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.hidesOnDeactivate = false
+        defer { panel.orderOut(nil); panel.close() }
+        let root = NSHostingView(rootView: DomainButtonBoard(
+            host: host, selection: selection, preferences: ids.map { .init(id: $0, enabled: true) },
+            edge: vertical ? .top : .right, thickness: size.width, settings: .init(),
+            modules: nil, captureSessionActive: false)
+            .frame(width: size.width, height: size.height).environment(\.accessibilityEnabled, true))
+        root.sizingOptions = []
+        root.frame = CGRect(origin: .zero, size: size)
+        panel.contentView = root
+        panel.orderFront(nil)
+        let original = panel.frame
+        func scrollView(_ view: NSView) -> NSScrollView? {
+            if let scroll = view as? NSScrollView { return scroll }
+            for child in view.subviews {
+                if let scroll = scrollView(child) { return scroll }
+            }
+            return nil
+        }
+        func settle() async throws {
+            try await Task.sleep(for: .milliseconds(70))
+            root.layoutSubtreeIfNeeded()
+        }
+        try await settle()
+        let scroll = try #require(scrollView(root))
+        let clip = scroll.contentView
+        let point = NSPoint(x: size.width / 2, y: size.height / 2)
+        func wheel(_ delta: Int32) async throws {
+            let screenPoint = panel.convertPoint(toScreen: point)
+            let event = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1,
+                                             wheel1: delta, wheel2: 0, wheel3: 0))
+            event.location = CGPoint(x: screenPoint.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - screenPoint.y)
+            let wheel = try #require(NSEvent(cgEvent: event))
+            #expect(panel.boardDrag.receive(wheel, in: panel))
+            try await settle()
+
+        }
+        func offset() -> CGFloat { vertical ? clip.bounds.minY : clip.bounds.minX }
+
+        #expect(abs(offset()) < 1)
+        try await wheel(-1)
+        #expect(abs(offset() - 58) < 1)
+        for _ in 0..<3 { try await wheel(-1) }
+        #expect(abs(offset() - (vertical ? 174 : 58)) < 1)
+        for _ in 0..<4 { try await wheel(1) }
+        #expect(abs(offset()) < 1)
+        #expect(selection.activeModuleID == ids.first)
+        #expect(panel.frame == original)
+    }
+}
