@@ -26,6 +26,7 @@ struct PublicBoundaryPresentation {
         let primary: Bool
     }
     private var placements = [String: Placement]()
+    private var hasPresentedFrame = false
     private(set) var fullscreenDisplays: Set<String> = []
     private(set) var unavailableDisplays: Set<String> = []
 
@@ -34,6 +35,7 @@ struct PublicBoundaryPresentation {
                          unavailableDisplays: Set<String> = [], displacedRails: [String: SurfaceRect] = [:]) {
         self.fullscreenDisplays = fullscreenDisplays
         self.unavailableDisplays = unavailableDisplays
+        hasPresentedFrame = false
         let primary = screens.first { $0.id == configuration.preferredDisplayID }?.id ?? screens.first?.id
         placements = placements.filter { id, value in
             screens.contains(value.screen) && value.primary == (id == primary) && !unavailableDisplays.contains(id)
@@ -44,6 +46,7 @@ struct PublicBoundaryPresentation {
             if placements[id]?.edge != edge { placements[id] = nil }
             guard !fullscreenDisplays.contains(id), !unavailableDisplays.contains(id), let frame = frames[id], frame.geometry.isValid,
                   frame.geometry.intersection(screen.visibleFrame.geometry) != nil else { continue }
+            hasPresentedFrame = true
             placements[id] = Placement(screen: screen, edge: edge, frame: frame,
                                        displacedRail: displacedRails[id], primary: id == primary)
         }
@@ -51,14 +54,14 @@ struct PublicBoundaryPresentation {
 
     @MainActor mutating func reservations(host: HostSession, screens: [ScreenGeometry],
                                          spaceManagementEnabled: Bool) throws -> [PublicBoundaryReservation] {
-        // Only an explicit absence of all panel sources releases old geometry.
-        // Capture, temporary concealment, a paused song or a Space transition
-        // can all hide a panel whose enabled tools still need its reservation.
-        let hasSource = host.configuration.showsDotShortcut || !host.registry.pinnedModules.isEmpty ||
-            host.registry.preferences.contains {
-                $0.enabled && ($0.id == BuiltinCatalog.desktop || BuiltinCatalog.sidebarTools.contains($0.id))
-            }
-        if hasSource || !host.isRunning {
+        // Board keys retain their reservation across temporary withdrawals.
+        // A menu-only entry or automatic song occupies space only while its
+        // workspace is presented. Never invent a launch strip for either.
+        let dot = host.configuration.showsDotShortcut
+        let enabled = DualSurfacePolicy.enabled(host.registry.preferences)
+        let board = (dot && !host.configuration.dotInStatusMenu) ||
+            enabled.contains { !$0.inStatusMenu && DualSurfacePolicy.hasButton($0.id) }
+        if !host.isRunning || board || (hasPresentedFrame && (dot || !enabled.isEmpty)) {
             return try reservations(configuration: host.configuration, screens: screens)
         }
         placements.removeAll()
