@@ -5,6 +5,18 @@ import NearpaneCore
 
 @MainActor @Suite(.serialized)
 struct DotWebPanelTests {
+    @Test func aSignedRehearsalCannotTakeOverTheDailyDotProfile() {
+        let home = "/Users/example"
+        for env in [[:], ["HOME": home], ["HOME": home + "/", "CFFIXED_USER_HOME": home]] {
+            #expect(DotChromiumPanel.boardArguments(environment: env, accountHome: home) == ["--nearpane-board"])
+        }
+        for env in [["CFFIXED_USER_HOME": "/tmp/acceptance"], ["HOME": "/tmp/acceptance"],
+                    ["HOME": home, "CFFIXED_USER_HOME": "/tmp/acceptance"], ["HOME": ""]] {
+            #expect(DotChromiumPanel.boardArguments(environment: env, accountHome: home)
+                == ["--nearpane-board", "--nearpane-isolated"])
+        }
+    }
+
     @Test func hidingShortcutSuspendsTheBoardWithoutDiscardingTheWebSession() async {
         @MainActor final class Recorder: DotPanelLifecycle {
             var events: [String] = []

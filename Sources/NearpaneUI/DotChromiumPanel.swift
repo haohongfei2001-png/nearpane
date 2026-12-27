@@ -123,6 +123,18 @@ import NearpaneCore
         return FileManager.default.isExecutableFile(atPath: url.path) ? url : nil
     }
 
+    // A signed acceptance run may use the exact distribution bundle. Electron
+    // resolves its default Application Support independently of the host HOME.
+    static func boardArguments(environment: [String: String], accountHome: String?) -> [String] {
+        let roots = ["HOME", "CFFIXED_USER_HOME"].compactMap { environment[$0] }
+        let isolated = roots.contains { value in
+            guard let accountHome, value.hasPrefix("/") else { return true }
+            return URL(fileURLWithPath: value).resolvingSymlinksInPath().path !=
+                URL(fileURLWithPath: accountHome).resolvingSymlinksInPath().path
+        }
+        return isolated ? ["--nearpane-board", "--nearpane-isolated"] : ["--nearpane-board"]
+    }
+
     private func launchOrShow(retryIfBusy: Bool) -> Bool {
         if process?.isRunning != true {
             guard let executable = Self.executable(in: .main) else { return false }
@@ -134,7 +146,8 @@ import NearpaneCore
                 boardOwner?.failed()
             }) else { return false }
             child.executableURL = executable
-            child.arguments = ["--nearpane-board"]
+            child.arguments = Self.boardArguments(environment: ProcessInfo.processInfo.environment,
+                accountHome: getpwuid(getuid()).map { String(cString: $0.pointee.pw_dir) })
             child.standardInput = pipe
             child.standardOutput = FileHandle.nullDevice
             child.standardError = FileHandle.nullDevice

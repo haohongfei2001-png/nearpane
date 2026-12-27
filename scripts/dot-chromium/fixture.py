@@ -245,6 +245,13 @@ async function requestSystemAudio() { return true }
       if (!root.webContents.getBackgroundThrottling()) throw Error('opener remained unthrottled')
       if (BaseWindow.getAllWindows().length !== 1 || popup.webContents.session !== store) throw Error('child')
       if (popup.getBounds().y !== 40) throw Error('overlay')
+      const verifyBackdrop = (opaque, where) => {
+        const color = require('electron').nativeTheme.shouldUseDarkColors ? '#1c1c1e' : '#ffffff'
+        if (panel.dotBackdrop !== (opaque ? color : '#00000000'))
+          throw Error('bad native backdrop at ' + where)
+        console.log('PASS board backdrop', where, panel.dotBackdrop)
+      }
+      verifyBackdrop(true, 'provider popup')
       if (!popup.login || beforeLogin?.width !== 420 || panel.getSize()[0] < 420) throw Error('provider did not preserve return size')
       // Exercise the request itself. Hiding the constructor alone leaves
       // navigator.credentials.get pending, even with no usable authenticator.
@@ -297,6 +304,7 @@ async function requestSystemAudio() { return true }
       const earlyWidth = await wc.executeJavaScript("window.firstWidth")
       if (earlyWidth === 0 && revealedAtDOM) throw Error('incomplete artwork shown at DOM ready')
       await check(() => root.painted, 'not presented')
+      verifyBackdrop(true, 'provider route')
       // Only rasterize the fixture's synthetic green square, never a live site.
       if (wc.getURL() !== base + '/auth/choice') throw Error('not the local artwork test')
       const box = {x: 12, y: 12, width: 8, height: 8}
@@ -517,6 +525,7 @@ async function requestSystemAudio() { return true }
         && panel.getSize()[1] === Math.min(650, area.height)
       const compactReturned = () => !beforeLogin && panel.getSize()[0] === 240 && panel.getSize()[1] === 144
       await check(loginExpanded, 'consent is clipped')
+      verifyBackdrop(true, 'consent')
       await wc.executeJavaScript("document.getElementById('fixture-consent').classList.add('fixture-consent-hidden')")
       await check(compactReturned, 'board not restored after CSS hides consent')
       await wc.executeJavaScript("document.getElementById('fixture-consent').classList.remove('fixture-consent-hidden')")
@@ -529,6 +538,7 @@ async function requestSystemAudio() { return true }
       await check(() => beforeLogin && panel.getSize()[1] > 144, 'mobile guest header clipped')
       await wc.executeJavaScript("document.querySelector('header button').firstChild.nodeValue = 'Account'")
       await check(compactReturned, 'guest layout leaked after text-only login return')
+      verifyBackdrop(false, 'return to conversation')
       await wc.executeJavaScript("document.querySelector('header').remove()")
       console.log('PASS login without a provider redirect and return')
       await wc.executeJavaScript("document.body.insertAdjacentHTML('afterbegin','<main id=fixture-style-probe style=background-color:red></main>')")

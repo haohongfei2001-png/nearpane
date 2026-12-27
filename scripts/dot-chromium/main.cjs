@@ -30,9 +30,12 @@ app.setName('Nearpane Dot')
 // Only the distribution package owns the original name, default paths and
 // persistent partition. A locally signed preview is still a preview.
 const kind = require('./package.json').name
-if (kind === 'nearpane-dot-preview' || kind === 'nearpane-dot-local') {
+// Choose storage *before* the process lock. Never let a signed rehearsal
+// request the daily singleton, including when both bundles use the same ID.
+const rehearsal = kind === 'nearpane-dot' && process.argv.includes('--nearpane-isolated')
+if (rehearsal || kind === 'nearpane-dot-preview' || kind === 'nearpane-dot-local') {
   const preview = kind === 'nearpane-dot-preview'
-  app.setName(preview ? 'Nearpane Dot Preview' : 'Nearpane Dot Development')
+  app.setName(rehearsal ? 'Nearpane Dot Acceptance' : preview ? 'Nearpane Dot Preview' : 'Nearpane Dot Development')
   if (!preview) partition = 'development-memory'
   const local = path.join(app.getPath('appData'), app.getName())
   require('node:fs').mkdirSync(local, { recursive: true, mode: 0o700 })
@@ -412,10 +415,28 @@ function layout() {
     if (page.webContents.getZoomFactor() !== 1) page.webContents.setZoomFactor(1)
   }
 }
+// Only the compact conversation sits on the host's material. An expanded
+// sign-in surface can extend far beyond it. Back the complete native view
+// (including the controls and rounded child corners), never style provider DOM.
+function syncBackdrop(page) {
+  if (!inBoard || !page || panel.isDestroyed()) return
+  const opaque = !!(page.login || page.onboarding || popup)
+  const color = opaque ? (require('electron').nativeTheme.shouldUseDarkColors ? '#1c1c1e' : '#ffffff') : '#00000000'
+  if (panel.dotBackdrop !== color) {
+    panel.contentView.setBackgroundColor(color)
+    panel.setHasShadow(opaque)
+    panel.dotBackdrop = color
+  }
+}
 function render() {
   if (quitting || !root) return
   const page = active()
+  // Establish the backing before expansion and remove it only after
+  // shrinking, so a return cannot expose a provider over the desktop.
+  const opening = page.login || page.onboarding || popup
+  if (opening) syncBackdrop(page)
   fitLogin()
+  if (!opening) syncBackdrop(page)
   const provider = inBoard && page.login ? [page.host, page.hint].filter(Boolean).join(' · ') : page.hint
   // A microphone grant outlives a call. It is not a recording indicator.
   const notice = message || page.stalled || page.slow || provider || (micAllowed ? '本页可用麦克风' : '')
@@ -934,6 +955,7 @@ app.whenReady().then(() => {
     else if (root) void recoverPage()
   })
   observePower()
+  if (inBoard) require('electron').nativeTheme.on('updated', () => syncBackdrop(active()))
   screen.on('display-removed', refit)
   screen.on('display-metrics-changed', refit)
   panel.on('focus', focusPage)
