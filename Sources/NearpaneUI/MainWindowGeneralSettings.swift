@@ -6,21 +6,21 @@ import SwiftUI
 
 private typealias ViewState<Value> = State<Value>
 
-// In grouped forms a native switch can expose just the row, or a checkbox
-// that refuses its default AX press. Give the single semantic control the
-// same binding and disabled state as its pointer and keyboard actions.
+// Keep one semantic control with the same binding and disabled state
+// as the switch's pointer and keyboard actions.
 private struct GeneralSwitch: View {
-    let title: LocalizedStringKey
+    let title: String
     @Binding var isOn: Bool
     @Environment(\.isEnabled) private var enabled
 
-    init(_ title: LocalizedStringKey, isOn: Binding<Bool>) {
+    init(_ title: String, isOn: Binding<Bool>) {
         self.title = title
         _isOn = isOn
     }
 
     var body: some View {
-        Toggle(title, isOn: $isOn)
+        PlacementSwitch(title, isOn: $isOn)
+            .frame(minHeight: 52)
             .accessibilityElement(children: .combine)
             .accessibilityAction { if enabled { isOn.toggle() } }
     }
@@ -48,59 +48,72 @@ struct MainWindowGeneralSettings: View {
     @ViewState private var loginIssue: String?
 
     var body: some View {
-        Form {
-            Section("启动") {
-                GeneralSwitch("登录时打开 Nearpane", isOn: Binding(get: { loginStatus == .enabled || loginStatus == .requiresApproval }, set: { updateLogin($0) }))
-                    .disabled(loginChanging || loginStatus == nil)
-                    .accessibilityIdentifier("settings-login-item")
-                if loginStatus == .requiresApproval {
-                    Button("在系统设置中允许…") {
-                        guard let permissions else { SMAppService.openSystemSettingsLoginItems(); return }
-                        permissions.openRelatedSystemSettings {
-                            SMAppService.openSystemSettingsLoginItems()
-                            // This API has no result. Only an observed activation
-                            // of System Settings can actually withdraw the panel.
-                            return true
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                section("启动") {
+                    GeneralSwitch("登录时打开 Nearpane", isOn: Binding(get: { loginStatus == .enabled || loginStatus == .requiresApproval }, set: { updateLogin($0) }))
+                        .disabled(loginChanging || loginStatus == nil)
+                        .accessibilityIdentifier("settings-login-item")
+                    if loginStatus == .requiresApproval {
+                        Button("在系统设置中允许…") {
+                            guard let permissions else { SMAppService.openSystemSettingsLoginItems(); return }
+                            permissions.openRelatedSystemSettings {
+                                SMAppService.openSystemSettingsLoginItems()
+                                // This API has no result. Only an observed activation
+                                // of System Settings can actually withdraw the panel.
+                                return true
+                            }
                         }
+                        .padding(.bottom, 12)
+                        .accessibilityIdentifier("settings-login-item-approval")
                     }
-                    .accessibilityIdentifier("settings-login-item-approval")
+                    if let loginIssue { Text(loginIssue).font(.caption).foregroundStyle(.secondary).padding(.bottom, 12) }
                 }
-                if let loginIssue { Text(loginIssue).font(.caption).foregroundStyle(.secondary) }
-            }
-            Section("菜单栏与按钮板") {
-                GeneralSwitch("在菜单栏显示 Nearpane 图标", isOn: Binding(get: { host.menuBarIconVisible }, set: { visible in
-                    Task { if await host.setShowsMenuBarIcon(visible) { menuVisibilityChanged(host.menuBarIconVisible) } }
-                })).disabled(host.hasMenuTools).accessibilityIdentifier("settings-menu-bar-icon")
-                if !host.menuBarIconVisible {
-                    Button("退出 Nearpane") { NSApp.terminate(nil) }
-                        .accessibilityIdentifier("settings-quit-nearpane")
-                }
-                GeneralSwitch("显示 dot", isOn: Binding(get: { host.configuration.showsDotShortcut }, set: { visible in
-                    Task { await host.setShowsDotShortcut(visible) }
-                }))
-                .accessibilityIdentifier("settings-dot-shortcut")
-                if host.configuration.showsDotShortcut {
-                    Picker("dot 入口", selection: Binding(get: { host.configuration.dotInStatusMenu }, set: { inMenu in
-                        Task { await host.setDotInStatusMenu(inMenu) }
-                    })) {
-                        Text("按钮板").tag(false)
-                        Text("状态栏菜单").tag(true)
+                section("菜单栏与按钮板") {
+                    GeneralSwitch("在菜单栏显示 Nearpane 图标", isOn: Binding(get: { host.menuBarIconVisible }, set: { visible in
+                        Task { if await host.setShowsMenuBarIcon(visible) { menuVisibilityChanged(host.menuBarIconVisible) } }
+                    })).disabled(host.hasMenuTools).accessibilityIdentifier("settings-menu-bar-icon")
+                    if !host.menuBarIconVisible {
+                        Button("退出 Nearpane") { NSApp.terminate(nil) }
+                            .padding(.bottom, 12)
+                            .accessibilityIdentifier("settings-quit-nearpane")
                     }
-                    .pickerStyle(.menu)
-                    .accessibilityIdentifier("settings-dot-entry")
+                    Divider()
+                    GeneralSwitch("显示 dot", isOn: Binding(get: { host.configuration.showsDotShortcut }, set: { visible in
+                        Task { await host.setShowsDotShortcut(visible) }
+                    }))
+                    .accessibilityIdentifier("settings-dot-shortcut")
+                    if host.configuration.showsDotShortcut {
+                        Divider()
+                        HStack {
+                            Text("dot 入口").accessibilityHidden(true)
+                            Spacer()
+                            Picker("dot 入口", selection: Binding(get: { host.configuration.dotInStatusMenu }, set: { inMenu in
+                                Task { await host.setDotInStatusMenu(inMenu) }
+                            })) {
+                                Text("按钮板").tag(false)
+                                Text("状态栏菜单").tag(true)
+                            }
+                            .labelsHidden().pickerStyle(.menu).fixedSize()
+                            .accessibilityIdentifier("settings-dot-entry")
+                        }.frame(minHeight: 52)
+                    }
                 }
-            }
-            if host.usage.available {
-                Section {
-                    GeneralSwitch("分享使用统计", isOn: Binding(get: { host.usage.enabled },
-                        set: { host.usage.setEnabled($0) }))
-                        .accessibilityIdentifier("settings-share-usage")
-                } header: { Text("隐私") } footer: {
-                    Text("自愿参与。按北京时间每天最多尝试发送一次随机标识、参与日期、版本及最近 7 天的运行日期和功能使用标记。不会发送笔记、截图、曲名或对话内容。服务器保留明细 90 天。关闭即停止发送并清除本机标识和使用记录，仅保留下次允许发送的日期。")
+                if host.usage.available {
+                    VStack(alignment: .leading, spacing: 9) {
+                        section("隐私") {
+                            GeneralSwitch("分享使用统计", isOn: Binding(get: { host.usage.enabled },
+                                set: { host.usage.setEnabled($0) }))
+                                .accessibilityIdentifier("settings-share-usage")
+                        }
+                        Text("自愿参与。按北京时间每天最多尝试发送一次随机标识、参与日期、版本及最近 7 天的运行日期和功能使用标记。不会发送笔记、截图、曲名或对话内容。服务器保留明细 90 天。关闭即停止发送并清除本机标识和使用记录，仅保留下次允许发送的日期。")
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 4)
+                    }
                 }
-            }
+            }.padding(.horizontal, 24).padding(.top, 9).padding(.bottom, 24)
         }
-        .formStyle(.grouped).toggleStyle(.switch).controlSize(.small)
+        .font(.system(size: 14)).controlSize(.small)
         .task(id: loginRefresh) {
             guard !loginChanging else { return }
             let status = await Self.readLoginStatus()
@@ -109,6 +122,15 @@ struct MainWindowGeneralSettings: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             loginRefresh &+= 1
+        }
+    }
+
+    private func section<Rows: View>(_ title: LocalizedStringKey, @ViewBuilder rows: () -> Rows) -> some View {
+        let content = rows()
+        return VStack(alignment: .leading, spacing: 9) {
+            Text(title).font(.system(size: 13, weight: .semibold))
+                .padding(.leading, 4).accessibilityAddTraits(.isHeader)
+            PreferenceGroup { content }
         }
     }
 

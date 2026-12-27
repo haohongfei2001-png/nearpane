@@ -393,6 +393,7 @@ struct ModuleManagementRow: View {
                 ModuleCardArtwork(id: manifest.id)
                     .frame(maxWidth: .infinity, minHeight: 16, idealHeight: height, maxHeight: height)
                     .padding(.vertical, prepareVoice == nil ? layout.cardSpacing - 8 : 0)
+                    .frame(maxHeight: .infinity)
             }
             if expanded {
                 controls.frame(maxWidth: .infinity, alignment: .trailing)
@@ -420,7 +421,8 @@ struct ModuleManagementRow: View {
                     Spacer(minLength: 0)
                     if DualSurfacePolicy.hasButton(manifest.id) { entryLocation }
                 }
-                .frame(maxHeight: .infinity, alignment: .bottom)
+                // The footer must not compete with the flexible illustration.
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: enabled ? .infinity : nil, alignment: .leading)
