@@ -117,6 +117,7 @@ enum SettingsExperienceAcceptance {
         }
         func receipt(_ status: String, error: String? = nil) {
             var value: [String: Any] = ["schema": 1, "status": status,
+                "fixtureSession": session.directory.lastPathComponent,
                 "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown",
                 "platform": ProcessInfo.processInfo.operatingSystemVersionString,
                 "scope": "Production native settings window, linked Stable domains, disposable data, native AX actions and durable preferences",

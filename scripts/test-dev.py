@@ -379,14 +379,41 @@ class DevTests(unittest.TestCase):
             path = self.scripts / "acceptance" / name / "run.py"
             path.parent.mkdir(parents=True)
             path.write_text("""
-import json, subprocess, uuid
+import base64, hashlib, json, subprocess, uuid
 from pathlib import Path
 name = Path(__file__).parent.name
 out = Path("build") / (name + "-evidence")
-out.mkdir(exist_ok=True)
+native = out / "native"
+native.mkdir(parents=True, exist_ok=True)
 state = "FAIL" if name == "stable-settings" and not (out / "retry").exists() else "PASS"
 head = subprocess.check_output(["git","rev-parse","HEAD"], text=True).strip()
-(out / "runner-receipt.json").write_text(json.dumps(dict(status=state,sourceCommit=head,session=str(uuid.uuid4()))))
+identity = str(uuid.uuid4())
+candidate = Path("build/debug/Nearpane.app/Contents/MacOS/NearpaneHost")
+runner = dict(status=state, sourceCommit=head, candidateSHA256=hashlib.sha256(candidate.read_bytes()).hexdigest())
+data = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")
+def image(file):
+    (native / file).write_bytes(data)
+    return dict(file=file, sha256=hashlib.sha256(data).hexdigest(), method="WindowServer screencapture",
+                windowServerVisible=True)
+row = image("window.png")
+report = dict(status=state, sourceCommit=head, fixtureSession=identity, screenshots=[row])
+if name == "sidebar-desktop":
+    file = "native-desktop-visual-receipt.json"
+    runner.update(session=identity, study="desktop-gallery", sceneCount=1, fullDesktopCaptured=False)
+    report.update(fixtureSession=identity, study="desktop-gallery", fullDesktopCaptured=False)
+    viewport = image("viewport.png")
+    viewport.pop("method")
+    row.update(captureBoundary=dict(passed=True), writingBoard=dict(screenshot=image("board.png")),
+               lyricsViewport=dict(screenshot=viewport), captureMenu=dict(screenshot=image("menu.png")),
+               scrolledSidebar=image("scroll.png"))
+else:
+    file = "native-workbench-receipt.json" if name == "unified-workbench" else "native-settings-receipt.json"
+    runner.update(fixtureSession=identity)
+    report.update(checks=[dict(check="native-window", passed=True)])
+    if name == "stable-settings":
+        row["method"] = "Native NSView cacheDisplay of visible NSWindow (screen capture unavailable)"
+(native / file).write_text(json.dumps(report))
+(out / "runner-receipt.json").write_text(json.dumps(runner))
 print(state)
 """)
         for args in (["add", "."], ["-c","user.name=Test","-c","user.email=test@example.invalid","commit","-qm","native"]):
@@ -399,6 +426,44 @@ print(state)
             self.cli(*command)
             steps = self.receipt()["steps"]
             self.assertEqual([s["step"] for s in steps if "reusedFrom" not in s], ["stable-settings"])
+            self.assertIn("Window captures 0 view snapshots 1", self.cli("report"))
+            def verify_repair(group):
+                self.assertIn("STALE", self.cli("report", code=2))
+                self.cli(*command)
+                self.assertEqual([s["step"] for s in self.receipt()["steps"] if "reusedFrom" not in s], [group])
+
+            settings = self.root / "build/stable-settings-evidence/native"
+            page = settings / "native-settings-receipt.json"
+            page.unlink()
+            verify_repair("stable-settings")
+            data = json.loads(page.read_bytes())
+            data["checks"][0]["passed"] = False
+            page.write_text(json.dumps(data))
+            verify_repair("stable-settings")
+            # Even a valid different native receipt must not inherit the old session's pass.
+            page.write_text(page.read_text() + " ")
+            verify_repair("stable-settings")
+            (settings / "window.png").write_bytes(b"changed")
+            verify_repair("stable-settings")
+            (self.root / "build/unified-workbench-evidence/native/window.png").unlink()
+            verify_repair("unified-workbench")
+            gallery = self.root / "build/sidebar-desktop-evidence/native"
+            for file in ("board.png", "viewport.png", "scroll.png", "menu.png"):
+                (gallery / file).write_bytes(b"changed")
+                self.assertIn("STALE", self.cli("report", code=2))
+                (gallery / file).write_bytes((gallery / "window.png").read_bytes())
+            (gallery / "board.png").unlink()
+            verify_repair("sidebar-desktop")
+            raw = gallery / "native-desktop-visual-receipt.json"
+            for field, invalid in (("fullDesktopCaptured", True), ("fixtureSession", "other"),
+                                   ("sourceCommit", "old"), ("screenshots", [])):
+                raw.write_text(json.dumps({**json.loads(raw.read_bytes()), field: invalid}))
+                verify_repair("sidebar-desktop")
+            for file in ("scene-context.png", "scene-composited.png", "scene-desktop.png"):
+                (gallery / file).touch()
+                self.assertIn("STALE", self.cli("report", code=2))
+                (gallery / file).unlink()
+
             (self.root / "build/unified-workbench-evidence/runner-receipt.json").write_text("{}")
             self.assertIn("STALE", self.cli("report", code=2))
             self.cli(*command)

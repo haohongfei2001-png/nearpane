@@ -292,14 +292,91 @@ def swift_result(path, suites):
     return result
 
 
+NATIVE_REPORTS = {
+    "unified-workbench": "native-workbench-receipt.json",
+    "stable-settings": "native-settings-receipt.json",
+    "sidebar-desktop": "native-desktop-visual-receipt.json",
+}
+
+
 def desktop_evidence(name, source):
-    path = Path("build") / (name + "-evidence") / "runner-receipt.json"
-    receipt = json.loads(path.read_bytes())
-    session = receipt.get("fixtureSession") or receipt.get("session")
-    if (receipt.get("status") != "PASS" or receipt.get("sourceCommit") != source or not session
-            or receipt.get("fullDesktopCaptured") is True):
-        raise ValueError(f"{name}: incomplete or mismatched desktop evidence")
-    return dict(session=session, receipt=str(path), sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+    """Recheck the persisted native result and images, also on resume and report."""
+    root = Path("build") / (name + "-evidence")
+    native = root / "native"
+    path = root / "runner-receipt.json"
+    report = native / NATIVE_REPORTS[name]
+
+    def require(ok, detail):
+        if not ok:
+            raise ValueError(f"{name}: {detail}")
+
+    def read(file):
+        require(not file.is_symlink() and file.is_file(), f"missing or linked evidence {file.name}")
+        data = product_review.read_evidence(file, strict=True)
+        require(isinstance(data, dict) and data.get("status") == "PASS"
+                and data.get("sourceCommit") == source and data.get("fullDesktopCaptured", False) is False,
+                f"incomplete or mismatched {file.name}")
+        return data
+
+    require(not root.is_symlink() and not native.is_symlink(), "linked evidence directory")
+    receipt, result = read(path), read(report)
+    gallery = name == "sidebar-desktop"
+    session = receipt.get("session" if gallery else "fixtureSession")
+    require(isinstance(session, str) and session.strip() and result.get("fixtureSession") == session,
+            "missing or mismatched session")
+    host = APP / "Contents/MacOS/NearpaneHost"
+    require(receipt.get("candidateSHA256") == hashlib.sha256(host.read_bytes()).hexdigest(),
+            "candidate executable changed")
+    shots = result.get("screenshots")
+    require(isinstance(shots, list) and shots, "missing native screenshots")
+    if gallery:
+        require(receipt.get("study") == result.get("study") == "desktop-gallery"
+                and receipt.get("sceneCount") == len(shots)
+                and result.get("fullDesktopCaptured") is receipt.get("fullDesktopCaptured") is False,
+                "wrong gallery, session or scene count")
+    else:
+        checks = result.get("checks")
+        require(isinstance(checks, list) and checks and all(isinstance(c, dict)
+                and c.get("check") and c.get("passed") is True for c in checks), "missing or failed native checks")
+
+    seen, snapshots = set(), []
+
+    def image(row, *, nested=False):
+        file = row.get("file") if isinstance(row, dict) else None
+        require(isinstance(file, str) and Path(file).name == file and file.endswith(".png")
+                and file not in seen, "missing, duplicate or unsafe screenshot path")
+        seen.add(file)
+        target = native / file
+        require(not target.is_symlink() and target.is_file(), f"missing or linked screenshot {file}")
+        data = target.read_bytes()
+        require(data.startswith(b"\x89PNG\r\n\x1a\n") and hashlib.sha256(data).hexdigest() == row.get("sha256"),
+                f"invalid or changed screenshot {file}")
+        # The sidebar's nested captures come from its explicit -l window calls.
+        method = row.get("method", "WindowServer screencapture" if nested else None)
+        if method == "Native NSView cacheDisplay of visible NSWindow (screen capture unavailable)":
+            snapshots.append(file)
+        else:
+            require(method == "WindowServer screencapture", f"unexpected capture method {file}")
+        if not gallery:
+            require(row.get("windowServerVisible") is True, f"window was not visible for {file}")
+
+    require(not any(p.name.endswith(("-desktop.png", "-context.png", "-composited.png"))
+                    for p in native.glob("*.png")), "external desktop pixels")
+    for row in shots:
+        require(isinstance(row, dict) and not {"context", "desktop", "composited"}.intersection(row),
+                "invalid or external screenshot")
+        image(row)
+        if gallery:
+            boundary = row.get("captureBoundary")
+            require(isinstance(boundary, dict) and boundary.get("passed") is True, "missing capture boundary")
+            for key in ("writingBoard", "captureMenu", "lyricsViewport"):
+                if key in row:
+                    image(row[key].get("screenshot") if isinstance(row[key], dict) else None, nested=True)
+            if "scrolledSidebar" in row:
+                image(row["scrolledSidebar"], nested=True)
+    return dict(session=session, receipt=str(path), sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+                nativeSHA256=hashlib.sha256(report.read_bytes()).hexdigest(),
+                windowCaptures=len(seen) - len(snapshots), viewSnapshots=snapshots)
 
 
 def run_step(name, command, folder, locks, suites):
@@ -390,6 +467,9 @@ def show(data):
         print(step["step"], "exit", step["exit"], str(step["seconds"])+"s", step["bytes"], "bytes",
               f"{step['tests']} passed, {step.get('failed', 0)} failed, {step.get('skipped_count', len(step.get('skipped', [])))} skipped"
               if "tests" in step else "")
+        if "desktop" in step:
+            info = step["desktop"]
+            print("  Window captures", info.get("windowCaptures", "?"), "view snapshots", len(info.get("viewSnapshots", [])))
         if step.get("todo") or step.get("cancelled"):
             print("NOT RUN", step["todo"], "todo,", step["cancelled"], "cancelled")
         if step.get("reason"):
@@ -437,7 +517,7 @@ def prior_steps(data):
                 break
             if name in DESKTOP:
                 try:
-                    if desktop_evidence(name, data["source"]) != step["desktop"]:
+                    if desktop_evidence(name, data["source"]) != step.get("desktop"):
                         continue
                 except (OSError, ValueError):
                     continue
@@ -579,9 +659,9 @@ def report_for(args):
                 continue
         stale = data["source"] != source or data["runner"] != runner or data.get("environment") != env
         for step in data["steps"]:
-            if not stale and "desktop" in step:
+            if not stale and step["step"] in DESKTOP and not step["exit"]:
                 try:
-                    stale = desktop_evidence(step["step"], source) != step["desktop"]
+                    stale = desktop_evidence(step["step"], source) != step.get("desktop")
                 except (ValueError, OSError):
                     stale = True
             if not stale and "bundle_sha256" in step:

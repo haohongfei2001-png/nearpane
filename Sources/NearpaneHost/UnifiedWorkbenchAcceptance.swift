@@ -77,6 +77,7 @@ enum UnifiedWorkbenchAcceptance {
         func writeReceipt(_ status: String, error: String? = nil) {
             var receipt: [String: Any] = [
                 "schema": 2, "status": status,
+                "fixtureSession": session.directory.lastPathComponent,
                 "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown",
                 "platform": ProcessInfo.processInfo.operatingSystemVersionString,
                 "applicationEventLoopRunning": NSApp.isRunning,
