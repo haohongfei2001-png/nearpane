@@ -11,7 +11,29 @@ struct NativePreferenceSlider: NSViewRepresentable {
     var step: Double? = nil
     let editing: (Bool) -> Void
 
+    // Inside a nested scroll view AppKit can expose the cell, not the
+    // slider, as the actionable AXSlider. Both must advance the same stop.
+    private final class Cell: NSSliderCell {
+        override func accessibilityPerformIncrement() -> Bool {
+            guard let slider = controlView as? Control, slider.step != nil else {
+                return super.accessibilityPerformIncrement()
+            }
+            return slider.accessibilityPerformIncrement()
+        }
+
+        override func accessibilityPerformDecrement() -> Bool {
+            guard let slider = controlView as? Control, slider.step != nil else {
+                return super.accessibilityPerformDecrement()
+            }
+            return slider.accessibilityPerformDecrement()
+        }
+    }
+
     final class Control: NSSlider {
+        override class var cellClass: AnyClass? {
+            get { Cell.self }
+            set {}
+        }
         var editing: ((Bool) -> Void)?
         var change: ((Double) -> Void)?
         var step: Double?

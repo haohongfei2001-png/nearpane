@@ -1893,6 +1893,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     func renderSettingsReadback(_ session: NativeAcceptanceSession) async throws {
         #if DEBUG
         session.traceStartup("render-entered")
+        // Direct fixture launch skips applicationDidFinishLaunching and its
+        // initial session sample. Apply the same real console/display guard
+        // before asking the production status menu for its available actions.
+        readDesktopAvailability(.sample)
         let app = NSApplication.shared
         session.traceStartup("render-activation-policy-ready")
         session.traceStartup("profile-prepare-begin")

@@ -40,6 +40,19 @@ struct PreferenceAccessibilityTests {
         #expect(trace.widths.count == 1)
         #expect((trace.widths.first ?? 0) > 240)
         #expect(!trace.pointerEditing)
+        let cell = try #require(slider.cell as? NSSliderCell)
+        trace.widths.removeAll()
+        slider.minValue = 240
+        slider.maxValue = 414
+        slider.doubleValue = 240
+        slider.step = WorkbenchButtonGrid.railPitch
+        #expect(cell.accessibilityPerformIncrement())
+        #expect(slider.doubleValue == 298 && trace.widths == [298])
+        #expect(cell.accessibilityPerformDecrement())
+        #expect(slider.doubleValue == 240 && trace.widths == [298, 240])
+        slider.isEnabled = false
+        #expect(!cell.accessibilityPerformIncrement())
+        #expect(!trace.pointerEditing && trace.widths.count == 2)
         let popup = try #require(find(AccentPicker.Control.self, host))
         #expect(popup.accessibilityIdentifier() == "nearpane-accent")
         #expect((popup.cell as? NSPopUpButtonCell)?.accessibilityLabel() == "强调色")
