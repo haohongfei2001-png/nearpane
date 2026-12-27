@@ -607,6 +607,21 @@ function editMenu(wc, { isEditable, editFlags = {}, frameURL }) {
   if (items.some(item => item.enabled)) return Menu.buildFromTemplate(items)
 }
 
+// Only an explicit click inside the isolated controls can resolve the
+// one-shot request. Never expose clipboard-read or a generic IPC bridge.
+async function pasteIntoQuestion(wc) {
+  if (!isActiveChat(wc)) return
+  const frame = wc.mainFrame, revision = editRevision, url = wc.getURL()
+  const valid = () => isActiveChat(wc) && wc.isFocused() && frame && wc.focusedFrame === frame &&
+    wc.mainFrame === frame && editRevision === revision && wc.getURL() === url &&
+    trusted(url) && !!conversationReturnURL(url, home)
+  if (!valid()) return
+  const ready = await wc.executeJavaScriptInIsolatedWorld(1001, [
+    {code:'globalThis.consumeDotPaste?.()'}
+  ])
+  if (ready === true && valid()) wc.paste()
+}
+
 function createPage(options = {}, child = false) {
   // Preserve Chromium's supplied opener and request; a child occupies the
   // existing content area and never creates a second system window.
@@ -654,7 +669,7 @@ function createPage(options = {}, child = false) {
     page.slow = ''
   }
   page.clearDelay = clearDelay
-  const syncStyle = boardStyleSync(wc, url => boardStyle(url, new URL(home)))
+  const syncStyle = boardStyleSync(wc, url => boardStyle(url, new URL(home)), pasteIntoQuestion)
   function updateStyle(newDocument = false) {
     if (!inBoard || child || wc.isDestroyed()) return
     void syncStyle(wc.getURL(), { newDocument, suspended: !!(page.login || page.onboarding) })
