@@ -525,6 +525,11 @@ struct TaskPresentationContinuityTests {
         try await until(host, "query is bookmarked") {
             self.taskIDs(in: host).isEmpty && navigation.notebookBookmark(for: .tasksArchive)?.query == "资料"
         }
+        let bookmark = try #require(navigation.notebookBookmark(for: .tasksArchive))
+        let savedMatch = try #require(bookmark.taskScrollID)
+        let savedList = try #require(bookmark.unfilteredTaskID)
+        #expect(filtered.contains(savedMatch))
+        #expect(unfiltered.contains(savedList))
         navigation.showModuleContent(BuiltinCatalog.tasks)
         host.rootView = library()
         try await until(host, "return to the previously scrolled results") {

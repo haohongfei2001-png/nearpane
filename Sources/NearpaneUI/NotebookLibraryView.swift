@@ -38,7 +38,10 @@ struct NotebookLibraryView: View {
     private enum SearchNavigation { case inactive, automatic, explicit }
     @ViewState private var searchNavigation = SearchNavigation.inactive
     @ViewState private var taskFilter = TaskFilter.all
+    // Observed row identity is a bookmark, never a scroll command. In
+    // particular an outgoing list must not overwrite the new list's target.
     @ViewState private var taskScrollID: UUID?
+    @ViewState private var taskPosition = ScrollPosition()
     @ViewState private var taskViewportRevision: UInt64 = 0
     @ViewState private var taskFindRequest: NotebookTextEditor.TaskFindRequest?
     @ViewState private var addedTaskID: UUID?
@@ -427,6 +430,9 @@ struct NotebookLibraryView: View {
         let count = result.hits.count
         selectedMatchIndex = count == 0 || step == 0 ? 0 : (min(selectedMatchIndex, count - 1) + step + count) % count
         let hit = result.hit(at: selectedMatchIndex)
+        // A mounted row reveals the exact text range in its native editor.
+        // Re-anchoring that same row would undo a jump deep into long text.
+        if let hit, taskScrollID != hit.id { taskPosition.scrollTo(id: hit.id, anchor: .top) }
         taskScrollID = hit?.id
         taskFindRequest = hit.map { NotebookTextEditor.TaskFindRequest(id: $0.id, range: $0.range) }
     }
@@ -452,7 +458,10 @@ struct NotebookLibraryView: View {
         resetTaskSelection(for: next)
         if next.isEmpty {
             taskScrollID = nil
-            if unfilteredTask == nil { taskViewportRevision &+= 1 }
+            if unfilteredTask == nil {
+                taskPosition = ScrollPosition()
+                taskViewportRevision &+= 1
+            }
         }
     }
 
@@ -534,6 +543,7 @@ struct NotebookLibraryView: View {
                     filteredAdditionID = nil
                     unfilteredTask = nil
                     taskViewportRevision &+= 1
+                    taskPosition = ScrollPosition()
                     resetTaskSelection(for: term)
                     taskScrollID = nil
                     targetBlockID = nil
@@ -577,12 +587,12 @@ struct NotebookLibraryView: View {
             .frame(minHeight: 28)
             GeometryReader { geometry in
                 ScrollViewReader { proxy in
+                    let visible = (notebook.currentTasks + notebook.completedTasks).filter {
+                        editingTaskID == $0.id || addedTaskID == $0.id ||
+                            (term.isEmpty || (pending && !previousList && restoredTaskScrollID == nil)
+                                ? request.filter.includes($0) : taskResults.ranges[$0.id] != nil)
+                    }
                     ScrollView {
-                        let visible = (notebook.currentTasks + notebook.completedTasks).filter {
-                            editingTaskID == $0.id || addedTaskID == $0.id ||
-                                (term.isEmpty || (pending && !previousList) ? request.filter.includes($0)
-                                    : taskResults.ranges[$0.id] != nil)
-                        }
                         LazyVStack(alignment: .leading, spacing: 4) {
                             if visible.isEmpty && !pending {
                                 Text(term.isEmpty ? (taskFilter == .completed ? "还没有已完成的待办" : "没有待办") : "没有匹配的待办")
@@ -614,7 +624,15 @@ struct NotebookLibraryView: View {
                         .frame(maxWidth: .infinity, alignment: .center)
                     }
                     .scrollIndicators(.never)
-                    .scrollPosition(id: $taskScrollID, anchor: .top)
+                    .scrollPosition($taskPosition)
+                    .onScrollTargetVisibilityChange(idType: UUID.self, threshold: 0.01) { ids in
+                        guard !ids.isEmpty, !pending, request == taskSearchRequest,
+                              restoredTaskScrollID == nil, navigation == nil || navigation?.page == archivePage else { return }
+                        let shown = Set(ids)
+                        if let first = visible.first(where: { shown.contains($0.id) }), taskScrollID != first.id {
+                            taskScrollID = first.id
+                        }
+                    }
                     // Only a status change needs a new list.
                     .id(taskViewportRevision)
                     .onAppear {
@@ -629,7 +647,7 @@ struct NotebookLibraryView: View {
                         // Apply the bookmark in the filtered layout, even if the
                         // same UUID was already visible in the unfiltered layout.
                         taskScrollID = saved
-                        proxy.scrollTo(saved, anchor: .top)
+                        taskPosition.scrollTo(id: saved, anchor: .top)
                     }
                     .task(id: query) {
                         // Wait for the unfiltered rows to replace the search
@@ -641,6 +659,7 @@ struct NotebookLibraryView: View {
                         unfilteredTask = nil
                         if let row = notebook.record(saved), taskFilter.includes(row) {
                             taskScrollID = saved
+                            taskPosition.scrollTo(id: saved, anchor: .top)
                         } else {
                             taskViewportRevision &+= 1
                         }
@@ -735,11 +754,13 @@ struct NotebookLibraryView: View {
             if kind == .tasks, !NotebookTextSearch.normalizedQuery(query).isEmpty {
                 restoredTaskScrollID = bookmark.taskScrollID
                 taskScrollID = nil
+            } else if kind == .tasks, let saved = bookmark.taskScrollID {
+                taskPosition.scrollTo(id: saved, anchor: .top)
             }
             unfilteredTask = bookmark.unfilteredTaskID
             // A date jump is a one-shot action. The retained native paper
             // already owns the reader's subsequent scrolling and selection.
-            if kind == .tasks, taskScrollID == nil, targetBlockID != nil {
+            if kind == .tasks, taskScrollID == nil, restoredTaskScrollID == nil, targetBlockID != nil {
                 focusRevision &+= 1
             }
         }
