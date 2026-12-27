@@ -142,7 +142,7 @@ struct SidebarVisualV2RenderTests {
         host.registry.restore(ids.map { ModulePreference(id: $0, enabled: true) })
         let display = SurfaceDisplay()
         display.presentationEdge = .right
-        display.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: Set(ids))
+        display.domainSelection.selectManually(BuiltinCatalog.memo)
         for available in [172.0, 220, 460] {
             let viewport = WorkbenchViewport(width: 240, height: available, column: .right)
             display.viewport = viewport
@@ -266,13 +266,18 @@ struct SidebarVisualV2RenderTests {
                                               publishAccessibility: true)
         defer { panel.close() }
         let openID = "module-open-" + BuiltinCatalog.voice
-        let nodes = try await accessibility(in: panel, requiring: [openID, "voice-prepare-local"])
+        let switchID = "module-enabled-" + BuiltinCatalog.voice
+        let nodes = try await accessibility(in: panel, requiring: [openID, "voice-prepare-local", switchID])
+        let toggle = try #require(nodes.first { $0.accessibilityIdentifier() == switchID })
         let archive = try #require(nodes.first { $0.accessibilityIdentifier() == openID })
         let prepare = try #require(nodes.first { $0.accessibilityIdentifier() == "voice-prepare-local" })
         let detail = archive.accessibilityFrame(), shortcut = prepare.accessibilityFrame()
         #expect(panel.frame.contains(detail) && panel.frame.contains(shortcut))
         #expect(abs(shortcut.minX - detail.minX - 45) < 4)
         #expect(!detail.intersects(shortcut))
+        let control = toggle.accessibilityFrame()
+        #expect(abs(control.midY - detail.midY) < 2)
+        #expect(!control.intersects(shortcut) && !control.intersects(detail))
         try #require(prepare.accessibilityPerformPress())
         #expect(prepares == 1 && opened.isEmpty)
         try #require(archive.accessibilityPerformPress())
@@ -1091,11 +1096,11 @@ struct SidebarVisualV2RenderTests {
         defer { host.stop() }
         await voice.waitForTransition()
         let selection = DualSurfaceSelection()
-        selection.selectManually(BuiltinCatalog.voice, favoriteIDs: Set(ids))
+        selection.selectManually(BuiltinCatalog.voice)
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
         for dark in [false, true] {
-            for height: CGFloat in [CGFloat(WorkbenchVisualPolicy.panelHeight), 80] {
+            for height: CGFloat in [CGFloat(WorkbenchVisualPolicy.panelHeight), 124] {
                 let panel = VStack(spacing: 8) {
                     DomainButtonBoard(host: host, selection: selection, preferences: config.modules, edge: .right,
                         thickness: 240, settings: .init(), modules: nil, captureSessionActive: false,
@@ -1114,6 +1119,12 @@ struct SidebarVisualV2RenderTests {
                 let copy = try #require(nodes.first { $0.accessibilityIdentifier() == "voice-copy" })
                 let left = copy.accessibilityFrame(), right = capture.accessibilityFrame()
                 #expect(copy.accessibilityEnabled == false)
+                // No permission, model or capture caption is rendered on the board.
+                // Keep the native action label available even when the input is absent.
+                let captions = nodes.filter {
+                    (V2AccessibilityNode.objectValue($0.object, "accessibilityRole") as? String) == "AXStaticText"
+                }.compactMap { V2AccessibilityNode.objectValue($0.object, "accessibilityValue") as? String }
+                #expect(captions.allSatisfy { $0.isEmpty })
                 let input = VoiceInputRoute.current()
                 let grant = AVCaptureDevice.authorizationStatus(for: .audio)
                 #expect(capture.accessibilityEnabled == (input.action == nil && grant != .restricted))
@@ -1249,6 +1260,10 @@ struct SidebarVisualV2RenderTests {
         let nodes = try await accessibility(in: window, requiring: ["voice-capture-toggle"])
         let control = try #require(nodes.first { $0.accessibilityIdentifier() == "voice-capture-toggle" })
         #expect(control.accessibilityLabel() == "停止自动恢复收音")
+        #expect(!nodes.contains {
+            (V2AccessibilityNode.objectValue($0.object, "accessibilityRole") as? String) == "AXStaticText" &&
+            (V2AccessibilityNode.objectValue($0.object, "accessibilityValue") as? String) == "收音中断"
+        })
         #expect(control.accessibilityEnabled == true)
         _ = try bitmap(surface, name: "Voice-Interrupted")
         #expect(control.accessibilityPerformPress())
@@ -1289,7 +1304,7 @@ struct SidebarVisualV2RenderTests {
         await voice.refresh()
         #expect(input == nil && voice.capture == .paused)
         let selection = DualSurfaceSelection()
-        selection.selectManually(BuiltinCatalog.voice, favoriteIDs: Set(ids))
+        selection.selectManually(BuiltinCatalog.voice)
         let composition = WorkbenchComposition(host: host, modules: nil, display: nil, selection: selection)
         let (layout, _) = composition.measure(in: .init(width: 240, height: 800), settings: .init(), edge: .right)
         let frame = try #require(layout.content.frame(for: BuiltinCatalog.voice))
@@ -1332,7 +1347,7 @@ struct SidebarVisualV2RenderTests {
             #expect(board.string(forType: .string) == sample)
             #expect(voice.isListening)
         }
-        selection.selectManually(BuiltinCatalog.memo, favoriteIDs: Set(ids))
+        selection.selectManually(BuiltinCatalog.memo)
         #expect(voice.isListening)
         await voice.pauseFromButtonBoard()
         await voice.pauseFromButtonBoard()
@@ -1430,7 +1445,7 @@ struct SidebarVisualV2RenderTests {
         try await store.finishRecording(id: row.id)
         await voice.refresh()
         let selection = DualSurfaceSelection()
-        selection.selectManually(BuiltinCatalog.voice, favoriteIDs: Set(ids))
+        selection.selectManually(BuiltinCatalog.voice)
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
         for dark in [false, true] {
@@ -1513,13 +1528,14 @@ struct SidebarVisualV2RenderTests {
         device?.changed(.speaking, 0.65, nil)
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
+        var expectedCopy = text
         let cases: [(String, CGSize)] = [
             ("reading", CGSize(width: 240, height: 180)),
             ("full", CGSize(width: 240, height: 144)),
-            ("compressed", CGSize(width: 240, height: 80)),
-            ("horizontal", CGSize(width: 192, height: 192)),
-            ("below-old-cutoff", CGSize(width: 192, height: 159)),
-            ("horizontal-thin", CGSize(width: 192, height: 160))
+            ("minimum", CGSize(width: 240, height: 124)),
+            ("vertical", CGSize(width: 240, height: 240)),
+            ("five-keys", CGSize(width: 298, height: 144)),
+            ("wide-short", CGSize(width: 356, height: 124))
         ]
         for dark in [false, true] {
             for (name, size) in cases {
@@ -1531,7 +1547,7 @@ struct SidebarVisualV2RenderTests {
                     dark: dark, publishAccessibility: true)
                 defer { panel.close() }
                 // Preserve the rendered result even if a following geometry or
-                // accessibility assertion fails. Copy feedback has not run yet.
+                // accessibility assertion fails.
                 _ = try bitmap(hosting, name: "voice-" + name + (dark ? "-dark" : "-light"))
                 let nodes = try await accessibility(in: panel, requiring: ["voice-copy", "voice-capture-toggle"])
                 let copy = try #require(nodes.first { $0.accessibilityIdentifier() == "voice-copy" })
@@ -1565,37 +1581,40 @@ struct SidebarVisualV2RenderTests {
                         #expect(panel.frame.insetBy(dx: -1, dy: -1).contains(screenLine))
                     }
                 }
+                // Each mount must complete its own copy. A stale pasteboard value
+                // cannot prove the new button works or that the saved edit survived.
+                board.clearContents()
                 #expect(copy.accessibilityPerformPress())
-                for _ in 0..<10 where board.string(forType: .string) != text {
+                for _ in 0..<10 where board.string(forType: .string) != expectedCopy {
                     try await Task.sleep(for: .milliseconds(10))
                 }
-                #expect(board.string(forType: .string) == text)
+                #expect(board.string(forType: .string) == expectedCopy, "Copy at \(name), dark=\(dark)")
                 #expect(!nodes.contains { $0.accessibilityIdentifier() == "voice-expand" })
-                if dark && name == "horizontal-thin" {
+                if dark && name == "minimum" {
                     let windows = Set(NSApp.windows.filter(\.isVisible).map(\.windowNumber))
                     let transcript = try #require(nativeViews(in: hosting).compactMap { $0 as? TranscriptLine.TextView }.first)
                     #expect(transcript.accessibilityPerformPress())
-                    let editingNodes = try await accessibility(in: panel, requiring: ["voice-edit-save", "voice-edit-cancel"])
-                    #expect(module.isEditingOnBoard && module.sidebarMinimumHeight == 144)
-                    let save = try #require(editingNodes.first { $0.accessibilityIdentifier() == "voice-edit-save" })
-                    let editor = try #require(nativeViews(in: hosting).compactMap { $0 as? NSTextView }.first { $0.isEditable })
-                    #expect(editor.visibleRect.height > 20 && panel.frame.contains(save.accessibilityFrame()))
+                    let editor = try await voiceEditor(in: hosting)
+                    #expect(module.isEditingOnBoard && module.sidebarMinimumHeight == 124)
+                    #expect(editor.visibleRect.height > 20)
+                    let editingNodes = try await accessibility(in: panel, requiring: ["voice-copy", "voice-capture-toggle"])
+                    #expect(!editingNodes.contains { $0.accessibilityIdentifier()?.hasPrefix("voice-edit-") == true })
+                    #expect(editingNodes.first { $0.accessibilityIdentifier() == "voice-copy" }?.accessibilityFrame() == left)
                     let edited = text + "\n在原位修订。"
                     editor.insertText(edited, replacementRange: NSRange(location: 0, length: editor.string.utf16.count))
-                    #expect(save.accessibilityPerformPress())
+                    try await performVoiceEdit("保存修改", in: panel)
                     for _ in 0..<40 where module.isEditingOnBoard || module.transcript != edited {
                         try await Task.sleep(for: .milliseconds(50))
                     }
                     #expect(!module.isEditingOnBoard && module.transcript == edited)
                     let revised = try #require(nativeViews(in: hosting).compactMap { $0 as? TranscriptLine.TextView }.first)
                     #expect(revised.accessibilityPerformPress())
-                    let cancellingNodes = try await accessibility(in: panel, requiring: ["voice-edit-cancel"])
-                    let cancel = try #require(cancellingNodes.first { $0.accessibilityIdentifier() == "voice-edit-cancel" })
-                    let cancellingEditor = try #require(nativeViews(in: hosting).compactMap { $0 as? NSTextView }.first { $0.isEditable })
+                    let cancellingEditor = try await voiceEditor(in: hosting)
                     cancellingEditor.insertText("取消这次修改", replacementRange: NSRange(location: 0, length: cancellingEditor.string.utf16.count))
-                    #expect(cancel.accessibilityPerformPress())
+                    try await performVoiceEdit("取消修改", in: panel)
                     for _ in 0..<40 where module.isEditingOnBoard { try await Task.sleep(for: .milliseconds(50)) }
                     #expect(!module.isEditingOnBoard && module.transcript == edited)
+                    expectedCopy = edited
                     #expect(Set(NSApp.windows.filter(\.isVisible).map(\.windowNumber)) == windows)
                     #expect(module.capture == .speaking)
                 }
@@ -1604,6 +1623,36 @@ struct SidebarVisualV2RenderTests {
         }
         module.stop()
         await module.waitForTransition()
+    }
+
+    private func voiceEditor(in hosting: NSView) async throws -> NSTextView {
+        let end = ContinuousClock.now.advanced(by: .seconds(2))
+        repeat {
+            try await Task.sleep(for: .milliseconds(20))
+            hosting.layoutSubtreeIfNeeded()
+            if let editor = nativeViews(in: hosting).compactMap({ $0 as? NSTextView }).first(where: { $0.isEditable }) {
+                return editor
+            }
+        } while ContinuousClock.now < end
+        throw CocoaError(.coderValueNotFound)
+    }
+
+    private func performVoiceEdit(_ title: String, in panel: NSPanel) async throws {
+        let end = ContinuousClock.now.advanced(by: .seconds(2))
+        repeat {
+            try await Task.sleep(for: .milliseconds(30))
+            panel.contentView?.layoutSubtreeIfNeeded()
+            for node in accessibility(in: panel, includeHitTests: true) where node.accessibilityIdentifier() == "voice-copy" {
+                let actions = V2AccessibilityNode.objectValue(node.object, "accessibilityCustomActions") as? [NSAccessibilityCustomAction]
+                guard let action = actions?.first(where: { $0.name == title }) else { continue }
+                if let handler = action.handler { try #require(handler()); return }
+                if let target = action.target, let selector = action.selector {
+                    try #require(NSApp.sendAction(selector, to: target, from: action))
+                    return
+                }
+            }
+        } while ContinuousClock.now < end
+        Issue.record("Missing voice editor action \(title)")
     }
 
     private func windowPixels() throws -> CGImage {

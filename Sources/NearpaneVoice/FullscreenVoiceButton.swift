@@ -34,7 +34,7 @@ public struct FullscreenVoiceButton: View {
         .accessibilityLabel(title)
         .accessibilityValue(module.captureStatus)
         .accessibilityIdentifier("np.fullscreen.voice")
-        .help(unavailable ?? title)
+        .accessibilityHint(unavailable ?? title)
         .modifier(VoiceRouteObserver(route: $route))
         .onAppear { microphone = AVCaptureDevice.authorizationStatus(for: .audio) }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in

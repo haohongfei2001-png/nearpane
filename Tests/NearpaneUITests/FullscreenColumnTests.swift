@@ -155,7 +155,7 @@ struct FullscreenColumnTests {
                     func cameraY(_ column: FullscreenColumn, capturing: Bool) throws -> CGFloat {
                         let viewport = column.viewport(at: fraction)
                         let layout = DualSurfaceLayout(width: viewport.width, height: viewport.height,
-                            settings: settings, enabledModuleIDs: ids, favoriteButtonCount: ids.count,
+                            settings: settings, enabledModuleIDs: ids, buttonCount: ids.count,
                             activeModuleID: capturing ? camera : nil, captureSessionActive: capturing,
                             captureButtonIndex: index, viewport: viewport)
                         let frame = column.frame(for: layout, at: fraction)
@@ -193,7 +193,7 @@ struct FullscreenColumnTests {
                 var last: CGRect?
                 for active in [nil, BuiltinCatalog.memo, BuiltinCatalog.tasks, nil] {
                     let layout = DualSurfaceLayout(width: 240, height: 832, enabledModuleIDs: ids,
-                        favoriteButtonCount: 3, activeModuleID: active, notesHeight: 4000, viewport: viewport)
+                        buttonCount: 3, activeModuleID: active, notesHeight: 4000, viewport: viewport)
                     let frame = column.frame(for: layout, at: fraction)
                     let board = try #require(layout.buttonBoard)
                     #expect(column.bounds.contains(frame))

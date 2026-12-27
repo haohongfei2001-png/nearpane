@@ -8,15 +8,59 @@ import NearpaneVoice
 
 private typealias BoardState<Value> = SwiftUI.State<Value>
 
-/// On short rails a trackpad may rest between targets. Settle on a whole
-/// row, while still allowing continuous movement under the fingers.
+/// Snap to whole targets on both axes without interrupting trackpad motion.
 private struct KeyRowSnap: ScrollTargetBehavior {
-    let step: Double?
+    let vertical: Bool
     func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
-        guard let step, context.contentSize.height > context.containerSize.height else { return }
-        let last = context.contentSize.height - context.containerSize.height
-        target.rect.origin.y = min(last, max(0, (target.rect.minY / step).rounded() * step))
+        let last = vertical ? context.contentSize.height - context.containerSize.height
+            : context.contentSize.width - context.containerSize.width
+        guard last > 0 else { return }
+        let step = WorkbenchButtonGrid.railPitch
+        let offset = vertical ? target.rect.minY : target.rect.minX
+        let value = min(last, max(0, (offset / step).rounded() * step))
+        if vertical { target.rect.origin.y = value } else { target.rect.origin.x = value }
     }
+}
+
+/// Convert entry positions into the same visible slots for drawing and AppKit
+/// drag exclusion. An entry in the menu has no physical slot on the rail.
+struct SelectorSlots {
+    let start: Int
+    let count: Int
+
+    init(entries: Int, length: Double, firstVisible: Int) {
+        let capacity = max(2, Int((length - 8) / WorkbenchButtonGrid.railPitch))
+        count = min(entries, capacity)
+        start = min(max(0, firstVisible), max(0, entries - count))
+    }
+
+    func camera(_ index: Int?) -> Int {
+        min(max(0, count - 1), max(0, (index ?? 0) - start))
+    }
+
+    func voice(_ index: Int?) -> Int? {
+        guard count >= 4, let index, (start..<(start + count)).contains(index) else { return nil }
+        return index - start
+    }
+}
+
+/// Route a discrete wheel only inside this board. Trackpad phases, inertia
+/// and ordinary document scrolling stay with the native scroll view.
+struct SelectorWheel: NSViewRepresentable {
+    let vertical: Bool
+
+    final class Anchor: NSView {
+        var vertical = false
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            let drag = (window as? EdgePanel)?.boardDrag ?? (window as? ToolPanel)?.boardDrag
+            drag?.wheelTarget = self
+        }
+    }
+
+    func makeNSView(context: Context) -> Anchor { Anchor(frame: .zero) }
+    func updateNSView(_ anchor: Anchor, context: Context) { anchor.vertical = vertical }
 }
 
 private struct SelectorLayout: Layout {
@@ -31,46 +75,6 @@ private struct SelectorLayout: Layout {
             key.place(at: CGPoint(x: bounds.minX + frame.x, y: bounds.minY + frame.y),
                       anchor: .topLeading, proposal: ProposedViewSize(width: frame.width, height: frame.height))
         }
-    }
-}
-
-/// One compact selector and its same-window overflow use the same button geometry.
-struct DomainButtonBoard: View {
-    let host: HostSession
-    let selection: DualSurfaceSelection
-    let preferences: [ModulePreference]
-    let edge: SurfaceEdge
-    let thickness: Double
-    let settings: DisplaySettings
-    let modules: EmbeddedModules?
-    let captureSessionActive: Bool
-    var showsDotShortcut = false
-    var keyAlignment: Alignment = .top
-    var transposedLength: Double? = nil
-
-    var body: some View {
-        DomainButtons(host: host, selection: selection, preferences: preferences,
-            edge: edge, thickness: thickness, settings: settings, modules: modules,
-            captureSessionActive: captureSessionActive, overflow: false,
-            showsDotShortcut: showsDotShortcut, keyAlignment: keyAlignment, transposedLength: transposedLength)
-    }
-}
-
-struct DomainButtonOverflowBoard: View {
-    let host: HostSession
-    let selection: DualSurfaceSelection
-    let preferences: [ModulePreference]
-    let edge: SurfaceEdge
-    let thickness: Double
-    let settings: DisplaySettings
-    let modules: EmbeddedModules?
-    let captureSessionActive: Bool
-    var transposedLength: Double? = nil
-
-    var body: some View {
-        DomainButtons(host: host, selection: selection, preferences: preferences,
-            edge: edge, thickness: thickness, settings: settings, modules: modules,
-            captureSessionActive: captureSessionActive, overflow: true, transposedLength: transposedLength)
     }
 }
 
@@ -89,8 +93,8 @@ enum ModuleRecoveryRoute: Equatable {
 }
 
 #if canImport(NearpaneVoice)
-/// The capture modes need three keys. On smaller boards, or when the voice
-/// key lives in overflow, keep the pause action on the capture menu itself.
+/// When the three capture actions take every slot, pause remains available
+/// from the existing capture context menu.
 struct CaptureVoiceControl {
     let reservedSlot: Int?
     let stopTitle: String?
@@ -105,7 +109,7 @@ struct CaptureVoiceControl {
 }
 #endif
 
-private struct DomainButtons: View {
+struct DomainButtonBoard: View {
     let host: HostSession
     let selection: DualSurfaceSelection
     let preferences: [ModulePreference]
@@ -114,79 +118,80 @@ private struct DomainButtons: View {
     let settings: DisplaySettings
     let modules: EmbeddedModules?
     let captureSessionActive: Bool
-    let overflow: Bool
     var showsDotShortcut = false
+    var display: SurfaceDisplay? = nil
     @BoardState private var recoveryID: String?
-    @BoardState private var moreHovered = false
+    @BoardState private var firstVisible = 0
     var keyAlignment: Alignment = .top
     var transposedLength: Double? = nil
 
     private var buttons: [ModulePreference] { DualSurfacePolicy.buttons(preferences) }
-    private var directEntries: [ModulePreference] { DualSurfacePolicy.favorites(preferences) }
-    private var directIDs: Set<String> { Set(directEntries.map(\.id)) }
-    private var compactPreferences: [ModulePreference] {
-        guard let id = DualSurfacePolicy.activeOverflowModuleID(preferences, activeModuleID: selection.activeModuleID),
-              let current = preferences.first(where: { $0.id == id }) else { return directEntries }
-        return directEntries + [current]
-    }
+    private var directIDs: Set<String> { Set(buttons.map(\.id)) }
     private var manifests: [ModuleManifest] {
-        (overflow ? buttons : compactPreferences).compactMap { preference in
+        buttons.compactMap { preference in
             host.registry.manifests.first { $0.id == preference.id }
         }
     }
-    private var hasOverflow: Bool { buttons.count > directEntries.count }
     private var showsModes: Bool {
         captureSessionActive && selection.activeModuleID == BuiltinCatalog.screenshots
     }
 
     var body: some View {
-        let regular = manifests.count + (showsDotShortcut ? 1 : 0) + (overflow || hasOverflow ? 1 : 0)
+        let regular = manifests.count + (showsDotShortcut ? 1 : 0)
         GeometryReader { bounds in
-            let grid = WorkbenchButtonGrid(
-                count: regular,
-                horizontal: edge.isHorizontal, thickness: thickness,
-                captureIndex: showsModes ? manifests.firstIndex { $0.id == BuiltinCatalog.screenshots } : nil,
-                anchoredAtBottom: keyAlignment == .bottom, centeredVertically: keyAlignment == .center,
-                transposedLength: transposedLength,
-                railViewportHeight: transposedLength == nil ? nil : bounds.size.height,
-                reservesCamera: manifests.contains { $0.id == BuiltinCatalog.screenshots })
-            let inset = transposedLength == nil ? 0 : grid.scrollInset(in: bounds.size.height)
+            let vertical = transposedLength != nil || edge.isHorizontal || thickness == WorkbenchViewport.columnWidth
+            let axis: Axis.Set = vertical ? .vertical : .horizontal
+            let visible = vertical ? bounds.size.height : bounds.size.width
+            let grid = WorkbenchButtonGrid(count: regular, horizontal: vertical, thickness: visible,
+                                           railViewportHeight: visible)
+            let inset = grid.scrollInset(in: visible)
+            let margins: Edge.Set = vertical ? .vertical : .horizontal
             ScrollViewReader { proxy in
-                ScrollView(.vertical) {
-                    board(grid)
-                        .frame(maxWidth: .infinity, minHeight: bounds.size.height, alignment: keyAlignment)
-                        .padding(.vertical, -inset)
+                ScrollView(axis) {
+                    SelectorLayout(grid: grid) { cells }
+                        .padding(margins, -inset)
+                        .background {
+                            if inset > 0 && !showsModes {
+                                SelectorWheel(vertical: vertical).allowsHitTesting(false).accessibilityHidden(true)
+                            }
+                        }
                 }
-                .padding(.vertical, inset)
-                .scrollTargetBehavior(KeyRowSnap(step: inset > 0 ? WorkbenchButtonGrid.railStep(in: bounds.size.height) : nil))
-                .scrollBounceBehavior(.basedOnSize)
+                .padding(margins, inset)
+                .scrollTargetBehavior(KeyRowSnap(vertical: vertical))
+                .scrollBounceBehavior(.basedOnSize, axes: axis)
                 .scrollIndicators(.never)
-                .onChange(of: bounds.size, initial: true) { _, size in
-                    // Reveal the selected tool when the rail loses rows. A tap
-                    // on an already visible key must not move it under the pointer.
-                    if transposedLength != nil, !showsModes, grid.height > size.height,
-                       let selected = selection.activeModuleID {
-                        proxy.scrollTo(selected)
+                .onScrollGeometryChange(for: Int.self) { geometry in
+                    let offset = vertical ? geometry.contentOffset.y : geometry.contentOffset.x
+                    return max(0, Int((offset / WorkbenchButtonGrid.railPitch).rounded()))
+                } action: { _, index in firstVisible = index }
+                .onChange(of: firstVisible, initial: true) { _, index in
+                    display?.firstVisibleKey = index
+                    if showsModes { display?.boardChanged?() }
+                }
+                .onChange(of: bounds.size, initial: true) { _, _ in
+                    if inset > 0, !showsModes, let id = selection.activeModuleID, directIDs.contains(id) || id == DualSurfacePolicy.dot {
+                        proxy.scrollTo(id)
                     }
                 }
-                #if canImport(NearpaneTray)
-                .onChange(of: modules?.tray.captureSelection, initial: true) { _, mode in
-                    if let mode, showsModes, grid.height > bounds.size.height {
-                        proxy.scrollTo(mode, anchor: .top)
-                    }
-                }
-                .onChange(of: bounds.size) { _, size in
-                    if let mode = modules?.tray.captureSelection, showsModes, grid.height > size.height {
-                        proxy.scrollTo(mode, anchor: .top)
-                    }
-                }
-                #endif
+                .disabled(showsModes)
+                .opacity(showsModes ? 0 : 1)
+                .allowsHitTesting(!showsModes)
+                .accessibilityHidden(showsModes)
             }
+            #if canImport(NearpaneTray)
+            if showsModes, let modules {
+                let slots = SelectorSlots(entries: regular, length: visible, firstVisible: firstVisible)
+                let camera = manifests.firstIndex { $0.id == BuiltinCatalog.screenshots }
+                let modes = WorkbenchButtonGrid(count: slots.count, horizontal: vertical, thickness: visible,
+                                                captureIndex: slots.camera(camera), railViewportHeight: visible)
+                captureBoard(modes, modules: modules, slots: slots)
+            }
+            #endif
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { SurfaceGlass(radius: min(WorkbenchVisualPolicy.panelRadius, thickness / 2), settings: settings.glass, role: .controls) }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(overflow ? "全部功能按钮" : "功能按钮板")
+        .accessibilityLabel("功能按钮板")
         .background {
             ModuleRecoveryPopover(id: recoveryID, edge: edge, dismiss: { id in
                 if recoveryID == id { recoveryID = nil }
@@ -226,7 +231,7 @@ private struct DomainButtons: View {
                                       !ModulePresentation.needsRecovery(id, registry: host.registry,
                                           installation: modules?.installation) else { return }
                                 recoveryID = nil
-                                selection.selectManually(id, favoriteIDs: directIDs)
+                                selection.selectManually(id)
                             }
                         }.accessibilityIdentifier("module-recovery-restart-" + id)
                     }
@@ -238,29 +243,23 @@ private struct DomainButtons: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
         }
-        .onChange(of: selection.overflowExpanded) { _, expanded in
-            if expanded != overflow { recoveryID = nil }
-        }
         .onChange(of: modules?.moduleSwitches.changing) { previous, current in
             guard let id = recoveryID, previous?.contains(id) == true, current?.contains(id) == false,
                   !ModulePresentation.needsRecovery(id, registry: host.registry,
                       installation: modules?.installation) else { return }
             recoveryID = nil
         }
-        .accessibilityIdentifier(overflow ? "nearpane-domain-overflow-board" : "nearpane-domain-button-board")
+        .accessibilityIdentifier("nearpane-domain-button-board")
         #if canImport(NearpaneTray)
         .trayCaptureControlLevel(active: showsModes)
         #endif
     }
 
-    @ViewBuilder private func board(_ grid: WorkbenchButtonGrid) -> some View {
-        #if canImport(NearpaneTray)
-        if showsModes, grid.captureSlot != nil, let modules {
-            // Replace rather than overlay the original controls: no hidden keys
-            // can take a click, focus, or accessibility action during capture.
-            let control = CaptureVoiceControl(voice: modules.voice,
-                slot: manifests.firstIndex { $0.id == BuiltinCatalog.voice }, keyCount: grid.frames.count)
-            ZStack(alignment: .topLeading) {
+    #if canImport(NearpaneTray)
+    private func captureBoard(_ grid: WorkbenchButtonGrid, modules: EmbeddedModules, slots: SelectorSlots) -> some View {
+        let voiceIndex = slots.voice(manifests.firstIndex { $0.id == BuiltinCatalog.voice })
+        let control = CaptureVoiceControl(voice: modules.voice, slot: voiceIndex, keyCount: grid.frames.count)
+        return ZStack(alignment: .topLeading) {
                 TrayCaptureModeBoard(module: modules.tray, grid: grid, accent: host.configuration.accent.color,
                                      reservedSlot: control.reservedSlot)
                     .contextMenu {
@@ -270,22 +269,14 @@ private struct DomainButtons: View {
                     }
                 if let index = control.reservedSlot {
                     let frame = grid.frames[index]
-                    domainButton(manifests[index])
+                    domainButton(manifests[slots.start + index])
                         .frame(width: frame.width, height: frame.height)
                         .offset(x: frame.x, y: frame.y)
                 }
             }
-        } else {
-            selector(grid)
-        }
-        #else
-        selector(grid)
-        #endif
+            .onChange(of: control.reservedSlot) { _, _ in display?.boardChanged?() }
     }
-
-    private func selector(_ grid: WorkbenchButtonGrid) -> some View {
-        SelectorLayout(grid: grid) { cells }
-    }
+    #endif
 
     @ViewBuilder private var cells: some View {
         ForEach(manifests) { manifest in
@@ -299,7 +290,6 @@ private struct DomainButtons: View {
                 NotebookTextEditor.finishSidebarEditing()
             }.id(DualSurfacePolicy.dot)
         }
-        if overflow || hasOverflow { moreButton }
     }
 
     private func domainButton(_ manifest: ModuleManifest) -> some View {
@@ -307,72 +297,9 @@ private struct DomainButtons: View {
             installation: modules?.installation)
         return DomainButtonCell(host: host, manifest: manifest, modules: modules,
                                 selected: selection.activeModuleID == manifest.id && !needsRecovery) {
-            recoveryID = nil
-            NotebookTextEditor.finishSidebarEditing()
-            if manifest.id != BuiltinCatalog.screenshots && selection.activeModuleID == BuiltinCatalog.screenshots {
-                modules?.retireScreenshotBoardPresentation()
-            }
-            #if canImport(NearpaneTray)
-            if manifest.id != BuiltinCatalog.screenshots { modules?.tray.endBoardCapture() }
-            #endif
-            if ModulePresentation.needsRecovery(manifest.id, registry: host.registry,
-                                                installation: modules?.installation) {
-                if selection.activeModuleID == manifest.id { selection.closeDomain() }
-                recoveryID = manifest.id
-                return
-            }
-            if manifest.id == BuiltinCatalog.screenshots {
-                // Cancel leaves the tray open. Its separate collapse control
-                // closes it, so the camera always starts the saved mode.
-                host.usage.used(.screenshot)
-            } else if selection.activeModuleID != manifest.id {
-                if manifest.id == BuiltinCatalog.memo { host.usage.used(.notebook) }
-                if manifest.id == BuiltinCatalog.tasks { host.usage.used(.tasks) }
-            }
-            if manifest.id == BuiltinCatalog.screenshots {
-                #if canImport(NearpaneTray)
-                if let tray = modules?.tray, tray.builtInCaptureDisabled || tray.captureSettingsUnavailable {
-                    if selection.activeModuleID == manifest.id { modules?.retireScreenshotBoardPresentation() }
-                    selection.toggle(manifest.id, favoriteIDs: directIDs)
-                    selection.collapseOverflow()
-                    return
-                }
-                #endif
-                selection.selectManually(manifest.id, favoriteIDs: directIDs)
-                #if canImport(NearpaneTray)
-                modules?.tray.startBoardCapture()
-                #endif
-            } else if overflow && !selection.manuallySelected && selection.activeModuleID == manifest.id {
-                // Adopt the automatic arrival under More on the first explicit press.
-                selection.selectManually(manifest.id, favoriteIDs: directIDs)
-            } else {
-                selection.toggle(manifest.id, favoriteIDs: directIDs)
-            }
-            selection.collapseOverflow()
+            recoveryID = WorkbenchEntryAction.activate(manifest.id, host: host,
+                modules: modules, selection: selection) ? nil : manifest.id
         }
-    }
-
-    private var moreButton: some View {
-        BoardKeyButton(id: overflow ? "overflow-close" : "more") {
-            recoveryID = nil
-            NotebookTextEditor.finishSidebarEditing()
-            if selection.activeModuleID == BuiltinCatalog.screenshots { modules?.retireScreenshotBoardPresentation() }
-            #if canImport(NearpaneTray)
-            modules?.tray.endBoardCapture()
-            #endif
-            if overflow { selection.collapseOverflow() } else { selection.toggleOverflow() }
-        } label: {
-            Image(systemName: overflow ? "chevron.up" : "ellipsis")
-                .font(.system(size: 20, weight: .regular))
-                .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-        }
-        .buttonStyle(SidebarKeyStyle(selected: false, hovered: moreHovered))
-        .onHover { moreHovered = $0 }
-        .boardActivationEvents()
-        .accessibilityLabel(overflow ? "收起更多功能" : "显示更多功能")
-        .accessibilityIdentifier(overflow ? "nearpane-domain-overflow-close" : "nearpane-domain-more")
     }
 }
 
@@ -389,8 +316,7 @@ private struct DotBoardKey: View {
     var body: some View {
         BoardKeyButton(id: DualSurfacePolicy.dot) {
             prepare()
-            selection.toggle(DualSurfacePolicy.dot, favoriteIDs: [DualSurfacePolicy.dot])
-            selection.collapseOverflow()
+            selection.toggle(DualSurfacePolicy.dot)
         } label: {
             SidebarMark(.dot, selected: selected, accent: host.configuration.accent.color, hovered: hovered)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

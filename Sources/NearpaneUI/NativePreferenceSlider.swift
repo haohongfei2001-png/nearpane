@@ -8,12 +8,64 @@ struct NativePreferenceSlider: NSViewRepresentable {
     let identifier: String
     @Binding var value: Double
     let range: ClosedRange<Double>
+    var step: Double? = nil
     let editing: (Bool) -> Void
 
+    // Inside a nested scroll view AppKit can expose the cell, not the
+    // slider, as the actionable AXSlider. Both must advance the same stop.
+    private final class Cell: NSSliderCell {
+        override func accessibilityPerformIncrement() -> Bool {
+            guard let slider = controlView as? Control, slider.step != nil else {
+                return super.accessibilityPerformIncrement()
+            }
+            return slider.accessibilityPerformIncrement()
+        }
+
+        override func accessibilityPerformDecrement() -> Bool {
+            guard let slider = controlView as? Control, slider.step != nil else {
+                return super.accessibilityPerformDecrement()
+            }
+            return slider.accessibilityPerformDecrement()
+        }
+    }
+
     final class Control: NSSlider {
+        override class var cellClass: AnyClass? {
+            get { Cell.self }
+            set {}
+        }
         var editing: ((Bool) -> Void)?
         var change: ((Double) -> Void)?
+        var step: Double?
         private(set) var trackingPointer = false
+
+        override func accessibilityPerformIncrement() -> Bool {
+            guard let step else { return super.accessibilityPerformIncrement() }
+            return move(by: step)
+        }
+
+        override func accessibilityPerformDecrement() -> Bool {
+            guard let step else { return super.accessibilityPerformDecrement() }
+            return move(by: -step)
+        }
+
+        private func move(by delta: Double) -> Bool {
+            guard isEnabled else { return false }
+            doubleValue = min(maxValue, max(minValue, doubleValue + delta))
+            changed()
+            return true
+        }
+
+        override func keyDown(with event: NSEvent) {
+            if let step {
+                switch event.keyCode {
+                case 123, 125: _ = move(by: -step); return
+                case 124, 126: _ = move(by: step); return
+                default: break
+                }
+            }
+            super.keyDown(with: event)
+        }
 
         override func mouseDown(with event: NSEvent) {
             guard isEnabled else { return }
@@ -26,7 +78,13 @@ struct NativePreferenceSlider: NSViewRepresentable {
             super.mouseDown(with: event)
         }
 
-        @objc func changed() { change?(doubleValue.rounded()) }
+        @objc func changed() {
+            if let step, !trackingPointer {
+                let offset = doubleValue - minValue
+                doubleValue = minValue + (offset / step).rounded() * step
+            }
+            change?(step == nil ? doubleValue.rounded() : doubleValue)
+        }
     }
 
     func makeNSView(context: Context) -> Control {
@@ -40,6 +98,7 @@ struct NativePreferenceSlider: NSViewRepresentable {
     }
 
     func updateNSView(_ slider: Control, context: Context) {
+        slider.step = step
         slider.editing = editing
         slider.change = { [binding = $value] in binding.wrappedValue = $0 }
         slider.setAccessibilityLabel(label)

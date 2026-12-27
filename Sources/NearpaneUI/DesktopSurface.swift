@@ -12,6 +12,8 @@ private typealias ViewState<T> = State<T>
     var viewport: WorkbenchViewport?
     // A constrained board can keep the same measured bounds while its
     // intrinsic button count or the reserved capture slots change.
+    // Local to this panel. Scrolling does not resize or invalidate its workspace.
+    @ObservationIgnored var firstVisibleKey = 0
     @ObservationIgnored var boardChanged: (() -> Void)?
     @ObservationIgnored var selectionChanged: ((String?) -> Void)?
     var presentationEdge: SurfaceEdge?

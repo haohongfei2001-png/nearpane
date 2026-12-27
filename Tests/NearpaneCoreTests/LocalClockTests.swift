@@ -41,14 +41,14 @@ import Testing
         await host.setClockTimeZone("Asia/Shanghai")
         #expect(presentations == 0)
         await host.setClockTimeZone("Invalid/Zone")
-        await host.handle(.setPinned(BuiltinCatalog.clock, false))
+        await host.handle(.setInStatusMenu(BuiltinCatalog.clock, true))
         #expect(store.value.modules.filter { ![BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.files].contains($0.id) }.map(\.id) == config.modules.map(\.id))
         #expect(store.value.modules.contains(oldNote) && store.value.modules.contains(oldCalendar))
         host.stop()
         await host.start()
         #expect(host.configuration.clockTimeZoneID == "Asia/Shanghai")
         #expect(host.registry.pinnedModules.isEmpty && host.registry.states[BuiltinCatalog.clock] == .resident)
-        // A retired pin preference cannot hide an enabled clock from the ordered stack.
+        #expect(host.registry.preferences.first { $0.id == BuiltinCatalog.clock }?.inStatusMenu == true)
         let layout = LayoutComposer.compose(width: 240, height: 832, pinnedCount: 0, expanded: false,
             content: .toolsOnly, voiceEnabled: false, trayEnabled: false, toolOrder: [BuiltinCatalog.clock])
         #expect(layout.additionalTools[BuiltinCatalog.clock]?.height == 32)

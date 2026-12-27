@@ -28,8 +28,6 @@ enum ModuleManagementSection: Hashable {
     case enabled, available, disabled
 
     static func order(publicRelease: Bool) -> [Self] {
-        // Stable's camera is installed on demand. Put the working install entry
-        // above optional tools without inserting a nonfunctional sidebar button.
         publicRelease ? [.enabled, .available, .disabled] : [.enabled, .disabled, .available]
     }
 }
@@ -265,7 +263,8 @@ struct ModuleManagementRow: View {
     let switches: ModuleSwitchCoordinator
     let manifest: ModuleManifest
     let enabled: Bool
-    let movable: Bool
+    private let permitsMove: Bool
+    private var movable: Bool { permitsMove && orderedEnabledIDs.count > 1 }
     let open: (String) -> Void
     let canOpen: (String) -> Bool
     let openHistory: (() -> Void)?
@@ -280,7 +279,7 @@ struct ModuleManagementRow: View {
         self.switches = switches
         self.manifest = manifest
         self.enabled = enabled
-        self.movable = movable
+        self.permitsMove = movable
         self.open = open
         self.canOpen = canOpen
         self.openHistory = openHistory
@@ -290,14 +289,17 @@ struct ModuleManagementRow: View {
     private var hasDestination: Bool {
         (!PublicReleasePreset.hostModuleIDs.contains(manifest.id) || enabled) && canOpen(manifest.id)
     }
-    private var showsFavoriteChoice: Bool {
-        enabled && DualSurfacePolicy.hasButton(manifest.id) &&
-            DualSurfacePolicy.buttons(host.registry.preferences).count > DualSurfacePolicy.directEntryLimit
+    private var inMenu: Bool {
+        host.registry.preferences.first { $0.id == manifest.id }?.inStatusMenu == true
     }
-    // The full board retains a recovery key while a package is missing.
-    // Count that key for labels and announcements, never as a drag target.
+    // Number and move entries among their actual peers. A missing board
+    // package keeps its existing recovery key but cannot be dragged.
     private var sidebarButtonIDs: [String] {
-        DualSurfacePolicy.buttons(host.registry.preferences).map(\.id)
+        if !inMenu { return DualSurfacePolicy.buttons(host.registry.preferences).map(\.id) }
+        return DualSurfacePolicy.enabled(host.registry.preferences).filter {
+            $0.inStatusMenu && DualSurfacePolicy.hasButton($0.id) &&
+            (!PublicReleasePreset.moduleIDs.contains($0.id) || modules?.installation?.isInstalled($0.id) != false)
+        }.map(\.id)
     }
     var buttonNumber: Int? { sidebarButtonIDs.firstIndex(of: manifest.id).map { $0 + 1 } }
     private var orderedEnabledIDs: [String] {
@@ -351,26 +353,26 @@ struct ModuleManagementRow: View {
     var body: some View {
         let expanded = separateActions
         VStack(alignment: .leading, spacing: layout.cardSpacing) {
-            HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 8) {
                     detail
-                    if let prepareVoice {
-                        // Keep setup a separate target from the private archive.
-                        Button("准备本机识别…", action: prepareVoice)
-                            .buttonStyle(.plain)
-                            .font(.caption)
+                    if let openHistory {
+                        Button("查看历史资料", action: openHistory)
+                            .buttonStyle(.plain).font(.callout)
                             .foregroundStyle(host.configuration.accent.color)
-                            .accessibilityIdentifier("voice-prepare-local")
-                            .padding(.leading, 45)
+                            .accessibilityIdentifier("module-history-" + manifest.id)
                     }
+                    if !expanded { controls }
                 }
-                if let openHistory {
-                    Button("查看历史资料", action: openHistory)
-                        .buttonStyle(.plain).font(.callout)
+                if let prepareVoice {
+                    // Keep setup a separate target without lowering the switch.
+                    Button("准备本机识别…", action: prepareVoice)
+                        .buttonStyle(.plain)
+                        .font(.caption)
                         .foregroundStyle(host.configuration.accent.color)
-                        .accessibilityIdentifier("module-history-" + manifest.id)
+                        .accessibilityIdentifier("voice-prepare-local")
+                        .padding(.leading, 45)
                 }
-                if !expanded { controls }
             }
             if expanded {
                 controls.frame(maxWidth: .infinity, alignment: .trailing)
@@ -394,13 +396,15 @@ struct ModuleManagementRow: View {
                             .controlSize(.small).accessibilityIdentifier("module-retry-" + manifest.id)
                     }
                     Spacer(minLength: 0)
-                    if showsFavoriteChoice { favorite.disabled(host.configurationProtected) }
-                    ModuleCardMark(id: manifest.id)
-                        .stroke(style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
-                        .foregroundStyle(.secondary)
-                        .opacity(contrast == .increased ? 1 : 0.74)
-                        .frame(width: 78, height: 28)
-                        .allowsHitTesting(false).accessibilityHidden(true)
+                    if DualSurfacePolicy.hasButton(manifest.id) { entryLocation }
+                    if host.registry.states[manifest.id] != .degraded {
+                        ModuleCardMark(id: manifest.id)
+                            .stroke(style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+                            .foregroundStyle(.secondary)
+                            .opacity(contrast == .increased ? 1 : 0.74)
+                            .frame(width: 64, height: 28)
+                            .allowsHitTesting(false).accessibilityHidden(true)
+                    }
                 }
                 .frame(maxHeight: .infinity, alignment: .bottom)
             }
@@ -424,24 +428,23 @@ struct ModuleManagementRow: View {
     }
 
     private func numberLabel(_ number: Int) -> some View {
-        Text("按钮 \(number)").monospacedDigit()
+        Text(String(number)).monospacedDigit()
             .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
     }
 
     private func handle(number: Int) -> some View {
         HStack(spacing: 6) {
             Image(systemName: "circle.grid.2x2.fill").font(.system(size: 10))
-            Text("按钮 \(number)").monospacedDigit()
+            Text(String(number)).monospacedDigit()
         }
         .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
-        .frame(minWidth: 56, minHeight: 28, alignment: .leading)
+        .frame(minWidth: 36, minHeight: 28, alignment: .leading)
         .contentShape(Rectangle())
         .draggable(manifest.id) {
             Label(ModulePresentation.title(manifest), systemImage: manifest.symbol)
                 .padding(14).background { SurfaceGlass(settings: glass) }
         }
-        .help("拖动调整按钮顺序")
-        .accessibilityLabel("\(ModulePresentation.title(manifest))，第 \(number) 个按钮")
+        .accessibilityLabel("\(ModulePresentation.title(manifest))，\(inMenu ? "菜单第" : "按钮第") \(number) 项")
         .accessibilityIdentifier("module-order-" + manifest.id)
     }
 
@@ -474,22 +477,17 @@ struct ModuleManagementRow: View {
         }
     }
 
-    private var favorite: some View {
-        let favorites = DualSurfacePolicy.favorites(host.registry.preferences)
-        let isFavorite = favorites.contains { $0.id == manifest.id }
-        return Button {
-            Task { _ = await host.setFavorite(manifest.id, !isFavorite) }
-        } label: {
-            Image(systemName: isFavorite ? "pin.fill" : "pin")
-                .font(.system(size: 13, weight: .medium))
-                .frame(width: 26, height: 26)
-                .contentShape(Rectangle())
+    private var entryLocation: some View {
+        Picker("入口位置", selection: Binding(get: { inMenu }, set: { inMenu in
+            Task { await host.handle(.setInStatusMenu(manifest.id, inMenu)) }
+        })) {
+            Text("按钮板").tag(false)
+            Text("状态栏菜单").tag(true)
         }
-        .buttonStyle(.plain)
-        .help(isFavorite ? "从常用按钮移除" :
-            (favorites.count >= DualSurfacePolicy.favoriteLimit ? "加入常用按钮并替换最后一个常用入口" : "加入常用按钮"))
-        .accessibilityLabel(isFavorite ? "从常用按钮移除" : "加入常用按钮")
-        .accessibilityIdentifier("module-favorite-" + manifest.id)
+        .pickerStyle(.menu).labelsHidden().controlSize(.small)
+        .fixedSize().disabled(host.configurationProtected)
+        .accessibilityLabel(ModulePresentation.title(manifest) + "入口位置")
+        .accessibilityIdentifier("module-entry-" + manifest.id)
     }
 
     private var detail: some View {
@@ -549,12 +547,10 @@ struct ModuleManagementRow: View {
                     Text(ModulePresentation.title(manifest)).font(.system(size: 15, weight: .semibold)).lineLimit(1).fixedSize()
                     if enabled, let state = ModulePresentation.status(host.registry.states[manifest.id] ?? .available) {
                         Text(state).font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
-                    } else if showsFavoriteChoice && !DualSurfacePolicy.favorites(host.registry.preferences).contains(where: { $0.id == manifest.id }) {
-                        Text("更多").font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
                     }
                 }
                 if awaitingRecovery {
-                    Text(buttonNumber.map { "按钮 \($0) · 待恢复" } ?? "待恢复")
+                    Text(inMenu ? "待恢复" : buttonNumber.map { "按钮 \($0) · 待恢复" } ?? "待恢复")
                         .font(.caption).foregroundStyle(.secondary)
                 } else if manifest.id == BuiltinCatalog.spaceManagement {
                     Text(enabled ? "双窗自动分屏" : "窗口避开侧栏，双窗自动分屏并记住比例")
@@ -687,7 +683,11 @@ private struct ModuleCardMark: Shape {
             }
         default: break
         }
-        return p
+        // The original illustrations share a 78 × 28 canvas. Fit it as a
+        // unit so the last stroke retains the same inset as the menu above.
+        let scale = min(rect.width / 78, rect.height / 28)
+        return p.applying(CGAffineTransform(a: scale, b: 0, c: 0, d: scale,
+                                           tx: rect.maxX - 78 * scale, ty: rect.midY - 14 * scale))
     }
 }
 

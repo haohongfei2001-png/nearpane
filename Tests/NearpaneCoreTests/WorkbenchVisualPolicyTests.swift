@@ -93,14 +93,15 @@ struct WorkbenchVisualPolicyTests {
         var settings = DisplaySettings()
         settings.measures[.panelWidth] = .init(18, .percent)
         settings = settings.applyingWorkbenchVisualPolicy()
-        #expect(WorkbenchVisualPolicy.width(in: 1440, settings: settings) == 259.2)
-        #expect(WorkbenchVisualPolicy.width(in: 5120, settings: settings) == 420)
+        #expect(WorkbenchVisualPolicy.width(in: 1440, settings: settings) == 240)
+        #expect(WorkbenchVisualPolicy.continuousWidth(in: 1440, settings: settings) == 259.2)
+        #expect(WorkbenchVisualPolicy.width(in: 5120, settings: settings) == 414)
         #expect(WorkbenchVisualPolicy.width(in: 180, settings: settings) == 180)
         #expect(WorkbenchVisualPolicy.widthRange(in: .infinity) == 0...0)
         settings.measures[.panelWidth] = .init(1)
-        #expect(WorkbenchVisualPolicy.width(in: 1440, settings: settings) == 220)
+        #expect(WorkbenchVisualPolicy.width(in: 1440, settings: settings) == 240)
         settings.measures[.panelWidth] = .init(900)
-        #expect(WorkbenchVisualPolicy.width(in: 1440, settings: settings) == 420)
+        #expect(WorkbenchVisualPolicy.width(in: 1440, settings: settings) == 414)
     }
 
     @Test func horizontalThicknessHasItsOwnBoundedControlAndLegacyHeightIsRetired() {
@@ -110,11 +111,11 @@ struct WorkbenchVisualPolicyTests {
         let migrated = legacy.applyingWorkbenchVisualPolicy()
         #expect(migrated.measures[.panelHeight] == nil)
         #expect(migrated.retiredVisualOverrides[.panelHeight] == .init(900))
-        #expect(WorkbenchVisualPolicy.height(in: 1080, settings: migrated) == 144)
+        #expect(WorkbenchVisualPolicy.height(in: 1080, settings: migrated) == 240)
         var current = migrated
         current.measures[.panelHeight] = .init(224)
         #expect(current.applyingWorkbenchVisualPolicy().measures[.panelHeight] == .init(224))
-        #expect(WorkbenchVisualPolicy.height(in: 1080, settings: current) == 224)
+        #expect(WorkbenchVisualPolicy.height(in: 1080, settings: current) == 182)
         #expect(WorkbenchVisualPolicy.height(in: 100, settings: current) == 100)
         #expect(WorkbenchVisualPolicy.heightRange(in: .nan) == 0...0)
     }

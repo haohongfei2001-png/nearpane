@@ -18,7 +18,7 @@ import RiftletCapture
 @MainActor enum ExperienceV24Acceptance {
     private static let targetBundleIdentifier = "com.nearpane.acceptance.fullscreen-target"
 
-    // Independent reference for the 0.0.22 compact layout. Both orientations
+    // Independent reference for the 0.0.23 single-row layout. Both orientations
     // keep the 240 × 68 board and 56 pt targets. In a two-key board the
     // additional capture key uses the outer slot opposite the camera.
     private static let defaultSelectorLength: CGFloat = 240
@@ -28,7 +28,7 @@ import RiftletCapture
         switch (count, camera) {
         case (1, nil): return [120]
         case (2, nil): return [91, 149]
-        case (3, _), (1, 0): return [58, 120, 182]
+        case (3, _), (1, 0): return [62, 120, 178]
         case (4, nil): return [33, 91, 149, 207]
         case (2, 0): return [91, 149, 207]
         case (2, 1): return [33, 91, 149]
@@ -1988,7 +1988,7 @@ import RiftletCapture
     }
 
     static func click(_ identifier: String, in window: NSWindow,
-                      inKeyPadding: Bool = false,
+                      inKeyPadding: Bool = false, captureTargetSide: CGFloat = 56,
                       requireTopmost: Bool = true,
                       nativeControlResult: (@MainActor () -> Bool)? = nil,
                       afterMouseUp: (@MainActor () async throws -> Void)? = nil) async throws {
@@ -1999,7 +1999,7 @@ import RiftletCapture
         }
         func usableHitArea(_ frame: CGRect) -> Bool {
             if identifier == "tray-capture-cancel" || identifier.hasPrefix("tray-capture-mode-") {
-                return abs(frame.width - 56) <= 1 && abs(frame.height - 56) <= 1
+                return abs(frame.width - captureTargetSide) <= 1 && abs(frame.height - captureTargetSide) <= 1
             }
             return frame.width >= 20 && frame.height >= 20
         }

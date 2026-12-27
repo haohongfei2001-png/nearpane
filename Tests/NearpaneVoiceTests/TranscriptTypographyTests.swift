@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import Testing
 import NearpaneCore
+import SaytileVoiceUI
 @testable import NearpaneVoice
 
 @MainActor @Suite(.serialized)
@@ -41,7 +42,9 @@ struct TranscriptTypographyTests {
         defer { editorWindow.close() }
         let visibleFont = try #require(reader.textStorage?.attribute(.font, at: 0, effectiveRange: nil) as? NSFont)
         let editFont = try #require(editor.textStorage?.attribute(.font, at: 0, effectiveRange: nil) as? NSFont)
-        #expect(Double(visibleFont.pointSize) == DisplayMetric.textSize.factory.value)
+        #expect(visibleFont.pointSize == PanelTextSizePreset.standard.pointSize)
+        #expect(reader.defaultParagraphStyle?.maximumLineHeight == VoiceControlMetrics.transcriptLineHeight)
+        #expect(reader.defaultParagraphStyle?.minimumLineHeight == VoiceControlMetrics.transcriptLineHeight)
         #expect(visibleFont.fontName == "PingFangSC-Regular")
         #expect(editFont.fontName == visibleFont.fontName && editFont.pointSize == visibleFont.pointSize)
     }

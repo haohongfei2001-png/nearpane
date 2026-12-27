@@ -11,9 +11,8 @@ struct VoiceCaptureGlyph: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        // Keep one shape identity, including startup and recovery. Until capture
-        // succeeds the triangle remains; existing help/error text explains why.
-        // This avoids flashing a fourth glyph or claiming that capture is ready.
+        // Keep Saytile’s glyph throughout startup and recovery. The action and
+        // recording status are available to VoiceOver without a second label.
         let state: VoicePanelState = switch presentation.state {
         case .paused: .paused
         case .standby: .standby

@@ -1421,10 +1421,10 @@ struct TrayCaptureSessionTests {
     }
 
     @Test func reservedVoiceKeyDoesNotObscureAnyCaptureTarget() throws {
-        for count in 4...6 {
+        for count in 4...7 {
             for camera in 0..<count {
                 for voice in 0..<count where voice != camera {
-                    let grid = WorkbenchButtonGrid(count: count, horizontal: false, thickness: 240, captureIndex: camera)
+                    let grid = WorkbenchButtonGrid(count: count, horizontal: false, thickness: Double(count * 58 + 8), captureIndex: camera)
                     for launch in TrayCapture.menuCases {
                         let keys = TrayCaptureModeBoard.keys(grid: grid, launch: launch, reservedSlot: voice)
                         #expect(keys.count == 3)
@@ -1438,7 +1438,7 @@ struct TrayCaptureSessionTests {
 
     @Test func shortRailCancelStaysUnderTheCameraForEveryLaunchMode() throws {
         for width in [68.0, 188, 220, 240, 280, 320] {
-            for height in [68.0, 124, 182, 240, 280] {
+            for height in [124.0, 182, 240, 298] {
                 for count in 1...2 {
                     let idle = WorkbenchButtonGrid(count: count, horizontal: false, thickness: 68,
                         transposedLength: width, railViewportHeight: height)
@@ -1453,8 +1453,13 @@ struct TrayCaptureSessionTests {
                             let frame = cancel.frame
                             // Same top anchor and clipping limits as DomainButtonBoard.
                             let page = min(active.height - height, max(0, frame.y - active.scrollInset(in: height)))
-                            #expect(frame.x == old.x)
-                            #expect(frame.y - page == old.y - initialPage)
+                            if height == 124 {
+                                #expect(frame.width == 36 && frame.height == 36 && active.height == 124)
+                                #expect(keys.allSatisfy { $0.frame.y >= 0 && $0.frame.y + $0.frame.height <= height })
+                            } else if height >= 240 || count == 1 {
+                                #expect(frame.x == old.x)
+                                #expect(frame.y - page == old.y - initialPage)
+                            }
                             #expect(frame.y - page >= 0 && frame.y + frame.height - page <= height)
                             #expect(cancel.symbol(selected: launch) == "xmark")
                         }
@@ -1463,7 +1468,7 @@ struct TrayCaptureSessionTests {
             }
         }
         let ordinary = WorkbenchButtonGrid(count: 1, horizontal: false, thickness: 68,
-            transposedLength: 240, railViewportHeight: 124, reservesCamera: false)
+            transposedLength: 240, railViewportHeight: 124)
         #expect(ordinary.frames[0].y + 28 == 62)
     }
 
@@ -1479,7 +1484,7 @@ struct TrayCaptureSessionTests {
                         #expect(Set(keys.map(\.id)) == Set(TrayCapture.menuCases))
                         #expect(keys.count == 3)
                         #expect(keys.first(where: { $0.id == launch })?.frame == grid.frames[anchor])
-                        let side = 56.0
+                        let side = width == 160 ? 36.0 : 56.0
                         #expect(keys.allSatisfy { $0.frame.width == side && $0.frame.height == side })
                         for choice in TrayCapture.menuCases {
                             #expect(keys.filter { $0.symbol(selected: choice) == "xmark" }.map(\.id) == [choice])

@@ -33,7 +33,7 @@ public struct OfficialModuleCatalog: Codable, Sendable {
                   item.bundleName == (music ? "LyricTile.nearmodule" : "Riftlet.nearmodule"),
                   item.version == PublicReleasePreset.version,
                   item.minimumHostBuild <= build, item.maximumHostBuild >= build,
-                  item.preinstalled == music,
+                  item.preinstalled,
                   item.byteCount > 0, item.byteCount <= 128 * 1024 * 1024,
                   item.sha256.count == 64, item.sha256.allSatisfy({ $0.isHexDigit && !$0.isUppercase }),
                   !item.archiveName.isEmpty, !item.archiveName.contains("/"), !item.archiveName.contains("\\"),
@@ -130,7 +130,7 @@ public final class OfficialModuleStore {
             sha256: music ? "d22a88865806bdb35af149452d3555b83244037ffcc94847bf3e170675d1fc1e"
                           : "8fa6e43931b4d9adc4cb2c35a9cf89b6b08577d2c8158a91907bb03095ffb93f",
             byteCount: music ? 66_058 : 284_766, url: URL(string: base + name)!, teamID: item.teamID,
-            minimumHostBuild: 132, maximumHostBuild: 132, preinstalled: music)
+            minimumHostBuild: 132, maximumHostBuild: 132, preinstalled: item.preinstalled)
     }
     #endif
 
@@ -208,7 +208,7 @@ public final class OfficialModuleStore {
     public func isInstalled(_ id: String) -> Bool { states[id]?.isInstalled == true }
 
     /// No network on first launch. A deleted preinstalled module is not resurrected.
-    public func prepare() async {
+    public func prepare(seedScreenshots: Bool = false) async {
         guard let catalog else { return }
         for entry in catalog.modules {
             guard let item = artifact(entry.id) else { continue }
@@ -224,15 +224,15 @@ public final class OfficialModuleStore {
                         guard mutations[item.id, default: 0] == mutation else { continue }
                         if try honorRemoval(item) { continue }
                         states[item.id] = .installed(version: installed.version)
-                    } catch OfficialModuleError.integrity where item.preinstalled && mutations[item.id, default: 0] == mutation &&
+                    } catch OfficialModuleError.integrity where item.preinstalled && bundledArchive(item) != nil && mutations[item.id, default: 0] == mutation &&
                         !FileManager.default.fileExists(atPath: tombstone(item).path) {
                         // A new Host seals a different module archive. Refresh the
-                        // installed music payload atomically from the trusted App;
+                        // installed payload atomically from the trusted App;
                         // personal data and explicit removal intent stay untouched.
                         guard let bundledDirectory else { throw OfficialModuleError.bundledArchiveMissing }
                         try await installBundledArchive(bundledDirectory.appendingPathComponent(item.archiveName), item: item, preparingAt: mutation)
                     }
-                } else if item.preinstalled, let bundledDirectory {
+                } else if item.preinstalled, item.id != BuiltinCatalog.screenshots || seedScreenshots, let bundledDirectory {
                     try await installBundledArchive(bundledDirectory.appendingPathComponent(item.archiveName), item: item, preparingAt: mutation)
                 } else {
                     states[item.id] = .notInstalled
@@ -260,7 +260,7 @@ public final class OfficialModuleStore {
             if let bundled {
                 // Deletion removes the installed capability, never the archive
                 // sealed inside the app. Explicit reinstall works offline and
-                // does not depend on publishing the preinstalled music ZIP.
+                // does not depend on publishing a module ZIP.
                 try await installBundledArchive(bundled, item: item, reversing: removal)
             } else {
                 let downloaded = try await fetch(item.url)
@@ -430,7 +430,7 @@ public final class OfficialModuleStore {
     nonisolated private static func previousRiftlet(
         for item: OfficialModuleArtifact, receipt: OfficialModuleReceipt, hostBuild: Int
     ) -> OfficialModuleArtifact? {
-        guard item.id == BuiltinCatalog.screenshots, !item.preinstalled else { return nil }
+        guard item.id == BuiltinCatalog.screenshots else { return nil }
         let reviewed: [(build: Int, version: String, bytes: Int64, sha256: String)] = [
             // Original resource contracts reviewed through the 122 Host.
             (101, "0.0.0", 284_533, "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81"),

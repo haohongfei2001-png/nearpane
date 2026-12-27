@@ -42,6 +42,16 @@ enum UnifiedWorkbenchAcceptance {
             checks.append(["check": name, "passed": success, "detail": detail])
             guard success || !required else { throw Failure(name + ": " + detail) }
         }
+        func menuItem(_ id: String) -> NSMenuItem? {
+            guard let menu else { return nil }
+            menu.delegate?.menuNeedsUpdate?(menu)
+            return menu.items.first { $0.representedObject as? String == id }
+        }
+        func pressMenuEntry(_ id: String) throws {
+            guard let item = menuItem(id), let action = item.action,
+                  NSApp.sendAction(action, to: item.target, from: item)
+            else { throw Failure("The native menu entry was not actionable: " + id) }
+        }
         func activateCamera(in panel: NSWindow, name: String) async throws {
             // An already displayed tray still needs an actual camera press.
             if visibleDomainIDs(in: panel) == [BuiltinCatalog.screenshots] {
@@ -268,6 +278,32 @@ enum UnifiedWorkbenchAcceptance {
                     if selected == BuiltinCatalog.screenshots {
                         try await activateCamera(in: panel, name: "single-camera-starts-default-capture")
                         try await cancelCamera(in: panel, name: "single-camera-cancel-retains-workspace")
+                        let previous = host.configuration.displays[screen.id] ?? DisplaySettings()
+                        var short = DisplaySettings()
+                        short.edge = .bottom
+                        short.measures[.panelHeight] = Measure(124)
+                        await host.setDisplaySettings(short, id: screen.id)
+                        let movedCamera = await host.handle(.setInStatusMenu(selected, true))
+                        edge.place(on: screen, primary: screen.id, content: .toolsOnly)
+                        try await Task.sleep(for: .milliseconds(180))
+                        try check("menu-only-camera", movedCamera == .accepted &&
+                                  nativeControlFrame(cameraID, in: panel) == nil &&
+                                  visibleDomainIDs(in: panel) == [selected],
+                                  detail: "Moving the last key preserves the current image tray and hides the idle selector.", required: true)
+                        try pressMenuEntry(selected)
+                        let compact = try await cameraControls(.window, in: panel, modules: modules,
+                            diagnostics: output, name: "compact-menu-camera", targetSide: 36)
+                        try check("compact-menu-camera", compact && abs(panel.frame.height - 124) <= 1,
+                                  detail: "A native camera menu action fits three live targets into the two-key height.", required: true)
+                        pictures.append(try await capture(panel, name: "13-menu-camera-two-key-height", to: output))
+                        try await ExperienceV24Acceptance.click("tray-capture-cancel", in: panel, captureTargetSide: 36)
+                        await host.setDisplaySettings(previous, id: screen.id)
+                        _ = await host.handle(.setInStatusMenu(selected, false))
+                        edge.place(on: screen, primary: screen.id, content: .toolsOnly)
+                        let idle = try await cameraControls(nil, in: panel, modules: modules,
+                            diagnostics: output, name: "menu-camera-restored")
+                        try check("menu-camera-restored", idle && menuItem(selected) == nil,
+                                  detail: "Cancel and move back leave one camera key, with no duplicate menu entry.", required: true)
                     } else {
                         try await selectDomain(selected, in: panel)
                     }
@@ -412,61 +448,44 @@ enum UnifiedWorkbenchAcceptance {
                           allModuleOrder.firstIndex(of: BuiltinCatalog.desktop)! < allModuleOrder.firstIndex(of: BuiltinCatalog.screenshots)! &&
                           allModuleOrder.firstIndex(of: BuiltinCatalog.clock)! < allModuleOrder.firstIndex(of: BuiltinCatalog.voice)!,
                           detail: "The same production move command places Spaces and clock at user-selected positions; the following native image records the result. Not a physical drag test.")
-                let clockWasPinned = host.registry.preferences.first { $0.id == BuiltinCatalog.clock }?.pinned == true
-                let unpinnedClock = await host.setFavorite(BuiltinCatalog.clock, false)
-                try check("overflow-current-domain-fixture", unpinnedClock &&
-                          !DualSurfacePolicy.favorites(host.registry.preferences.filter { $0.id != BuiltinCatalog.lyrics }).contains { $0.id == BuiltinCatalog.clock },
-                          detail: "The isolated fixture uses an enabled clock outside the saved favorites, so selection must start in More.", required: true)
-                let preferencesBeforeOverflowUse = host.registry.preferences
+                // Move a running module exactly once. A menu action uses the same panel
+                // and does not temporarily insert a duplicate button or open Settings.
+                let clock = BuiltinCatalog.clock
+                let page = navigation.selectedPageIdentifier
+                let originalLocation = host.registry.preferences.first { $0.id == clock }?.inStatusMenu == true
+                let relocated = await host.handle(.setInStatusMenu(clock, true))
+                let menuSnapshot = host.registry.preferences
                 edge.place(on: screen, primary: screen.id, content: .full)
                 edge.presentIfNeeded()
+                guard let panel = edge.window else { throw Failure("No live panel for the native menu.") }
+                panel.appearance = NSAppearance(named: .aqua)
+                try pressMenuEntry(clock)
+                try await waitForDomains([clock], in: panel)
+                try check("menu-entry-unique", relocated == .accepted &&
+                          !DualSurfacePolicy.buttons(host.registry.preferences).contains { $0.id == clock } &&
+                          menuItem(clock)?.state == .on &&
+                          nativeControlFrame("nearpane-domain-" + clock, in: panel) == nil &&
+                          nativeControlFrame("nearpane-domain-more", in: panel) == nil &&
+                          navigation.selectedPageIdentifier == page && singleMainWindow(),
+                          detail: "Native NSMenuItem target/action selects only the clock on the existing workspace.", required: true)
+                pictures.append(try await capture(panel, name: "13-clock-domain-with-all-tools-enabled", to: output))
+                try await selectDomain(BuiltinCatalog.voice, in: panel)
+                try check("board-switches-menu-domain", menuItem(clock)?.state == .off && edge.window === panel &&
+                          host.registry.preferences == menuSnapshot,
+                          detail: "A physical voice key click replaces the menu selection without changing entry placement.", required: true)
+                try pressMenuEntry(clock)
+                try await waitForDomains([clock], in: panel)
+                try pressMenuEntry(clock)
+                try await waitForDomains([BuiltinCatalog.lyrics], in: panel)
+                try check("menu-entry-repeat-closes", menuItem(clock)?.state == .off &&
+                          host.registry.preferences == menuSnapshot && singleMainWindow(),
+                          detail: "Repeating the menu selection closes the clock and allows playback to resume.", required: true)
+                let restored = await host.handle(.setInStatusMenu(clock, originalLocation))
+                edge.place(on: screen, primary: screen.id, content: .full)
+                try check("menu-entry-restored", restored == .accepted && (menuItem(clock) != nil) == originalLocation &&
+                          host.registry.preferences.map(\.id) == allModuleOrder,
+                          detail: "Moving an entry back restores its original position and removes the empty menu group.", required: true)
                 if let panel = edge.window {
-                    panel.appearance = NSAppearance(named: .aqua)
-                    try await ExperienceV24Acceptance.click("nearpane-domain-more", in: panel)
-                    try await ExperienceV24Acceptance.click("nearpane-domain-" + BuiltinCatalog.clock, in: panel)
-                    try await waitForDomains([BuiltinCatalog.clock], in: panel)
-                    let currentControlsVisible = try await visibleAccessibilityControls(
-                        ["nearpane-domain-" + BuiltinCatalog.clock, "nearpane-domain-more"], in: panel,
-                        diagnostics: output, name: "overflow-current-domain-controls")
-                    try check("overflow-current-domain-remains-visible", currentControlsVisible &&
-                              nativeControlFrame("nearpane-domain-overflow-close", in: panel) == nil &&
-                              visibleDomainIDs(in: panel) == [BuiltinCatalog.clock],
-                              detail: "After physical More and clock clicks, the uncovered clock workspace and its enabled current-domain button are visible alongside a separate More control. The native image records its selected appearance.", required: true)
-                    pictures.append(try await capture(panel, name: "13-clock-domain-with-all-tools-enabled", to: output))
-                    try await ExperienceV24Acceptance.click("nearpane-domain-" + BuiltinCatalog.clock, in: panel)
-                    try await waitForDomains([BuiltinCatalog.lyrics], in: panel)
-                    try check("overflow-current-domain-repeat-closes", visibleDomainIDs(in: panel) == [BuiltinCatalog.lyrics] &&
-                              nativeControlFrame("nearpane-domain-" + BuiltinCatalog.clock, in: panel) == nil &&
-                              nativeControlFrame("nearpane-domain-more", in: panel) != nil &&
-                              host.registry.preferences == preferencesBeforeOverflowUse,
-                              detail: "A physical repeat directly closes the nonfavorite domain and restores the playing music card, retaining More and all saved module preferences.", required: true)
-                    try await ExperienceV24Acceptance.click("nearpane-domain-more", in: panel)
-                    let moreKeys = allModuleOrder.filter { $0 != BuiltinCatalog.lyrics }.map { "nearpane-domain-" + $0 } + ["nearpane-domain-overflow-close"]
-                    let reopenedKeys = try await visibleAccessibilityControls(moreKeys, in: panel,
-                        diagnostics: output, name: "overflow-controls-after-current-close")
-                    try check("overflow-remains-reachable-after-current-close", reopenedKeys &&
-                              edge.window === panel && visibleDomainIDs(in: panel).isEmpty,
-                              detail: "The retained More button physically opens the same-window overlay after the current domain is closed.", required: true)
-                    try await selectDomain(BuiltinCatalog.clock, in: panel)
-                    let restoredClockFavorite = await host.setFavorite(BuiltinCatalog.clock, clockWasPinned)
-                    try check("overflow-current-domain-fixture-restored", restoredClockFavorite &&
-                              host.registry.preferences.first { $0.id == BuiltinCatalog.clock }?.pinned == clockWasPinned,
-                              detail: "Restore the fixture's original clock favorite choice before continuing the existing all-module scenes.", required: true)
-                    try await ExperienceV24Acceptance.click("nearpane-domain-more", in: panel)
-                    // A SwiftUI group can be flattened into AXScrollArea.
-                    // Require the entire live selector, including its final row,
-                    // inside the actual panel after the queued height refit.
-                    let uncoveredKeys = try await visibleAccessibilityControls(moreKeys, in: panel,
-                        diagnostics: output, name: "overflow-all-domain-controls")
-                    try check("all-modules-overflow", panel.isVisible && singleMainWindow() && uncoveredKeys &&
-                              visibleDomainIDs(in: panel).isEmpty,
-                              detail: "All enabled controls and Close are visible in the same panel, covering the workspace.", required: true)
-                    pictures.append(try await capture(panel, name: "13-all-tools-button-overlay", to: output))
-                    try await ExperienceV24Acceptance.click("nearpane-domain-overflow-close", in: panel)
-                    try await waitForDomains([BuiltinCatalog.clock], in: panel)
-                    try check("overflow-close-restores-clock", edge.window === panel && singleMainWindow() &&
-                              nativeControlFrame("nearpane-domain-more", in: panel) != nil,
-                              detail: "Closing the overlay restores the selected clock in the original panel.", required: true)
                     // This acceptance Host deliberately has no real desktop
                     // reader. Supply the same marked, non-actionable observation
                     // used by the native roster tests before expecting cards.
@@ -537,8 +556,9 @@ enum UnifiedWorkbenchAcceptance {
                     let width = WorkbenchVisualPolicy.panelWidth
                     let height = WorkbenchVisualPolicy.panelHeight
                     let gap = DualSurfacePolicy.boardGap
-                    let expectedWidth = side.isHorizontal ? 2 * width + gap : width
-                    let expectedHeight = side.isHorizontal ? height : height + gap + WorkbenchVisualPolicy.keyStripThickness
+                    let strip = WorkbenchVisualPolicy.keyStripThickness
+                    let expectedWidth = side.isHorizontal ? strip + gap + width : width
+                    let expectedHeight = side.isHorizontal ? width : height + gap + strip
                     let topAnchored = side == .bottom || abs(frame.maxY - visible.y - visible.height) <= 1
                     try check("sidebar-native-edge-" + side.rawValue,
                               panel.isVisible && abs(clearance) <= 1 && topAnchored &&
@@ -782,7 +802,7 @@ enum UnifiedWorkbenchAcceptance {
     /// The covered mode is a cancel button, never a fourth control. No image
     /// or full-screen capture is requested during this configuration check.
     private static func cameraControls(_ mode: TrayCapture?, in panel: NSWindow, modules: EmbeddedModules,
-                                       diagnostics output: URL, name: String) async throws -> Bool {
+                                       diagnostics output: URL, name: String, targetSide: CGFloat = 56) async throws -> Bool {
         let modes: [TrayCapture] = [.window, .region, .fullScreen]
         let cancel = "tray-capture-cancel"
         let modeIDs = modes.map { "tray-capture-mode-" + String(describing: $0) }
@@ -797,17 +817,16 @@ enum UnifiedWorkbenchAcceptance {
         guard !nativeSemanticFrames(in: panel).contains(where: { row in
             forbidden.contains(row.identifier) && row.frame.map { panel.frame.intersects($0) } == true
         }) else { return false }
-        let slot = mode.flatMap { captureSlotFrame($0, in: panel) }
+        let slot = mode.flatMap { captureSlotFrame($0, in: panel, targetSide: targetSide) }
             ?? (mode == nil ? nativeControlFrame(cameraID, in: panel) : nil)
         guard let slot else { return false }
-        return abs(slot.width - 56) <= 1 && abs(slot.height - 56) <= 1 &&
+        return abs(slot.width - targetSide) <= 1 && abs(slot.height - targetSide) <= 1 &&
             panel.frame.insetBy(dx: -1, dy: -1).contains(slot) && !slot.intersects(tray)
     }
 
     /// Inspect the actual AX frames, independently of the layout calculator.
-    /// During capture the entire selector consists of three nonoverlapping
-    /// full-size targets. Return the X position, which follows the selected mode.
-    static func captureSlotFrame(_ mode: TrayCapture, in window: NSWindow) -> CGRect? {
+    /// During capture the selector must expose three nonoverlapping targets.
+    static func captureSlotFrame(_ mode: TrayCapture, in window: NSWindow, targetSide: CGFloat = 56) -> CGRect? {
         let modes = TrayCapture.menuCases
         let keys = modes.map { $0 == mode ? "tray-capture-cancel" : "tray-capture-mode-" + String(describing: $0) }
         let frames = keys.compactMap { nativeControlFrame($0, in: window) }
@@ -816,7 +835,7 @@ enum UnifiedWorkbenchAcceptance {
               nativeControlFrame("tray-capture-mode-" + String(describing: mode), in: window) == nil else { return nil }
         let workspace = visibleDomainFrame(BuiltinCatalog.screenshots, in: window)
         for (index, frame) in frames.enumerated() {
-            guard abs(frame.width - 56) <= 1, abs(frame.height - 56) <= 1,
+            guard abs(frame.width - targetSide) <= 1, abs(frame.height - targetSide) <= 1,
                   window.frame.insetBy(dx: -1, dy: -1).contains(frame),
                   workspace?.intersects(frame) != true,
                   !frames.prefix(index).contains(where: { frame.insetBy(dx: 0.5, dy: 0.5).intersects($0) })
@@ -844,11 +863,6 @@ enum UnifiedWorkbenchAcceptance {
             return shown.width > 1 && shown.height > 1
         }
         let rows = nativeSemanticFrames(in: window)
-        // The covering function board makes the workspace inaccessible even
-        // when an embedded native editor remains mounted underneath it.
-        guard !rows.contains(where: {
-            $0.identifier == "nearpane-domain-overflow-close" && visible($0.frame)
-        }) else { return [:] }
         let prefix = "nearpane-domain-workspace-"
         var frames: [String: NSRect] = [:]
         for row in rows where row.identifier.hasPrefix(prefix) && visible(row.frame) {
@@ -925,28 +939,36 @@ enum UnifiedWorkbenchAcceptance {
         throw Failure("Visible domains did not match \(expected.sorted()): \(visibleDomainIDs(in: window).sorted())")
     }
 
-    /// Use the shipping More and domain buttons via observed physical CGEvents.
+    /// Use the shipping domain buttons via observed physical CGEvents.
     /// A missing control or an inert click fails; there is no selection fallback.
     static func selectDomain(_ moduleID: String, in window: NSWindow) async throws {
         let identifier = "nearpane-domain-" + moduleID
         let alreadySelected = visibleDomainIDs(in: window) == [moduleID]
         if !alreadySelected {
-            let deadline = ContinuousClock.now.advanced(by: .seconds(3))
-            while nativeControlFrame(identifier, in: window) == nil &&
-                  nativeControlFrame("nearpane-domain-more", in: window) == nil && ContinuousClock.now < deadline {
-                try await Task.sleep(for: .milliseconds(40))
-            }
-            if nativeControlFrame(identifier, in: window) == nil {
-                try await ExperienceV24Acceptance.click("nearpane-domain-more", in: window)
+            // A key outside the selector viewport remains in the accessibility
+            // tree. Scroll the live responder before attempting the real click.
+            for attempt in 0..<12 {
+                let nodes = nativeSemanticFrames(in: window)
+                let board = nodes.first { $0.identifier == "nearpane-domain-button-board" }?.frame
+                let clip = (board ?? window.frame).intersection(window.frame).insetBy(dx: -1, dy: -1)
+                let target = nativeControlFrame(identifier, in: window)
+                if let target, clip.contains(target), target.width >= 55, target.height >= 55 { break }
+                if attempt > 0, let board, let root = window.contentView {
+                    let vertical = board.height > board.width
+                    let point = NSPoint(x: board.midX, y: board.midY)
+                    let delta: Int32 = attempt < 5 ? -116 : 116
+                    if let hit = root.hitTest(root.convert(window.convertPoint(fromScreen: point), from: nil)),
+                       let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2,
+                           wheel1: vertical ? delta : 0, wheel2: vertical ? 0 : delta, wheel3: 0) {
+                        event.location = CGPoint(x: point.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - point.y)
+                        if let wheel = NSEvent(cgEvent: event) { hit.scrollWheel(with: wheel) }
+                    }
+                }
+                try await Task.sleep(for: .milliseconds(180))
             }
             try await ExperienceV24Acceptance.click(identifier, in: window)
-        } else if nativeControlFrame("nearpane-domain-overflow-close", in: window) != nil {
-            try await ExperienceV24Acceptance.click("nearpane-domain-overflow-close", in: window)
         }
         try await waitForDomains([moduleID], in: window)
-        guard nativeControlFrame("nearpane-domain-overflow-close", in: window) == nil else {
-            throw Failure("The selected domain is still covered by the function overlay: " + moduleID)
-        }
     }
 
     static func nativeTextEditor(_ identifier: String, in window: NSWindow) -> NSTextView? {

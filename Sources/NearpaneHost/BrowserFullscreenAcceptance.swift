@@ -446,9 +446,10 @@ import NearpaneUI
                     }
                     let original = sidebar.frame
                     let grip = CGPoint(x: original.minX + 2, y: original.midY)
-                    // Cross the newly free strip first. The last 32 pt must
-                    // still force a real resize, only after mouse-up.
-                    let delta = max(0, allowed.width - expandedBrowser.width) + 32
+                    // Cross the released strip by the first complete key step.
+                    let slack = max(0, allowed.width - expandedBrowser.width)
+                    let step = CGFloat(WorkbenchButtonGrid.railPitch)
+                    let delta = (floor(slack / step) + 1) * step
                     let wider = CGPoint(x: grip.x - delta, y: grip.y)
                     try await ExperienceV23Acceptance.drag(in: sidebar, from: grip, to: wider, trackingPanel: true) {
                         var samples = [[String: String]]()
@@ -474,7 +475,7 @@ import NearpaneUI
                     try await wait("ordinary-resize-committed") {
                         guard let area = try? readWorkArea() else { return false }
                         let target = expectedBrowser(from: expandedBrowser, in: area, phase: "released")
-                        return abs(target.width - expandedBrowser.width + 32) <= 1 &&
+                        return abs(target.width - expandedBrowser.width + delta - slack) <= 1 &&
                             abs(sidebar.frame.width - original.width - delta) <= 1 &&
                             abs(allowed.width - area.width - delta) <= 1 &&
                             browserState().map { !$0.fullscreen && near($0.frame, target) } == true

@@ -11,6 +11,30 @@ import NearpaneCore
     var isTracking: Bool { press != nil }
     var isDragging: Bool { press?.dragging == true }
 
+    weak var wheelTarget: SelectorWheel.Anchor?
+
+    private func stepSelector(_ event: NSEvent, in panel: NSWindow) -> Bool {
+        guard !event.hasPreciseScrollingDeltas, event.momentumPhase.isEmpty, event.phase.isEmpty,
+              event.modifierFlags.intersection([.control, .option, .command]).isEmpty,
+              let target = wheelTarget, target.window === panel, !target.isHiddenOrHasHiddenAncestor,
+              let scroll = target.enclosingScrollView, let document = scroll.documentView else { return false }
+        let clip = scroll.contentView
+        let point = event.window == nil ? panel.convertPoint(fromScreen: event.locationInWindow) : event.locationInWindow
+        guard clip.visibleRect.contains(clip.convert(point, from: nil)) else { return false }
+        let vertical = target.vertical
+        let delta = abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) ? event.scrollingDeltaX : event.scrollingDeltaY
+        let limit = vertical ? document.frame.height - clip.bounds.height : document.frame.width - clip.bounds.width
+        guard delta != 0, limit > 0 else { return false }
+        var origin = clip.bounds.origin
+        let step = WorkbenchButtonGrid.railPitch
+        let index = ((vertical ? origin.y : origin.x) / step).rounded()
+        let next = min(limit, max(0, (index + (delta < 0 ? 1 : -1)) * step))
+        if vertical { origin.y = next } else { origin.x = next }
+        clip.scroll(to: origin)
+        scroll.reflectScrolledClipView(clip)
+        return true
+    }
+
     private struct Press {
         let windowNumber: Int
         let tap: (@MainActor (CGPoint) -> Void)?
@@ -29,9 +53,9 @@ import NearpaneCore
     /// AppKit window coordinates, excluding the workspace and the gutter.
     /// The visible board can be taller than the keys, or a shorter scroller.
     func configure(board rect: CGRect?, buttons: Int, captureIndex: Int? = nil,
-                   liveVoiceIndex: Int? = nil, alignment: PanelAnchor = .top,
+                   liveVoiceIndex: Int? = nil, firstVisible: Int = 0, alignment: PanelAnchor = .top,
                    column: Bool = true, thickness: Double? = nil, transposedLength: Double? = nil,
-                   reservesCamera: Bool = true, collapseButton: CGRect? = nil, in panel: NSWindow? = nil) {
+                   collapseButton: CGRect? = nil, in panel: NSWindow? = nil) {
         guard let rect, !rect.isEmpty, buttons > 0 else {
             board = .null
             centres = []
@@ -39,19 +63,24 @@ import NearpaneCore
             cancel()
             return
         }
-        let grid = WorkbenchButtonGrid(count: buttons, horizontal: false,
-            thickness: column ? WorkbenchViewport.columnWidth : (thickness ?? rect.width), captureIndex: captureIndex,
-            transposedLength: transposedLength, railViewportHeight: column ? rect.height : nil,
-            reservesCamera: reservesCamera)
+        let slots = SelectorSlots(entries: buttons, length: column ? rect.height : rect.width, firstVisible: firstVisible)
+        let voice = slots.voice(liveVoiceIndex)
+        let grid = WorkbenchButtonGrid(count: captureIndex == nil ? buttons : slots.count, horizontal: false,
+            thickness: column ? WorkbenchViewport.columnWidth : (thickness ?? rect.width),
+            captureIndex: captureIndex.map { slots.camera($0) },
+            transposedLength: transposedLength, railViewportHeight: column ? rect.height : nil)
         let spare = max(0, rect.height - grid.height)
         let inset = alignment == .top ? 0 : (alignment == .center ? spare / 2 : spare)
         let top = rect.maxY - inset
         let left = rect.midX - grid.width / 2
-        let modes = grid.captureSlots(reserving: liveVoiceIndex)
-        let occupied = grid.frames.indices.filter { grid.captureSlot == nil || $0 == liveVoiceIndex || modes.contains($0) }
+        let modes = grid.captureSlots(reserving: voice)
+        let occupied = grid.frames.indices.filter { grid.captureSlot == nil || $0 == voice || modes.contains($0) }
         var regions = occupied.map { index -> CGRect in
             let key = grid.frames[index]
             let x = left + key.x + key.width / 2 - 16
+            if grid.width > rect.width {
+                return CGRect(x: rect.minX, y: top - key.y - key.height / 2 - 16, width: rect.width, height: 32)
+            }
             if grid.height > rect.height {
                 // Unknown scroll offset. Keep each icon lane native even
                 // halfway between rows. Both outer strips remain draggable.
@@ -135,7 +164,10 @@ import NearpaneCore
         case .keyDown where event.keyCode == 53 && press != nil:
             cancel()
             return true
-        case .scrollWheel, .beginGesture, .magnify, .swipe, .rotate, .rightMouseDown, .otherMouseDown:
+        case .scrollWheel:
+            cancel()
+            return stepSelector(event, in: panel)
+        case .beginGesture, .magnify, .swipe, .rotate, .rightMouseDown, .otherMouseDown:
             cancel()
             return false
         default:

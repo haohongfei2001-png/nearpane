@@ -135,9 +135,8 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
     public var edge: SurfaceEdge?
     public var anchor: PanelAnchor = .top
     public var measures: [DisplayMetric: Measure] = [:]
-    public static let notebookHeightRange = 112.0...280.0
+    public static let notebookHeightRange = WorkbenchButtonGrid.minimumHeight...420.0
     public var notebookHeight: Double?
-    /// Preserve saved sizes, including the former 112 pt minimum.
     // Preserve the original persisted key for explicitly sized workspaces.
     public static let defaultNotebookHeight = WorkbenchVisualPolicy.panelHeight
     public var preferredNotebookHeight: Double { notebookHeight ?? Self.defaultNotebookHeight }
@@ -174,7 +173,10 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
         anchor = try values.decodeIfPresent(PanelAnchor.self, forKey: .anchor) ?? .top
         measures = try values.decodeIfPresent([DisplayMetric: Measure].self, forKey: .measures) ?? [:]
         let savedNotebookHeight = try values.decodeIfPresent(Double.self, forKey: .notebookHeight)
-        notebookHeight = savedNotebookHeight.flatMap { Self.notebookHeightRange.contains($0) ? $0 : nil }
+        notebookHeight = savedNotebookHeight.flatMap { height in
+            guard height.isFinite, height > 0, height <= Self.notebookHeightRange.upperBound else { return nil }
+            return max(Self.notebookHeightRange.lowerBound, height)
+        }
     }
     public func points(_ key: DisplayMetric, in extent: Double) -> Double {
         if measures[key] == nil, key == .panelWidth || key == .reservedWidth {

@@ -2,9 +2,10 @@
 # Private Mac preview only. Never publish, install, or modify the running app.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-name='Nearpane 0.0.22 预览版'
+version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Resources/Info.plist)
+name="Nearpane $version 预览版"
 installed="$HOME/Applications/$name.app"
-stage=$(mktemp -d "$PWD/.build/preview-022.XXXXXXXX")
+stage=$(mktemp -d "$PWD/.build/preview.XXXXXXXX")
 app="$stage/$name.app"
 identity=$(security find-identity -v -p codesigning | awk '/Developer ID Application: .*\(ZB9D4T66QB\)/ {print $2;exit}')
 test -n "$identity" || { echo 'Missing Nearpane signing identity' >&2; exit 1; }
@@ -16,7 +17,9 @@ res="$app/Contents/Resources"
 mkdir -p "$res/DevelopmentModules"
 for module in lyrics riftlet; do
     file="Nearpane-0.0.12-132-$module.zip"
-    cp "$installed/Contents/Resources/DevelopmentModules/$file" "$res/DevelopmentModules/"
+    seed="$installed/Contents/Resources/DevelopmentModules/$file"
+    if [[ ! -f "$seed" ]]; then seed="$HOME/Applications/Nearpane 0.0.22 预览版.app/Contents/Resources/DevelopmentModules/$file"; fi
+    cp "$seed" "$res/DevelopmentModules/"
 done
 (
     cd "$res/DevelopmentModules"
@@ -35,9 +38,11 @@ from pathlib import Path
 app, installed, name, stage = sys.argv[1:]
 p = Path(app)/'Contents/Info.plist'
 meta = plistlib.loads(p.read_bytes())
-assert meta['NearpaneReleasePreset'] == '0.0.22' and meta['CFBundleVersion'] == '145'
+source = plistlib.loads(Path('Resources/Info.plist').read_bytes())
+assert meta['NearpaneReleasePreset'] == source['CFBundleShortVersionString']
+assert meta['CFBundleVersion'] == source['CFBundleVersion']
 meta.update(CFBundleIdentifier='com.holdsnow.nearpane.preview020', CFBundleName=name,
-            CFBundleDisplayName=name, CFBundleShortVersionString='0.0.22',
+            CFBundleDisplayName=name,
             LSEnvironment={'NEARPANE_DEVELOPMENT_APP':installed},
             SUEnableAutomaticChecks=False, SUAutomaticallyUpdate=False)
 meta.pop('NearpaneUsageChannel',None)

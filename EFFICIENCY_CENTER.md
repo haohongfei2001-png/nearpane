@@ -4,7 +4,7 @@
 
 ## 协调
 
-- `scripts/dev doctor --paths 路径…` 只读检查关联工作区。已识别系列按分支归组，其他命名默认显示全部，可加 `--series 021` 限定范围。PENDING / INCLUDED 只指提交关系，DIRTY 指未提交内容。TOUCH 列改动，OVERLAP 提示与当前或计划路径相交，需看实际差异。
+- `scripts/dev doctor --paths 路径…` 只读检查关联工作区。已识别系列按分支归组，其他命名默认显示全部，可加 `--series 023` 限定范围。PENDING / INCLUDED 只指提交关系，DIRTY 指未提交内容。TOUCH 列改动，OVERLAP 提示与当前或计划路径相交，需看实际差异。
 - 集成或发起云端任务前加 `--ci` 查看最近 50 次 Stable 工作流的在途和当前提交结果。核对提交、分支与场景后复用。DUPLICATE? 仅提示，不自动取消。其他工作流按需查 Actions。
 - Stable 原生全量回归按需启动。可用 `review_base` 指明任务起点，`check_lyrics` 用同一新候选补测歌词。已有成功包可指定 `candidate_run` 复测拼音、恢复或总览。核对分支、包内提交和工具版本，不能用新工具的提交冒充原包源码。
 - 同一工作区构建互斥，同仓库 AppKit 测试互斥。BUSY 时做独立工作或加 `--wait`。其他克隆及真实桌面另行协调。工具不一致时可用可信入口 `scripts/dev -C <目标工作区> doctor` 检查旧线。

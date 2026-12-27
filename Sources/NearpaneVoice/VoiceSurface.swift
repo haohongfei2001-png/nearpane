@@ -39,16 +39,13 @@ public struct VoiceSurface: View {
     @ViewState private var draftSelection: TextSelection?
     @ViewState private var editBase: VoiceModule.BoardEditBase?
     @ViewState private var reviewing: VoiceModule.BoardEditConflict?
-    @ViewState private var copied = false
     @ViewState private var copyNotice: String?
     @ViewState private var textSelection = TranscriptSelection()
-    @ViewState private var copySequence = 0
     @ViewState private var selectedParagraph: Int64?
     @ViewState private var followsTail = true
     @ViewState private var returnToLatest = 0
     @ViewState private var settling = false
     @ViewState private var releaseEditorFocus: (() -> Void)?
-    @FocusState private var copyFocused: Bool
     @FocusState private var captureFocused: Bool
     private let pasteboard: NSPasteboard
     private let settings: DisplaySettings
@@ -95,53 +92,30 @@ public struct VoiceSurface: View {
     private func content(size: CGSize) -> some View {
         // Nil deliberately preserves Saytile's PingFang face at the default.
         let fontSize = settings.readableFontSize(.textSize, in: size.height)
-        let lineSpacing = settings.points(.lineGap, in: size.height)
+        let lineSpacing = settings.measures[.lineGap]?.points(in: size.height)
         return VStack(alignment: .leading, spacing: DisplaySettings.voiceFooterGap) {
             VStack(alignment: .leading, spacing: DisplaySettings.voiceFooterGap) {
                 if let id = editing?.id {
-                    TranscriptEditor(text: Binding(get: { draft }, set: {
-                        draft = $0
-                        module.stageDraft(id, text: $0, base: editBase)
-                    }),
-                                     fontSize: fontSize, lineSpacing: lineSpacing, selection: $draftSelection)
-                        .disabled(settling)
-                        .onDisappear {
-                            releaseEditorFocus?()
-                            releaseEditorFocus = nil
+                    if let reviewing, reviewing.id == module.boardEditConflicts[id]?.id {
+                        ScrollView {
+                            TranscriptLine(text: reviewing.saved.text, fontSize: fontSize,
+                                           lineSpacing: lineSpacing, selection: textSelection, edit: { _ in self.reviewing = nil })
+                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                    if let failure = module.boardEditFailures[id] {
-                        Text(failure).font(.caption).foregroundStyle(.secondary)
-                            .accessibilityIdentifier("voice-edit-failure-" + id.uuidString)
-                    }
-                    HStack {
-                        if let conflict = module.boardEditConflicts[id] {
-                            Button("核对两稿") { reviewing = conflict }
-                                .accessibilityIdentifier("voice-edit-review")
-                        } else {
-                            Button("取消") { discardEdit(id) }
-                                .accessibilityIdentifier("voice-edit-cancel")
-                            Button("保存") { submitEdit(id) }
-                                .accessibilityIdentifier("voice-edit-save")
-                        }
-                    }
-                    .controlSize(.small).disabled(settling)
-                    .popover(item: $reviewing) { conflict in
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("这段转写已在别处修改").font(.headline)
-                            ScrollView {
-                                VStack(alignment: .leading, spacing: 8) {
-                                    Text("已保存").foregroundStyle(.secondary)
-                                    Text(conflict.saved.text.isEmpty ? "（空白）" : conflict.saved.text)
-                                    Text("本次修改").foregroundStyle(.secondary)
-                                    Text(conflict.local.isEmpty ? "（空白）" : conflict.local)
-                                }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
-                            }.frame(maxHeight: 220)
-                            HStack {
-                                Button("继续编辑") { reviewing = nil }
-                                Button("采用已存版本") { discardEdit(id, reviewed: conflict) }
-                                Button("保存本次修改") { submitEdit(id, reviewed: conflict) }
-                            }.controlSize(.small).disabled(module.boardEditConflicts[id]?.id != conflict.id)
-                        }.padding(14).frame(width: 342)
+                        .scrollIndicators(.never)
+                        .contextMenu { editActions(id) }
+                    } else {
+                        TranscriptEditor(text: Binding(get: { draft }, set: {
+                            draft = $0
+                            module.stageDraft(id, text: $0, base: editBase)
+                        }), fontSize: fontSize, lineSpacing: lineSpacing, selection: $draftSelection)
+                            .contextMenu { editActions(id) }
+                            .accessibilityHint(module.boardEditFailures[id] ?? "")
+                            .disabled(settling)
+                            .onDisappear {
+                                releaseEditorFocus?()
+                                releaseEditorFocus = nil
+                            }
                     }
                 } else {
                     ScrollViewReader { proxy in
@@ -196,7 +170,7 @@ public struct VoiceSurface: View {
                             }
                         }
                         .modifier(TranscriptViewport(fontSize: fontSize, lineSpacing: lineSpacing))
-                        .scrollIndicators(.hidden)
+                        .scrollIndicators(.never)
                         .accessibilityActions {
                             if module.hasEarlier {
                                 Button("较早文字") { loadPreviousPage(proxy) }
@@ -232,16 +206,13 @@ public struct VoiceSurface: View {
                     }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
             }
-            .padding(.horizontal, VoiceControlMetrics.transcriptSide)
+            .padding(.leading, VoiceControlMetrics.transcriptLeading)
+            .padding(.trailing, VoiceControlMetrics.transcriptTrailing)
             .frame(maxHeight: .infinity, alignment: .topLeading)
 
             HStack(spacing: 8) {
                 copyControl
                 Spacer(minLength: 0)
-                if let caption = captureCaption {
-                    Text(caption).font(.caption).foregroundStyle(.secondary)
-                        .lineLimit(2).multilineTextAlignment(.trailing)
-                }
                 captureControl
             }
             // Resizing changes the reading viewport, never the button anchors.
@@ -274,6 +245,7 @@ public struct VoiceSurface: View {
                 NSApp.deactivate()
             }
             textSelection.owner = nil
+            reviewing = nil
             draftSelection = nil
             editBase = edit.base
             draft = edit.text
@@ -281,27 +253,44 @@ public struct VoiceSurface: View {
         }
     }
 
+    // The same commands are available from the editor, the copy button and
+    // VoiceOver. A stale revision stays a draft until the user compares it.
+    @ViewBuilder private func editActions(_ id: UUID) -> some View {
+        if !settling {
+            if let conflict = module.boardEditConflicts[id] {
+                if reviewing?.id == conflict.id {
+                    Button("返回本次修改") { reviewing = nil }
+                    Button("采用已保存版本") { discardEdit(id, reviewed: conflict) }
+                    Button("保存本次修改") { submitEdit(id, reviewed: conflict) }
+                } else {
+                    Button("查看已保存版本") { reviewing = conflict }
+                }
+            } else {
+                Button("保存修改") { submitEdit(id) }
+                Button("取消修改") { discardEdit(id) }
+            }
+        }
+    }
+
     private func discardEdit(_ id: UUID, reviewed: VoiceModule.BoardEditConflict? = nil) {
+        guard editing?.id == id, !settling else { return }
         reviewing = nil
         settling = true
         Task {
             if await module.discardDraft(id, reviewed: reviewed) {
                 editing = nil
-            } else if editing?.id == id {
-                reviewing = module.boardEditConflicts[id]
             }
             settling = false
         }
     }
 
     private func submitEdit(_ id: UUID, reviewed: VoiceModule.BoardEditConflict? = nil) {
+        guard editing?.id == id, !settling else { return }
         reviewing = nil
         settling = true
         Task {
             if await module.saveEdit(id, text: draft, base: editBase, reviewed: reviewed) {
                 editing = nil
-            } else if editing?.id == id {
-                reviewing = module.boardEditConflicts[id]
             }
             settling = false
         }
@@ -311,14 +300,16 @@ public struct VoiceSurface: View {
         Button {
             guard module.active else { return }
             let token = module.beginVoiceCopyIntent(pasteboard)
-            copied = false
             copyNotice = nil
+            if let reviewing, let id = editing?.id, reviewing.id == module.boardEditConflicts[id]?.id {
+                guard token.intent.finish(changeCount: pasteboard.changeCount) else { return }
+                _ = copy(textSelection.text ?? reviewing.saved.text, to: pasteboard)
+                return
+            }
             let selected = editing == nil ? textSelection.text : TranscriptEditor.selectedText(draft, draftSelection)
             if let selected {
                 guard token.intent.finish(changeCount: pasteboard.changeCount) else { return }
-                copied = copy(selected, to: pasteboard)
-                if !copied { copyNotice = "未能复制选区，请重新选择。" }
-                copySequence &+= 1
+                if !copy(selected, to: pasteboard) { copyNotice = "未能复制选区，请重新选择。" }
                 return
             }
             guard let request = module.prepareBoardCopy(selectedParagraph, editing: editing, draft: draft,
@@ -339,30 +330,26 @@ public struct VoiceSurface: View {
                     copyNotice = "未能复制完整段落，剪贴板未更改。"
                     return
                 }
-                copied = copy(result, to: pasteboard)
-                if !copied { copyNotice = "复制未完成，请重试。" }
-                copySequence &+= 1
+                if !copy(result, to: pasteboard) { copyNotice = "复制未完成，请重试。" }
             }
         } label: {
-            Group {
-                if copied {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: VoiceControlMetrics.copyMarkSize, weight: .medium))
-                } else {
-                    VoiceCopyMark()
-                        .stroke(style: StrokeStyle(lineWidth: VoiceControlMetrics.copyStroke, lineCap: .round, lineJoin: .round))
-                }
-            }
-            .frame(width: VoiceControlMetrics.copyMarkSize, height: VoiceControlMetrics.copyMarkSize)
-            .frame(width: VoiceControlMetrics.copySize.width, height: VoiceControlMetrics.copySize.height)
-            .contentShape(Rectangle())
+            VoiceCopyMark()
+                .stroke(ReferencePanelStyle.copyInk, style: StrokeStyle(
+                    lineWidth: VoiceControlMetrics.copyStroke, lineCap: .round, lineJoin: .round))
+                .frame(width: VoiceControlMetrics.copyMarkSize, height: VoiceControlMetrics.copyMarkSize)
+                .frame(width: VoiceControlMetrics.copySize.width, height: VoiceControlMetrics.copySize.height)
+                .background { VoiceControlBackground(copy: true) }
+                .contentShape(Rectangle())
         }
-        .buttonStyle(VoiceGlassControlStyle(copy: true))
-        .focused($copyFocused)
+        .buttonStyle(.plain)
         .disabled(editing == nil && selectedParagraph == nil && (module.boardParagraphs.last?.text.isEmpty ?? true))
         .accessibilityIdentifier("voice-copy")
-        .accessibilityLabel(copied ? "已复制" : "复制选中文字或当前自然段")
+        .accessibilityLabel("复制选中文字或当前自然段")
+        .accessibilityActions {
+            if let id = editing?.id { editActions(id) }
+        }
         .contextMenu {
+            if let id = editing?.id { editActions(id) }
             if editing == nil && !followsTail {
                 Button("回到最新") { returnToLatest &+= 1 }
             }
@@ -375,29 +362,12 @@ public struct VoiceSurface: View {
                 }
             }
         }
-        .help(copyNotice ?? "复制选中文字或当前自然段")
         .accessibilityHint(copyNotice ?? module.draftSaveIssue ?? module.insertionNotice ?? "")
-        .task(id: copySequence) {
-            guard copied else { return }
-            try? await Task.sleep(for: .milliseconds(1100))
-            if !Task.isCancelled { copied = false }
-        }
     }
 
     private var captureAction: VoiceCaptureAction {
         .resolve(running: module.capture.isRunning, armed: module.canPauseFromButtonBoard,
                  route: route, microphone: microphone)
-    }
-
-    private var captureCaption: String? {
-        switch captureAction {
-        case .noDevice: route.action
-        case .settings: openingIssue ?? "麦克风未授权"
-        case .restricted: "麦克风受限"
-        case .stopReconnect: "收音中断"
-        case .start: module.needsLocalSetup ? "需准备识别模型" : nil
-        case .pause: nil
-        }
     }
 
     private var captureControl: some View {
@@ -434,16 +404,11 @@ public struct VoiceSurface: View {
             case .noDevice, .restricted: break
             }
         } label: {
-            Group {
-                if action.blocked || action == .settings { Image(systemName: "mic.slash") }
-                else if action == .stopReconnect { Image(systemName: "pause.fill") }
-                else { VoiceCaptureGlyph(presentation: module.control) }
-            }
-            .frame(width: size.width, height: size.height)
-            .contentShape(Rectangle())
+            VoiceCaptureGlyph(presentation: module.control)
+                .frame(width: size.width, height: size.height)
+                .contentShape(Rectangle())
         }
-        .buttonStyle(VoiceGlassControlStyle(copy: false, bound: bound))
-        .help(hint)
+        .buttonStyle(VoiceCaptureStyle())
         .focused($captureFocused)
         .disabled(action.blocked || module.busy || module.changingRecognition || !module.active)
         .accessibilityIdentifier("voice-capture-toggle")
@@ -459,7 +424,7 @@ public struct VoiceSurface: View {
             }
         }
         .accessibilityValue(module.captureStatus + (bound ? "，已绑定输入框" : ""))
-        .accessibilityHint(module.issue ?? hint)
+        .accessibilityHint(openingIssue ?? module.issue ?? hint)
     }
 
     func copy(_ text: String, to pasteboard: NSPasteboard) -> Bool {
@@ -474,7 +439,7 @@ public struct VoiceSurface: View {
 @MainActor
 private func transcriptFont(_ explicitSize: Double?) -> NSFont {
     if let explicitSize { return .systemFont(ofSize: max(1, explicitSize)) }
-    let size = DisplayMetric.textSize.factory.value
+    let size = PanelTextSizePreset.standard.pointSize
     return NSFont(name: "PingFangSC-Regular", size: size) ?? .systemFont(ofSize: size)
 }
 
@@ -494,6 +459,7 @@ private struct TranscriptViewport: ViewModifier {
     let fontSize: Double?
     let lineSpacing: Double?
     @ViewState private var heights: [CGFloat] = []
+    @Environment(\.displayScale) private var scale
 
     func body(content: Content) -> some View {
         GeometryReader { proxy in
@@ -510,10 +476,21 @@ private struct TranscriptViewport: ViewModifier {
             let gap = index == 0 ? 0 : Self.paragraphGap
             let remaining = available - used - gap
             if height > remaining {
-                let line = Self.metrics.defaultLineHeight(for: transcriptFont(fontSize))
+                let reference = fontSize == nil && lineSpacing == nil
+                let line = reference
+                    ? VoiceControlMetrics.transcriptLineHeight
+                    : Self.metrics.defaultLineHeight(for: transcriptFont(fontSize))
                 let spacing = lineSpacing ?? 0
                 let count = floor((remaining + spacing) / (line + spacing))
                 if count < 1 { return index == 0 ? available : used }
+                if reference {
+                    // TextKit advances 18.72 points per row at the default size.
+                    // Round only the first visible baseline boundary, never every
+                    // line. The paragraph's own height has already been rounded.
+                    let skipped = max(0, (height / line).rounded() - count)
+                    let top = (skipped * line * scale).rounded(.up) / scale
+                    return min(available, used + gap + height - top)
+                }
                 return used + gap + count * (line + spacing) - spacing
             }
             used += gap + height
@@ -556,6 +533,7 @@ struct TranscriptEditor: View {
             .font(Font(transcriptFont(fontSize)))
             .lineSpacing(lineSpacing ?? 0)
             .scrollContentBackground(.hidden)
+            .scrollIndicators(.never)
     }
 }
 
@@ -773,9 +751,14 @@ struct TranscriptLine: NSViewRepresentable {
         }
         let textChanged = view.string != text
         if textChanged { view.updateTranscript(text) }
-        if let spacing = lineSpacing.map({ CGFloat($0) }), textChanged || view.defaultParagraphStyle?.lineSpacing != spacing {
+        let referenceHeight = fontSize == nil && lineSpacing == nil ? VoiceControlMetrics.transcriptLineHeight : 0
+        if referenceHeight > 0 || lineSpacing != nil {
+            guard textChanged || view.defaultParagraphStyle?.lineSpacing != (lineSpacing ?? 0) ||
+                    view.defaultParagraphStyle?.maximumLineHeight != referenceHeight else { return }
             let paragraph = NSMutableParagraphStyle()
-            paragraph.lineSpacing = spacing
+            paragraph.minimumLineHeight = referenceHeight
+            paragraph.maximumLineHeight = referenceHeight
+            paragraph.lineSpacing = lineSpacing ?? 0
             view.defaultParagraphStyle = paragraph
             view.textStorage?.addAttribute(.paragraphStyle, value: paragraph,
                                           range: NSRange(location: 0, length: view.string.utf16.count))

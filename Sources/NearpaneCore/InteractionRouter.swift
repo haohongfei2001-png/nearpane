@@ -35,7 +35,7 @@ public final class MockPermissionBroker: PermissionBroker {
 }
 
 public enum HostAction: Sendable {
-    case setEnabled(String, Bool), setPinned(String, Bool), move(String, Int)
+    case setEnabled(String, Bool), setInStatusMenu(String, Bool), move(String, Int)
     case expand(String), collapse, suspend(String), resume(String)
     case module(String, ModuleAction)
     case switchSpace(DesktopTarget), activateWindow(DesktopTarget)
@@ -67,7 +67,7 @@ public final class InteractionRouter {
         do {
             switch action {
             case .setEnabled(let id, let enabled): try await registry.setEnabled(id, enabled)
-            case .setPinned(let id, let pinned): try registry.setPinned(id, pinned)
+            case .setInStatusMenu(let id, let inMenu): try registry.setInStatusMenu(id, inMenu)
             case .move(let id, let offset): try registry.move(id, by: offset)
             case .expand(let id): try registry.expand(id)
             case .collapse: registry.collapse()

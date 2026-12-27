@@ -43,10 +43,10 @@ struct SidebarNaturalExtentTests {
                     rows: [], windowLimitReached: false, beganUptime: uptime, endedUptime: uptime))
             try #require(host.bus.acceptDesktop(snapshot))
         }
-        // Independent screen-space expectations. The selector's left edge is
-        // the display midpoint minus half its own width, even when expanded.
-        let buttons = SurfaceRect(x: 840, y: 0, width: 240, height: 68)
-        let expanded = SurfaceRect(x: 840, y: 0, width: 488, height: 144)
+        // Top and bottom docks use one vertical four-key column. Its center
+        // stays pinned to the display midpoint during expansion.
+        let buttons = SurfaceRect(x: 926, y: 0, width: 68, height: 240)
+        let expanded = SurfaceRect(x: 926, y: 0, width: 316, height: 240)
         host.bus.resetDesktopSession()
         try publish(count: 0, revision: 1)
         // The sole explicit placement. Selection and later observations must
@@ -77,16 +77,14 @@ struct SidebarNaturalExtentTests {
         #expect(try await waitForFrame(buttons))
         // A controller unit test selects through the same shared state as the
         // real button. Native button delivery has separate packaged UI coverage.
-        controller.domainSelection.selectManually(BuiltinCatalog.desktop, favoriteIDs: [])
-        controller.domainSelection.collapseOverflow()
+        controller.domainSelection.selectManually(BuiltinCatalog.desktop)
         #expect(try await waitForFrame(expanded))
         #expect(abs(content.bounds.width - expanded.width) <= 1)
         #expect(abs(content.bounds.height - expanded.height) <= 1)
         #expect(window.windowNumber == identity)
         try publish(count: 0, revision: 3)
         #expect(try await waitForFrame(expanded))
-        controller.domainSelection.selectManually(BuiltinCatalog.screenshots, favoriteIDs: [])
-        controller.domainSelection.collapseOverflow()
+        controller.domainSelection.selectManually(BuiltinCatalog.screenshots)
         #expect(try await waitForFrame(expanded))
         try publish(count: 3, revision: 4)
         try await Task.sleep(for: .milliseconds(120))

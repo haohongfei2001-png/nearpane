@@ -299,7 +299,7 @@ public struct TrayCaptureModeBoard: View {
         let used = grid.captureSlots(reserving: reservedSlot)
         guard let camera = grid.captureSlot, used.count == modes.count, modes.contains(launch) else { return [] }
         var order = modes.filter { $0 != launch }
-        order.insert(launch, at: used.prefix { $0 < camera }.count)
+        order.insert(launch, at: min(order.count, used.prefix { $0 < camera }.count))
         return zip(order, used).map { Key(id: $0.0, frame: grid.frames[$0.1]) }
     }
 
@@ -334,6 +334,7 @@ public struct TrayCaptureModeBoard: View {
                                            fallback: key.symbol(selected: selected))
                         }
                     }
+                        .scaleEffect(key.frame.height < 56 ? 0.82 : 1)
                         .contentTransition(.identity)
                         .frame(width: key.frame.width, height: key.frame.height)
                         .contentShape(Rectangle())

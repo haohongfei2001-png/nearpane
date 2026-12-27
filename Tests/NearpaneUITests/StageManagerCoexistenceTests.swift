@@ -175,7 +175,7 @@ import Testing
         let top = try #require(NSScreen.screens.first?.frame.maxY)
         let before = try #require(StageManagerThumbnailObservation.read(menuBarScreenTop: top))
         controller.nativeStageThumbnailFrames = before
-        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.domainSelection.selectManually(BuiltinCatalog.memo)
         defer {
             controller.domainSelection.closeDomain()
             controller.nativeStageThumbnailFrames = []

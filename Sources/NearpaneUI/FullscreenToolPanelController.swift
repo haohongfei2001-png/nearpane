@@ -152,8 +152,10 @@ struct FullscreenMenuScreenMeasurement: Equatable {
         let changed = newSession || state?.expanded != expanded
         if newSession {
             hide()
-            domainSelection.closeDomain()
-            domainSelection.collapseOverflow()
+            // A status-menu command can be the first visible control on this
+            // display. Preserve only the explicitly requested current domain.
+            let requested = expanded?.moduleID ?? (expanded == .workspace ? DualSurfacePolicy.dot : nil)
+            if requested == nil || requested != domainSelection.activeModuleID { domainSelection.closeDomain() }
         }
         let anchorChanged = state?.edge != next.edge || state?.corner != next.corner
         if self.screen != screen || anchorChanged {
@@ -186,15 +188,14 @@ struct FullscreenMenuScreenMeasurement: Equatable {
                                           selection: domainSelection)
         let eligible = source.preferences
         guard settings.fullscreenTools.enabled,
-              source.visibleButtonCount > 0 || source.activeID == BuiltinCatalog.lyrics else { hide(); return }
+              source.visibleButtonCount > 0 || source.activeID != nil else { hide(); return }
         if changed {
             if let expanded, expanded != .lyrics {
                 let candidates = [expanded.moduleID, domainSelection.activeModuleID, savedSelection,
                                   domains.selectedDomainID, eligible.first?.id]
-                if let id = candidates.compactMap({ $0 }).first(where: { id in (source.showsDotShortcut && id == DualSurfacePolicy.dot) || eligible.contains { $0.id == id } }),
+                if let id = candidates.compactMap({ $0 }).first(where: { id in (host.configuration.showsDotShortcut && id == DualSurfacePolicy.dot) || eligible.contains { $0.id == id } }),
                    id != domainSelection.activeModuleID {
-                    domainSelection.selectManually(id, favoriteIDs: Set(DualSurfacePolicy.favorites(eligible).map(\.id)).union([DualSurfacePolicy.dot]))
-                    domainSelection.collapseOverflow()
+                    domainSelection.selectManually(id)
                 }
             } else {
                 (window as? ToolPanel)?.withdrawEditing()
@@ -202,7 +203,6 @@ struct FullscreenMenuScreenMeasurement: Equatable {
                 if domainSelection.activeModuleID == BuiltinCatalog.screenshots { domains.tray.endBoardCapture() }
                 #endif
                 domainSelection.closeDomain()
-                domainSelection.collapseOverflow()
             }
         }
         let panel = window ?? makePanel()
@@ -275,12 +275,12 @@ struct FullscreenMenuScreenMeasurement: Equatable {
         let source = WorkbenchComposition(host: host, modules: domains, display: display, selection: domainSelection)
         let buttons = source.visibleButtonCount
         let reserved = FullscreenColumn.reservedButtonCount(visible: buttons, selectorIDs: source.selectorIDs)
-        guard buttons > 0 || source.activeID == BuiltinCatalog.lyrics,
+        guard buttons > 0 || source.activeID != nil,
               let column = FullscreenColumn(screen: screen, settings: settings, buttons: reserved, obstacles: cutouts,
                                              musicOnly: buttons == 0) else { return false }
         let gesture = (window as? ToolPanel)?.boardDrag
         let binding = source.selectorIDs.joined(separator: "|") +
-            (source.captureActive ? "/capture" : "/selector") + (domainSelection.overflowExpanded ? "/more" : "")
+            (source.captureActive ? "/capture" : "/selector")
         if binding != lastBinding {
             gesture?.cancel()
             dragMargin.cancel()
@@ -311,15 +311,15 @@ struct FullscreenMenuScreenMeasurement: Equatable {
         // A fresh host must first see the final size, never the zero-sized
         // construction frame or the preceding Space's expanded width.
         if installContent { install(in: window, domains: domains) }
-        dragMargin.isHidden = buttons == 0 || column.travel <= 0 || layout.overflowBoard != nil
+        dragMargin.isHidden = buttons == 0 || column.travel <= 0
         dragMargin.frame = CGRect(x: column.side == .left ? 0 : frame.width - 6, y: 0,
                                  width: 6, height: frame.height)
-        if let board = layout.buttonBoard, layout.overflowBoard == nil, !concealedForCapture, column.travel > 0 {
+        if let board = layout.buttonBoard, !concealedForCapture, column.travel > 0 {
             gesture?.configure(board: CGRect(x: board.x, y: frame.height - board.y - board.height,
-                                             width: board.width, height: board.height), buttons: source.regularButtonCount,
-                               captureIndex: source.activeCameraIndex, liveVoiceIndex: source.reservedVoiceIndex,
+                                             width: board.width, height: board.height), buttons: max(1, source.regularButtonCount),
+                               captureIndex: source.activeCameraIndex, liveVoiceIndex: source.reservedVoiceIndex, firstVisible: display.firstVisibleKey,
                                transposedLength: viewport.width,
-                               reservesCamera: source.selectorIDs.contains(BuiltinCatalog.screenshots), in: window)
+                               in: window)
         } else {
             gesture?.configure(board: nil, buttons: 0)
         }

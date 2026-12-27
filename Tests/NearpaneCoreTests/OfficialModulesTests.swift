@@ -100,11 +100,10 @@ struct DevelopmentModuleTests {
         #expect(first.catalog?.hostBuild == PublicReleasePreset.build)
         #expect(first.hasBundledArchive(music))
         try #require(first.hasBundledArchive(capture))
-        await first.prepare()
+        await first.prepare(seedScreenshots: true)
         #expect(first.state(music) == .installed(version: "0.0.12"))
         #expect(await first.permitsStart(music))
-        #expect(first.state(capture) == .notInstalled)
-        try await first.install(capture)
+        #expect(first.state(capture) == .installed(version: "0.0.12"))
         #expect(await first.permitsStart(capture))
         let second = OfficialModuleStore(root: root, bundle: app)
         await second.prepare()
@@ -223,7 +222,27 @@ struct OfficialModulesTests {
         #expect(reopened.state(id) == .notInstalled)
     }
 
-    @Test func firstLaunchSeedsMusicOfflineAndLeavesRiftletUndownloaded() async throws {
+    @Test func freshProfileSeedsBothModulesWithoutNetworkAndRemovalSurvivesRestart() async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let id = BuiltinCatalog.screenshots
+        try fixture.archiveBytes.write(to: fixture.seed(fixture.riftlet))
+        let store = fixture.store(fetch: { _ in
+            Issue.record("Fresh profiles must use the signed local archive")
+            throw OfficialModuleError.unavailable
+        })
+        await store.prepare(seedScreenshots: true)
+        #expect(await store.permitsStart(id))
+        #expect(await store.permitsStart(BuiltinCatalog.lyrics))
+        try await store.remove(id)
+        let reopened = fixture.store()
+        await reopened.prepare(seedScreenshots: true)
+        #expect(reopened.state(id) == .notInstalled)
+        try await reopened.install(id)
+        #expect(await reopened.permitsStart(id))
+    }
+
+    @Test func existingProfileWithoutScreenshotKeepsItUninstalledEvenWithBundledArchive() async throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }
         let probe = ModuleInstallProbe()
@@ -232,6 +251,7 @@ struct OfficialModulesTests {
             throw OfficialModuleError.unavailable
         })
 
+        try fixture.archiveBytes.write(to: fixture.seed(fixture.riftlet))
         await store.prepare()
 
         #expect(probe.fetches == 0)
@@ -1383,7 +1403,7 @@ private struct ModuleInstallFixture: Sendable {
                          sha256: sha, byteCount: Int64(bytes.count),
                          url: URL(string: "https://github.com/haohongfei2001-png/nearpane/releases/download/" + releaseTag + "/" + archive)!,
                          teamID: PublicReleasePreset.teamID, minimumHostBuild: PublicReleasePreset.build,
-                         maximumHostBuild: PublicReleasePreset.build, preinstalled: music)
+                         maximumHostBuild: PublicReleasePreset.build, preinstalled: true)
         }
         music = artifact(music: true)
         riftlet = artifact(music: false)
@@ -1398,7 +1418,7 @@ private struct ModuleInstallFixture: Sendable {
     // the exact values from the installed receipt and manifest.
     func artifacts(for hostBuild: Int) -> [OfficialModuleArtifact] {
         [music, riftlet].map { item in
-            let slug = item.preinstalled ? "lyrics" : "riftlet"
+            let slug = item.id == BuiltinCatalog.lyrics ? "lyrics" : "riftlet"
             let version = PublicReleasePreset.version
             let archive = "Nearpane-\(version)-\(hostBuild)-\(slug).zip"
             let tag = "nearpane-modules-\(version)-\(hostBuild)"

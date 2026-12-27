@@ -138,9 +138,7 @@ enum SettingsExperienceAcceptance {
                   "The settings session must use the production accessory application policy.")
             check("stable-catalog", host.isPublicRelease && Set(host.registry.manifests.map(\.id)).isSubset(of: PublicReleasePreset.hostModuleIDs),
                   "This fixture uses the Stable product catalog and does not qualify or display Beta modules.")
-            // New Stable profiles intentionally leave these modules disabled.
-            // Exercise their pages only after the normal Host action enables
-            // the fixture's linked domains; production defaults stay intact.
+            // Use the same linked domains for fresh and upgraded settings fixtures.
             for id in [BuiltinCatalog.screenshots, BuiltinCatalog.tasks] {
                 let result = await host.handle(.setEnabled(id, true))
                 let ready = result == .accepted

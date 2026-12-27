@@ -374,9 +374,9 @@ struct NativeWorkbenchTests {
         func sample(_ name: String, _ id: String, _ content: AnyView,
                     fourth: Bool = false, column: Bool = false) async throws {
             // The live vertical pair must use the same full-key height for both panels.
-            let height = column ? WorkbenchButtonGrid.railHeight(fourth ? 4 : 3) : DisplaySettings().preferredNotebookHeight
+            let height = column ? WorkbenchVisualPolicy.panelWidth : DisplaySettings().preferredNotebookHeight
             let selected = DualSurfaceSelection()
-            if id != BuiltinCatalog.lyrics { selected.selectManually(id, favoriteIDs: Set(ids)) }
+            if id != BuiltinCatalog.lyrics { selected.selectManually(id) }
             let board: AnyView
             #if canImport(NearpaneTray)
             if name == "taking" {
@@ -396,7 +396,7 @@ struct NativeWorkbenchTests {
                     thickness: column ? WorkbenchViewport.columnWidth : 240, settings: .init(), modules: modules,
                     captureSessionActive: false, showsDotShortcut: fourth, keyAlignment: column ? .center : .top)
                     .frame(width: column ? WorkbenchViewport.columnWidth : 240,
-                           height: column ? height : DualSurfacePolicy.buttonBoardExtent(itemCount: fourth ? 4 : 3, horizontal: false, showsOverflow: false, thickness: 240))
+                           height: column ? height : WorkbenchVisualPolicy.keyStripThickness)
             }
             let panel = content.frame(width: 240, height: height).surfaceCard(width: 240, settings: .init(), moduleID: id)
             let directory = ProcessInfo.processInfo.environment["NEARPANE_LIVE_WORKBENCH_DIR"]
@@ -519,14 +519,14 @@ struct NativeWorkbenchTests {
             modules.tray.reportDragPreparationIssue(nil, assetID: image, session: session)
             #endif
             let selection = modules.domainSelection
-            selection.selectManually(BuiltinCatalog.memo, favoriteIDs: Set(ids))
+            selection.selectManually(BuiltinCatalog.memo)
             let surface = EdgeSurfaceView(host: host, modules: modules)
                 .frame(width: 240, height: 220).padding(14)
             let (test, _) = try await mounted(surface, size: CGSize(width: 268, height: 248), animate: true)
             defer { test.close() }
             let folder = URL(fileURLWithPath: directory)
             try await composite(test, to: folder.appendingPathComponent("switch.png")) {
-                selection.selectManually(BuiltinCatalog.tasks, favoriteIDs: Set(ids))
+                selection.selectManually(BuiltinCatalog.tasks)
             }
             #expect(selection.activeModuleID == BuiltinCatalog.tasks)
 

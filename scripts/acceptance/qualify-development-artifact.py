@@ -23,8 +23,8 @@ MAX_CARRIER = MAX_APP_ZIP + 64 * 1024 * 1024
 PREFIX = 'stable-development/'
 APP = 'Nearpane.app/Contents/'
 MODULES = {
-    'com.holdsnow.nearpane.lyrictile': ('lyrics', True),
-    'com.holdsnow.nearpane.riftlet': ('riftlet', False),
+    'com.holdsnow.nearpane.lyrictile': 'lyrics',
+    'com.holdsnow.nearpane.riftlet': 'riftlet',
 }
 
 
@@ -68,13 +68,18 @@ def qualify(path, source, expected_outer_sha, release_record, version='0.0.16', 
                  package['signing'], package['decision']) ==
                 (source, 'clean', version, build, 'ADHOC_ENGINEERING_ONLY', 'HOLD'),
                 'Not the expected isolated engineering candidate')
-        log = member(outer, PREFIX + 'development-modules.log', 1024 * 1024).decode()
+        current = tuple(map(int, version.split('.'))) >= (0, 0, 23)
+        log_name = 'conditional-recovery.log' if current else 'development-modules.log'
+        log = member(outer, PREFIX + log_name, 1024 * 1024).decode()
+        extra = ('firstSwitchAfterOfflineRecoveryAcceptsOnePressAndKeepsTheRestoredModule',
+                 'recoveryControlsStayVisibleOnTheOwnedNativeFullscreenSpace') if current else (
+                 'signed133CanStartOfflineAndAChangedResourceCannot',
+                 'signed134CanStartOfflineAndAChangedResourceCannot')
         for test in ('isolatedDevelopmentModulesKeepTheirPublishedSeals',
-                     'signed132CanStartOfflineAndAChangedResourceCannot',
-                     'signed133CanStartOfflineAndAChangedResourceCannot',
-                     'signed134CanStartOfflineAndAChangedResourceCannot'):
+                     'signed132CanStartOfflineAndAChangedResourceCannot', *extra):
             require(re.search(r'(?m)^✔ Test ' + test + r'\(\) passed after ', log), 'No passing module test: ' + test)
-        require(re.search(r'(?m)^✔ Test run with 4 tests in 2 suites passed after ', log),
+        suites = r'[1-9][0-9]*' if current else '2'
+        require(re.search(r'(?m)^✔ Test run with 4 tests in ' + suites + r' suites passed after ', log),
                 'Module qualification did not complete')
         binary = member(outer, PREFIX + 'Nearpane-Stable-development-only.zip', MAX_APP_ZIP)
         fact = package['artifacts'][f'Nearpane-{version}-{build}-arm64.zip']
@@ -90,7 +95,8 @@ def qualify(path, source, expected_outer_sha, release_record, version='0.0.16', 
             require(package['app']['binaries']['Contents/MacOS/NearpaneHost']['architectures'] == ['arm64'],
                     'Unexpected Host architecture')
             verified = {}
-            for module, (slug, preinstalled) in MODULES.items():
+            for module, slug in MODULES.items():
+                preinstalled = slug == 'lyrics' or current
                 name = 'Nearpane-0.0.12-132-' + slug + '.zip'
                 pin = published[name]
                 sealed = report['archives'][module]

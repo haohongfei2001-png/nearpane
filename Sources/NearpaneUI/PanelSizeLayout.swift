@@ -18,9 +18,8 @@ struct PanelSizeLayout {
           pinnedCount: Int = 0, expanded: Bool = false, spaceCount: Int = 1,
           displayAspectRatio: Double? = nil, activeModuleID: String? = nil,
           trayImageCount: Int = 0,
-          favoriteButtonCount: Int = 0, enabledButtonCount: Int = 0,
-          showsActiveOverflowButton: Bool = false,
-          buttonBoardExpanded: Bool = false, captureSessionActive: Bool = false, usesDualSurface: Bool = false) {
+          buttonCount: Int = 0, enabledButtonCount: Int = 0,
+          captureSessionActive: Bool = false, usesDualSurface: Bool = false) {
         guard let full = settings.panel(on: screen, fallbackEdge: edge) else { return nil }
         referenceHeight = full.height
         referenceWidth = full.width
@@ -30,8 +29,7 @@ struct PanelSizeLayout {
         if usesDualSurface {
             let composition = DualSurfaceLayout(width: full.width, height: full.height,
                 settings: settings, content: content, enabledModuleIDs: toolOrder,
-                favoriteButtonCount: favoriteButtonCount, activeModuleID: activeModuleID,
-                overflowExpanded: buttonBoardExpanded, showsActiveOverflowButton: showsActiveOverflowButton,
+                buttonCount: buttonCount, activeModuleID: activeModuleID,
                 captureSessionActive: captureSessionActive,
                 voiceCompact: voiceCompact, trayRows: trayRows, trayImageCount: trayImageCount,
                 trayFeedbackHeight: trayFeedbackHeight, fileRows: fileRows,
@@ -39,13 +37,13 @@ struct PanelSizeLayout {
                 notesHeight: notesHeight, notesMinimumHeight: notesMinimumHeight,
                 voiceMinimumHeight: voiceMinimumHeight, edge: selectedEdge, spaceCount: spaceCount,
                 displayAspectRatio: displayAspectRatio ?? screen.frame.width / max(1, screen.frame.height))
-            guard composition.buttonBoard != nil else { return nil }
+            guard composition.buttonBoard != nil || composition.activeModuleID != nil else { return nil }
             let extent = horizontal ? composition.width : composition.height
             guard var rect = settings.panel(on: screen, fallbackEdge: edge,
                 heightFraction: maximum > 0 ? extent / maximum : 1, floating: floating) else { return nil }
             if horizontal {
                 guard let selector = settings.panel(on: screen, fallbackEdge: edge,
-                    heightFraction: maximum > 0 ? composition.compactButtonExtent / maximum : 1,
+                    heightFraction: maximum > 0 ? (composition.buttonBoard?.width ?? extent) / maximum : 1,
                     floating: floating) else { return nil }
                 // Center only the persistent buttons. The workspace grows to
                 // their right; shift left only when it reaches the safe edge.
@@ -56,33 +54,12 @@ struct PanelSizeLayout {
                     rect.x = min(selector.x, full.x + max(0, full.width - rect.width))
                 }
             } else {
-                if composition.overflowBoard != nil {
-                    let baseExtent = composition.baseHeight
-                    if let base = settings.panel(on: screen, fallbackEdge: edge,
-                        heightFraction: maximum > 0 ? baseExtent / maximum : 1, floating: floating) {
-                        // Cover the existing buttons at the same top left.
-                        let safe = screen.visibleFrame
-                        rect.x = min(safe.x + safe.width - rect.width, max(safe.x, base.x))
-                        rect.y = min(safe.y + safe.height - rect.height,
-                            max(safe.y, base.y + base.height - rect.height))
-                    }
-                }
                 railReferenceFrame = rect
             }
             frame = rect
             surfaceLayout = composition.content
-            let thickness = horizontal ? rect.height : rect.width
-            let board = composition.buttonBoard!
-            var requiredExtent = horizontal ? board.width : board.height
-            if composition.activeModuleID == BuiltinCatalog.screenshots,
-               composition.overflowBoard == nil {
-                let shots = composition.content.screenshots
-                requiredExtent = horizontal ? shots.x + shots.width
-                    : shots.y + WorkbenchVisualPolicy.captureControlsHeight
-            }
-            // Reflow the selector at narrow widths without shrinking controls.
-            // A short viewport must expose the complete capture entry/cancel path.
-            form = thickness >= 128 && extent >= requiredExtent ? .full : .compact
+            let minimum = horizontal ? WorkbenchButtonGrid.minimumHeight : WorkbenchButtonGrid.minimumWidth
+            form = (horizontal ? rect.height : rect.width) >= minimum && maximum >= extent ? .full : .compact
             return
         }
         let layout = LayoutComposer.compose(width: full.width, height: full.height, pinnedCount: pinnedCount,

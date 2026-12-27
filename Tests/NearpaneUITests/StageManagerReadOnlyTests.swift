@@ -72,7 +72,7 @@ struct StageManagerReadOnlyTests {
         let x = edge == .left ? anchor.x : anchor.x + anchor.width
         for phase in ["workspace", "column", "reopen"] {
             if phase == "column" { try #require(await host.setSurfaceMinimized(true)) }
-            else { controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo]) }
+            else { controller.domainSelection.selectManually(BuiltinCatalog.memo) }
             controller.place(on: screen, primary: screen.id, content: .toolsOnly)
             try #require(controller.hasPlacement && !panel.isVisible)
             let accepted = panel.frame

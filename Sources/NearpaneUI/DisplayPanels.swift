@@ -56,6 +56,17 @@ import NearpaneCore
         !stopped && !withdrawingForTermination && !suspended && !systemManagesWindows && !wallpaperHeld && !wallpaperAwaitingOrdinary && missionControl == .ordinary
     }
     public var missionControlDispatchState: String { missionControl.rawValue }
+
+    /// The menu targets the same selection as the currently presented rail.
+    var menuSelection: DualSurfaceSelection {
+        fullscreen.isVisible ? fullscreen.menuSelection : (domains?.domainSelection ?? primary.domainSelection)
+    }
+    var presentsFullscreenTools: Bool { fullscreen.isVisible }
+
+    func commitMenuSelection() {
+        if fullscreen.isVisible { fullscreen.commitMenuSelection() }
+        else { refresh?() }
+    }
     public var isSidebarMinimized: Bool {
         if fullscreen.isVisible { return fullscreen.isCollapsed }
         if primary.placementNeedsRecovery { return true }
@@ -67,9 +78,6 @@ import NearpaneCore
             // A restore command must not silently toggle the preserved domain
             // off while the system still occupies its only usable placement.
             refresh?()
-            if let display = primary.unavailablePlacementDisplayID {
-                sidebarPlacementRecoveryRequested?(display)
-            }
             return
         }
         if !isSidebarMinimized { domains?.retireScreenshotBoardPresentation() }
@@ -119,9 +127,6 @@ import NearpaneCore
     /// The product's own main window follows the final native sidebar frame,
     /// including content refits that do not go through a collection update.
     public var primaryPlacementChanged: (() -> Void)?
-    /// The existing menu Restore command opens Sidebar placement settings only
-    /// when no usable workspace can be restored at the selected edge.
-    public var sidebarPlacementRecoveryRequested: ((String) -> Void)?
     /// Set only by the executable-bound secondary acceptance Host.
     public var fixtureFullscreen: ((String) -> FullscreenDisplaySample?)?
     public var managementChanged: ((String, String, Double?) -> Void)? {

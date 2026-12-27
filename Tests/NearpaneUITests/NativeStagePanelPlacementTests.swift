@@ -15,7 +15,7 @@ struct NativeStagePanelPlacementTests {
         let screen = fixtureScreen
         func place() { controller.place(on: screen, primary: screen.id, content: .toolsOnly) }
         place()
-        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.domainSelection.selectManually(BuiltinCatalog.memo)
         place()
         let initial = try #require(controller.requestedFrame)
         let saved = store.value
@@ -53,7 +53,7 @@ struct NativeStagePanelPlacementTests {
         let controller = EdgeWindowController(host: host)
         defer { controller.removePlacement(); controller.close(); host.stop() }
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
-        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.domainSelection.selectManually(BuiltinCatalog.memo)
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
         let window = try #require(controller.window)
         let original = window.frame, saved = store.value
@@ -69,20 +69,20 @@ struct NativeStagePanelPlacementTests {
         #expect(window.frame.maxX == original.maxX && window.frame.maxY == original.maxY)
         #expect(controller.nativeStageThumbnailFrames.allSatisfy { window.frame.minX - $0.maxX == 8 })
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo && store.value == saved)
-        #expect(host.sidebarPlacementStatus[screen.id]?.contains("保留按钮") == true)
+        #expect(controller.unavailablePlacementDisplayID == screen.id)
 
-        controller.domainSelection.selectManually(BuiltinCatalog.screenshots, favoriteIDs: [BuiltinCatalog.screenshots])
+        controller.domainSelection.selectManually(BuiltinCatalog.screenshots)
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
         #expect(Double(window.frame.width) == WorkbenchViewport.columnWidth)
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.screenshots)
         controller.nativeStageThumbnailFrames = []
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
-        #expect(!controller.placementNeedsRecovery && host.sidebarPlacementStatus[screen.id] == nil)
+        #expect(!controller.placementNeedsRecovery && controller.unavailablePlacementDisplayID == nil)
         #expect(window.frame.width == original.width && window.frame.maxX == original.maxX)
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.screenshots && store.value == saved)
     }
 
-    @Test func anUnusableEdgeRoutesRestoreToItsOwnDisplayWithoutDiscardingTheSelection() async throws {
+    @Test func restoreRetriesAnUnusableEdgeWithoutDiscardingTheSelection() async throws {
         _ = NSApplication.shared
         let (host, store) = await makeHost(edge: .right)
         let bounds = SurfaceRect(width: 1440, height: 900)
@@ -91,7 +91,7 @@ struct NativeStagePanelPlacementTests {
         let panels = DisplayPanels(host: host, primary: controller, present: { _ in })
         defer { panels.stop(); controller.close(); host.stop() }
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
-        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.domainSelection.selectManually(BuiltinCatalog.memo)
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
         controller.presentIfNeeded()
         let saved = store.value
@@ -101,11 +101,9 @@ struct NativeStagePanelPlacementTests {
         controller.nativeStageThumbnailFrames = blockedEdge
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
         #expect(!controller.hasPlacement && controller.window?.isVisible == false)
-        #expect(panels.isSidebarMinimized && host.sidebarPlacementStatus[screen.id] != nil)
-        var requested: [String] = []
-        panels.sidebarPlacementRecoveryRequested = { requested.append($0) }
+        #expect(panels.isSidebarMinimized && controller.unavailablePlacementDisplayID == screen.id)
         await panels.toggleSidebarMinimization()
-        #expect(requested == [screen.id])
+        #expect(!controller.hasPlacement && panels.isSidebarMinimized)
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo && store.value == saved)
 
         panels.refresh = {
@@ -115,16 +113,15 @@ struct NativeStagePanelPlacementTests {
         }
         await panels.toggleSidebarMinimization()
         #expect(controller.hasPlacement && !controller.placementNeedsRecovery && controller.window?.isVisible == true)
-        #expect(requested == [screen.id] && store.value == saved)
+        #expect(store.value == saved)
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
 
-        // A disconnected/migrated controller must not leave a stale message on
-        // a different screen. This does not modify any other display's settings.
+        // Detachment clears only this display’s transient recovery target.
         controller.nativeStageThumbnailFrames = blockedEdge
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
-        #expect(host.sidebarPlacementStatus[screen.id] != nil)
+        #expect(controller.unavailablePlacementDisplayID == screen.id)
         controller.removePlacement()
-        #expect(host.sidebarPlacementStatus[screen.id] == nil)
+        #expect(controller.unavailablePlacementDisplayID == nil)
         #expect(!controller.placementNeedsRecovery && store.value == saved)
     }
 
@@ -134,20 +131,21 @@ struct NativeStagePanelPlacementTests {
         let (host, store) = await makeHost(edge: .right, minimized: minimized)
         defer { host.stop() }
         #expect(await host.updateDisplaySettings(id: fixtureScreen.id) { $0.measures[.panelWidth] = Measure(420) })
-        let bounds = SurfaceRect(width: 1440, height: 900)
+        let bounds = SurfaceRect(width: 1680, height: 900)
         let screen = ScreenGeometry(id: fixtureScreen.id, frame: bounds, visibleFrame: bounds)
         let controller = EdgeWindowController(host: host)
         defer { controller.removePlacement(); controller.close() }
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
-        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.domainSelection.selectManually(BuiltinCatalog.memo)
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
         let window = try #require(controller.window)
         let initial = window.frame
         let saved = store.value
-        let thumbnail = CGRect(x: 1080, y: 750, width: 90, height: 150)
+        // Exactly 240 pt of usable content, the selector and both gaps.
+        let thumbnail = CGRect(x: 1266, y: 750, width: 90, height: 150)
         controller.nativeStageThumbnailFrames = [thumbnail]
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
-        #expect(Double(window.frame.width) == 186 + WorkbenchViewport.columnInset)
+        #expect(Double(window.frame.width) == 240 + WorkbenchViewport.columnInset)
         #expect(window.frame.maxX == initial.maxX && window.frame.maxY == initial.maxY)
         #expect(window.frame.maxY == 900)
         #expect(Double(window.frame.minX - thumbnail.maxX) == DesktopWorkArea.avoidanceClearance)
@@ -177,7 +175,7 @@ struct NativeStagePanelPlacementTests {
         let right = anchor.x + anchor.width, top = anchor.y + anchor.height
         let obstruction = CGRect(x: right - 160, y: top - 300, width: 160, height: 100)
         controller.nativeStageThumbnailFrames = [obstruction]
-        session.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        session.selectManually(BuiltinCatalog.memo)
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
         #expect(controller.domainSelection === session)
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
@@ -210,6 +208,7 @@ struct NativeStagePanelPlacementTests {
         }
         var settings = DisplaySettings()
         settings.edge = .right
+        if ordinaryWindow { settings.measures[.panelWidth] = Measure(356) }
         config.displays[screen.id] = settings
         let store = MemoryConfigurationStore(config)
         let host = modules.makeHost(store: store)
@@ -218,7 +217,7 @@ struct NativeStagePanelPlacementTests {
         defer { controller.close(); host.stop() }
         func place() { controller.place(on: screen, primary: screen.id, content: .toolsOnly) }
         place()
-        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.domainSelection.selectManually(BuiltinCatalog.memo)
         place()
         controller.presentIfNeeded()
         let panel = try #require(controller.window)
@@ -263,9 +262,9 @@ struct NativeStagePanelPlacementTests {
         place()
         #expect(panel.frame.maxX == original.maxX && panel.frame.maxY == original.maxY)
         if ordinaryWindow {
-            let widthDifference = Double(panel.frame.width) - widthLimit
-            #expect(abs(widthDifference) <= 0.01,
-                    "Actual width: \(panel.frame.width) pt; requested: \(widthLimit) pt; difference: \(widthDifference) pt")
+            // Six keys no longer fit. Snap down to five, preserving the saved six.
+            #expect(original.width == 356 && widthLimit == 316)
+            #expect(panel.frame.width == 298 && Double(panel.frame.width) <= widthLimit)
         }
         else { #expect(panel.frame.width == original.width + WorkbenchViewport.columnInset && !panel.frame.intersects(band)) }
         #expect(panel.firstResponder === paper && find(content) === paper)
@@ -287,7 +286,7 @@ struct NativeStagePanelPlacementTests {
         // can overlap that rail without inventing a central system thumbnail.
         let primary = edge.isHorizontal ? "primary-display" : screen.id
         controller.place(on: screen, primary: primary, content: .toolsOnly)
-        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.domainSelection.selectManually(BuiltinCatalog.memo)
         controller.place(on: screen, primary: primary, content: .toolsOnly)
         let window = try #require(controller.window)
         let content = try #require(window.contentView)
@@ -307,7 +306,7 @@ struct NativeStagePanelPlacementTests {
             #expect(adjustedFrame.minY == originalFrame.minY && adjustedFrame.height == originalFrame.height)
         } else {
             #expect(adjustedRequest.maxY == originalRequest.maxY)
-            #expect(adjustedRequest.height < originalRequest.height && adjustedRequest.height >= 68)
+            #expect(adjustedRequest.height < originalRequest.height && adjustedRequest.height >= WorkbenchButtonGrid.minimumHeight)
             #expect(Double(adjustedRequest.width) == Double(originalRequest.width) + WorkbenchViewport.columnInset)
             #expect(edge == .left ? adjustedFrame.minX == originalFrame.minX : adjustedFrame.maxX == originalFrame.maxX)
         }
@@ -337,7 +336,7 @@ struct NativeStagePanelPlacementTests {
         defer { controller.close(); host.stop() }
         let screen = fixtureScreen
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
-        controller.domainSelection.toggle(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.domainSelection.toggle(BuiltinCatalog.memo)
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
         try #require(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
         let window = try #require(controller.window)
@@ -398,7 +397,7 @@ struct NativeStagePanelPlacementTests {
         try #require(published.count == 1 && published[0] == window.frame)
 
         // This local action calls place directly, without DisplayPanels.update.
-        controller.domainSelection.toggle(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.domainSelection.toggle(BuiltinCatalog.memo)
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
         try #require(controller.domainSelection.activeModuleID == BuiltinCatalog.memo && published.count == 2)
         let placement = try #require(published.last)
@@ -453,10 +452,10 @@ struct NativeStagePanelPlacementTests {
         // System thumbnails stay at a screen edge. Central windows are not
         // eligible rail obstacles and must not be used to force displacement.
         let x = edge == .right ? safe.maxX - 6 - width : safe.minX + 6
-        // At a vertical dock keep room for one complete button at the original
+        // At a vertical dock keep room for two complete buttons at the original
         // top anchor, but not for the stacked selector and editor.
         let y = edge.isHorizontal ? min(safe.maxY - height, max(safe.minY, frame.midY - height / 2))
-            : frame.maxY - 100 - height
+            : frame.maxY - 150 - height
         let secondY = y - height - 24 >= safe.minY ? y - height - 24 : y + height + 24
         return [CGRect(x: x, y: y, width: width, height: height),
                 CGRect(x: x, y: secondY, width: width, height: height)]

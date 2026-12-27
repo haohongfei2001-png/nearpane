@@ -18,7 +18,7 @@ struct DomainWorkspaceInteractionTests {
 
         try fixture.click(fixture.inside)
         #expect(fixture.target.inside == 1 && fixture.selection.manuallySelected)
-        #expect(!fixture.selection.presentAutomatically("music", favoriteIDs: ["files", "music"]))
+        #expect(!fixture.selection.presentAutomatically("music"))
         fixture.reset()
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseDragged, .leftMouseUp] {
             try fixture.sendMouse(type, at: NSPoint(x: 170, y: 70))
@@ -166,7 +166,7 @@ struct DomainWorkspaceInteractionTests {
 
     func reset() {
         selection.closeDomain()
-        selection.presentAutomatically("files", favoriteIDs: ["files", "music"])
+        selection.presentAutomatically("files")
     }
     func close() {
         observer.dismantle()

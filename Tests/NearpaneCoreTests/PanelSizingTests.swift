@@ -34,16 +34,16 @@ struct PanelSizingTests {
             #expect(range.contains(committed))
             #expect(range.lowerBound <= range.upperBound)
             if edge == .right || edge == .left {
-                #expect(range == 220...420)
+                #expect(range == 240...420)
             } else {
-                #expect(range == 112...280)
+                #expect(range == 124...420)
             }
         }
         let constrained = ScreenGeometry(id: "constrained", frame: .init(width: 430, height: 700),
             visibleFrame: .init(width: 430, height: 700))
         var settings = DisplaySettings()
         settings.edge = .right
-        #expect(settings.panelExtentRange(for: .panelWidth, on: constrained, edge: .right) == 220...402)
+        #expect(settings.panelExtentRange(for: .panelWidth, on: constrained, edge: .right) == 240...402)
         settings.measures[.panelWidth] = .init(420)
         #expect(settings.committedPanelThickness(in: constrained.visibleFrame.width, edge: .right) == 402)
         let constrainedWork = try DesktopWorkArea(display: constrained.id, screen: constrained.frame,
@@ -64,19 +64,19 @@ struct PanelSizingTests {
                            .sideInset: .init(16000), .topInset: .init(16000), .bottomInset: .init(16000)]
         var settings = legacy.applyingWorkbenchVisualPolicy()
         let narrow = try #require(settings.panel(on: portrait, fallbackEdge: .right))
-        #expect(narrow.width == 220 && narrow.height == 1280)
+        #expect(narrow.width == 240 && narrow.height == 1280)
         #expect(settings.retiredVisualOverrides[.panelHeight] == legacy.measures[.panelHeight])
         #expect(settings.retiredVisualOverrides[.sideInset] == .init(16000))
         #expect(settings.measures[.sideInset] == nil)
         settings.measures[.panelWidth] = .init(17000)
         let wide = try #require(settings.panel(on: portrait, fallbackEdge: .right))
-        #expect(wide.width == 420 && wide.height == narrow.height)
+        #expect(wide.width == 414 && wide.height == narrow.height)
         #expect(usable.geometry.intersection(wide.geometry) == wide.geometry)
         settings.edge = .bottom
         settings.measures[.panelHeight] = .init(1)
-        #expect(try #require(settings.panel(on: portrait, fallbackEdge: .right)).height == 112)
+        #expect(try #require(settings.panel(on: portrait, fallbackEdge: .right)).height == 124)
         settings.measures[.panelHeight] = .init(17000)
-        #expect(try #require(settings.panel(on: portrait, fallbackEdge: .right)).height == 280)
+        #expect(try #require(settings.panel(on: portrait, fallbackEdge: .right)).height == 414)
     }
 
     @Test func smallScreensStillRejectImpossibleGeometryAndRetainReachableEntries() {
@@ -167,7 +167,7 @@ struct PanelSizingTests {
             let full = try #require(settings.panel(on: portrait, fallbackEdge: .right))
             let shortened = try #require(settings.panel(on: portrait, fallbackEdge: .right, heightFraction: 0.35))
             if edge.isHorizontal {
-                #expect(full.height == 144 && shortened.height == full.height)
+                #expect(full.height == 240 && shortened.height == full.height)
                 #expect(shortened.width < full.width)
                 #expect(abs((shortened.x + shortened.width / 2) - (full.x + full.width / 2)) < 0.0001)
             } else {
@@ -179,7 +179,7 @@ struct PanelSizingTests {
             #expect(shortened.geometry.maxY <= full.geometry.maxY + 0.0001)
             let work = try DesktopWorkArea(display: portrait.id, screen: usable, usable: usable, primary: true,
                                           settings: settings, fallbackEdge: .right)
-            #expect(edge.isHorizontal ? work.ordinary.height == usable.height - 152 : work.ordinary.width == usable.width - 248)
+            #expect(edge.isHorizontal ? work.ordinary.height == usable.height - 248 : work.ordinary.width == usable.width - 248)
             #expect(work.frame(nativeFullscreen: true) == usable)
         }
     }
@@ -234,7 +234,7 @@ struct PanelSizingTests {
                                 settings: settings, fallbackEdge: .right).ordinary
         }
         settings.measures[.panelWidth] = .init(0.5)
-        #expect(try work().width == 572) // 220 pt supported minimum + 8 pt clearance.
+        #expect(try work().width == 552) // 240 pt supported minimum + 8 pt clearance.
         settings.measures[.reservedWidth] = .init(6)
         #expect(throws: DesktopWorkArea.ReservationError.narrowerThanPanel) { try work() }
         settings.measures[.panelWidth] = .init(340)

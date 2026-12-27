@@ -414,7 +414,7 @@ struct ConfigurationTests {
         #expect(host.configurationProtected)
         let original = host.registry.preferences
         #expect(await host.handle(.setEnabled(BuiltinCatalog.notes, true)) == .rejected(.configurationWriteFailed))
-        #expect(await host.handle(.setPinned(BuiltinCatalog.notes, true)) == .rejected(.configurationWriteFailed))
+        #expect(await host.handle(.setInStatusMenu(BuiltinCatalog.notes, true)) == .rejected(.configurationWriteFailed))
         #expect(await host.handle(.move(BuiltinCatalog.notes, -1)) == .rejected(.configurationWriteFailed))
         #expect(host.registry.preferences == original)
         #expect(await host.handle(.collapse) == .accepted)

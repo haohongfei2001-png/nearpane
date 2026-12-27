@@ -140,9 +140,6 @@ public final class ModuleRegistry {
         let catalog = manifests.map { manifest in
             let enabled = defaultEnabled.map { defaults in saved.isEmpty && defaults.contains(manifest.id) }
                 ?? (manifest.kind == .core || (saved.isEmpty && manifest.id == BuiltinCatalog.memo))
-            // An added catalog entry must not replace an existing shortcut on
-            // upgrade. A new profile saves four preferred shortcuts for larger
-            // catalogs; up to five available domains are all directly visible.
             return ModulePreference(id: manifest.id, enabled: enabled, pinned: saved.isEmpty)
         }
         let known = Set(catalog.map(\.id))
@@ -151,7 +148,7 @@ public final class ModuleRegistry {
         let merged = restored + catalog.filter { !seen.contains($0.id) }
         // Registration kind is an adapter detail, never a product ordering boundary.
         // Upgrades retain the user's entire saved order and append only new modules.
-        preferences = DualSurfacePolicy.normalizedFavorites(merged)
+        preferences = merged
         for pref in preferences { states[pref.id] = pref.enabled ? .available : .disabled }
     }
 
@@ -180,27 +177,11 @@ public final class ModuleRegistry {
         }
     }
 
-    public func setPinned(_ id: String, _ pinned: Bool) throws {
-        try setFavorite(id, pinned)
-    }
-
-    /// Favorites change as one in-memory edit and are persisted by the host once.
-    /// For boards with more than five domains, choosing a fifth saved favorite
-    /// replaces the last shortcut without changing order, lifecycle or content.
-    /// The direct-entry presentation never writes these saved choices.
-    public func setFavorite(_ id: String, _ favorite: Bool) throws {
+    /// Move just the entry. The running session, order and other choices stay intact.
+    public func setInStatusMenu(_ id: String, _ inMenu: Bool) throws {
         guard let index = preferences.firstIndex(where: { $0.id == id }) else { throw RegistryError.unknownModule }
         guard DualSurfacePolicy.hasButton(id) else { throw RegistryError.unsupportedAction }
-        var next = DualSurfacePolicy.normalizedFavorites(preferences)
-        let pinned: (ModulePreference) -> Bool = { $0.pinned && DualSurfacePolicy.hasButton($0.id) }
-        if favorite, !next[index].pinned,
-           next.filter(pinned).count >= DualSurfacePolicy.favoriteLimit {
-            let replacement = next.lastIndex(where: { pinned($0) && !$0.enabled })
-                ?? next.lastIndex(where: pinned)
-            if let replacement { next[replacement].pinned = false }
-        }
-        next[index].pinned = favorite
-        preferences = next
+        preferences[index].inStatusMenu = inMenu
     }
 
     public func restoreDefaultOrder() {

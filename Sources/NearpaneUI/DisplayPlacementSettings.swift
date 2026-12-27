@@ -41,10 +41,7 @@ struct DisplayPlacementSettings: View {
                             }
                             .accessibilityIdentifier("sidebar-restore-compact-position")
                         }
-                        if let issue = host.sidebarPlacementStatus[screen.id] {
-                            Text(issue).font(.caption).foregroundStyle(.secondary)
-                                .accessibilityIdentifier("sidebar-placement-issue")
-                        }
+
                         if screen.id == primaryID || boundary?.actionableAdjustmentIssue != nil {
                             VStack(alignment: .leading, spacing: 12) {
                                 Text("窗口行为").font(.system(size: 13, weight: .semibold)).padding(.leading, 4)

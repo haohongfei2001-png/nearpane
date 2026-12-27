@@ -146,6 +146,21 @@ class ProductReviewTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, key):
                     read(key, wrong)
 
+    def test_shared_checks_without_cases_still_bind_both_candidate_fields(self):
+        package = {"sourceRevision": "current", "app": {"executableSHA256": "binary"}}
+        paths = {"a": {"shared.json"}, "b": {"shared.json"}}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = dict(sourceRevision="current", executableSHA256="binary", checks=dict.fromkeys(paths, "PASS"))
+            def read(report):
+                (root / "shared.json").write_text(json.dumps(report))
+                return review.observations(root, paths, package, {"shared.json": "digest"})
+            self.assertEqual(read(data), {})
+            for field in ("sourceRevision", "executableSHA256"):
+                for value in (None, "old"):
+                    with self.assertRaisesRegex(ValueError, "Wrong review candidate"):
+                        read({**data, field: value})
+
     def test_unknown_check_cannot_default_to_any_verified_file(self):
         for key in ("NP-UNBOUND", "NP-021-GRANT"):
             issues = {key: "P0"}

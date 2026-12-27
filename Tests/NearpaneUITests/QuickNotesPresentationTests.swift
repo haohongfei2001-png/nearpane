@@ -224,8 +224,7 @@ import Testing
         await host.start()
 
         let selection = DualSurfaceSelection()
-        let favorites: Set<String> = [BuiltinCatalog.memo, BuiltinCatalog.tasks]
-        func open(_ id: String) { selection.selectManually(id, favoriteIDs: favorites) }
+        func open(_ id: String) { selection.selectManually(id) }
         func measure(_ width: Double = 240, _ height: Double = 768, _ id: String = "desk") -> (DualSurfaceLayout, Double) {
             WorkbenchComposition(host: host, modules: nil, display: nil, selection: selection)
                 .measure(in: .init(width: width, height: height),

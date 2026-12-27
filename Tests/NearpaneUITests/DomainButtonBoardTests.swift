@@ -11,29 +11,17 @@ import LyricUI
 
 @MainActor @Suite(.serialized)
 struct DomainButtonBoardTests {
-    @Test func railTransposesEveryKeyAndItsCaptureSlot() throws {
-        let rail = WorkbenchViewport.columnWidth
-        #expect(rail == 68)
-        for count in 1...7 {
-            let idle = WorkbenchButtonGrid(count: count, horizontal: false, thickness: rail)
+    @Test func railTransposesEveryKeyWithoutShrinkingTargets() {
+        for count in 1...9 {
+            let rail = WorkbenchButtonGrid(count: count, horizontal: false, thickness: 68)
             let row = WorkbenchButtonGrid(count: count, horizontal: false, thickness: 240)
-            #expect(idle.width == row.height && idle.height == 240)
-            #expect(idle.height == DualSurfacePolicy.buttonBoardExtent(
-                itemCount: count, horizontal: false, showsOverflow: false, thickness: rail))
-            for (index, key) in idle.frames.enumerated() {
+            #expect(rail.width == row.height && rail.height == row.width)
+            #expect(rail.width == 68)
+            #expect(rail.height == Double(max(count, 4) * 58 + 8))
+            for (index, key) in rail.frames.enumerated() {
                 let original = row.frames[index]
-                #expect(key == SurfaceRect(x: original.y, y: original.x + (240 - row.width) / 2, width: 56, height: 56))
-                #expect(key.x >= 4 && key.x + key.width <= idle.width - 4)
-                #expect(key.y >= 4 && key.y + key.height <= idle.height - 4)
-                let capture = WorkbenchButtonGrid(count: count, horizontal: false, thickness: rail, captureIndex: index)
-                let slot = try #require(capture.captureSlot)
-                #expect(capture.frames[slot] == key)
-                #expect(capture.frames.count >= 3)
+                #expect(key == SurfaceRect(x: original.y, y: original.x, width: 56, height: 56))
             }
-        }
-        for count in [3, 4] {
-            let strip = WorkbenchButtonGrid(count: count, horizontal: false, thickness: 240)
-            #expect(strip.frames.allSatisfy { $0.width == 56 && $0.height == 56 })
         }
     }
 
@@ -144,7 +132,7 @@ struct DomainButtonBoardTests {
         view.sizingOptions = []
         view.frame = CGRect(origin: .zero, size: size)
         panel.contentView = view
-        display.domainSelection.selectManually(BuiltinCatalog.screenshots, favoriteIDs: [BuiltinCatalog.screenshots])
+        display.domainSelection.selectManually(BuiltinCatalog.screenshots)
         _ = try await requireNode(id, in: panel)
         let native = try #require(Self.nativeViews(view).compactMap { $0 as? NSButton }
             .first { $0.accessibilityIdentifier() == id })
@@ -171,39 +159,28 @@ struct DomainButtonBoardTests {
             requiresApplicationReplacement: true, hasBundledArchive: true) == .restart)
     }
 
-    @Test func automaticMoreChoiceExposesTheWorkspaceAndItsNextManualRepeatClosesIt() async throws {
+    @Test func additionalToolsStayOnTheScrollableBoardWithoutAMoreButton() async throws {
         let selection = DualSurfaceSelection()
-        selection.presentAutomatically(BuiltinCatalog.desktop, favoriteIDs: [BuiltinCatalog.memo])
-        #expect(selection.overflowExpanded && !selection.manuallySelected)
         let panel = makePanel(selection: selection, preferences: overflowPreferences)
         defer { panel.orderOut(nil); panel.close() }
-
-        let automaticChoice = try await requireNode("nearpane-domain-" + BuiltinCatalog.desktop, in: panel)
-        #expect(Self.press(automaticChoice))
-        #expect(selection.activeModuleID == BuiltinCatalog.desktop)
-        #expect(selection.manuallySelected && !selection.overflowExpanded)
-
-        // Reopen the real More button, then repeat the now-manual domain choice.
-        let more = try await requireNode("nearpane-domain-more", in: panel)
-        #expect(Self.value(more, "accessibilityLabel") as? String == "显示更多功能")
-        #expect(Self.value(more, "accessibilityHelp") == nil)
-        #expect(Self.press(more))
-        #expect(selection.overflowExpanded)
-        let manualChoice = try await requireNode("nearpane-domain-" + BuiltinCatalog.desktop, in: panel)
-        #expect(Self.press(manualChoice))
+        let key = try await requireNode("nearpane-domain-" + BuiltinCatalog.desktop, in: panel)
+        #expect(Self.press(key))
+        #expect(selection.activeModuleID == BuiltinCatalog.desktop && selection.manuallySelected)
+        let ids = Set(Self.nodes(in: panel).compactMap { Self.identifier($0) })
+        #expect(!ids.contains("nearpane-domain-more"))
+        #expect(!ids.contains("nearpane-domain-overflow-board"))
+        #expect(Self.press(key))
         #expect(selection.activeModuleID == nil)
-        #expect(!selection.manuallySelected && !selection.overflowExpanded)
     }
 
     @Test func anAutomaticallyPresentedFavoriteStillClosesOnItsDirectRepeat() async throws {
         let selection = DualSurfaceSelection()
-        selection.presentAutomatically(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        selection.presentAutomatically(BuiltinCatalog.memo)
         let panel = makePanel(selection: selection)
         defer { panel.orderOut(nil); panel.close() }
         let favorite = try await requireNode("nearpane-domain-" + BuiltinCatalog.memo, in: panel)
         #expect(Self.press(favorite))
         #expect(selection.activeModuleID == nil && !selection.manuallySelected)
-        #expect(!selection.overflowExpanded)
     }
 
     @Test(arguments: [220.0, 240, 280, 420])
@@ -222,10 +199,10 @@ struct DomainButtonBoardTests {
         for id in ids {
             let button = try await requireNode("nearpane-domain-" + id, in: panel)
             #expect(Self.press(button))
-            #expect(selection.activeModuleID == id && !selection.overflowExpanded)
+            #expect(selection.activeModuleID == id)
             #expect(Self.press(button))
             let afterRepeat = id == BuiltinCatalog.screenshots ? id : nil
-            #expect(selection.activeModuleID == afterRepeat && !selection.overflowExpanded)
+            #expect(selection.activeModuleID == afterRepeat)
         }
         let forbidden = ["nearpane-domain-more", "nearpane-domain-" + BuiltinCatalog.lyrics,
                          "nearpane-domain-" + BuiltinCatalog.files]
@@ -304,8 +281,8 @@ struct DomainButtonBoardTests {
         for _ in 0..<2 {
             #expect(Self.press(camera))
             #expect(selection.activeModuleID == BuiltinCatalog.screenshots && selection.prefersColumn)
-            #expect(selection.manuallySelected && !selection.overflowExpanded)
-            #expect(!selection.presentAutomatically(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo]))
+            #expect(selection.manuallySelected)
+            #expect(!selection.presentAutomatically(BuiltinCatalog.memo))
         }
         let memo = try await requireNode("nearpane-domain-" + BuiltinCatalog.memo, in: panel)
         #expect(Self.press(memo))
@@ -742,7 +719,7 @@ struct DomainButtonBoardTests {
         defer { panel.orderOut(nil); panel.close() }
         let button = try await requireNode("nearpane-domain-" + BuiltinCatalog.screenshots, in: panel)
         #expect(Self.press(button))
-        #expect(selection.activeModuleID == nil && !selection.overflowExpanded)
+        #expect(selection.activeModuleID == nil)
         #expect(destinations.isEmpty)
         await modules.finishStopping()
     }
@@ -760,7 +737,7 @@ struct DomainButtonBoardTests {
         modules.openManagementPage = { id, page in managementRequests.append(id + ":" + (page ?? "")) }
         let selection = modules.domainSelection
         try await host.registry.setEnabled(BuiltinCatalog.memo, true)
-        selection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        selection.selectManually(BuiltinCatalog.memo)
         func checkManualSelection() {
             let surface = WorkbenchComposition(host: host, modules: modules, display: nil, selection: selection)
             #expect(surface.activeID == BuiltinCatalog.memo)
@@ -889,7 +866,7 @@ struct DomainButtonBoardTests {
         #expect(enabled && store.value.showsDotShortcut)
         let source = composition()
         #expect(source.visibleButtonCount == 4)
-        #expect(source.preferences.count == 3 && !source.extraShortcut)
+        #expect(source.preferences.count == 3)
         let (layout, _) = source.measure(in: .init(width: 240, height: 720), settings: .init(), edge: .right)
         #expect(layout.showsDotShortcut && layout.buttonBoard?.height == 68)
         let (compact, _) = source.measure(in: .init(width: 240, height: 720, column: .right),
@@ -913,7 +890,7 @@ struct DomainButtonBoardTests {
         #expect(hits == Array(179..<235))
         try #require(Self.press(dot))
         #expect(selection.activeModuleID == DualSurfacePolicy.dot)
-        #expect(selection.manuallySelected && !selection.overflowExpanded)
+        #expect(selection.manuallySelected)
         #expect(composition().activeID == DualSurfacePolicy.dot)
         try #require(Self.press(dot))
         #expect(selection.activeModuleID == nil)
@@ -935,7 +912,7 @@ struct DomainButtonBoardTests {
                 let viewport = WorkbenchViewport(width: width, height: edge.isHorizontal ? 140 : 680, column: column)
                 func layout(_ capturing: Bool) -> DualSurfaceLayout {
                     DualSurfaceLayout(width: width, height: viewport.height, enabledModuleIDs: ids,
-                        favoriteButtonCount: 3, activeModuleID: BuiltinCatalog.screenshots,
+                        buttonCount: 3, activeModuleID: BuiltinCatalog.screenshots,
                         showsDotShortcut: true, captureSessionActive: capturing, captureButtonIndex: 0,
                         edge: edge, viewport: viewport)
                 }
@@ -943,7 +920,6 @@ struct DomainButtonBoardTests {
                 let active = layout(true)
                 #expect(idle.buttonBoard != nil && active.buttonBoard == idle.buttonBoard)
                 #expect(active.compactButtonExtent == idle.compactButtonExtent)
-                #expect(active.overflowBoard == nil)
             }
         }
     }
@@ -963,8 +939,7 @@ struct DomainButtonBoardTests {
         preferences: [ModulePreference]? = nil, modules: EmbeddedModules? = nil, width: Double = 240) -> NSPanel {
         _ = NSApplication.shared
         let resolvedPreferences = preferences ?? self.preferences
-        let height = max(140, DualSurfacePolicy.buttonBoardExtent(itemCount: resolvedPreferences.count,
-            horizontal: false, showsOverflow: true, thickness: width))
+        let height = width == WorkbenchViewport.columnWidth ? WorkbenchButtonGrid.minimumHeight : WorkbenchVisualPolicy.keyStripThickness
         let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
         let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000) :
             CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
@@ -1098,15 +1073,9 @@ struct DomainButtonBoardTests {
     let thickness: Double
 
     var body: some View {
-        if selection.overflowExpanded && preferences.count > DualSurfacePolicy.favorites(preferences).count {
-            DomainButtonOverflowBoard(host: host, selection: selection, preferences: preferences,
-                edge: .right, thickness: thickness, settings: .init(), modules: modules,
-                captureSessionActive: false)
-        } else {
-            DomainButtonBoard(host: host, selection: selection, preferences: preferences,
-                edge: .right, thickness: thickness, settings: .init(), modules: modules,
-                captureSessionActive: false, showsDotShortcut: host.configuration.showsDotShortcut)
-        }
+        DomainButtonBoard(host: host, selection: selection, preferences: preferences,
+            edge: .right, thickness: thickness, settings: .init(), modules: modules,
+            captureSessionActive: false, showsDotShortcut: host.configuration.showsDotShortcut)
     }
 }
 

@@ -156,7 +156,7 @@ struct NearpaneApp {
                             throw OfficialModuleError.integrity
                         }
                     }
-                    print("Public catalog and bundled music archive verified. Installed module signatures are checked before every start.")
+                    print("Public catalog and bundled module archives verified. Installed module signatures are checked before every start.")
                     return
                 } catch {
                     FileHandle.standardError.write(Data("Public bundled resources failed verification: \(error.localizedDescription)\n".utf8))
@@ -801,7 +801,12 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         traceFullscreenStartup("constructing-modules")
         let installation: OfficialModuleStore? = PublicReleasePreset.isActive
             ? OfficialModuleStore(root: support.appendingPathComponent("Nearpane/Modules", isDirectory: true)) : nil
-        await installation?.prepare()
+        if let installation {
+            // A signed copy is available offline to everyone. Only a new profile
+            // opts into its first installation. Existing removals still win.
+            let initial = try? await store.load()
+            await installation.prepare(seedScreenshots: initial?.modules.isEmpty == true && !store.activeConfigurationMissing)
+        }
         let modules = EmbeddedModules(support: support.appendingPathComponent("Nearpane"), testSession: testSession,
                                       candidate: candidate, boundDraft: boundDraft, installation: installation)
         self.modules = modules
@@ -963,11 +968,6 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         panels.setSuspended(sessionUnavailable)
         panels.refresh = { [weak self] in self?.updatePanels() }
         panels.primaryPlacementChanged = { [weak self] in self?.constrainSettingsWindow() }
-        panels.sidebarPlacementRecoveryRequested = { [weak self] displayID in
-            guard let self else { return }
-            settingsNavigation.showDisplays(on: displayID)
-            showSettings()
-        }
         panels.topologyChanged = { [weak modules] displays in
             let ids = displays.compactMap { UUID(uuidString: $0)?.uuidString }.sorted()
             modules?.workRect?.send((["topology"] + ids).joined(separator: " "))
@@ -1013,7 +1013,12 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             } catch { terminateAfterStartupFailure(); return }
         }
         #endif
-        session.presentationChanged = { [weak self] in self?.updatePanels() }
+        session.presentationChanged = { [weak self] in
+            guard let self else { return }
+            let visible = presentationPause.isActive || (host?.menuBarIconVisible ?? true)
+            if statusItem?.isVisible != visible { statusItem?.isVisible = visible }
+            updatePanels()
+        }
         updatePanels()
         traceFullscreenStartup("panels-updated")
         if passiveDisplayID == nil {
@@ -1313,7 +1318,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         item.button?.setAccessibilityLabel("Nearpane")
         item.menu = menu
         statusItem = item
-        item.isVisible = presentationPause.isActive || (host?.configuration.showsMenuBarIcon ?? true)
+        item.isVisible = presentationPause.isActive || (host?.menuBarIconVisible ?? true)
         if PublicReleasePreset.localPreview {
             item.length = 44
             item.button?.imagePosition = .imageLeading
@@ -1373,7 +1378,35 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         else { presentationPause.pause(for: duration) }
     }
 
+    private static let entryGroupID = NSUserInterfaceItemIdentifier("nearpane.entry-group")
+
+    private func updateEntryGroup(in menu: NSMenu) {
+        for item in menu.items where item.identifier == Self.entryGroupID { menu.removeItem(item) }
+        guard let host, host.isRunning, let modules, !sessionUnavailable,
+              terminationTask == nil, !host.configuration.surfaceHidden else { return }
+        let entries = modules.statusEntries(host: host, panels: panels)
+        guard !entries.isEmpty else { return }
+        for (index, entry) in entries.enumerated() {
+            let item = NSMenuItem(title: entry.title, action: #selector(selectStatusEntry(_:)), keyEquivalent: "")
+            item.target = self
+            item.identifier = Self.entryGroupID
+            item.representedObject = entry.id
+            item.state = entry.selected ? .on : .off
+            menu.insertItem(item, at: index)
+        }
+        let separator = NSMenuItem.separator()
+        separator.identifier = Self.entryGroupID
+        menu.insertItem(separator, at: entries.count)
+    }
+
+    @objc private func selectStatusEntry(_ item: NSMenuItem) {
+        guard let id = item.representedObject as? String, let host, !sessionUnavailable,
+              terminationTask == nil else { return }
+        modules?.activateStatusEntry(id, host: host, panels: panels)
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
+        updateEntryGroup(in: menu)
         for item in menu.items {
             item.isHidden = presentationPause.isPrivate && item.identifier != Self.surfaceCommandID && item.action != #selector(quit)
         }
@@ -1487,7 +1520,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     }
 
     private func applyDesktopSessionState() {
-        statusItem?.isVisible = presentationPause.isActive || (host?.configuration.showsMenuBarIcon ?? true)
+        statusItem?.isVisible = presentationPause.isActive || (host?.menuBarIconVisible ?? true)
         terminationFailurePanel?.presentationChanged()
         if presentationPause.isPrivate {
             NearpaneDataPanel.shared.concealForPresentation()
@@ -1860,6 +1893,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     func renderSettingsReadback(_ session: NativeAcceptanceSession) async throws {
         #if DEBUG
         session.traceStartup("render-entered")
+        // Direct fixture launch skips applicationDidFinishLaunching and its
+        // initial session sample. Apply the same real console/display guard
+        // before asking the production status menu for its available actions.
+        readDesktopAvailability(.sample)
         let app = NSApplication.shared
         session.traceStartup("render-activation-policy-ready")
         session.traceStartup("profile-prepare-begin")

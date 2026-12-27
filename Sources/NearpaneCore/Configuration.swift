@@ -8,10 +8,24 @@ public enum OverviewShortcutChoice: String, Codable, CaseIterable, Sendable {
 public struct ModulePreference: Codable, Equatable, Sendable {
     public var id: String
     public var enabled: Bool
+    // Retain the legacy flag for downgrade compatibility. Only an explicit
+    // placement may move an entry off the button board.
     public var pinned: Bool
+    public var inStatusMenu: Bool
 
-    public init(id: String, enabled: Bool, pinned: Bool = true) {
-        self.id = id; self.enabled = enabled; self.pinned = pinned
+    public init(id: String, enabled: Bool, pinned: Bool = true, inStatusMenu: Bool = false) {
+        self.id = id
+        self.enabled = enabled
+        self.pinned = pinned
+        self.inStatusMenu = inStatusMenu
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        enabled = try c.decode(Bool.self, forKey: .enabled)
+        pinned = try c.decode(Bool.self, forKey: .pinned)
+        inStatusMenu = try c.decodeIfPresent(Bool.self, forKey: .inStatusMenu) ?? false
     }
 }
 
@@ -41,6 +55,7 @@ public struct HostConfiguration: Codable, Equatable, Sendable {
     /// The sidebar remains visible as its edge rail when minimized.
     public var surfaceMinimized: Bool = false
     public var showsDotShortcut = false
+    public var dotInStatusMenu = false
     public var showsMenuBarIcon = true
     public var overviewShortcut: OverviewShortcutChoice = .nearpane
     public var candidateTrayConnected = true
@@ -68,6 +83,7 @@ public struct HostConfiguration: Codable, Equatable, Sendable {
         surfaceMinimized = try c.decodeIfPresent(Bool.self, forKey: .surfaceMinimized) ?? legacyHidden
         surfaceHidden = c.contains(.surfaceMinimized) ? legacyHidden : false
         showsDotShortcut = try c.decodeIfPresent(Bool.self, forKey: .showsDotShortcut) ?? false
+        dotInStatusMenu = try c.decodeIfPresent(Bool.self, forKey: .dotInStatusMenu) ?? false
         showsMenuBarIcon = try c.decodeIfPresent(Bool.self, forKey: .showsMenuBarIcon) ?? true
         overviewShortcut = try c.decodeIfPresent(OverviewShortcutChoice.self, forKey: .overviewShortcut) ?? .nearpane
         showsWindowThumbnails = try c.decodeIfPresent(Bool.self, forKey: .showsWindowThumbnails) ?? true

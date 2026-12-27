@@ -89,7 +89,6 @@ public struct SettingsView: View {
         let id = CFUUIDCreateString(nil, uuid) as String
         windowDisplay = screens.first { $0.id.caseInsensitiveCompare(id) == .orderedSame }?.id
     }
-    @SettingsState private var showsPlacementHelp = false
     private let host: HostSession
     private let navigation: SettingsNavigation
     private let domains: EmbeddedModules?
@@ -370,16 +369,6 @@ public struct SettingsView: View {
                 Spacer(minLength: 12)
                 if navigation.page == .displays {
                     PlacementMonitorMenu(host: host, screens: screens, placementChanged: placementChanged)
-                    Button { showsPlacementHelp.toggle() } label: {
-                        Image(systemName: "questionmark").font(.system(size: 13, weight: .medium))
-                            .frame(width: 31, height: 31).contentShape(Circle())
-                    }
-                    .buttonStyle(.plain).modifier(PreferenceCapsule())
-                    .accessibilityLabel("侧栏使用说明").help("侧栏使用说明")
-                    .popover(isPresented: $showsPlacementHelp) {
-                        Text("拖动滑块预览尺寸，松开后应用。侧边有空位时，拖住按钮板边缘或按键间的留白，上下调整位置。")
-                            .frame(width: 225, alignment: .leading).lineSpacing(3).padding(16)
-                    }
                 } else if !emptyLibrary { headerAction }
             }
             if navigation.moduleID == BuiltinCatalog.desktop, availableSpacesPages.count > 1 {

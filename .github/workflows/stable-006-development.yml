@@ -378,7 +378,8 @@ jobs:
           parse = runpy.run_path("scripts/dev")["swift_result"]
           result = parse(Path("build/stable-development/tests.log"), ["all"])
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
-              print(f"Swift source tests — {result['tests']} passed, {result['failed']} failed, "
+              state = "FAIL" if result.get("reason") or result["failed"] else ("PARTIAL" if result["skipped"] else "PASS")
+              print(f"Swift source tests — {state} — {result['tests']} passed, {result['failed']} failed, "
                     f"{len(result['skipped'])} skipped. Conditional checks are reported separately.", file=out)
               for name in result["skipped"]:
                   print(f"- Skipped `{name}`", file=out)

@@ -82,10 +82,15 @@ public enum WorkbenchVisualPolicy {
 
     public static func widthRange(in available: Double) -> ClosedRange<Double> {
         let upper = available.isFinite ? min(420, max(0, available)) : 0
-        return min(220, upper)...upper
+        return min(panelWidth, upper)...upper
     }
 
     public static func width(in available: Double, settings: DisplaySettings) -> Double {
+        min(widthRange(in: available).upperBound,
+            WorkbenchButtonGrid.snapped(continuousWidth(in: available, settings: settings), minimum: panelWidth))
+    }
+
+    public static func continuousWidth(in available: Double, settings: DisplaySettings) -> Double {
         let range = widthRange(in: available)
         let saved = settings.measures[.panelWidth] ?? settings.measures[.reservedWidth]
         let raw = saved?.points(in: max(0, available)) ?? DisplaySettings.recommendedPanelWidth(in: available)
@@ -94,14 +99,14 @@ public enum WorkbenchVisualPolicy {
     }
 
     public static func heightRange(in available: Double) -> ClosedRange<Double> {
-        let upper = available.isFinite ? min(280, max(0, available)) : 0
-        return min(DisplaySettings.notebookHeightRange.lowerBound, upper)...upper
+        let upper = available.isFinite ? min(DisplaySettings.notebookHeightRange.upperBound, max(0, available)) : 0
+        return min(WorkbenchButtonGrid.minimumHeight, upper)...upper
     }
 
     public static func height(in available: Double, settings: DisplaySettings) -> Double {
         let range = heightRange(in: available)
-        let raw = settings.measures[.panelHeight]?.points(in: max(0, available)) ?? settings.preferredNotebookHeight
-        return min(range.upperBound, max(range.lowerBound, raw.isFinite ? raw : panelHeight))
+        let raw = settings.measures[.panelHeight]?.points(in: max(0, available))
+        return min(range.upperBound, WorkbenchButtonGrid.railLength(available: range.upperBound, manual: raw))
     }
 
     public static func nearest(_ value: Double, in choices: [Double]) -> Double {
