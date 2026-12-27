@@ -22,6 +22,9 @@ import uuid
 
 from workspace_measurements import build_report, write_report
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from native_process_diagnostics import require_exact_clean_candidate
+
 
 def helper_inventory(app: Path) -> dict:
     """Record every nested helper byte without following symbolic links."""
@@ -71,6 +74,7 @@ def main() -> int:
                "study": "workspace-area" if args.workspace_study else "desktop-gallery",
                "scope": "Native desktop visual evidence; owned document fixtures; no Spaces dispatch qualification"}
     try:
+        require_exact_clean_candidate(candidate, source)
         stage.mkdir(parents=True)
         subprocess.run(["/usr/bin/ditto", str(candidate), str(app)], check=True)
         info = app / "Contents/Info.plist"

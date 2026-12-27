@@ -20,6 +20,8 @@ import tempfile
 import time
 import uuid
 
+from native_process_diagnostics import require_exact_clean_candidate
+
 ROOT = Path(__file__).resolve().parents[2]
 BROWSERS = [Path("/Applications/Google Chrome.app"), Path("/Applications/Chromium.app"),
             Path("/Applications/Microsoft Edge.app")]
@@ -148,11 +150,9 @@ def main():
             raise RuntimeError("The selected app is not a supported independently profiled browser")
         browser_binary = (browser_app / "Contents/MacOS" / browser_info["CFBundleExecutable"]).resolve(strict=True)
         source = args.app.resolve(strict=True)
-        source_info = plistlib.loads((source / "Contents/Info.plist").read_bytes())
         revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-        if (source_info.get("NearpaneStageEngineSourceRevision") != revision
-                or source_info.get("NearpaneStageEngineSourceState") != "clean"
-                or source_info.get("NearpaneReleasePreset") is not None):
+        source_info = require_exact_clean_candidate(source, revision)
+        if source_info.get("NearpaneReleasePreset") is not None:
             raise RuntimeError("An exact clean-source raw debug candidate is required; do not bypass public module installation")
         # build-app.sh emits signed executable/helper images, then finishes the
         # development bundle's metadata and resources. Like experience-v24.py,

@@ -6,6 +6,7 @@ navigation and local settings, not signing, player I/O or system permission gran
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
@@ -16,10 +17,15 @@ import subprocess
 import sys
 import uuid
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from native_process_diagnostics import require_exact_clean_candidate
+
 
 def main() -> int:
     repo = Path(__file__).resolve().parents[3]
-    candidate = Path(sys.argv[1]).resolve()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("candidate", type=Path)
+    candidate = parser.parse_args().candidate.resolve()
     output = repo / "build/stable-settings-evidence"
     output.mkdir(parents=True, exist_ok=True)
     session_id = str(uuid.uuid4())
@@ -33,9 +39,10 @@ def main() -> int:
         "status": "RUNNING",
         "scope": "Production native settings; isolated generated data; no release or system-permission qualification",
         "fixtureSession": session_id,
-        "candidateSHA256": hashlib.sha256((candidate / "Contents/MacOS/NearpaneHost").read_bytes()).hexdigest(),
     }
     try:
+        require_exact_clean_candidate(candidate, commit)
+        receipt["candidateSHA256"] = hashlib.sha256((candidate / "Contents/MacOS/NearpaneHost").read_bytes()).hexdigest()
         staging.mkdir(parents=True)
         subprocess.run(["/usr/bin/ditto", str(candidate), str(app)], check=True)
         info = app / "Contents/Info.plist"

@@ -20,7 +20,7 @@ import time
 import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from native_process_diagnostics import wait_for_host
+from native_process_diagnostics import require_exact_clean_candidate, wait_for_host
 
 
 def digest(path: Path) -> str:
@@ -49,6 +49,7 @@ def main() -> int:
             raise RuntimeError("This runner is restricted to the disposable macOS GitHub Actions desktop.")
         candidate = Path(sys.argv[1]).resolve(strict=True)
         receipt["sourceCommit"] = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+        require_exact_clean_candidate(candidate, receipt["sourceCommit"])
         receipt["candidateExecutableSHA256"] = digest(candidate / "Contents/MacOS/NearpaneHost")
         staging = repo / "build" / ("quick-notes." + str(uuid.uuid4()))
         app = staging / "Nearpane.app"

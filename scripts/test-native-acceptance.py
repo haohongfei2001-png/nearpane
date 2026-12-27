@@ -6,6 +6,7 @@ import copy
 import os
 import hashlib
 import runpy
+import sys
 import uuid
 from pathlib import Path
 import sqlite3
@@ -17,6 +18,8 @@ from contextlib import closing
 spec = importlib.util.spec_from_file_location("native_acceptance", Path(__file__).with_name("native-acceptance.py"))
 native = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(native)
+sys.path.insert(0, str(Path(__file__).with_name("acceptance")))
+from native_process_diagnostics import require_exact_clean_candidate
 
 
 def event(t, **changes):
@@ -196,6 +199,33 @@ class RecognitionAttemptTests(unittest.TestCase):
 
 
 class NativeAcceptanceTests(unittest.TestCase):
+    def test_native_candidate_identity_precedes_fixture_relabeling(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app = Path(tmp) / "Nearpane.app"
+            contents = app / "Contents"
+            (contents / "MacOS").mkdir(parents=True)
+            binary = contents / "MacOS/NearpaneHost"
+            binary.write_bytes(b"fixture")
+            info = contents / "Info.plist"
+            revision = "a" * 40
+            valid = {"NearpaneStageEngineSourceRevision": revision,
+                     "NearpaneStageEngineSourceState": "clean",
+                     "CFBundleExecutable": "NearpaneHost"}
+            for changes in ({"NearpaneStageEngineSourceRevision": "b" * 40},
+                            {"NearpaneStageEngineSourceState": "dirty"},
+                            {"NearpaneStageEngineSourceRevision": None}):
+                values = dict(valid, **changes)
+                if values["NearpaneStageEngineSourceRevision"] is None:
+                    del values["NearpaneStageEngineSourceRevision"]
+                info.write_bytes(plistlib.dumps(values))
+                with self.assertRaisesRegex(RuntimeError, "Candidate source mismatch"):
+                    require_exact_clean_candidate(app, revision)
+            info.write_bytes(plistlib.dumps(valid))
+            self.assertEqual(require_exact_clean_candidate(app, revision), valid)
+            binary.unlink()
+            with self.assertRaisesRegex(RuntimeError, "Host executable"):
+                require_exact_clean_candidate(app, revision)
+
     def test_transient_geometry_can_never_attest_a_space_or_pass_the_stable_tolerance(self):
         measure = runpy.run_path(str(native.ROOT/"scripts/acceptance/verify-desktop-fixture.py"))["check_sample"]
         expected = dict(x=-80,y=15,width=30,height=20)

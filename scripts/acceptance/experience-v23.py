@@ -17,6 +17,8 @@ import tempfile
 import time
 import uuid
 
+from native_process_diagnostics import require_exact_clean_candidate
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -36,10 +38,7 @@ def main():
     if sys.platform != "darwin" or not source.is_dir() or source.name != "Nearpane.app":
         raise SystemExit("A native macOS candidate is required")
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    source_info = plistlib.loads((source / "Contents/Info.plist").read_bytes())
-    if (source_info.get("NearpaneStageEngineSourceRevision") != revision
-            or source_info.get("NearpaneStageEngineSourceState") != "clean"):
-        raise SystemExit("The packaged candidate must come from this exact clean source revision")
+    source_info = require_exact_clean_candidate(source, revision)
     source_binary_sha = hashlib.sha256(
         (source / "Contents/MacOS" / source_info["CFBundleExecutable"]).read_bytes()).hexdigest()
     token = str(uuid.uuid4())

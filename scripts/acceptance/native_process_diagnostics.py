@@ -1,10 +1,25 @@
-"""Bounded diagnostics for the exact Host child owned by a native runner."""
+"""Shared candidate identity and bounded diagnostics for native runners."""
 from __future__ import annotations
 
 import json
 from pathlib import Path
+import plistlib
 import subprocess
 import sys
+
+
+def require_exact_clean_candidate(app: Path, revision: str) -> dict:
+    """Validate the original package before adding any fixture metadata or signing."""
+    info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+    actual = info.get("NearpaneStageEngineSourceRevision")
+    state = info.get("NearpaneStageEngineSourceState")
+    if actual != revision or state != "clean":
+        raise RuntimeError(
+            f"Candidate source mismatch: expected {revision} (clean), got {actual} ({state})"
+        )
+    if info.get("CFBundleExecutable") != "NearpaneHost" or not (app / "Contents/MacOS/NearpaneHost").is_file():
+        raise RuntimeError("Candidate Host executable is absent or incorrect")
+    return info
 
 
 def wait_for_host(child: subprocess.Popen, *, timeout: float, output: Path, label: str) -> int:
