@@ -681,7 +681,43 @@ final class NotebookPersistence: @unchecked Sendable {
             let hasCR = newline > data.startIndex && data[newline - 1] == 0x0D
             if let match = matchesBoundary(hasCR ? newline - 1 : newline) { return match }
         }
-        return matchesBoundary(data.endIndex)
+        if let match = matchesBoundary(data.endIndex) { return match }
+
+        // A sync editor can convert every separator, not just the last.
+        // Reconstruct the two possible byte streams only for matching. Never
+        // rewrite the journal or decode and re-encode its JSON payloads.
+        let limit = lengths.max() ?? Int.max
+        for separator in [Data([0x0A]), Data([0x0D, 0x0A])] {
+            var normalized = SHA256()
+            var count = 0
+            var start = data.startIndex
+            func match() -> (digest: Data, length: Int)? {
+                guard count > 0, lengths.isEmpty || lengths.contains(count) else { return nil }
+                let value = Data(normalized.finalize())
+                return originals.contains(value) ? (value, count) : nil
+            }
+            while start < data.endIndex {
+                let lf = data[start...].firstIndex(of: 0x0A) ?? data.endIndex
+                let crlf = lf < data.endIndex && lf > start && data[lf - 1] == 0x0D
+                let end = crlf ? lf - 1 : lf
+                // A partially written record may have been completed too.
+                for length in lengths where length > count && length - count < end - start {
+                    var partial = normalized
+                    partial.update(data: data[start..<(start + (length - count))])
+                    let value = Data(partial.finalize())
+                    if originals.contains(value) { return (value, length) }
+                }
+                normalized.update(data: data[start..<end])
+                count += end - start
+                if let hit = match() { return hit }
+                normalized.update(data: separator)
+                count += separator.count
+                if let hit = match() { return hit }
+                if lf == data.endIndex || count >= limit { break }
+                start = lf + 1
+            }
+        }
+        return nil
     }
 
     // A recovery mirror can predate the primary's quarantine. Read only the

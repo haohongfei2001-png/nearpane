@@ -550,7 +550,8 @@ import Testing
         #expect(reopened.record(task)?.body == (otherWriterEdited ? "修改" : "初始"))
     }
 
-    @Test(arguments: [false, true], ["追加", "无换行", "半行", "移除换行", "换成CRLF并追加", "移除CRLF"])
+    @Test(arguments: [false, true], ["追加", "无换行", "半行", "移除换行", "换成CRLF并追加", "移除CRLF",
+                                      "多行转LF", "多行转CRLF", "多行补完"])
     func interruptedForeignJournalCannotReenterAfterAppend(editTask: Bool, mode: String) async throws {
         let root = directory(), fm = FileManager.default
         defer { try? fm.removeItem(at: root) }
@@ -570,6 +571,11 @@ import Testing
         if ["追加", "移除换行", "换成CRLF并追加"].contains(mode) { initial.append(0x0A) }
         if mode == "移除CRLF" { initial.append(contentsOf: [0x0D, 0x0A]) }
         if mode == "半行" { initial.removeLast(3) }
+        if mode.hasPrefix("多行") {
+            let separator = mode == "多行转LF" ? Data([13, 10]) : Data([10])
+            initial = line + separator + line + separator
+            if mode == "多行补完" { initial.removeLast(separator.count + 3) }
+        }
         try initial.write(to: journal, options: .atomic)
         try fm.removeItem(at: mirror)
         try fm.createDirectory(at: mirror, withIntermediateDirectories: false)
@@ -582,6 +588,9 @@ import Testing
         let snapshot = try Data(contentsOf: primary)
         let extended: Data
         switch mode {
+        case "多行转LF", "多行转CRLF", "多行补完":
+            let separator = mode == "多行转LF" ? Data([10]) : Data([13, 10])
+            extended = line + separator + line + separator + line
         case "移除换行", "移除CRLF": extended = line
         case "换成CRLF并追加": extended = line + Data([0x0D, 0x0A]) + line + Data([0x0A])
         default: extended = line + Data([0x0A]) + line + Data([0x0A])
@@ -595,7 +604,7 @@ import Testing
         // digest-only v6 checkpoints that preceded partial-line protection.
         var legacy = try readSnapshot(at: primary)
         legacy["schemaVersion"] = 6
-        if mode != "半行" { legacy.removeValue(forKey: "excludedJournalLengths") }
+        if mode != "半行", mode != "多行补完" { legacy.removeValue(forKey: "excludedJournalLengths") }
         earlier = try JSONDecoder().decode(SidebarNotebook.Contents.self,
             from: JSONSerialization.data(withJSONObject: legacy))
         let legacyReplay = NotebookPersistence.replay(extended, into: &earlier)
