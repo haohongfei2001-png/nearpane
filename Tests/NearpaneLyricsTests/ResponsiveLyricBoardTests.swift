@@ -4,7 +4,7 @@ import Testing
 
 @MainActor
 struct ResponsiveLyricBoardTests {
-    @Test(arguments: [CGFloat(136), 140, 144, 145, 160, 161, 180, 192])
+    @Test(arguments: [CGFloat(124), 125.5, 132, 135.5, 136, 140, 144, 145, 160, 161, 180, 192])
     func revealedCueFitsBetweenSummaryAndTransport(height: CGFloat) {
         for font in [CGFloat(18), 20, 22] {
             for supplement in [false, true] {
@@ -15,11 +15,13 @@ struct ResponsiveLyricBoardTests {
                 let bottom = top + layout.viewportHeight
                 let row = LyricPanelLayout.lineHeight(for: font)
                 #expect(layout.contextRadius == 0)
-                #expect(top >= 12 + 34)
-                #expect(bottom <= height - 12 - 14 - 5 - 30)
+                let inset = min(12, (height - 112) / 2)
+                #expect(LyricPanelLayout.verticalInset(for: height) == inset)
+                #expect(top >= inset + 34)
+                #expect(bottom <= height - inset - 14 - 5 - 30)
                 #expect(layout.viewportHeight >= row)
                 #expect(layout.viewportHeight.truncatingRemainder(dividingBy: row) == 0)
-                #expect(LyricPanelLayout.minimumReadingHeight == 136)
+                #expect(LyricPanelLayout.minimumReadingHeight == 124)
                 if height == 144 {
                     #expect(top >= 12 + 34 + 4)
                     #expect(bottom <= height - 12 - 14 - 5 - 30 - 4)
@@ -50,7 +52,7 @@ struct ResponsiveLyricBoardTests {
     }
 
     @Test func revealingControlsDoesNotMoveASingleLine() {
-        for height in [CGFloat(136), 140, 144, 145.5, 160, 192] {
+        for height in [CGFloat(124), 125.5, 132, 135.5, 136, 140, 144, 145.5, 160, 192] {
             for font in [CGFloat(18), 20, 22] {
                 for supplement in [false, true] {
                     let rest = LyricPanelLayout.readingLayout(for: "风", fontSize: font,
@@ -66,14 +68,15 @@ struct ResponsiveLyricBoardTests {
     }
 
     @Test func restingBoardRetainsOnlyContextThatFits() {
-        for height in [CGFloat(136), 144, 160, 180, 192] {
+        for height in [CGFloat(124), 125.5, 132, 135.5, 136, 144, 160, 180, 192] {
             for text in ["一句", "一句\n二句", String(repeating: "歌词 ", count: 40)] {
                 for supplement in [false, true] {
                     let layout = LyricPanelLayout.readingLayout(for: text, fontSize: 22, availableWidth: 190,
                         hasSupplement: supplement, controlsVisible: false, height: height)
                     let context: CGFloat = layout.contextRadius == 2 ? 72 : 40
                     let spacing = layout.spacing * CGFloat(layout.contextRadius * 2)
-                    let consumed = 24 + context + spacing + layout.viewportHeight + (supplement ? 16 : 0)
+                    let insets = 2 * LyricPanelLayout.verticalInset(for: height)
+                    let consumed = insets + context + spacing + layout.viewportHeight + (supplement ? 16 : 0)
                     #expect(layout.contextRadius >= 1)
                     #expect(consumed + 2 * abs(layout.centerOffset) <= height)
                 }

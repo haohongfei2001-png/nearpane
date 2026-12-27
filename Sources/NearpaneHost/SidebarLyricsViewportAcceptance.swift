@@ -1,6 +1,7 @@
 #if DEBUG && canImport(NearpaneLyricsModule)
 import AppKit
 import CryptoKit
+import NearpaneCore
 import NearpaneUI
 
 /// Spatial verification only. The injected lyric session deliberately owns no
@@ -20,13 +21,17 @@ enum SidebarLyricsViewportAcceptance {
         let beforePanel = panel.frame
         content.layoutSubtreeIfNeeded()
         // Locate the real lyric scroller by its stable semantic identity.
-        // Both the viewport and its document must now fit in the short board.
+        // visitTool requests 160pt. Two full key slots fit, so the shared
+        // rail snaps to 124pt. The lyric document must fit without scrolling.
+        let expectedHeight = CGFloat(WorkbenchButtonGrid.railLength(available: 160, manual: 160))
+        guard expectedHeight == 124 else { throw Failure("Expected a two-key 124pt rail at the 160pt setting.") }
         let scrolls = nativeViews(content).compactMap { $0 as? NSScrollView }
         let matches = scrolls.filter { scroll in
             guard scroll.window === panel, !scroll.isHiddenOrHasHiddenAncestor,
                   scroll.accessibilityIdentifier() == "nearpane-lyrics-card",
                   let document = scroll.documentView else { return false }
-            return abs(scroll.contentView.bounds.height - 160) <= 1 && abs(document.bounds.height - 160) <= 1
+            return abs(scroll.contentView.bounds.height - expectedHeight) <= 1
+                && abs(document.bounds.height - expectedHeight) <= 1
         }
         guard matches.count == 1, let scroll = matches.first, let document = scroll.documentView else {
             try save(["passed": false, "matchingScrollers": matches.count,
@@ -35,7 +40,7 @@ enum SidebarLyricsViewportAcceptance {
                            "documentBounds": $0.documentView.map { NSStringFromRect($0.bounds) } ?? "missing",
                            "hidden": $0.isHiddenOrHasHiddenAncestor] as [String: Any]
                       }], to: output.appendingPathComponent(name + ".json"))
-            throw Failure("The native lyric viewport did not retain a 160pt clip and 160pt content.")
+            throw Failure("The native lyric viewport did not retain a 124pt clip and 124pt content.")
         }
         let clip = scroll.contentView
         let originalOrigin = clip.bounds.origin

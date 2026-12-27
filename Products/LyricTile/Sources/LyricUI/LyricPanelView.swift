@@ -80,7 +80,9 @@ public struct LyricPanelView: View {
                         } else {
                             lyrics(width: geometry.size.width, height: geometry.size.height)
                         }
-                        if model.controlsVisible { lyricControls.transition(.opacity) }
+                        if model.controlsVisible {
+                            lyricControls(height: geometry.size.height).transition(.opacity)
+                        }
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
@@ -197,7 +199,7 @@ public struct LyricPanelView: View {
             if !quiet && layout.contextRadius == 2 { contextLine(at: 2) }
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, LyricPanelLayout.verticalInset)
+        .padding(.vertical, LyricPanelLayout.verticalInset(for: height))
         .overlay(alignment: .bottom) {
             if quiet, let position = model.playbackPositionMS, let duration = model.durationMS, duration > 0 {
                 GeometryReader { bounds in
@@ -304,14 +306,14 @@ public struct LyricPanelView: View {
         }
     }
 
-    private var lyricControls: some View {
+    private func lyricControls(height: CGFloat) -> some View {
         VStack(spacing: 0) {
             trackSummary(interactive: true, artworkSize: LyricPanelLayout.headerHeight)
             Spacer(minLength: 0)
             transport(compact: false)
             progress.padding(.top, LyricPanelLayout.progressGap)
         }
-        .padding(.horizontal, 14).padding(.vertical, LyricPanelLayout.verticalInset)
+        .padding(.horizontal, 14).padding(.vertical, LyricPanelLayout.verticalInset(for: height))
     }
 
     private func trackSummary(interactive: Bool, artworkSize: CGFloat) -> some View {

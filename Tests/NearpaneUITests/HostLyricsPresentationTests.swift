@@ -219,11 +219,11 @@ struct HostLyricsPresentationTests {
         await modules.finishStopping()
     }
 
-    /// Mount the production Host card at the actual unified board size, not
-    /// the old 192pt natural reading canvas. The synthetic player has no lease:
+    /// Mount the production Host card at both the shortest rail and the
+    /// default board height. The synthetic player has no lease:
     /// checking native regions does not send any media command or use audio.
-    @Test(arguments: [false, true])
-    func defaultMusicBoardContainsEveryRevealedControlAndReadingCue(largeText: Bool) async throws {
+    @Test(arguments: [false, true], [CGFloat(124), 144])
+    func musicBoardContainsEveryRevealedControlAndReadingCue(largeText: Bool, height: CGFloat) async throws {
         _ = NSApplication.shared
         for hasLyrics in [true, false] {
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -257,7 +257,7 @@ struct HostLyricsPresentationTests {
             #expect(lyrics.showVerificationControls())
             lyrics.setHostHidden(false)
 
-            let size = CGSize(width: 240, height: 144)
+            let size = CGSize(width: 240, height: height)
             let panel = NSPanel(contentRect: CGRect(origin: CGPoint(x: 20_000, y: 20_000), size: size),
                 styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
             panel.isReleasedWhenClosed = false
@@ -314,7 +314,7 @@ struct HostLyricsPresentationTests {
             for symbol in ["backward.end.fill", "pause.fill", "forward.end.fill"] {
                 let button = try #require(frames["lyric-transport-" + symbol])
                 #expect(button.width >= 29.5 && button.height >= 29.5,
-                        "The default board must not gain space by reducing a transport target.")
+                        "The board must not gain space by reducing a transport target.")
             }
             let track = try #require(frames["lyric-progress-track"])
             let elapsed = try #require(frames["lyric-progress-elapsed"])
@@ -335,7 +335,8 @@ struct HostLyricsPresentationTests {
                 let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
                 view.cacheDisplay(in: view.bounds, to: bitmap)
                 let png = try #require(bitmap.representation(using: .png, properties: [:]))
-                let name = "lyrics-host-default-hover-" + (hasLyrics ? "cue-" : "compact-") +
+                let prefix = height == 124 ? "lyrics-host-short-hover-" : "lyrics-host-default-hover-"
+                let name = prefix + (hasLyrics ? "cue-" : "compact-") +
                     (largeText ? "large" : "normal") + ".png"
                 try png.write(to: destination.appendingPathComponent(name))
             }

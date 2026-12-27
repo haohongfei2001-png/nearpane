@@ -10,20 +10,22 @@ public enum LyricPanelContent: Equatable, Sendable {
 public enum LyricPanelLayout {
     public static let lyricsHeight: CGFloat = 192
     public static let compactHeight: CGFloat = 104
-    static let verticalInset: CGFloat = 12
     static let headerHeight: CGFloat = 34
     static let transportHeight: CGFloat = 30
     static let progressGap: CGFloat = 5
     static let progressHeight: CGFloat = 14
     static let controlReadingGutter: CGFloat = 4
-    // The native controls and one complete large-font cue need 136 pt.
-    // The Host's shared 144pt board has eight additional points for the
-    // breathing-space gutter. A fractional or manually reduced height
-    // must not revive an offscreen 160pt canvas and clip its final row.
-    public static let minimumReadingHeight: CGFloat =
-        2 * verticalInset + headerHeight + transportHeight + progressGap
-        + progressHeight + lineHeight(for: 22)
+    // Keep the header, a full large-text line and the transport at their
+    // original sizes. Only the outer insets yield on a two-key (124pt) rail.
+    private static let minimumInnerHeight = headerHeight + transportHeight
+        + progressGap + progressHeight + lineHeight(for: 22)
+    private static let minimumInset: CGFloat = 6
+    public static let minimumReadingHeight = minimumInnerHeight + 2 * minimumInset
     public static let maximumHeight: CGFloat = lyricsHeight
+
+    static func verticalInset(for height: CGFloat) -> CGFloat {
+        min(12, max(minimumInset, (height - minimumInnerHeight) / 2))
+    }
 
     static func currentLineFontSize(width: CGFloat, largeText: Bool) -> CGFloat {
         if largeText { return 22 }
@@ -53,7 +55,7 @@ public enum LyricPanelLayout {
             let frame = LyricTextLayout.frame(text: text, fontSize: fontSize, width: availableWidth)
             requiredRows = max(1, CFArrayGetCount(CTFrameGetLines(frame)))
         } else { requiredRows = 1 }
-        let innerHeight = max(0, height - 2 * verticalInset)
+        let innerHeight = max(0, height - 2 * verticalInset(for: height))
         // Share the current line's centre across hover and rest. The 16pt
         // secondary line is part of the resting stack only.
         let preferred: CGFloat = hasSupplement ? -8 : 0
