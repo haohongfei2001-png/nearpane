@@ -24,7 +24,7 @@ from workspace_measurements import build_report, write_report
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from native_process_diagnostics import (fresh_evidence, require_exact_clean_candidate,
-                                       write_receipt)
+                                       verify_native_captures, write_receipt)
 
 
 def helper_inventory(app: Path) -> dict:
@@ -179,6 +179,8 @@ def run(repo: Path, output: Path, candidate: Path, args: argparse.Namespace) -> 
             report = build_report(session / "desktop-visual/native-desktop-visual-receipt.json")
             write_report(report, output)
             receipt["workspaceStudy"] = "workspace-area-study.json"
+        else:
+            verify_native_captures(session / "desktop-visual", native["screenshots"], gallery=True)
         receipt["status"] = "PASS"
         receipt["sceneCount"] = len(native["screenshots"])
         receipt["fullDesktopCaptured"] = native["fullDesktopCaptured"]

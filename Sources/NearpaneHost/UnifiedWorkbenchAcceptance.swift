@@ -751,6 +751,7 @@ enum UnifiedWorkbenchAcceptance {
             }
 
             await enableOnly([])
+            guard openMainWindow() === window else { throw Failure("Missing retained window after sidebar checks.") }
             navigation.showVoiceArchive()
             try await picture("14-voice-library-module-disabled")
             navigation.showScreenshotArchive()
@@ -2279,12 +2280,31 @@ enum UnifiedWorkbenchAcceptance {
         var method = "WindowServer screencapture"
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-        process.arguments = ["-x", "-o", "-l", String(window.windowNumber), target.path]
+        // A sheet's default -l capture can include its full owner window.
+        let parent = window.sheetParent
+        let attached = parent?.attachedSheet === window
+        process.arguments = ["-x", "-o"] + (attached ? ["-a"] : []) + ["-l", String(number), target.path]
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         try process.run()
         process.waitUntilExit()
-        if process.terminationStatus != 0 || !FileManager.default.fileExists(atPath: target.path) {
+        var unavailable = process.terminationStatus != 0 || !FileManager.default.fileExists(atPath: target.path)
+        if attached, let parent {
+            guard parent.isVisible, parent.attachedSheet === window, window.sheetParent === parent,
+                  window.windowNumber == number, window.isVisible, published() else {
+                throw Failure("The sheet changed during capture: " + name)
+            }
+            if !unavailable, let bitmap = NSBitmapImageRep(data: try Data(contentsOf: target)) {
+                func fits(_ surface: NSWindow) -> Bool {
+                    abs(CGFloat(bitmap.pixelsWide) / surface.backingScaleFactor - surface.frame.width) <= 2 &&
+                    abs(CGFloat(bitmap.pixelsHigh) / surface.backingScaleFactor - surface.frame.height) <= 2
+                }
+                // Never label a composite of the owner as the sheet. An actual
+                // thumbnail or any other dimension mismatch still fails review.
+                unavailable = !fits(window) && fits(parent)
+            }
+        }
+        if unavailable {
             method = "Native NSView cacheDisplay of visible NSWindow (screen capture unavailable)"
             guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
                 throw Failure("Unable to obtain a native bitmap: " + name)

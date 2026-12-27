@@ -18,6 +18,7 @@ import time
 
 sys.dont_write_bytecode = True
 import product_review
+from acceptance.native_process_diagnostics import verify_native_captures
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = Path(".build/dev")
@@ -299,22 +300,6 @@ NATIVE_REPORTS = {
 }
 
 
-def verify_capture_size(data, row):
-    """Check the PNG itself. Stage Manager can return a valid thumbnail of a visible window."""
-    if len(data) < 33 or not data.startswith(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"):
-        raise ValueError("Invalid PNG header: " + row["file"])
-    pixels = (int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big"))
-    recorded = (row.get("pixelsWide"), row.get("pixelsHigh"))
-    if not all(type(n) is int and n > 0 for n in recorded) or pixels != recorded:
-        raise ValueError(f"PNG size {pixels} differs from receipt {recorded}: {row['file']}")
-    points = (row.get("captureWidth"), row.get("captureHeight"))
-    scale = row.get("captureScale")
-    if (type(scale) not in (int, float) or scale not in (1, 2)
-            or not all(type(n) in (int, float) and 0 < n < 2**31 for n in points)
-            or any(abs(px / scale - pt) > 2 for px, pt in zip(pixels, points))):
-        raise ValueError(f"Non-native window capture {pixels} px for {points} pt at {scale}x: {row['file']}")
-
-
 def desktop_evidence(name, source):
     """Recheck the persisted native result and images, also on resume and report."""
     root = Path("build") / (name + "-evidence")
@@ -355,44 +340,10 @@ def desktop_evidence(name, source):
         require(isinstance(checks, list) and checks and all(isinstance(c, dict)
                 and c.get("check") and c.get("passed") is True for c in checks), "missing or failed native checks")
 
-    seen, snapshots = set(), []
-
-    def image(row, *, nested=False):
-        file = row.get("file") if isinstance(row, dict) else None
-        require(isinstance(file, str) and Path(file).name == file and file.endswith(".png")
-                and file not in seen, "missing, duplicate or unsafe screenshot path")
-        seen.add(file)
-        target = native / file
-        require(not target.is_symlink() and target.is_file(), f"missing or linked screenshot {file}")
-        data = target.read_bytes()
-        require(hashlib.sha256(data).hexdigest() == row.get("sha256"), f"changed screenshot {file}")
-        verify_capture_size(data, row)
-        # The sidebar's nested captures come from its explicit -l window calls.
-        method = row.get("method", "WindowServer screencapture" if nested else None)
-        if method == "Native NSView cacheDisplay of visible NSWindow (screen capture unavailable)":
-            snapshots.append(file)
-        else:
-            require(method == "WindowServer screencapture", f"unexpected capture method {file}")
-        if not gallery:
-            require(row.get("windowServerVisible") is True, f"window was not visible for {file}")
-
-    require(not any(p.name.endswith(("-desktop.png", "-context.png", "-composited.png"))
-                    for p in native.glob("*.png")), "external desktop pixels")
-    for row in shots:
-        require(isinstance(row, dict) and not {"context", "desktop", "composited"}.intersection(row),
-                "invalid or external screenshot")
-        image(row)
-        if gallery:
-            boundary = row.get("captureBoundary")
-            require(isinstance(boundary, dict) and boundary.get("passed") is True, "missing capture boundary")
-            for key in ("writingBoard", "captureMenu", "lyricsViewport"):
-                if key in row:
-                    image(row[key].get("screenshot") if isinstance(row[key], dict) else None, nested=True)
-            if "scrolledSidebar" in row:
-                image(row["scrolledSidebar"], nested=True)
+    count, snapshots = verify_native_captures(native, shots, gallery=gallery)
     return dict(session=session, receipt=str(path), sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
                 nativeSHA256=hashlib.sha256(report.read_bytes()).hexdigest(),
-                windowCaptures=len(seen) - len(snapshots), viewSnapshots=snapshots)
+                windowCaptures=count, viewSnapshots=snapshots)
 
 
 def run_step(name, command, folder, locks, suites):

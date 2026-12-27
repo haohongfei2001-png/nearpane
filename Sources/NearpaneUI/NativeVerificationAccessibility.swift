@@ -8,7 +8,8 @@ import SwiftUI
 public enum NativeVerificationAccessibility {
     public static var isEnabled: Bool {
         #if DEBUG
-        let localReadback = ["NEARPANE_SETTINGS_EXPERIENCE", "NEARPANE_WORKBENCH_EXPERIENCE"].contains { key in
+        let localReadback = ["NEARPANE_SETTINGS_EXPERIENCE", "NEARPANE_WORKBENCH_EXPERIENCE",
+                             "NEARPANE_SIDEBAR_DESKTOP_VISUAL"].contains { key in
             guard let nonce = ProcessInfo.processInfo.environment[key], UUID(uuidString: nonce) != nil else { return false }
             return CommandLine.arguments.suffix(2).elementsEqual(["--native-settings-readback", nonce])
         }

@@ -135,6 +135,7 @@ import SaytileKit
         let noteBody = workspaceStudy
             ? (1...24).map { "观察 \($0)：记录桌面上的想法，继续阅读和编辑同一份长笔记。" }.joined(separator: "\n")
             : "让工作留一点呼吸的空间。"
+        guard NativeVerificationAccessibility.isEnabled else { throw Failure("Missing isolated sidebar readback context.") }
         guard native.seedNotes(body: noteBody) else { throw Failure("The isolated notebook fixture could not be saved.") }
         if workspaceStudy {
             // Preserve the same three imported images throughout this short

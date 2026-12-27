@@ -42,6 +42,8 @@ class DevTests(unittest.TestCase):
         self.scripts.mkdir()
         shutil.copy(Path(__file__).with_name("dev"), self.scripts)
         shutil.copy(Path(__file__).with_name("product_review.py"), self.scripts)
+        (self.scripts / "acceptance").mkdir()
+        shutil.copy(Path(__file__).with_name("acceptance") / "native_process_diagnostics.py", self.scripts / "acceptance")
         (self.root / "ISSUE_CENTER.md").write_text(
             "## 1. 当前未关闭的 Stable 问题\n| P0 | **NP-QUIT** | open |\n## 2. Beta R4\n")
         (self.root / ".gitignore").write_text(".build/\nbuild/\n")
@@ -375,11 +377,9 @@ class DevTests(unittest.TestCase):
         self.assertEqual(len(self.receipt()["steps"]), 2)
 
     def test_native_window_pixels_match_receipt_and_content_at_one_scale(self):
-        import runpy
+        from acceptance.native_process_diagnostics import verify_capture_size as verify
         import struct
         import zlib
-
-        verify = runpy.run_path(str(self.scripts / "dev"))["verify_capture_size"]
 
         def png(width, height):
             def chunk(tag, data):

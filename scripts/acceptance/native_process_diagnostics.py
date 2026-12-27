@@ -42,6 +42,67 @@ def write_receipt(path: Path, receipt: dict) -> None:
     temporary.replace(path)
 
 
+def verify_capture_size(data, row):
+    """Check the PNG itself. Stage Manager can return a valid thumbnail of a visible window."""
+    if len(data) < 33 or not data.startswith(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"):
+        raise ValueError("Invalid PNG header: " + row["file"])
+    pixels = (int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big"))
+    recorded = (row.get("pixelsWide"), row.get("pixelsHigh"))
+    if not all(type(n) is int and n > 0 for n in recorded) or pixels != recorded:
+        raise ValueError(f"PNG size {pixels} differs from receipt {recorded}: {row['file']}")
+    points = (row.get("captureWidth"), row.get("captureHeight"))
+    scale = row.get("captureScale")
+    if (type(scale) not in (int, float) or scale not in (1, 2)
+            or not all(type(n) in (int, float) and 0 < n < 2**31 for n in points)
+            or any(abs(px / scale - pt) > 2 for px, pt in zip(pixels, points))):
+        raise ValueError(f"Non-native window capture {pixels} px for {points} pt at {scale}x: {row['file']}")
+
+
+def verify_native_captures(native: Path, shots, *, gallery=False):
+    """Use the same on-disk pixels for the first verdict and every later review."""
+    def require(ok, detail):
+        if not ok:
+            raise ValueError(f"{native.name}: {detail}")
+
+    require(isinstance(shots, list) and shots, "missing native screenshots")
+    seen, snapshots = set(), []
+
+    def image(row, *, nested=False):
+        file = row.get("file") if isinstance(row, dict) else None
+        require(isinstance(file, str) and Path(file).name == file and file.endswith(".png")
+                and file not in seen, "missing, duplicate or unsafe screenshot path")
+        seen.add(file)
+        target = native / file
+        require(not target.is_symlink() and target.is_file(), f"missing or linked screenshot {file}")
+        data = target.read_bytes()
+        require(hashlib.sha256(data).hexdigest() == row.get("sha256"), f"changed screenshot {file}")
+        verify_capture_size(data, row)
+        # The sidebar's nested captures come from its explicit -l window calls.
+        method = row.get("method", "WindowServer screencapture" if nested else None)
+        if method == "Native NSView cacheDisplay of visible NSWindow (screen capture unavailable)":
+            snapshots.append(file)
+        else:
+            require(method == "WindowServer screencapture", f"unexpected capture method {file}")
+        if not gallery:
+            require(row.get("windowServerVisible") is True, f"window was not visible for {file}")
+
+    require(not any(p.name.endswith(("-desktop.png", "-context.png", "-composited.png"))
+                    for p in native.glob("*.png")), "external desktop pixels")
+    for row in shots:
+        require(isinstance(row, dict) and not {"context", "desktop", "composited"}.intersection(row),
+                "invalid or external screenshot")
+        image(row)
+        if gallery:
+            boundary = row.get("captureBoundary")
+            require(isinstance(boundary, dict) and boundary.get("passed") is True, "missing capture boundary")
+            for key in ("writingBoard", "captureMenu", "lyricsViewport"):
+                if key in row:
+                    image(row[key].get("screenshot") if isinstance(row[key], dict) else None, nested=True)
+            if "scrolledSidebar" in row:
+                image(row["scrolledSidebar"], nested=True)
+    return len(seen) - len(snapshots), snapshots
+
+
 def verify_native_result(session: Path, receipt: dict, relative: str, *, compact_tray=False) -> None:
     """Bind native results to this fixture and the actual compact tray capture."""
     marker = json.loads((session / "session.json").read_text())
@@ -51,13 +112,15 @@ def verify_native_result(session: Path, receipt: dict, relative: str, *, compact
             marker["executableSHA256"] != receipt["fixtureExecutableSHA256"] or
             native["sourceCommit"] != receipt["sourceCommit"] or native["status"] != "PASS"):
         raise RuntimeError("Missing passing native result for this candidate and session")
+    try:
+        verify_native_captures(path.parent, native.get("screenshots"))
+    except (OSError, ValueError) as error:
+        raise RuntimeError(str(error)) from error
     if compact_tray:
         name = "13-menu-camera-two-key-height.png"
-        images = [row for row in native["screenshots"] if row.get("file") == name]
         checks = [row.get("passed") for row in native["checks"] if row.get("check") == "compact-menu-four-thumbnails"]
-        if (len(checks) != 1 or checks[0] is not True or len(images) != 1 or
-                images[0].get("sha256") != hashlib.sha256((path.parent / name).read_bytes()).hexdigest()):
-            raise RuntimeError("Missing compact tray geometry or mismatched native capture")
+        if len(checks) != 1 or checks[0] is not True or not any(row["file"] == name for row in native["screenshots"]):
+            raise RuntimeError("Missing compact tray geometry or native capture")
 
 
 def require_exact_clean_candidate(app: Path, revision: str) -> dict:

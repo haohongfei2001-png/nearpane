@@ -231,14 +231,26 @@ class NativeAcceptanceTests(unittest.TestCase):
             marker = dict(session=runner["fixtureSession"].upper(), executableSHA256=runner["fixtureExecutableSHA256"])
             write_receipt(session / "session.json", marker)
             image = session / "13-menu-camera-two-key-height.png"
-            image.write_bytes(b"native screenshot fixture")
-            shot = dict(file=image.name, sha256=hashlib.sha256(image.read_bytes()).hexdigest())
+            import base64
+            image.write_bytes(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="))
+            shot = dict(file=image.name, sha256=hashlib.sha256(image.read_bytes()).hexdigest(),
+                        method="WindowServer screencapture", windowServerVisible=True, pixelsWide=1, pixelsHigh=1,
+                        captureWidth=1, captureHeight=1, captureScale=1)
             check = dict(check="compact-menu-four-thumbnails", passed=True)
             result = dict(status="PASS", sourceCommit=runner["sourceCommit"], checks=[check], screenshots=[shot])
             def verify(**changes):
                 write_receipt(session / "result.json", dict(result, **changes))
                 verify_native_result(session, runner, "result.json", compact_tray=True)
             verify()
+            # A valid compact tray must not mask a Stage Manager thumbnail or a sheet showing its parent.
+            other = session / "lyrics-source.png"
+            other.write_bytes(image.read_bytes())
+            second = dict(shot, file=other.name, captureWidth=920, captureHeight=660, captureScale=2)
+            with self.assertRaisesRegex(RuntimeError, "Non-native window capture"):
+                verify(screenshots=[shot, second])
+            write_receipt(session / "result.json", dict(result, screenshots=[second]))
+            with self.assertRaisesRegex(RuntimeError, "Non-native window capture"):
+                verify_native_result(session, runner, "result.json")
             for changes in [dict(status="FAIL"), dict(sourceCommit="c"*40), dict(checks=[]),
                             dict(checks=[dict(check, passed=False)]), dict(screenshots=[]), dict(screenshots=[shot, shot])]:
                 with self.subTest(changes=changes), self.assertRaises(RuntimeError):
