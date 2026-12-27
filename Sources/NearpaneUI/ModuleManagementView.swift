@@ -28,8 +28,6 @@ enum ModuleManagementSection: Hashable {
     case enabled, available, disabled
 
     static func order(publicRelease: Bool) -> [Self] {
-        // Stable's camera is installed on demand. Put the working install entry
-        // above optional tools without inserting a nonfunctional sidebar button.
         publicRelease ? [.enabled, .available, .disabled] : [.enabled, .disabled, .available]
     }
 }
@@ -399,12 +397,14 @@ struct ModuleManagementRow: View {
                     }
                     Spacer(minLength: 0)
                     if DualSurfacePolicy.hasButton(manifest.id) { entryLocation }
-                    ModuleCardMark(id: manifest.id)
-                        .stroke(style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
-                        .foregroundStyle(.secondary)
-                        .opacity(contrast == .increased ? 1 : 0.74)
-                        .frame(width: 70, height: 28)
-                        .allowsHitTesting(false).accessibilityHidden(true)
+                    if host.registry.states[manifest.id] != .degraded {
+                        ModuleCardMark(id: manifest.id)
+                            .stroke(style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+                            .foregroundStyle(.secondary)
+                            .opacity(contrast == .increased ? 1 : 0.74)
+                            .frame(width: 64, height: 28)
+                            .allowsHitTesting(false).accessibilityHidden(true)
+                    }
                 }
                 .frame(maxHeight: .infinity, alignment: .bottom)
             }
@@ -428,7 +428,7 @@ struct ModuleManagementRow: View {
     }
 
     private func numberLabel(_ number: Int) -> some View {
-        Text("按钮 \(number)").monospacedDigit()
+        Text(String(number)).monospacedDigit()
             .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
     }
 
@@ -438,7 +438,7 @@ struct ModuleManagementRow: View {
             Text(String(number)).monospacedDigit()
         }
         .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
-        .frame(minWidth: 56, minHeight: 28, alignment: .leading)
+        .frame(minWidth: 36, minHeight: 28, alignment: .leading)
         .contentShape(Rectangle())
         .draggable(manifest.id) {
             Label(ModulePresentation.title(manifest), systemImage: manifest.symbol)

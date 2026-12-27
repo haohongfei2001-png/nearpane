@@ -190,7 +190,7 @@ public struct DualSurfaceLayout: Equatable, Sendable {
         let vertical = column != nil || horizontal
         let strip = hasKeys ? WorkbenchVisualPolicy.keyStripThickness : 0
         let gap = hasKeys && active != nil ? DualSurfacePolicy.boardGap : 0
-        let railManual = viewport?.fittedHorizontalHeight ?? (horizontal ? h : settings.notebookHeight)
+        let railManual = viewport?.fittedHorizontalHeight ?? (horizontal ? (settings.measures[.panelHeight] == nil ? nil : h) : settings.notebookHeight)
         let length = vertical
             ? WorkbenchButtonGrid.railLength(available: h, manual: railManual)
             : WorkbenchButtonGrid.snapped(w, minimum: WorkbenchButtonGrid.minimumWidth)

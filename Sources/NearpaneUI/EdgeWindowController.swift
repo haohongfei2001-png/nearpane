@@ -660,11 +660,14 @@ public final class EdgeWindowController: NSWindowController {
             return
         }
         let metric: DisplayMetric = edge.isHorizontal ? .panelHeight : .panelWidth
+        let continuous = !edge.isHorizontal && display.viewport?.column != nil
         Task { [weak self, host] in
             _ = await host.updateDisplaySettings(id: id) { settings in
                 // The previous release may still be queued. Compare only once
                 // its write has settled, keeping equivalent percentage settings.
-                if settings.committedPanelThickness(in: extent, edge: edge).rounded() != committed.rounded() {
+                let current = continuous ? WorkbenchVisualPolicy.continuousWidth(in: extent, settings: settings)
+                    : settings.committedPanelThickness(in: extent, edge: edge)
+                if current.rounded() != committed.rounded() {
                     settings.measures[metric] = .init(committed)
                 }
             }

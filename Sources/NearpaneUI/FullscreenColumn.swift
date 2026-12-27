@@ -53,9 +53,10 @@ struct FullscreenColumn {
         }
         guard let best = ranges.max(by: { $0.height < $1.height }) else { return nil }
         bounds = best
-        railHeight = buttons == 0 ? 0 : WorkbenchButtonGrid.railLength(available: best.height,
-            manual: settings.notebookHeight)
-        travel = max(0, best.height - (buttons == 0 ? settings.preferredNotebookHeight : railHeight))
+        let manual = edge.isHorizontal ? settings.measures[.panelHeight]?.points(in: safe.height)
+                                       : settings.notebookHeight
+        railHeight = WorkbenchButtonGrid.railLength(available: best.height, manual: manual)
+        travel = max(0, best.height - railHeight)
     }
 
     /// Automatic placement only. Unlike screen cutouts, application controls
@@ -64,7 +65,7 @@ struct FullscreenColumn {
     /// left over by whichever app happened to be in front at save time.
     func automaticFraction(preferred: Double?, controls: [SurfaceRect], previous: Double? = nil,
                            occupiedHeight: CGFloat? = nil) -> CGFloat {
-        guard travel > 0, railHeight > 0 else { return defaultFraction }
+        guard travel > 0, railWidth > 0 else { return defaultFraction }
         let height = min(bounds.height, max(railHeight, occupiedHeight ?? 0))
         let minTop = max(bounds.minY + height, bounds.maxY - travel)
         let maxTop = bounds.maxY
@@ -124,7 +125,7 @@ struct FullscreenColumn {
     }
 
     func viewport(at fraction: Double?) -> WorkbenchViewport {
-        .init(width: workspaceWidth, height: railHeight > 0 ? railHeight : top(fraction) - bounds.minY, column: side)
+        .init(width: workspaceWidth, height: railHeight, column: side, fittedHorizontalHeight: railHeight)
     }
 
     func frame(for layout: DualSurfaceLayout, at fraction: Double?) -> CGRect {

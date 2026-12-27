@@ -42,6 +42,16 @@ enum UnifiedWorkbenchAcceptance {
             checks.append(["check": name, "passed": success, "detail": detail])
             guard success || !required else { throw Failure(name + ": " + detail) }
         }
+        func menuItem(_ id: String) -> NSMenuItem? {
+            guard let menu else { return nil }
+            menu.delegate?.menuNeedsUpdate?(menu)
+            return menu.items.first { $0.representedObject as? String == id }
+        }
+        func pressMenuEntry(_ id: String) throws {
+            guard let item = menuItem(id), let action = item.action,
+                  NSApp.sendAction(action, to: item.target, from: item)
+            else { throw Failure("The native menu entry was not actionable: " + id) }
+        }
         func activateCamera(in panel: NSWindow, name: String) async throws {
             // An already displayed tray still needs an actual camera press.
             if visibleDomainIDs(in: panel) == [BuiltinCatalog.screenshots] {
@@ -268,6 +278,32 @@ enum UnifiedWorkbenchAcceptance {
                     if selected == BuiltinCatalog.screenshots {
                         try await activateCamera(in: panel, name: "single-camera-starts-default-capture")
                         try await cancelCamera(in: panel, name: "single-camera-cancel-retains-workspace")
+                        let previous = host.configuration.displays[screen.id] ?? DisplaySettings()
+                        var short = DisplaySettings()
+                        short.edge = .bottom
+                        short.measures[.panelHeight] = Measure(124)
+                        await host.setDisplaySettings(short, id: screen.id)
+                        let movedCamera = await host.handle(.setInStatusMenu(selected, true))
+                        edge.place(on: screen, primary: screen.id, content: .toolsOnly)
+                        try await Task.sleep(for: .milliseconds(180))
+                        try check("menu-only-camera", movedCamera == .accepted &&
+                                  nativeControlFrame(cameraID, in: panel) == nil &&
+                                  visibleDomainIDs(in: panel) == [selected],
+                                  detail: "Moving the last key preserves the current image tray and hides the idle selector.", required: true)
+                        try pressMenuEntry(selected)
+                        let compact = try await cameraControls(.window, in: panel, modules: modules,
+                            diagnostics: output, name: "compact-menu-camera", targetSide: 36)
+                        try check("compact-menu-camera", compact && abs(panel.frame.height - 124) <= 1,
+                                  detail: "A native camera menu action fits three live targets into the two-key height.", required: true)
+                        pictures.append(try await capture(panel, name: "13-menu-camera-two-key-height", to: output))
+                        try await ExperienceV24Acceptance.click("tray-capture-cancel", in: panel)
+                        await host.setDisplaySettings(previous, id: screen.id)
+                        _ = await host.handle(.setInStatusMenu(selected, false))
+                        edge.place(on: screen, primary: screen.id, content: .toolsOnly)
+                        let idle = try await cameraControls(nil, in: panel, modules: modules,
+                            diagnostics: output, name: "menu-camera-restored")
+                        try check("menu-camera-restored", idle && menuItem(selected) == nil,
+                                  detail: "Cancel and move back leave one camera key, with no duplicate menu entry.", required: true)
                     } else {
                         try await selectDomain(selected, in: panel)
                     }
@@ -414,7 +450,6 @@ enum UnifiedWorkbenchAcceptance {
                           detail: "The same production move command places Spaces and clock at user-selected positions; the following native image records the result. Not a physical drag test.")
                 // Move a running module exactly once. A menu action uses the same panel
                 // and does not temporarily insert a duplicate button or open Settings.
-                guard let menu else { throw Failure("A native status menu is required.") }
                 let clock = BuiltinCatalog.clock
                 let page = navigation.selectedPageIdentifier
                 let originalLocation = host.registry.preferences.first { $0.id == clock }?.inStatusMenu == true
@@ -424,16 +459,7 @@ enum UnifiedWorkbenchAcceptance {
                 edge.presentIfNeeded()
                 guard let panel = edge.window else { throw Failure("No live panel for the native menu.") }
                 panel.appearance = NSAppearance(named: .aqua)
-                func menuItem(_ id: String) -> NSMenuItem? {
-                    menu.delegate?.menuNeedsUpdate?(menu)
-                    return menu.items.first { $0.representedObject as? String == id }
-                }
-                func pressClock() throws {
-                    guard let item = menuItem(clock), let action = item.action,
-                          NSApp.sendAction(action, to: item.target, from: item)
-                    else { throw Failure("The native clock entry was not actionable.") }
-                }
-                try pressClock()
+                try pressMenuEntry(clock)
                 try await waitForDomains([clock], in: panel)
                 try check("menu-entry-unique", relocated == .accepted &&
                           !DualSurfacePolicy.buttons(host.registry.preferences).contains { $0.id == clock } &&
@@ -447,9 +473,9 @@ enum UnifiedWorkbenchAcceptance {
                 try check("board-switches-menu-domain", menuItem(clock)?.state == .off && edge.window === panel &&
                           host.registry.preferences == menuSnapshot,
                           detail: "A physical voice key click replaces the menu selection without changing entry placement.", required: true)
-                try pressClock()
+                try pressMenuEntry(clock)
                 try await waitForDomains([clock], in: panel)
-                try pressClock()
+                try pressMenuEntry(clock)
                 try await waitForDomains([BuiltinCatalog.lyrics], in: panel)
                 try check("menu-entry-repeat-closes", menuItem(clock)?.state == .off &&
                           host.registry.preferences == menuSnapshot && singleMainWindow(),
@@ -776,7 +802,7 @@ enum UnifiedWorkbenchAcceptance {
     /// The covered mode is a cancel button, never a fourth control. No image
     /// or full-screen capture is requested during this configuration check.
     private static func cameraControls(_ mode: TrayCapture?, in panel: NSWindow, modules: EmbeddedModules,
-                                       diagnostics output: URL, name: String) async throws -> Bool {
+                                       diagnostics output: URL, name: String, targetSide: CGFloat = 56) async throws -> Bool {
         let modes: [TrayCapture] = [.window, .region, .fullScreen]
         let cancel = "tray-capture-cancel"
         let modeIDs = modes.map { "tray-capture-mode-" + String(describing: $0) }
@@ -791,17 +817,16 @@ enum UnifiedWorkbenchAcceptance {
         guard !nativeSemanticFrames(in: panel).contains(where: { row in
             forbidden.contains(row.identifier) && row.frame.map { panel.frame.intersects($0) } == true
         }) else { return false }
-        let slot = mode.flatMap { captureSlotFrame($0, in: panel) }
+        let slot = mode.flatMap { captureSlotFrame($0, in: panel, targetSide: targetSide) }
             ?? (mode == nil ? nativeControlFrame(cameraID, in: panel) : nil)
         guard let slot else { return false }
-        return abs(slot.width - 56) <= 1 && abs(slot.height - 56) <= 1 &&
+        return abs(slot.width - targetSide) <= 1 && abs(slot.height - targetSide) <= 1 &&
             panel.frame.insetBy(dx: -1, dy: -1).contains(slot) && !slot.intersects(tray)
     }
 
     /// Inspect the actual AX frames, independently of the layout calculator.
-    /// During capture the entire selector consists of three nonoverlapping
-    /// full-size targets. Return the X position, which follows the selected mode.
-    static func captureSlotFrame(_ mode: TrayCapture, in window: NSWindow) -> CGRect? {
+    /// During capture the selector must expose three nonoverlapping targets.
+    static func captureSlotFrame(_ mode: TrayCapture, in window: NSWindow, targetSide: CGFloat = 56) -> CGRect? {
         let modes = TrayCapture.menuCases
         let keys = modes.map { $0 == mode ? "tray-capture-cancel" : "tray-capture-mode-" + String(describing: $0) }
         let frames = keys.compactMap { nativeControlFrame($0, in: window) }
@@ -810,7 +835,7 @@ enum UnifiedWorkbenchAcceptance {
               nativeControlFrame("tray-capture-mode-" + String(describing: mode), in: window) == nil else { return nil }
         let workspace = visibleDomainFrame(BuiltinCatalog.screenshots, in: window)
         for (index, frame) in frames.enumerated() {
-            guard abs(frame.width - 56) <= 1, abs(frame.height - 56) <= 1,
+            guard abs(frame.width - targetSide) <= 1, abs(frame.height - targetSide) <= 1,
                   window.frame.insetBy(dx: -1, dy: -1).contains(frame),
                   workspace?.intersects(frame) != true,
                   !frames.prefix(index).contains(where: { frame.insetBy(dx: 0.5, dy: 0.5).intersects($0) })
@@ -920,9 +945,26 @@ enum UnifiedWorkbenchAcceptance {
         let identifier = "nearpane-domain-" + moduleID
         let alreadySelected = visibleDomainIDs(in: window) == [moduleID]
         if !alreadySelected {
-            let deadline = ContinuousClock.now.advanced(by: .seconds(3))
-            while nativeControlFrame(identifier, in: window) == nil && ContinuousClock.now < deadline {
-                try await Task.sleep(for: .milliseconds(40))
+            // A key outside the selector viewport remains in the accessibility
+            // tree. Scroll the live responder before attempting the real click.
+            for attempt in 0..<12 {
+                let nodes = nativeSemanticFrames(in: window)
+                let board = nodes.first { $0.identifier == "nearpane-domain-button-board" }?.frame
+                let clip = (board ?? window.frame).intersection(window.frame).insetBy(dx: -1, dy: -1)
+                let target = nativeControlFrame(identifier, in: window)
+                if let target, clip.contains(target), target.width >= 55, target.height >= 55 { break }
+                if attempt > 0, let board, let root = window.contentView {
+                    let vertical = board.height > board.width
+                    let point = NSPoint(x: board.midX, y: board.midY)
+                    let delta: Int32 = attempt < 5 ? -116 : 116
+                    if let hit = root.hitTest(root.convert(window.convertPoint(fromScreen: point), from: nil)),
+                       let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2,
+                           wheel1: vertical ? delta : 0, wheel2: vertical ? 0 : delta, wheel3: 0) {
+                        event.location = CGPoint(x: point.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - point.y)
+                        if let wheel = NSEvent(cgEvent: event) { hit.scrollWheel(with: wheel) }
+                    }
+                }
+                try await Task.sleep(for: .milliseconds(180))
             }
             try await ExperienceV24Acceptance.click(identifier, in: window)
         }

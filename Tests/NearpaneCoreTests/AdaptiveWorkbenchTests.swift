@@ -59,6 +59,13 @@ struct AdaptiveWorkbenchTests {
         }
     }
 
+    @Test func menuCaptureKeepsAllModesWhenVoiceUsesTheStartingPosition() {
+        for slot in 0..<4 {
+            let grid = WorkbenchButtonGrid(count: 4, horizontal: true, thickness: 240, captureIndex: slot)
+            #expect(grid.captureSlots(reserving: slot) == Array(0..<4).filter { $0 != slot })
+        }
+    }
+
     @Test func captureAtNormalSizeKeepsPointerOverTheLaunchMode() throws {
         for count in 1...4 {
             for vertical in [false, true] {
@@ -140,7 +147,6 @@ struct AdaptiveWorkbenchTests {
 
     @Test @MainActor func automaticRevealRequiresIdleAndCannotReplayAnOlderDropAfterExplicitSelection() {
         let state = DualSurfaceSelection()
-        let favorites = Set(ids)
         let atDrop = state.manualIntentRevision
         #expect(!state.presentAutomatically(BuiltinCatalog.lyrics, interactionInProgress: true))
         #expect(state.activeModuleID == nil)
@@ -172,7 +178,6 @@ struct AdaptiveWorkbenchTests {
 
     @Test @MainActor func restoringAnAutomaticBoardDoesNotPromoteItToManual() {
         let state = DualSurfaceSelection()
-        let favorites = Set(ids)
         #expect(state.presentAutomatically(BuiltinCatalog.calendar))
         state.setMinimized(true)
         state.setMinimized(false)
@@ -183,7 +188,6 @@ struct AdaptiveWorkbenchTests {
 
     @Test @MainActor func endingAutomaticLyricsWhileMinimizedDoesNotRestoreAnEmptyBoard() {
         let automatic = DualSurfaceSelection()
-        let favorites = Set(ids)
         #expect(automatic.presentAutomatically(BuiltinCatalog.lyrics))
         automatic.setMinimized(true)
         automatic.endAutomaticPresentation(BuiltinCatalog.lyrics)
@@ -201,7 +205,6 @@ struct AdaptiveWorkbenchTests {
 
     @Test @MainActor func closingANewerBoardFromTheRailDoesNotRestoreTheOldBoard() {
         let state = DualSurfaceSelection()
-        let favorites = Set(ids)
         state.selectManually(BuiltinCatalog.memo)
         state.setMinimized(true)
         state.toggle(BuiltinCatalog.tasks)

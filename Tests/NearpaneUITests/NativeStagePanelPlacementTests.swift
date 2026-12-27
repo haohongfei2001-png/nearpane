@@ -82,7 +82,7 @@ struct NativeStagePanelPlacementTests {
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.screenshots && store.value == saved)
     }
 
-    @Test func anUnusableEdgeRoutesRestoreToItsOwnDisplayWithoutDiscardingTheSelection() async throws {
+    @Test func restoreRetriesAnUnusableEdgeWithoutDiscardingTheSelection() async throws {
         _ = NSApplication.shared
         let (host, store) = await makeHost(edge: .right)
         let bounds = SurfaceRect(width: 1440, height: 900)
@@ -102,10 +102,8 @@ struct NativeStagePanelPlacementTests {
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
         #expect(!controller.hasPlacement && controller.window?.isVisible == false)
         #expect(panels.isSidebarMinimized && controller.unavailablePlacementDisplayID == screen.id)
-        var requested: [String] = []
-        panels.sidebarPlacementRecoveryRequested = { requested.append($0) }
         await panels.toggleSidebarMinimization()
-        #expect(requested == [screen.id])
+        #expect(!controller.hasPlacement && panels.isSidebarMinimized)
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo && store.value == saved)
 
         panels.refresh = {
@@ -115,7 +113,7 @@ struct NativeStagePanelPlacementTests {
         }
         await panels.toggleSidebarMinimization()
         #expect(controller.hasPlacement && !controller.placementNeedsRecovery && controller.window?.isVisible == true)
-        #expect(requested == [screen.id] && store.value == saved)
+        #expect(store.value == saved)
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
 
         // Detachment clears only this display’s transient recovery target.

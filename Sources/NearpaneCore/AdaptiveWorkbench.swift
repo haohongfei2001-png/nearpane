@@ -12,13 +12,15 @@ public struct WorkbenchButtonGrid: Equatable, Sendable {
     /// The three camera modes and the optional recording control share a
     /// physical grid. Rendering and drag hit testing must agree on empty slots.
     package func captureSlots(reserving voice: Int?) -> [Int] {
-        guard let camera = captureSlot, camera != voice else { return [] }
-        let adjacent = frames.indices.filter { $0 != voice && $0 != camera }.sorted {
+        guard let camera = captureSlot else { return [] }
+        // A camera launched from the status menu has no slot of its own.
+        // If voice owns that starting position, use the nearest free key.
+        let reserved = frames.count > 3 ? voice : nil
+        let adjacent = frames.indices.filter { $0 != reserved }.sorted {
             let lhs = abs($0 - camera), rhs = abs($1 - camera)
             return lhs == rhs ? $0 < $1 : lhs < rhs
         }
-        guard adjacent.count >= 2 else { return [] }
-        return ([camera] + adjacent.prefix(2)).sorted()
+        return adjacent.prefix(3).sorted()
     }
 
     public static let railPitch = 58.0

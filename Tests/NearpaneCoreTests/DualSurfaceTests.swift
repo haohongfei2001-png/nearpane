@@ -22,7 +22,6 @@ struct DualSurfaceTests {
 
     @Test func oneDomainAtATimeAndRepeatedSelectionClosesIt() {
         let state = DualSurfaceSelection()
-        let favorites: Set<String> = ["music", "screenshots"]
         state.toggle("music")
         #expect(state.activeModuleID == "music")
         state.toggle("notes")
@@ -33,7 +32,6 @@ struct DualSurfaceTests {
 
     @Test func automaticRevealChangesOnlyTheWorkspace() {
         let state = DualSurfaceSelection(activeModuleID: "music")
-        let favorites: Set<String> = ["music", "screenshots"]
         #expect(state.presentAutomatically("files"))
         #expect(state.activeModuleID == "files")
         #expect(state.presentAutomatically("music"))
@@ -42,7 +40,6 @@ struct DualSurfaceTests {
 
     @Test func automaticArrivalDoesNotStealAUserSelectedDomain() {
         let state = DualSurfaceSelection()
-        let favorites: Set<String> = ["music", "screenshots"]
         state.selectManually("notes")
         #expect(!state.presentAutomatically("files"))
         #expect(state.activeModuleID == "notes")

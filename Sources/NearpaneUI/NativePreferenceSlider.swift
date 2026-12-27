@@ -34,6 +34,17 @@ struct NativePreferenceSlider: NSViewRepresentable {
             return true
         }
 
+        override func keyDown(with event: NSEvent) {
+            if let step {
+                switch event.keyCode {
+                case 123, 125: _ = move(by: -step); return
+                case 124, 126: _ = move(by: step); return
+                default: break
+                }
+            }
+            super.keyDown(with: event)
+        }
+
         override func mouseDown(with event: NSEvent) {
             guard isEnabled else { return }
             trackingPointer = true
@@ -50,7 +61,7 @@ struct NativePreferenceSlider: NSViewRepresentable {
                 let offset = doubleValue - minValue
                 doubleValue = minValue + (offset / step).rounded() * step
             }
-            change?(doubleValue)
+            change?(step == nil ? doubleValue.rounded() : doubleValue)
         }
     }
 

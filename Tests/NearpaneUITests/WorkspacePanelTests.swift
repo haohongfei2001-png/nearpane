@@ -65,7 +65,6 @@ import Testing
         controller.presentIfNeeded()
         #expect(controller.window?.isVisible == true)
         #expect(!originalContent.isHidden && controller.domainSelection.activeModuleID == nil)
-        let choices: Set<String> = [BuiltinCatalog.memo, BuiltinCatalog.screenshots]
         for _ in 0..<2 {
             for id in [BuiltinCatalog.memo, BuiltinCatalog.screenshots] {
                 controller.domainSelection.toggle(id)

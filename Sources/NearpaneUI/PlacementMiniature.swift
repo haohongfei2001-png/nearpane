@@ -37,6 +37,8 @@ struct PlacementProjection {
 struct PlacementMiniature: View {
     let screen: ScreenGeometry, edge: SurfaceEdge, thickness: Double, avoids: Bool
     let select: (SurfaceEdge) -> Void
+    var vertical: Bool? = nil
+    var viewport = CGSize(width: 240, height: 144)
     @Environment(\.colorScheme) private var scheme
     @PlacementState private var hover: SurfaceEdge?
 
@@ -61,7 +63,9 @@ struct PlacementMiniature: View {
                     context.fill(Path(ellipseIn: CGRect(x: x, y: 4, width: 2, height: 1.5)), with: .color(.white.opacity(0.8)))
                 }
                 Self.article(in: app.insetBy(dx: 4, dy: 4), dark: scheme == .dark, context: &context)
-                Self.controls(in: bar, horizontal: edge.isHorizontal, dark: scheme == .dark, context: &context)
+                Self.controls(in: bar, edge: edge, vertical: vertical ?? edge.isHorizontal, viewport: viewport,
+                    scale: min(desk.width / max(1, frame.width), desk.height / max(1, frame.height)),
+                    dark: scheme == .dark, context: &context)
                 if let hover {
                     let target = PlacementProjection(size: desk.size, edge: hover, fraction: 0.024, avoidance: 0)
                     context.fill(Path(roundedRect: target.rail.offsetBy(dx: 5, dy: 11), cornerRadius: 3),
@@ -162,19 +166,30 @@ struct PlacementMiniature: View {
         }
     }
 
-    private static func controls(in r: CGRect, horizontal: Bool, dark: Bool, context c: inout GraphicsContext) {
+    private static func controls(in r: CGRect, edge: SurfaceEdge, vertical: Bool, viewport: CGSize, scale: CGFloat,
+                                 dark: Bool, context c: inout GraphicsContext) {
         guard min(r.width, r.height) > 4 else { return }
         let fill: Color = dark ? Color(white: 0.18) : .white
-        let w = horizontal ? min(r.width * 0.32, max(27, r.height * 2.7)) : r.width
-        let keys = CGRect(x: r.minX, y: r.minY, width: w, height: min(r.height, w * 0.32))
+        let length = vertical ? viewport.height : viewport.width
+        let count = max(1, Int((length - 8) / WorkbenchButtonGrid.railPitch))
+        let depth = WorkbenchVisualPolicy.keyStripThickness * scale
+        let spacing = DualSurfacePolicy.boardGap * scale
+        let width = viewport.width * scale, height = viewport.height * scale
+        let trailing = vertical && edge == .right
+        let x = edge.isHorizontal ? r.midX - depth / 2 : (trailing ? r.maxX - depth : r.minX)
+        let keys = CGRect(x: x, y: r.minY, width: vertical ? depth : width, height: vertical ? height : depth)
         c.fill(Path(roundedRect: keys, cornerRadius: 3.2), with: .color(fill.opacity(0.91)))
-        for i in 0..<3 {
-            let x = keys.minX + (CGFloat(i) + 0.5) * keys.width / 3
-            let key = CGRect(x: x - 1.8, y: keys.midY - 1.6, width: 3.6, height: 3.2)
+        for i in 0..<count {
+            let offset = (CGFloat(i) + 0.5) * length * scale / CGFloat(count)
+            let center = CGPoint(x: vertical ? keys.midX : keys.minX + offset,
+                                 y: vertical ? keys.minY + offset : keys.midY)
+            let side = max(1, depth * 0.46)
+            let key = CGRect(x: center.x - side / 2, y: center.y - side / 2, width: side, height: side)
             c.stroke(Path(roundedRect: key, cornerRadius: 1), with: .color(i == 0 ? .accentColor : .secondary), lineWidth: 0.8)
         }
-        let note = CGRect(x: horizontal ? keys.maxX + 1.5 : r.minX, y: horizontal ? r.minY : keys.maxY + 1.5,
-                          width: horizontal ? min(w, r.width - w - 2) : w, height: min(r.height, w))
+        let left = trailing ? keys.minX - spacing - width : (vertical ? keys.maxX + spacing : keys.minX)
+        let note = CGRect(x: left, y: vertical ? keys.minY : keys.maxY + spacing,
+                          width: width, height: height)
         c.fill(Path(roundedRect: note, cornerRadius: 3), with: .color(fill.opacity(0.92)))
         for i in 0..<5 where CGFloat(i * 4 + 6) < note.height {
             let line = CGRect(x: note.minX + 3, y: note.minY + CGFloat(i * 4 + 4),

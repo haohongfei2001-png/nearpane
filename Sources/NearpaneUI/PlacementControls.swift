@@ -79,62 +79,39 @@ struct SidebarThicknessSetting: View {
     let previewHeight: CGFloat
     let avoids: Bool
     let select: (SurfaceEdge) -> Void
-    @PlacementState private var draft: Double?
-    @PlacementState private var revision: UInt64 = 0
+    @PlacementState private var draft: (axis: DisplayMetric, value: Double)?
     @PlacementState private var dragging = false
 
     private var settings: DisplaySettings { host.configuration.displays[screen.id] ?? .init() }
     private var edge: SurfaceEdge { settings.edge ?? host.configuration.edge }
+    private var vertical: Bool { edge.isHorizontal || host.configuration.surfaceMinimized }
 
     var body: some View {
-        let horizontal = edge.isHorizontal
-        let extent = horizontal ? screen.visibleFrame.height : screen.visibleFrame.width
-        let current = horizontal ? WorkbenchVisualPolicy.height(in: extent, settings: settings)
-                                 : WorkbenchVisualPolicy.width(in: extent, settings: settings)
-        let limits = settings.panelExtentRange(for: horizontal ? .panelHeight : .panelWidth, on: screen, edge: edge)
-        let range = limits.lowerBound...WorkbenchButtonGrid.snapped(limits.upperBound, minimum: limits.lowerBound)
-        let value = draft ?? current
-        let track = Binding(get: { draft ?? current }, set: { new in
-            let snapped = WorkbenchButtonGrid.snapped(new, minimum: range.lowerBound)
-            draft = snapped
-            // Accessibility and keyboard adjustments may not start a tracking session.
-            if !dragging { commit(snapped, at: edge) }
-        })
+        let widthLimits = settings.panelExtentRange(for: .panelWidth, on: screen, edge: edge)
+        let heightLimits = edge.isHorizontal
+            ? settings.panelExtentRange(for: .panelHeight, on: screen, edge: edge)
+            : DisplaySettings.notebookHeightRange
+        let width = draft.flatMap { $0.axis == .panelWidth ? $0.value : nil }
+            ?? (vertical ? WorkbenchVisualPolicy.continuousWidth(in: screen.visibleFrame.width, settings: settings)
+                       : WorkbenchVisualPolicy.width(in: screen.visibleFrame.width, settings: settings))
+        let height = draft.flatMap { $0.axis == .panelHeight ? $0.value : nil }
+            ?? (edge.isHorizontal ? WorkbenchVisualPolicy.height(in: screen.visibleFrame.height, settings: settings)
+            : vertical ? WorkbenchButtonGrid.railLength(available: heightLimits.upperBound, manual: settings.notebookHeight)
+                       : settings.preferredNotebookHeight)
         VStack(spacing: 0) {
-            PlacementMiniature(screen: screen, edge: edge, thickness: value, avoids: avoids, select: select)
+            PlacementMiniature(screen: screen, edge: edge, thickness: edge.isHorizontal ? height : width,
+                avoids: avoids, select: select, vertical: vertical, viewport: .init(width: width, height: height))
                 .frame(height: previewHeight)
                 .padding(.vertical, 20)
             PreferenceGroup {
-                HStack {
-                    Text(horizontal ? "高度" : "宽度")
-                    Spacer(minLength: 12)
-                    HStack(spacing: 14) {
-                        NativePreferenceSlider(label: horizontal ? "侧栏高度" : "侧栏宽度",
-                                               identifier: "sidebar-width", value: track, range: range,
-                                               step: WorkbenchButtonGrid.railPitch) { active in
-                            dragging = active
-                            if active {
-                                revision &+= 1
-                            } else if let draft {
-                                commit(draft, at: edge)
-                            }
-                        }
-                        Text("\(Int(value.rounded())) pt").font(.system(size: 12)).monospacedDigit()
-                            .frame(width: 62, height: 27).background(.primary.opacity(0.035), in: .rect(cornerRadius: 8))
-                            .accessibilityHidden(true)
-                    }.frame(maxWidth: 304)
-                }.frame(minHeight: 55)
+                slider(.panelWidth, width, limits: widthLimits)
+                Divider()
+                slider(.panelHeight, height, limits: heightLimits)
                 Divider()
                 HStack {
-                    let w = horizontal ? WorkbenchVisualPolicy.continuousWidth(in: screen.visibleFrame.width, settings: settings) : value
-                    let h = horizontal ? value : settings.preferredNotebookHeight
-                    Text("呈现板").foregroundStyle(.secondary)
-                    Text("\(Int(w.rounded())) × \(Int(h.rounded())) pt")
-                        .monospacedDigit().foregroundStyle(.secondary)
-                    Spacer(minLength: 8)
+                    Spacer()
                     Button("恢复默认尺寸") {
                         guard stillCurrent(screen), !dragging else { return }
-                        revision &+= 1
                         draft = nil
                         Task { @MainActor in
                             guard stillCurrent(screen) else { return }
@@ -154,19 +131,49 @@ struct SidebarThicknessSetting: View {
                 .font(.callout).frame(minHeight: 42)
             }
         }
-        .onChange(of: screen) { _, _ in draft = nil; dragging = false; revision &+= 1 }
+        .onChange(of: screen) { _, _ in draft = nil; dragging = false }
     }
 
-    private func commit(_ value: Double, at expected: SurfaceEdge) {
-        revision &+= 1
-        let saving = revision
+    private func slider(_ axis: DisplayMetric, _ value: Double, limits: ClosedRange<Double>) -> some View {
+        let width = axis == .panelWidth
+        let stepped = vertical != width
+        let label = width ? "宽度" : "高度"
+        let range = limits.lowerBound...(stepped
+            ? WorkbenchButtonGrid.snapped(limits.upperBound, minimum: limits.lowerBound) : limits.upperBound)
+        let track = Binding(get: { value }, set: { raw in
+            let next = stepped ? WorkbenchButtonGrid.snapped(raw, minimum: range.lowerBound) : raw.rounded()
+            draft = (axis, next)
+            if !dragging { commit(next, axis: axis, at: edge) }
+        })
+        return HStack {
+            Text(label)
+            Spacer(minLength: 12)
+            HStack(spacing: 14) {
+                NativePreferenceSlider(label: "侧栏" + label, identifier: width ? "sidebar-width" : "sidebar-height",
+                                       value: track, range: range, step: stepped ? WorkbenchButtonGrid.railPitch : nil) { active in
+                    dragging = active
+                    if !active, let draft, draft.axis == axis { commit(draft.value, axis: axis, at: edge) }
+                }
+                Text("\(Int(value.rounded())) pt").font(.system(size: 12)).monospacedDigit()
+                    .frame(width: 62, height: 27).background(.primary.opacity(0.035), in: .rect(cornerRadius: 8))
+                    .accessibilityHidden(true)
+            }.frame(maxWidth: 304)
+        }.frame(minHeight: 48)
+    }
+
+    private func commit(_ value: Double, axis: DisplayMetric, at expected: SurfaceEdge) {
         Task { @MainActor in
-            guard revision == saving else { return }
-            defer { if revision == saving { draft = nil } }
+            defer {
+                if !dragging, draft?.axis == axis, draft?.value == value { draft = nil }
+            }
             guard stillCurrent(screen), edge == expected else { return }
             _ = await host.updateDisplaySettings(id: screen.id) {
-                $0.measures[expected.isHorizontal ? .panelHeight : .panelWidth] = Measure(value.rounded())
-                $0.measures[.reservedWidth] = nil
+                if axis == .panelHeight && !expected.isHorizontal {
+                    $0.notebookHeight = value
+                } else {
+                    $0.measures[axis] = Measure(value)
+                    if axis == .panelWidth { $0.measures[.reservedWidth] = nil }
+                }
             }
         }
     }
