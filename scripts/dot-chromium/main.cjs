@@ -353,13 +353,14 @@ function ensureControls() {
     releaseControls()
     // Only the local status strip may restart. Keep the conversation and
     // its drafts in place, and do not loop if even the replacement fails.
-    if (!root || panel.isDestroyed()) return
+    if (!root || panel.isDestroyed() || active().webContents.isDestroyed()) return
     if (!panel.isVisible() || interruptions.size || controlsParked) {
       controlsParked = true
       return
     }
     if (rebuiltControls) {
       controlsParked = true
+      layout()
       return
     }
     rebuiltControls = true
@@ -406,14 +407,17 @@ function layout() {
       setViewFrame(controls, { x: 0, y: 0, width, height: page.painted ? top : height })
     } else scheduleControlsRelease()
   }
-  setViewFrame(page, { x: 0, y: top, width, height: Math.max(1, height - top) })
+  // Never shrink an interactive thread for a strip that isn't on screen.
+  // did-finish-load triggers the next layout when its action is usable.
+  const inset = inBoard && page.painted && (controlsParked || !controls?.ready) ? 0 : top
+  setViewFrame(page, { x: 0, y: inset, width, height: Math.max(1, height - inset) })
   if (inBoard && !page.webContents.isDestroyed()) {
     // A previously persisted per-origin zoom must not shrink the new board.
     if (page.webContents.getZoomFactor() !== 1) page.webContents.setZoomFactor(1)
   }
 }
 function render() {
-  if (quitting || !root) return
+  if (quitting || !root || panel.isDestroyed() || active().webContents.isDestroyed()) return
   const page = active()
   fitLogin()
   const provider = inBoard && page.login ? [page.host, page.hint].filter(Boolean).join(' · ') : page.hint
@@ -644,6 +648,7 @@ function createPage(options = {}, child = false) {
   render()
   function clearDelay() {
     clearTimeout(page.timer)
+    page.timer = undefined
     clearTimeout(page.reveal)
     page.reveal = undefined
     page.slow = ''
@@ -781,16 +786,13 @@ function createPage(options = {}, child = false) {
   })
   wc.on('did-finish-load', () => { if (page.reveal) reveal() })
   wc.on('did-stop-loading', () => {
-    // A cancelled provisional load can leave the previous draft visible.
-    // A stop from an older load must not clear a new navigation or its reveal.
-    if (!page.painted || wc.isDestroyed() || wc.isLoadingMainFrame()) return
+    // ERR_ABORTED may precede the replacement navigation. Retire the slow
+    // hint only once Chromium has actually stopped on the existing document.
+    if (!page.painted || !page.navigating || page.reveal || wc.isDestroyed() || wc.isLoadingMainFrame()) return
     page.navigating = false
-    clearTimeout(page.timer)
-    page.timer = undefined
-    if (page.slow) {
-      page.slow = ''
-      if (page === active()) render()
-    }
+    const hadHint = !!page.slow
+    clearDelay()
+    if (hadHint && page === active()) render()
   })
   wc.on('did-fail-load', (_, code, __, ___, main) => { if (main && code !== -3) failed() })
   // This lives in the local shell, separate from the provider renderer.
