@@ -387,10 +387,12 @@ struct ModuleManagementRow: View {
                 }
             }
             if enabled && !spansRow {
+                // A setup action adds a second target below the title. Give
+                // both targets their natural height before fitting the wave.
+                let height = layout.moduleArtworkHeight - (prepareVoice == nil ? 0 : 16)
                 ModuleCardArtwork(id: manifest.id)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: layout.moduleArtworkHeight - (prepareVoice == nil ? 0 : 16))
-                    .padding(.vertical, layout.cardSpacing - 8)
+                    .frame(maxWidth: .infinity, minHeight: 16, idealHeight: height, maxHeight: height)
+                    .padding(.vertical, prepareVoice == nil ? layout.cardSpacing - 8 : 0)
             }
             if expanded {
                 controls.frame(maxWidth: .infinity, alignment: .trailing)
