@@ -21,6 +21,25 @@
     for (const type of ['mouseDown','mouseUp'])
       wc.sendInputEvent({type, x, y, button:'left', clickCount})
   }
+  // Classic scrollbars narrow the pane without changing window.innerWidth.
+  // Probe the real clickable span, keeping the shadow root closed in QA too.
+  const pasteBounds = () => inspect(`
+    const actions = pane.querySelector('[data-np-actions]')
+    const box = actions.getBoundingClientRect()
+    const y = Math.floor(box.top + box.height/2)
+    const points = []
+    for (let x=Math.ceil(box.left); x<box.right-32; ++x) {
+      if (document.elementFromPoint(x,y) === actions) points.push(x)
+    }
+    return [points[0],points.at(-1),y]
+  `)
+  const clickAction = async offset => {
+    const center = await inspect(`
+      const b = pane.querySelector('[data-np-actions]').getBoundingClientRect()
+      return [Math.round(b.right-${offset}),Math.round(b.top+b.height/2)]
+    `)
+    clickAt(...center)
+  }
   const ready = async (expect, label) => {
     try { await check(() => inspect('return ' + expect), 'question row: ' + label) }
     catch (error) {
@@ -59,12 +78,15 @@
     await ready("pane.dataset.npDot === 'empty' && hit(field) && !hit(send)", 'empty field')
     clickAt(70, 83)
     await ready('document.activeElement === field', 'empty board focuses editor')
-    clickAt(151, 17)
+    const [left,right,y] = await pasteBounds()
+    if (!(right-left >= 26)) throw Error('paste hit area too narrow')
+    const middle = Math.round((left+right)/2)
+    clickAt(middle, y)
     await ready("field.textContent === 'trade-off' && hit(send) && list.childElementCount === 0", 'paste without submit')
     if (pastes !== 1) throw Error('unexpected paste count')
     const button = await inspect('const r=send.getBoundingClientRect();return [Math.round(r.x+r.width/2),Math.round(r.y+r.height/2)]')
-    clickAt(151, 17)
-    await ready("field.textContent === 'trade-off' && !list.childElementCount && send.getBoundingClientRect().left > 169", 'repeated paste click cannot send')
+    clickAt(right, y)
+    await ready("field.textContent === 'trade-off' && !list.childElementCount && send.getBoundingClientRect().left >= " + (right+4), 'repeated paste click cannot send')
     clickAt(...button)
     await ready("pane.dataset.npDot === 'read' && list.childElementCount === 1", 'sent turn')
     await inspect("pane.querySelector('[data-np-actions]').remove()")
@@ -91,9 +113,9 @@
     await inspect("return new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))")
     await ready('log.scrollTop > 200', 'manual scrolling has priority')
     await inspect('log.scrollTop += list.lastElementChild.getBoundingClientRect().top - log.getBoundingClientRect().top')
-    clickAt(151,17)
+    clickAt(middle,y)
     await ready("document.activeElement === field && hit(field) && "+first, 'ask again without shifting reply')
-    clickAt(151,17,2)
+    clickAt(middle,y,2)
     await inspect("return new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))")
     if (pastes !== 1 || await inspect('return !!field.textContent')) throw Error('double click on title pasted')
     await wc.insertText('还有其他意思吗')
@@ -113,9 +135,9 @@
     await ready("hit(send)", 'second send')
     clickAt(...button)
     await ready("pane.dataset.npDot === 'read' && list.lastElementChild.matches(':empty') && hit(pane.querySelector('#another'))", 'grouped question and reply before a spacer')
-    clickAt(178,17)
+    await clickAction(49)
     await ready("pane.dataset.npDot === 'empty' && hit(field)", 'ask again from grouped answer')
-    clickAt(217,17)
+    await clickAction(17)
     await ready("pane.hasAttribute('data-np-tools') && hit(shell.querySelector('.origin-top button')) && hit(field) && hit(pane.querySelector('.justify-self-start button'))", 'original profile and attachment controls')
     await inspect(`
       const preview = document.createElement('div')
@@ -128,14 +150,19 @@
     await inspect("pane.querySelector('#preview button').scrollIntoView({block:'nearest'})")
     await ready("hit(pane.querySelector('#preview button'))", 'remove attachment')
     await inspect("pane.querySelector('#preview').remove()")
-    clickAt(217,45)
+    await clickAction(17)
     await ready("!pane.hasAttribute('data-np-tools')", 'close original actions')
     for (const [width,height] of [[184,172],[236,96],[236,134],[236,440],[510,400]]) {
       await showBoard({x:pos.x+24,y:pos.y+24,width,height}, 'question sizing')
+      await ready(`innerWidth===${width} && innerHeight===${height} && pane.dataset.npDot === 'empty'`, 'empty composer after resize')
+      const [start,end] = await pasteBounds()
+      if (!(end-start >= 26)) throw Error('paste hit area after resize')
       await inspect("field.firstElementChild.textContent='可滚动的中文多行草稿'.repeat(20)")
       await ready(`innerWidth===${width} && innerHeight===${height} && hit(send) &&
         document.querySelector('#entry').clientHeight <= 66 && log.clientHeight>=20 &&
         log.getBoundingClientRect().top >= footer.getBoundingClientRect().bottom`, 'long draft ' + width+'x'+height)
+      await ready('send.getBoundingClientRect().left >= ' + (end+4), 'separate paste and send at ' + width)
+      await inspect("field.firstElementChild.textContent=''")
     }
     await inspect("history.replaceState(null,'','/dots/slow?id=other');field.firstElementChild.textContent=''")
     await ready("pane.dataset.npDot==='empty'", 'different conversation')
