@@ -16,6 +16,10 @@ import re
 import sys
 import zipfile
 
+# Bound the carrier separately from the embedded app. The debug
+# build includes Chromium, the voice runtime and native evidence images.
+MAX_APP_ZIP = 256 * 1024 * 1024
+MAX_CARRIER = MAX_APP_ZIP + 64 * 1024 * 1024
 PREFIX = 'stable-development/'
 APP = 'Nearpane.app/Contents/'
 MODULES = {
@@ -47,7 +51,7 @@ def qualify(path, source, expected_outer_sha, release_record, version='0.0.16', 
     require(type(build) is int and build > 0, 'Expected a source-defined positive build number')
     expected_outer_sha = expected_outer_sha.removeprefix('sha256:')
     require(re.fullmatch(r'[0-9a-f]{64}', expected_outer_sha), 'Expected the Actions artifact digest')
-    require(path.stat().st_size <= 200 * 1024 * 1024, 'Artifact too large')
+    require(0 < path.stat().st_size <= MAX_CARRIER, 'Artifact too large')
     data = path.read_bytes()
     require(sha(data) == expected_outer_sha, 'Actions artifact digest mismatch')
     published = next(item for item in release_record['publicReleases']
@@ -77,7 +81,7 @@ def qualify(path, source, expected_outer_sha, release_record, version='0.0.16', 
         suites = r'[1-9][0-9]*' if current else '2'
         require(re.search(r'(?m)^✔ Test run with 4 tests in ' + suites + r' suites passed after ', log),
                 'Module qualification did not complete')
-        binary = member(outer, PREFIX + 'Nearpane-Stable-development-only.zip')
+        binary = member(outer, PREFIX + 'Nearpane-Stable-development-only.zip', MAX_APP_ZIP)
         fact = package['artifacts'][f'Nearpane-{version}-{build}-arm64.zip']
         require((len(binary), sha(binary)) == (fact['byteCount'], fact['sha256']), 'Inner app ZIP mismatch')
         with zipfile.ZipFile(io.BytesIO(binary)) as app:

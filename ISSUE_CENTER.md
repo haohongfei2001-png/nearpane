@@ -2,9 +2,9 @@
 
 ## 1. 当前未关闭的 Stable 问题
 
-**当前正式版**　[0.0.21（143）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.21) 于 2026-12-26 发布。验收限安装和升级，未完成完整产品验收。[验收范围](docs/release/0.0.21/UPDATE-RELEASE.json) · [成品与更新源](docs/release/0.0.21/PUBLICATION.json) · [使用说明](docs/release/0.0.21/INSTALL.md) · [隐私说明](docs/release/0.0.21/PRIVACY.md)
+**当前正式版**　[0.0.22（145）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.22) 于 2026-12-27 发布。验收限安装和升级，未完成完整产品验收。[验收范围](docs/release/0.0.22/UPDATE-RELEASE.json) · [成品与更新源](docs/release/0.0.22/PUBLICATION.json) · [使用说明](docs/release/0.0.22/INSTALL.md) · [隐私说明](docs/release/0.0.22/PRIVACY.md)
 
-**范围**　按实际候选和上一正式版验证。编号中的版本仅表示首次登记。142 和 144 是隔离测试构建，不是正式版。发行状态以 [Releases](https://github.com/haohongfei2001-png/nearpane/releases) 和对应成品回执为准。
+**范围**　按实际候选和上一正式版验证。编号中的版本仅表示首次登记。142、144 和 146 是隔离测试构建，不是正式版。发行状态以 [Releases](https://github.com/haohongfei2001-png/nearpane/releases) 和对应成品回执为准。
 
 **使用**　先看[待修缺陷](#待修缺陷)和[待核风险](#待核风险)。[已修待验](#已修待验)缺少目标环境验证，[候选回归](#候选回归)已有分项结果，两者都按候选复核。相同场景合测，按原编号分别判断。严重等级与进展分开，任何章节调整都不能代替[发行审查](REVIEW_CENTER.md#如何处理结果)。
 
@@ -12,7 +12,7 @@
 
 ### 0.0.23 开发中 · dev/stable-023
 
-本版在 `dev/stable-023` 统一集成，已接入 [#126](https://github.com/haohongfei2001-png/nearpane/pull/126)、[#127](https://github.com/haohongfei2001-png/nearpane/pull/127) 和 [#128](https://github.com/haohongfei2001-png/nearpane/pull/128)。OCR 按本版 P1 验收。22 线按自己的台账签收，正式发行后核对最终差异和回执。架构边界见[宪章](PRODUCT_CONSTITUTION.md#2-模块与资料归属)。
+本版在 `dev/stable-023` 统一集成，已接入 [#126](https://github.com/haohongfei2001-png/nearpane/pull/126)、[#127](https://github.com/haohongfei2001-png/nearpane/pull/127) 和 [#128](https://github.com/haohongfei2001-png/nearpane/pull/128)。OCR 按本版 P1 验收。已接入 [22 正式版](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.22) 和[发行记录](docs/release/0.0.22/UPDATE-RELEASE.json)。145 验证了安装、重启和六条升级路径，账号、权限、跨屏与资料恢复等仍按场景验证。架构边界见[宪章](PRODUCT_CONSTITUTION.md#2-模块与资料归属)。
 
 [23 版早期实测](https://github.com/haohongfei2001-png/nearpane/blob/0000218d5517a3ededbd810ff02cc7c136cefeca/ISSUE_CENTER.md#L27-L34) · [22 版分项结果](https://github.com/haohongfei2001-png/nearpane/blob/0000218d5517a3ededbd810ff02cc7c136cefeca/ISSUE_CENTER.md#L36-L48) · [转入常设场景的原记录](https://github.com/haohongfei2001-png/nearpane/blob/0000218d5517a3ededbd810ff02cc7c136cefeca/ISSUE_CENTER.md#L115-L122)。语音仅按授权使用静音、模拟及文件。真实多屏、账号、曲库等只认对应条件的证据。
 
