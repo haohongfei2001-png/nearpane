@@ -37,6 +37,7 @@ import UniformTypeIdentifiers
         let blank = try Self.fixture([])
         #expect(await worker.recognize(blank) == .noText)
         #expect(await worker.recognize(Data([0, 1, 2, 3])) == .unavailable)
+        #expect(await worker.recognize(Data(blank.prefix(blank.count / 2))) == .unavailable)
     }
 
     @Test func cancelledRequestDoesNotRecognizeOrPublishAnything() async throws {
@@ -51,7 +52,7 @@ import UniformTypeIdentifiers
         #expect(await task.value == .cancelled)
     }
 
-    private static func fixture(_ lines: [String], font: String = "Helvetica") throws -> Data {
+    static func fixture(_ lines: [String], font: String = "Helvetica") throws -> Data {
         let canvas = try #require(CGContext(data: nil, width: 1000, height: 320,
             bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
             bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
