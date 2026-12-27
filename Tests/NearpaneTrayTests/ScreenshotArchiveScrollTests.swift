@@ -28,6 +28,71 @@ struct ScreenshotArchiveScrollTests {
             capturedAt: day.addingTimeInterval(Double(index)), origin: .synthetic))
     }
 
+    @Test func copyTextFromTheActualDetailKeepsOriginalAndRespectsCancellation() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let media = root.appendingPathComponent("media", isDirectory: true)
+        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let bytes = try ScreenshotTextRecognitionTests.fixture(["截图文字 4287", "本机识别 ABC"], font: "PingFangSC-Regular")
+        let id = UUID(), name = id.uuidString.lowercased() + ".png"
+        try bytes.write(to: media.appendingPathComponent(name))
+        let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+        let row = try await store.importAsset(.init(id: id, sourceKey: "text", fileName: name, sha256: digest,
+            byteCount: Int64(bytes.count), pixelWidth: 1000, pixelHeight: 320, mediaType: "image/png",
+            capturedAt: .now, origin: .synthetic))
+        let ticket = try await store.beginTraySelection(assetID: row.id, expectedRevision: row.visibilityRevision, fromHistory: false)
+        await store.endTraySelection(ticket)
+        let original = try Data(contentsOf: media.appendingPathComponent(row.image.fileName))
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let module = TrayModule { changed, report in
+            TrayOwner(store: store, root: root, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
+                pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
+        }
+        try module.start()
+        await module.connect()
+        let navigation = ScreenshotArchiveNavigationState()
+        navigation.selectedID = id
+        let window = NSPanel(contentRect: CGRect(x: 10_000, y: 10_000, width: 680, height: 450),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.hidesOnDeactivate = false
+        var archive = ScreenshotArchiveView(module: module, navigation: navigation)
+        archive.copyPasteboard = board
+        window.contentView = NSHostingView(rootView: archive.frame(width: 680, height: 450)
+            .environment(\.accessibilityEnabled, true).transaction { $0.disablesAnimations = true })
+        window.orderFront(nil)
+        defer { window.orderOut(nil); window.close(); module.stop(); module.closeArchive() }
+        let copy = "screenshot-library-copy-text"
+        try await until("text action", diagnostics: { "missing detail action" }) { node(copy, in: window) != nil }
+        let action = try #require(node(copy, in: window))
+        let originalAction = try #require(node("screenshot-library-copy", in: window))
+        #expect(!frame(action).intersects(frame(originalAction)))
+        try #require(board.setString("before", forType: .string))
+        try #require(press(action))
+        window.contentView?.layoutSubtreeIfNeeded()
+        try #require(press(try #require(node(copy, in: window))))
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(board.string(forType: .string) == "before")
+        let start = ContinuousClock.now
+        try #require(press(try #require(node(copy, in: window))))
+        while board.string(forType: .string) == "before", ContinuousClock.now < start.advanced(by: .seconds(12)) {
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        print("SCREENSHOT_DETAIL_LOCAL_TEXT \(start.duration(to: .now))")
+        let text = try #require(board.string(forType: .string))
+        #expect(text.contains("截图文字") && text.contains("4287") && text.contains("本机识别") && text.contains("ABC"))
+        try #require(press(try #require(node(copy, in: window))))
+        board.clearContents()
+        try #require(board.setString("later", forType: .string))
+        try await Task.sleep(for: .seconds(1))
+        #expect(board.string(forType: .string) == "later")
+        #expect(try Data(contentsOf: media.appendingPathComponent(name)) == original)
+        #expect(navigation.selectedID == row.id)
+    }
+
     @Test func gridAndListActOnOriginalWithoutOpeningOrSelectingIt() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)

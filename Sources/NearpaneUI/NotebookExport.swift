@@ -89,6 +89,16 @@ enum NotebookExport {
         return Snapshot(body: projection.text, dateMarkers: markers)
     }
 
+    /// The complete accepted task collection, independent of the archive's
+    /// search/filter. A temporary blank row or cleared editing overlay is not
+    /// a created/deleted task. Keep the actual persistent order and checkbox
+    /// semantics used by the portable recovery text.
+    @MainActor static func taskSnapshot(notebook: SidebarNotebook) -> Snapshot {
+        let notice = notebook.hasPartialJournalRecovery
+            ? "Nearpane 当前待办文字副本（不完整）\n部分增量记录无法读取。以下仅包含当前可读取的待办。\n\n" : ""
+        return Snapshot(body: notice, dateMarkers: [], tasks: notebook.taskRecords)
+    }
+
     /// Immutable content from the same projection the repository displays. Dates
     /// are stored writing-session dates, never recalculated from export time.
     struct Snapshot: Sendable {
@@ -100,7 +110,12 @@ enum NotebookExport {
         let body: String
         let dateMarkers: [DateMarker]
 
-        init(body: String, dateMarkers: [DateMarker]) {
+        // Capture value-semantic records at confirmation. The writer formats
+        // long task collections away from the UI thread.
+        private var tasks: [SidebarNotebook.Record]?
+
+        init(body: String, dateMarkers: [DateMarker], tasks: [SidebarNotebook.Record]? = nil) {
+            self.tasks = tasks
             self.body = body
             self.dateMarkers = dateMarkers
         }
@@ -111,6 +126,14 @@ enum NotebookExport {
         }
 
         var plainText: String {
+            if let tasks {
+                var output = body
+                for (index, task) in tasks.enumerated() {
+                    if index > 0 { output.append("\n") }
+                    output.append(NotebookRecoveryText.taskText(task))
+                }
+                return output
+            }
             guard !body.isEmpty else { return "" }
             let source = body as NSString
             var output = ""
@@ -161,7 +184,7 @@ enum NotebookExport {
 
     @MainActor static func export(notebook: SidebarNotebook, window: NSWindow?, tasks: Bool = false) {
         let isolated = tasks ? notebook.isolatedTasks : notebook.isolatedNotes
-        guard isolated != nil || (!tasks && notebook.readable) else { return }
+        guard isolated != nil || notebook.readable else { return }
         let name = tasks ? "待办" : "记事本"
         if isolated == nil { NotebookTextEditor.finishMarkedText() }
         let panel = NSSavePanel()
@@ -174,13 +197,20 @@ enum NotebookExport {
         panel.nameFieldStringValue = "Nearpane " + name + ".txt"
         if isolated != nil {
             panel.message = "仅导出本次打开时已核验的\(name)，不含其他资料。请选择新文件名，不会覆盖已有文件。"
+        } else if tasks {
+            panel.message = "导出全部已建立的待办（包括已完成项），不受当前搜索和筛选影响。"
+            if notebook.hasPartialJournalRecovery {
+                panel.message += " 当前资料可能不完整，副本会标明。"
+            }
         }
 
         let completion: @MainActor @Sendable (NSApplication.ModalResponse) -> Void = { response in
-            guard response == .OK, let url = panel.url else { return }
+            guard response == .OK, let url = panel.url,
+                  isolated != nil || (notebook.readable && (!tasks || !notebook.taskRecords.isEmpty))
+            else { return }
             // Capture the latest accepted text when the user confirms the file.
             // Export never submits an edit, changes dates or restarts a session.
-            let snapshot = isolated ?? Snapshot(notebook: notebook)
+            let snapshot = isolated ?? (tasks ? taskSnapshot(notebook: notebook) : Snapshot(notebook: notebook))
             notebook.exportWriter.enqueue(snapshot, to: url, newFileOnly: isolated != nil) { [weak window] error in
                 if let window, window.isVisible {
                     NSAlert(error: error).beginSheetModal(for: window) { _ in }
@@ -197,18 +227,24 @@ enum NotebookExport {
 /// The repository owns this entry; it is never mounted in the sidebar.
 struct NotebookExportButton: View {
     let notebook: SidebarNotebook
+    var tasks = false
+
+    private var name: String { tasks ? "待办" : "记事本" }
+    private var available: Bool {
+        notebook.readable && (!tasks || !notebook.taskRecords.isEmpty)
+    }
 
     var body: some View {
         // The sidebar can still be key when the library is invoked via AX.
         // Always present the document sheet on the window owning this control.
-        NativeActionButton(symbol: "square.and.arrow.up", label: "导出记事本",
-                           identifier: "notebook-export", symbolSize: 13, windowAction: { owner in
-            guard let owner, owner.attachedSheet == nil, notebook.readable else { return false }
-            NotebookExport.export(notebook: notebook, window: owner)
+        NativeActionButton(symbol: "square.and.arrow.up", label: "导出" + name,
+                           identifier: tasks ? "tasks-export" : "notebook-export", symbolSize: 13, windowAction: { owner in
+            guard let owner, owner.attachedSheet == nil, available else { return false }
+            NotebookExport.export(notebook: notebook, window: owner, tasks: tasks)
             return true
         })
         .frame(width: 28, height: 28)
-        .help("导出记事本…")
-        .disabled(!notebook.readable)
+        .help("导出" + name + "…")
+        .disabled(!available)
     }
 }

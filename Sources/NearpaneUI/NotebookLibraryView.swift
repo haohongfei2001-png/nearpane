@@ -240,7 +240,12 @@ struct NotebookLibraryView: View {
                               set: { [notebook] in _ = notebook.updateContinuousText($0, asynchronously: true) }),
                 identifier: "notebook-editor-document",
                 fontSize: 15, lineSpacing: compact ? 6 : 8, foreground: SidebarTextColor.primary,
-                startsAtEnd: true, revision: notebook.textRevision,
+                startsAtEnd: true,
+                contextMenuActions: [.init(id: "notebook-insert-text", title: "插入文本文件…",
+                                           enabled: notebook.readable) { [weak editorSession, weak notebook] in
+                    if let notebook { editorSession?.choosePlainText(for: notebook) }
+                }],
+                revision: notebook.textRevision,
                 dateMarkers: notebook.documentDateMarkers, showsWritingDate: true, position: notebook.editingPosition,
                 session: editorSession,
                 documentHistory: notebook.documentHistory,
@@ -517,6 +522,9 @@ struct NotebookLibraryView: View {
                     }
                 }.padding(.leading, 10).padding(.trailing, 4).frame(width: layout.searchWidth, height: 32)
                     .modifier(LibrarySearchChrome())
+                NotebookExportButton(notebook: notebook, tasks: true)
+                    .frame(width: 32, height: 32).background(Color(nsColor: .textBackgroundColor).opacity(0.78), in: Circle())
+                    .overlay(Circle().strokeBorder(.primary.opacity(0.09), lineWidth: 0.7).allowsHitTesting(false))
                 Button {
                     NotebookTextEditor.finishMarkedText()
                     guard let id = notebook.appendTaskBlock(asynchronously: true) else { return }

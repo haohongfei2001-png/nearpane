@@ -51,6 +51,16 @@ private final class ArchiveImageWriter: NSObject, NSPasteboardWriting {
         board.clearContents()
         return board.writeObjects([writer])
     }
+
+    /// Share the existing copy intent order with image, voice and notebook
+    /// copies. Recognition failure, cancellation and a missing result never
+    /// clear the clipboard.
+    func commitText(_ text: String?) -> Bool {
+        superseded = !intent.finish(changeCount: board.changeCount)
+        guard !superseded, let text, !text.isEmpty else { return false }
+        board.clearContents()
+        return board.setString(text, forType: .string)
+    }
 }
 
 extension TrayModule {

@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import NearpaneCore
 import Testing
 @testable import NearpaneUI
 
@@ -219,6 +220,62 @@ struct NotebookExportNativeTests {
         return ("public system AX press on the owned export sheet", true)
     }
 
+    @Test(arguments: [510, 850])
+    func taskExportUsesTheOwningWindowAndKeepsState(width: Int) async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        _ = try #require(notebook.appendTaskBlock(body: "带回原件🧪"))
+        let done = try #require(notebook.appendTaskBlock(body: "核对数据"))
+        try #require(notebook.setCompleted(done, completed: true))
+        try #require(await notebook.finishSaving())
+        let before = notebook.contents
+        let size = CGSize(width: width, height: 520)
+        let host = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .tasks)
+            .environment(\.workbenchLayout, WorkbenchLayout(size: size))
+            .environment(\.accessibilityEnabled, true))
+        let window = ExportTestPanel(contentRect: CGRect(origin: .zero, size: size),
+            styleMask: [.titled, .closable, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.title = "Task Export " + UUID().uuidString
+        window.isReleasedWhenClosed = false
+        window.hidesOnDeactivate = false
+        defer {
+            (window.attachedSheet as? NSSavePanel)?.cancel(nil)
+            window.close()
+        }
+        window.contentView = host
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        try await settle(host) { self.exportButton(in: host, identifier: "tasks-export") != nil }
+        let button = try #require(exportButton(in: host, identifier: "tasks-export"))
+        let rect = button.convert(button.bounds, to: host)
+        try #require(!rect.isEmpty && host.bounds.contains(rect))
+        try #require(button.window === window)
+        let pressed = button.accessibilityPerformPress()
+        try #require(pressed)
+        try await settle(host) { window.attachedSheet is NSSavePanel && window.attachedSheet?.isVisible == true }
+        let sheet = try #require(window.attachedSheet as? NSSavePanel)
+        #expect(sheet.title == "导出待办" && sheet.prompt == "导出" && sheet.sheetParent === window)
+        #expect(sheet.nameFieldStringValue == "Nearpane 待办.txt")
+        if width == 850 && ProcessInfo.processInfo.environment["NEARPANE_CONFIRM_TASK_EXPORT"] == "1" {
+            let destination = try #require(sheet.url)
+            try #require(destination.isFileURL && destination.lastPathComponent == "Nearpane 待办.txt")
+            try #require(!FileManager.default.fileExists(atPath: destination.path))
+            let expected = Data("[ ] 带回原件🧪\n[x] 核对数据".utf8)
+            defer {
+                if (try? Data(contentsOf: destination)) == expected { try? FileManager.default.removeItem(at: destination) }
+            }
+            _ = try await confirmNativeSavePanel(sheet, ownerTitle: window.title)
+            try await settle(host) { window.attachedSheet == nil && FileManager.default.fileExists(atPath: destination.path) }
+            #expect(try Data(contentsOf: destination) == expected)
+        } else {
+            sheet.cancel(nil)
+            try await settle(host) { window.attachedSheet == nil && !sheet.isVisible }
+        }
+        #expect(notebook.contents == before)
+    }
+
     private final class ExportTestPanel: NSPanel {
         override var canBecomeKey: Bool { true }
         override var canBecomeMain: Bool { false }
@@ -233,12 +290,12 @@ struct NotebookExportNativeTests {
         try #require(condition())
     }
 
-    private func exportButton(in view: NSView) -> NativeActionButton.Button? {
-        if let button = view as? NativeActionButton.Button, button.accessibilityIdentifier() == "notebook-export" {
+    private func exportButton(in view: NSView, identifier: String = "notebook-export") -> NativeActionButton.Button? {
+        if let button = view as? NativeActionButton.Button, button.accessibilityIdentifier() == identifier {
             return button
         }
         for child in view.subviews {
-            if let button = exportButton(in: child) { return button }
+            if let button = exportButton(in: child, identifier: identifier) { return button }
         }
         return nil
     }

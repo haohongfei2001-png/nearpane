@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Run actual Saytile file ingestion in six cold processes and reopen each journal in another process."""
+"""Run actual Saytile file ingestion in six cold processes and reopen each journal in another process.
+
+--professional uses three richer synthetic utterances in clean and noisy conditions.
+No physical audio device, network model, account, or real user recording is used.
+"""
 from array import array
 import argparse
 import collections
@@ -8,14 +12,92 @@ import importlib
 import json
 import math
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
+import unicodedata
 import wave
 
 cold=importlib.import_module("r4-voice-cold")
 from voice_matrix import add_noise
 ROOT=Path(__file__).resolve().parents[3]
+
+
+# Separately score key facts so a fluent transcript with a wrong amount, ID,
+# technical term, or file type is not mistaken for a successful work utterance.
+# Explicit spoken/written equivalences apply to key facts only; never to CER.
+PROFESSIONAL = (
+    {"phrase": "请核对编号 A 一七二，金额三千零二十五元五角。",
+     "facts": {"编号": ("A172", "A一七二"),
+               "金额": ("三千零二十五元五角", "3025元5角", "3025.5元", "3025.50元",
+                       "3,025.5元", "3,025.50元")}},
+    {"phrase": "南开大学的粒子物理论文使用蒙特卡洛积分和威尔逊系数。",
+     "facts": {"机构": ("南开大学",), "术语一": ("蒙特卡洛积分",), "术语二": ("威尔逊系数",)}},
+    {"phrase": "请把 Swift 代码和 PDF 报告备份，然后确认提交。",
+     "facts": {"开发语言": ("Swift",), "文件格式": ("PDF",), "操作": ("备份",)}},
+)
+
+
+def fact_text(value):
+    return "".join(c for c in unicodedata.normalize("NFKC", value).casefold()
+                   if not c.isspace())
+
+
+def contains_fact(text, candidate):
+    text, candidate = fact_text(text), fact_text(candidate)
+    # Avoid accepting A172 inside AA172/A1720 or 3025.5 inside 13025.5.
+    # Preserve decimal dots and commas rather than normalizing them away.
+    digits = "0-9零〇一二两三四五六七八九十百千万亿兆壹贰叁肆伍陆柒捌玖拾佰仟萬億"
+    numeral = lambda c: bool(re.fullmatch("[" + digits + "]", c))
+    left = right = ""
+    if candidate:
+        if numeral(candidate[0]):
+            left = "(?<![" + digits + "a-z.,])"
+        elif candidate[0].isascii() and candidate[0].isalnum():
+            left = r"(?<![a-z0-9])"
+        if numeral(candidate[-1]):
+            right = "(?![" + digits + "a-z])"
+        elif candidate[-1].isascii() and candidate[-1].isalnum():
+            right = r"(?![a-z0-9])"
+        elif candidate[-1] in "元角分" and numeral(candidate[0]):
+            # A further amount component changes the amount, even when the
+            # preceding part was an exact match.
+            right = "(?![" + digits + "]+[元角分])"
+    return bool(re.search(left + re.escape(candidate) + right, text))
+
+
+def professional_score(item, actual):
+    expected = item["phrase"]
+    wanted, heard = cold.normalized(expected), cold.normalized(actual)
+    raw_wanted, raw_heard = fact_text(expected), fact_text(actual)
+    distance = cold.character_distance(wanted, heard)
+    strict = cold.character_distance(raw_wanted, raw_heard)
+    facts = {name: any(contains_fact(actual, alternative) for alternative in alternatives)
+             for name, alternatives in item["facts"].items()}
+    # Record punctuation as its own sequence, not as a claim that it is correctly
+    # placed. The strict edit rate also includes punctuation and numeric rendering.
+    def punctuation(value):
+        # Written decimal/thousands separators belong to number rendering,
+        # not sentence punctuation. Do not penalize accepted Arabic notation
+        # when scoring the sequence of sentence punctuation.
+        return "".join(c for i,c in enumerate(value)
+                       if unicodedata.category(c).startswith("P")
+                       and not (c in ".,"
+                                and 0 < i < len(value)-1
+                                and value[i-1].isdigit() and value[i+1].isdigit()))
+    return {"contentCER": distance / len(wanted) if wanted else None,
+            "strictCER": strict / len(raw_wanted) if raw_wanted else None,
+            "characterEdits": distance, "facts": facts, "allFactsMatch": all(facts.values()),
+            "punctuationSequenceMatches": punctuation(raw_wanted) == punctuation(raw_heard),
+            "rawTextSHA256": hashlib.sha256(actual.encode()).hexdigest()}
+
+
+def selected_cases(professional):
+    if not professional:
+        return importlib.import_module("voice_matrix").schedule(cold.PHRASES)[:6]
+    return [dict(item, condition=condition) for item in PROFESSIONAL
+            for condition in ("clean", "noise10dB")]
 
 
 def pcm(path):
@@ -76,9 +158,11 @@ def subprocess_case(folder,phase):
     return json.loads(path.read_bytes())
 
 
-def run(output):
+def run(output, professional=False):
     os.umask(0o077)
-    out={"case":"six fresh Saytile file processes, six independent store reopen processes, three unprimed Mandarin phrases",
+    out={"case":("six fresh file cases with three professional utterances and independent reopen" if professional else
+                 "six fresh Saytile file processes, six independent store reopen processes, three unprimed Mandarin phrases"),
+         "corpus":"professional-v1" if professional else "short-mandarin-v1",
          "physicalAudioDevices":0,"paidAPICalls":0,"modelInstallRequests":0,"installedHost":"NOT_RUN","cases":[]}
     output.parent.mkdir(parents=True,exist_ok=True)
     with output.open("x") as fp: json.dump(out,fp)
@@ -94,7 +178,7 @@ def run(output):
         out["status"]={"journalReopen":"BLOCKED","onsetPCM":"NOT_RUN","actualASRScored":0};persist();return
     with tempfile.TemporaryDirectory(prefix="nearpane-p4-corpus.",dir="/private/tmp") as tmp:
         root=Path(tmp).resolve()
-        for n,item in enumerate(importlib.import_module("voice_matrix").schedule(cold.PHRASES)[:6]):
+        for n,item in enumerate(selected_cases(professional)):
             folder=root/f"case-{n}";folder.mkdir(mode=0o700);source=folder/"stimulus.wav"
             row=dict(phrase=item["phrase"],condition=item["condition"],order=n+1,utteranceAccuracy="NOT_RUN",journal="UNKNOWN")
             out["cases"].append(row)
@@ -122,8 +206,14 @@ def run(output):
                 if rec["state"]=="final" and rec.get("preferredFinalID") and rec.get("finalSHA256"):
                     actual=rec["textForFixtureScoring"]
                     if hashlib.sha256(actual.encode()).hexdigest()!=rec["finalSHA256"]:raise ValueError("final hash differs from reopened preferred text")
-                    row["finalComparison"]=cold.compare(item["phrase"],actual)
-                    row["utteranceAccuracy"]="PASS" if cold.normalized(actual)==cold.normalized(item["phrase"]) else "FAIL"
+                    if professional:
+                        row["professionalComparison"]=professional_score(item,actual)
+                        # This measures important facts, not perfect transcription.
+                        # CER and punctuation remain independently reportable.
+                        row["utteranceAccuracy"]="PASS" if row["professionalComparison"]["allFactsMatch"] else "FAIL"
+                    else:
+                        row["finalComparison"]=cold.compare(item["phrase"],actual)
+                        row["utteranceAccuracy"]="PASS" if cold.normalized(actual)==cold.normalized(item["phrase"]) else "FAIL"
                 elif not row["appleDefaultInstalled"]:row["utteranceAccuracy"]="BLOCKED_DEFAULT_MODEL_NOT_INSTALLED"
                 else:row["utteranceAccuracy"]="UNKNOWN_NO_PREFERRED_FINAL"
             except (ValueError,KeyError,OSError,subprocess.SubprocessError) as exc:
@@ -136,8 +226,21 @@ def run(output):
                    "distinctColdProcesses":len({p for p in all_processes if p}),
                    "wholePCMByteIdenticalCases":sum(x.get("pcm",{}).get("identical",False) for x in out["cases"]),
                    "actualASRScored":sum(x["utteranceAccuracy"] in ("PASS","FAIL") for x in out["cases"])}
+    if professional:
+        scored=[x["professionalComparison"] for x in out["cases"] if "professionalComparison" in x]
+        out["status"]["professionalFacts"]={
+            "scoredCases":len(scored),
+            "allFactsMatchedCases":sum(x["allFactsMatch"] for x in scored),
+            "matchedFacts":sum(sum(x["facts"].values()) for x in scored),
+            "totalFactsScored":sum(len(x["facts"]) for x in scored),
+            "punctuationSequenceMatchCases":sum(x["punctuationSequenceMatches"] for x in scored),
+        }
     persist()
 
 
 if __name__=="__main__":
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument("output",type=Path);args=parser.parse_args();run(args.output.resolve())
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output",type=Path)
+    parser.add_argument("--professional",action="store_true",help="score synthetic professional terminology, numbers and mixed languages")
+    args=parser.parse_args()
+    run(args.output.resolve(),args.professional)

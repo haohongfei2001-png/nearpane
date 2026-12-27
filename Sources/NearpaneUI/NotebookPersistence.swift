@@ -98,11 +98,17 @@ final class NotebookPersistence: @unchecked Sendable {
         return FileHandle(fileDescriptor: fd, closeOnDealloc: true)
     }
 
-    static func read(_ url: URL) throws -> Data {
+    static func read(_ url: URL, maximumBytes: Int? = nil) throws -> Data {
         let handle = try openFile(url, flags: O_RDONLY)
         defer { try? handle.close() }
         let before = try FileStamp.opened(handle)
-        let data = try handle.readToEnd() ?? Data()
+        let data: Data
+        if let maximumBytes {
+            guard before.size <= maximumBytes else { throw CocoaError(.fileReadTooLarge) }
+            data = try handle.read(upToCount: maximumBytes) ?? Data()
+        } else {
+            data = try handle.readToEnd() ?? Data()
+        }
         guard data.count == before.size, try FileStamp.opened(handle) == before,
               try FileStamp.at(url) == before else { throw CocoaError(.fileReadCorruptFile) }
         return data

@@ -62,6 +62,8 @@ import Testing
         #expect(reopened.record(task)?.body == "已在本机修改")
         let conflict = try await reopened.reviewWriting(foreign)
         #expect(!conflict.canAdd && conflict.conflicts > 0)
+        #expect(conflict.previousText.contains("带回的待办"))
+        #expect(!conflict.previousText.contains("已在本机修改"))
         #expect(SidebarNotebook(directory: old).record(task)?.body == "带回的待办")
     }
 

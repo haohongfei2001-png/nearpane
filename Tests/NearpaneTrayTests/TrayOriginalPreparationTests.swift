@@ -151,6 +151,35 @@ import RiftletCore
         module.stop(); await module.finishStopping()
     }
 
+    @Test func streamingAdmissionPreservesOriginalIdentityAndRejectsSameSizeReplacement() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let media = root.appendingPathComponent("media", isDirectory: true)
+        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        let file = media.appendingPathComponent("streamed.png")
+        var bytes = Data(repeating: 0x29, count: ScreenshotFileDigest.chunkBytes * 3 + 17)
+        try bytes.write(to: file)
+        let asset = ImportedAsset(sourceKey: "streamed-original", fileName: file.lastPathComponent,
+            sha256: SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined(),
+            byteCount: Int64(bytes.count), pixelWidth: 40, pixelHeight: 17,
+            mediaType: "image/png", origin: .synthetic)
+        let reader = ScreenshotArchiveMedia()
+        let first = try #require(try await reader.checkedOriginal(asset, root: root))
+        #expect(first.isCurrent)
+        let restore = try await ScreenshotArchiveMedia.RestoreVerifier.shared.source(asset, root: root)
+        #expect(restore.verified == first.verified)
+        bytes[bytes.count - 1] ^= 1
+        try bytes.write(to: file)
+        #expect(!first.isCurrent)
+        #expect(try await reader.checkedOriginal(asset, root: root) == nil)
+        do {
+            _ = try await ScreenshotArchiveMedia.RestoreVerifier.shared.source(asset, root: root)
+            Issue.record("Same-size changed original must not be restored")
+        } catch let error as ScreenshotArchiveMedia.RestoreFailure {
+            #expect(error == .replaced)
+        }
+    }
+
     @Test func cancellingPreparationReachesTheIndependentOriginalReader() async throws {
         let events = AsyncStream<Bool>.makeStream()
         let finishRead = DispatchSemaphore(value: 0)

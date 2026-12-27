@@ -134,7 +134,7 @@ if full {
         .testTarget(name: "NearpaneVoiceTests", dependencies: ["NearpaneVoice", "SaytileKit", "CAudio"])
     ]
 }
-let package = Package(name: "Nearpane", platforms: [.macOS(full ? "26.0" : "14.0")],
+let package = Package(name: "Nearpane", platforms: [.macOS(full ? "26.0" : "15.0")],
                       products: [.library(name: "NearpaneCore", targets: ["NearpaneCore"]),
                                  .executable(name: "NearpaneHost", targets: ["NearpaneHost"]),
                                  .executable(name: "NearpaneSpaceAction", targets: ["NearpaneSpaceAction"]),

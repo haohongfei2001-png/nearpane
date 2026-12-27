@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Let the native typesetter shape and wrap each date's portion of a paragraph.
 /// The ranges are only layout boundaries: no separator enters text storage or
@@ -117,6 +118,42 @@ struct NotebookTextEditor: NSViewRepresentable {
             return editor.selectedRange()
         }
 
+        private enum FileInsertError: Error { case changed }
+
+        func choosePlainText(for notebook: SidebarNotebook) {
+            let revision = notebook.textRevision
+            guard let editor = scroll?.documentView as? TextView, let window = editor.window,
+                  editor.isEditable, window.attachedSheet == nil, editor.selectedRanges.count == 1,
+                  let range = selectedRange(at: revision) else { return }
+            let panel = NSOpenPanel()
+            panel.allowedContentTypes = [.plainText]
+            panel.prompt = "插入"
+            panel.message = "将 UTF-8 文本插入光标处或选区之后（最多 2 MB），可撤销。"
+            panel.beginSheetModal(for: window) { [weak self, weak editor, weak window] response in
+                guard response == .OK, let url = panel.url else { return }
+                Task { @MainActor in
+                    do {
+                        let text = try await Task.detached(priority: .userInitiated) {
+                            try NotebookTextEditor.readPlainText(url)
+                        }.value
+                        guard let self, let editor, let window, window.isVisible,
+                              editor.window === window, self.scroll?.documentView === editor,
+                              self.selectedRange(at: revision) == range,
+                              editor.insertDocument(text, at: range, revision: revision, in: notebook)
+                        else { throw FileInsertError.changed }
+                    } catch {
+                        guard let window, window.isVisible, window.attachedSheet == nil else { return }
+                        let alert = NSAlert()
+                        alert.messageText = "未插入文本"
+                        alert.informativeText = error is FileInsertError
+                            ? "正文或光标位置已变化，请重新选择文件。"
+                            : "请选择不超过 2 MB 的非空 UTF-8 纯文本文件。"
+                        alert.beginSheetModal(for: window) { _ in }
+                    }
+                }
+            }
+        }
+
         /// End only this document's editing before the search control is
         /// inserted. AppKit settles the input context, keeping its selection
         /// and any committed composition out of the incoming search query.
@@ -192,6 +229,14 @@ struct NotebookTextEditor: NSViewRepresentable {
             return value
         }
     }
+    nonisolated static func readPlainText(_ url: URL) throws -> String {
+        let bytes = try NotebookPersistence.read(url, maximumBytes: 2_000_000)
+        let payload = bytes.dropFirst(bytes.starts(with: [0xEF, 0xBB, 0xBF]) ? 3 : 0)
+        guard !payload.isEmpty, !payload.contains(0), let text = String(data: payload, encoding: .utf8)
+        else { throw CocoaError(.fileReadInapplicableStringEncoding) }
+        return text
+    }
+
     struct ContextMenuAction {
         let id: String
         let title: String
@@ -852,6 +897,17 @@ struct NotebookTextEditor: NSViewRepresentable {
             let mapped = NotebookTextProjection.selection(requested, from: old, to: string, tracked: tracked)
             guard requested.length == 0 || mapped.length > 0 else { return nil }
             return mapped
+        }
+
+        func insertDocument(_ text: String, at range: NSRange, revision: UInt64, in notebook: SidebarNotebook) -> Bool {
+            guard isEditable, !hasMarkedText(), selectedRanges.count == 1, selectedRange() == range,
+                  documentHistory?.notebook === notebook, notebook.readable,
+                  notebook.textRevision == revision, range.location != NSNotFound,
+                  NSMaxRange(range) <= string.utf16.count else { return false }
+            notebook.documentHistory.endTyping()
+            insertText(text, replacementRange: NSRange(location: NSMaxRange(range), length: 0))
+            notebook.documentHistory.endTyping()
+            return notebook.textRevision != revision
         }
 
         override func insertText(_ insertString: Any, replacementRange: NSRange) {
