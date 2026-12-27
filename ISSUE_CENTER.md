@@ -20,6 +20,7 @@
 
 | 编号 | 等级 | 状态 | 影响与下一步 | 依据 |
 |---|---|---|---|---|
+| NP-023-MUSIC-EXIT | P2 | 待核 | 2026-12-27 按所有者要求从 22 顺延。隔离 Mac 上 Apple Music 的首次通知提示未关闭，退出请求返回后原进程仍在。音乐卡已收起，Nearpane 正常退出。23 版在已完成首次引导的环境核对正常退出及重新播放，保留本次反例。不要在日用环境反复触发提示。 | [145 隔离记录](https://github.com/haohongfei2001-png/nearpane/actions/runs/52081417155) |
 | NP-023-OCR-COLD | P1 | 待核 | 原始 Vision 冷进程曾耗时 214 秒。改用系统实况文本，仅按用户操作读取原图。Mac 两次独立编译首次约 2.36 和 2.33 秒，4K 合成图约 1.14 秒。实际仓库详情按钮 0.99 秒写入独立剪贴板，取消、外部复制优先、简繁英、空白与截断图片通过。23 联测两次英文两行样本返回不可用，均对应 VisionKit 的 NSCocoaErrorDomain 4099。仅连接失效时换实例重读一次，不重复解码或写入。Mac 六项识别测试通过，含持续失联、同码异域和取消。仍需验证系统真实失联恢复及全新系统。 | [样本](Tests/NearpaneTrayTests/ScreenshotTextRecognitionTests.swift) [仓库实测](Tests/NearpaneTrayTests/ScreenshotArchiveScrollTests.swift) [识别](Sources/NearpaneTray/ScreenshotTextRecognition.swift) |
 | NP-023-TASK-PORTABLE-EXPORT | P2 | 回归 | 0.0.23 在待办仓库导出全部已建立记录，保留完成状态和多行正文。Mac 实测 510 和 850 点窗口的系统保存面板，取消不写入，确认后文件逐字节一致。5,000 项导出期间修改首项，导出快照不变，重开保留新修改。 | [导出](Sources/NearpaneUI/NotebookExport.swift) [测试](Tests/NearpaneUITests/NotebookExportTests.swift) |
 | NP-023-VOICE-PROFESSIONAL | P2 | 待修 | 两轮六段专业合成文件，分别使用 12 个进程录入和重开。每轮六段开头和完整 PCM 全部一致，三段短句准确。专业样本仅 8/16 个关键事实正确，2/6 段全部关键事实正确。清晰样本已错录编号和金额，加噪后术语及中英混合也会错。不以原音保存成功代替准确性，不自动改写数字。 | [文件回放](scripts/acceptance/native-spaces/p4-file-corpus.py) [评分测试](scripts/acceptance/native-spaces/test_p4_file_corpus.py) |
