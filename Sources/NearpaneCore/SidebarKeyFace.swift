@@ -31,14 +31,10 @@ package struct SidebarKeyStyle: ButtonStyle {
     package func makeBody(configuration: Configuration) -> some View {
         let edge = contrast == .increased || appearance.highContrast
         let down = configuration.isPressed
-        let inkScale: CGFloat = reduceMotion ? 1 : (down ? 0.93 : (hovered && !selected ? 1.035 : 1))
+        // The label also owns the native hit marker and accessibility frame.
+        // Transforming it even in visualEffect resizes both on hover. Keep
+        // feedback on the noninteractive face behind the stationary glyph.
         return configuration.label
-            // Animate only the ink. Layout, hit testing and the drag strips stay fixed.
-            .visualEffect { content, _ in
-                content.scaleEffect(inkScale)
-            }
-            .animation(reduceMotion ? nil : .easeOut(duration: down ? 0.075 : 0.14), value: down)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.13), value: hovered)
             .background {
                 // A jump from notes to tasks must not highlight the camera between them.
                 // Capture modes supply their own sliding cancel cover.

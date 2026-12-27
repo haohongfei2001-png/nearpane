@@ -286,7 +286,8 @@ struct BoardDragGestureTests {
         #expect(target.downs == [.leftMouseDown] && target.releases == 1)
     }
 
-    @Test func ordinaryClickInPaddingStillOperatesOneRealSwiftUIButton() async throws {
+    @Test(arguments: [false, true])
+    func ordinaryClickInPaddingStillOperatesOneRealSwiftUIButton(hovered: Bool) async throws {
         let panel = makePanel(height: 68)
         defer { panel.orderOut(nil); panel.close() }
         panel.isOpaque = false
@@ -294,7 +295,8 @@ struct BoardDragGestureTests {
         var clicks = 0
         let button = BoardKeyButton(id: "camera") { clicks += 1 } label: {
             Image(systemName: "camera").font(.system(size: 19, weight: .regular)).frame(width: 56, height: 56).contentShape(Rectangle())
-        }.buttonStyle(.plain).allowsWindowActivationEvents().frame(width: 68, height: 68)
+        }.buttonStyle(SidebarKeyStyle(selected: false, hovered: hovered))
+            .allowsWindowActivationEvents().frame(width: 68, height: 68)
         let host = NSHostingView(rootView: button)
         host.sizingOptions = []
         host.frame = CGRect(origin: .zero, size: panel.frame.size)
@@ -311,6 +313,14 @@ struct BoardDragGestureTests {
             let screenPoint = panel.convertPoint(toScreen: NSPoint(x: x, y: 34))
             let owner = NSWindow.windowNumber(at: screenPoint, belowWindowWithWindowNumber: 0)
             #expect(owner == panel.windowNumber, "button x=\(x)")
+        }
+        // A 56 pt key centred in a 68 pt slot leaves 6 pt on both sides.
+        // Even half a point beyond the key must stay available for dragging.
+        for x: CGFloat in [5.5, 62.5] {
+            #expect(BoardKeyTarget.tap(at: CGPoint(x: x, y: 34), in: panel) == nil)
+        }
+        for x: CGFloat in [6.5, 61.5] {
+            #expect(BoardKeyTarget.tap(at: CGPoint(x: x, y: 34), in: panel) != nil)
         }
         let gap = NSPoint(x: 3, y: 34)
         #expect(BoardKeyTarget.tap(at: gap, in: panel) == nil)

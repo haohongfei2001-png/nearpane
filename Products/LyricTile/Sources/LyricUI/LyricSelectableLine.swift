@@ -2,6 +2,36 @@ import AppKit
 import LyricCore
 import SwiftUI
 
+/// Additional navigation owned by the embedded reader. Keep the standalone
+/// view's existing playback and native menu behavior when this is absent.
+struct ReaderOptions {
+    let text: (LyricDomain.Cue) -> String
+    let translation: Bool
+    let font: CGFloat
+    let spacing: CGFloat
+    let match: String?
+    let range: NSRange?
+    let bookmark: String?
+    let save: (String) -> Void
+}
+
+extension LyricAppModel {
+    public func selectableReader(current: String?, follow: Bool, reveal: UUID, font: CGFloat, spacing: CGFloat,
+                                 match: String?, range: NSRange?, bookmark: String?,
+                                 save: @escaping (String) -> Void, interact: @escaping () -> Void) -> some View {
+        let selected = snapshot.selection
+        let identity = displayDocumentID
+        return LyricSelectableLine(cues: leadCues, documentID: identity, currentID: current,
+            follow: follow, reveal: reveal, canSeek: canSeek, seekTitle: "跳到这一句",
+            seek: { [weak self] cue in
+                guard let self, self.displayDocumentID == identity,
+                      Self.sameSession(self.snapshot.selection, selected) else { return }
+                self.seek(to: cue)
+            }, interact: interact, reader: ReaderOptions(text: readingText, translation: settings.showTranslation,
+                font: font, spacing: spacing, match: match, range: range, bookmark: bookmark, save: save))
+    }
+}
+
 /// One native selection spans the complete document. UTF-16 ranges map the
 /// glyph under a context click back to the authored cue, including wrapped
 /// lines, emoji and reverse selections. Playback updates change attributes only.
@@ -15,6 +45,7 @@ struct LyricSelectableLine: NSViewRepresentable {
     let seekTitle: String
     let seek: (LyricDomain.Cue) -> Void
     let interact: () -> Void
+    var reader: ReaderOptions? = nil
 
     func makeNSView(context: Context) -> TextView {
         let view = TextView()
@@ -39,7 +70,9 @@ struct LyricSelectableLine: NSViewRepresentable {
             let cue = cues[index]
             return { seek(cue) }
         }
+        view.reader = reader
         view.install(cues, documentID: documentID)
+        view.updateSearch()
         view.highlight(currentID, follow: follow, reveal: reveal)
         view.setAccessibilityCustomActions(canSeek ? [NSAccessibilityCustomAction(name: seekTitle, handler: { [weak view] in
             guard let view, let action = view.action(at: view.selectedRange().location) else { return false }
@@ -63,6 +96,14 @@ struct LyricSelectableLine: NSViewRepresentable {
         var seek: ((Int) -> (() -> Void)?)?
         var interact: (() -> Void)?
         private var documentID: UUID?
+        var reader: ReaderOptions?
+        private var translated = false
+        private var fontSize: CGFloat = 18
+        private var spacing: CGFloat = 18
+        private var ids: [String] = []
+        private var marked: NSRange?
+        private var lastMatch: String?
+        private var pendingTarget: String?
         private var ranges: [NSRange] = []
         private var indices: [String: Int] = [:]
         private var highlighted: String?
@@ -75,7 +116,18 @@ struct LyricSelectableLine: NSViewRepresentable {
         private var scheduled = false
 
         func install(_ cues: [LyricDomain.Cue], documentID: UUID?) {
-            guard self.documentID != documentID else { return }
+            let newSize = reader?.font ?? 18, newSpacing = reader?.spacing ?? 18
+            let newTranslation = reader?.translation ?? false
+            let changed = self.documentID != documentID || translated != newTranslation
+            guard changed || fontSize != newSize || spacing != newSpacing else { return }
+            let saved = selectedRanges
+            fontSize = newSize
+            spacing = newSpacing
+            translated = newTranslation
+            marked = nil
+            lastMatch = nil
+            ids = cues.map(\.id)
+            pendingTarget = reader?.bookmark
             self.documentID = documentID
             indices.removeAll(keepingCapacity: true)
             ranges.removeAll(keepingCapacity: true)
@@ -86,20 +138,41 @@ struct LyricSelectableLine: NSViewRepresentable {
             var offset = 0
             for cue in cues {
                 if !ranges.isEmpty { text.append("\n"); offset += 1 }
-                let length = cue.text.utf16.count
+                let content = reader?.text(cue) ?? cue.text
+                let length = content.utf16.count
                 indices[cue.id] = ranges.count
                 ranges.append(NSRange(location: offset, length: length))
-                text.append(cue.text)
+                text.append(content)
                 offset += length
             }
             let style = NSMutableParagraphStyle()
-            style.paragraphSpacing = 18
+            style.paragraphSpacing = spacing
             textStorage?.setAttributedString(NSAttributedString(string: text, attributes: [
-                .font: NSFont.systemFont(ofSize: 18), .foregroundColor: NSColor.secondaryLabelColor,
+                .font: NSFont.systemFont(ofSize: fontSize), .foregroundColor: NSColor.secondaryLabelColor,
                 .paragraphStyle: style
             ]))
-            setSelectedRange(NSRange(location: 0, length: 0))
+            if changed { setSelectedRange(NSRange(location: 0, length: 0)) }
+            else { selectedRanges = saved }
             invalidateIntrinsicContentSize()
+        }
+
+        func updateSearch() {
+            guard let reader else { return }
+            var next: NSRange?
+            if let id = reader.match, let i = indices[id], let range = reader.range,
+               range.location >= 0, range.length > 0, range.location <= ranges[i].length,
+               range.length <= ranges[i].length - range.location {
+                next = NSRange(location: ranges[i].location + range.location, length: range.length)
+            }
+            guard next != marked || reader.match != lastMatch else { return }
+            if let marked { textStorage?.removeAttribute(.backgroundColor, range: marked) }
+            if let next {
+                textStorage?.addAttribute(.backgroundColor, value: NSColor.controlAccentColor.withAlphaComponent(0.32), range: next)
+            }
+            lastMatch = reader.match
+            marked = next
+            pendingTarget = reader.match ?? reader.bookmark
+            scheduleReveal()
         }
 
         func highlight(_ id: String?, follow: Bool, reveal: UUID) {
@@ -117,6 +190,7 @@ struct LyricSelectableLine: NSViewRepresentable {
             }
             if !follow {
                 cancelReveal()
+                scheduleReveal()
             } else if requested {
                 resumedSelection = selectedRanges
                 requestFollowingReveal()
@@ -127,7 +201,7 @@ struct LyricSelectableLine: NSViewRepresentable {
 
         private func setStyle(_ index: Int, current: Bool) {
             textStorage?.addAttributes([
-                .font: NSFont.systemFont(ofSize: 18, weight: current ? .medium : .regular),
+                .font: NSFont.systemFont(ofSize: fontSize, weight: current ? (reader == nil ? .medium : .semibold) : .regular),
                 .foregroundColor: current ? NSColor.labelColor : NSColor.secondaryLabelColor
             ], range: ranges[index])
         }
@@ -141,13 +215,33 @@ struct LyricSelectableLine: NSViewRepresentable {
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            NotificationCenter.default.removeObserver(self, name: NSView.boundsDidChangeNotification, object: nil)
+            if window != nil, reader != nil, let clip = enclosingScrollView?.contentView {
+                clip.postsBoundsChangedNotifications = true
+                NotificationCenter.default.addObserver(self, selector: #selector(saveTop),
+                    name: NSView.boundsDidChangeNotification, object: clip)
+            }
             scheduleReveal()
+        }
+
+        @objc private func saveTop() {
+            guard let reader, lastMatch == nil, pendingTarget == nil, !following,
+                  let clip = enclosingScrollView?.contentView, bounds.height > 1 else { return }
+            let point = convert(NSPoint(x: clip.bounds.minX, y: clip.bounds.minY + 1), from: clip)
+            let index = characterIndexForInsertion(at: point)
+            guard let i = ranges.firstIndex(where: { index <= NSMaxRange($0) }), ids.indices.contains(i) else { return }
+            let id = ids[i], identity = documentID
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.documentID == identity, self.lastMatch == nil, !self.following else { return }
+                reader.save(id)
+            }
         }
 
         override func setFrameSize(_ newSize: NSSize) {
             let changed = newSize != frame.size
             super.setFrameSize(newSize)
             if changed && following { requestFollowingReveal() }
+            else if changed { scheduleReveal() }
         }
 
         private func cancelReveal() {
@@ -163,28 +257,34 @@ struct LyricSelectableLine: NSViewRepresentable {
         }
 
         private func requestFollowingReveal() {
+            pendingTarget = nil
             pendingReveal = selectionAllowsFollowing()
             scheduleReveal()
         }
 
         private func scheduleReveal() {
-            guard pendingReveal, !scheduled, window != nil else { return }
+            guard pendingReveal || pendingTarget != nil, !scheduled, window != nil else { return }
             scheduled = true
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.scheduled = false
-                guard self.pendingReveal, self.following, self.window != nil else { return }
+                guard (self.pendingReveal && self.following) || self.pendingTarget != nil, self.window != nil else { return }
                 // Native selection can begin after scheduling but before this
                 // callback, including through keyboard or accessibility input.
-                if !self.selectionAllowsFollowing() {
+                if self.pendingTarget == nil && !self.selectionAllowsFollowing() {
                     self.pendingReveal = false
                     return
                 }
                 guard let scroll = self.enclosingScrollView, let document = scroll.documentView,
                       self.bounds.height > 1, scroll.contentView.bounds.height > 1 else { return }
                 let clip = scroll.contentView
-                let target = self.highlighted.flatMap { self.lineRect($0) }
-                let y = target.map { document.convert($0, from: self).midY - clip.bounds.height / 2 } ?? 0
+                let restore = self.pendingTarget != nil && self.lastMatch == nil
+                let target = (self.pendingTarget ?? self.highlighted).flatMap { self.lineRect($0) }
+                let y = target.map { rect -> CGFloat in
+                    let line = document.convert(rect, from: self)
+                    return restore ? line.minY : line.midY - clip.bounds.height / 2
+                } ?? 0
+                self.pendingTarget = nil
                 let maximum = max(0, document.bounds.height - clip.bounds.height)
                 self.pendingReveal = false
                 clip.scroll(to: NSPoint(x: clip.bounds.minX, y: min(maximum, max(0, y))))
@@ -198,11 +298,35 @@ struct LyricSelectableLine: NSViewRepresentable {
             return seek?(index)
         }
 
+        // The insertion point on the trailing half of the last glyph belongs
+        // to the following newline. A click targets the glyph itself.
+        func cueIndex(at point: NSPoint) -> Int? {
+            guard let layout = layoutManager, let container = textContainer else { return nil }
+            let local = NSPoint(x: point.x - textContainerOrigin.x, y: point.y - textContainerOrigin.y)
+            let glyph = layout.glyphIndex(for: local, in: container)
+            guard glyph < layout.numberOfGlyphs,
+                  layout.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: container)
+                    .contains(local) else { return nil }
+            let character = layout.characterIndexForGlyph(at: glyph)
+            return ranges.firstIndex { NSLocationInRange(character, $0) }
+        }
+
         override func mouseDown(with event: NSEvent) {
             following = false
             cancelReveal()
             interact?()
+            pendingTarget = nil
+            let initial = documentID
+            let point = convert(event.locationInWindow, from: nil)
+            let click = reader != nil && event.clickCount == 1 && selectedRange().length == 0 &&
+                event.modifierFlags.intersection([.command, .shift, .option, .control]).isEmpty
+            let index = click ? cueIndex(at: point) : nil
+            let jump = index.flatMap { seek?($0) }
             super.mouseDown(with: event)
+            guard let jump, documentID == initial, selectedRange().length == 0,
+                  let window, cueIndex(at: point) == index else { return }
+            let end = convert(window.mouseLocationOutsideOfEventStream, from: nil)
+            if hypot(end.x - point.x, end.y - point.y) < 3 { jump() }
         }
 
         override func menu(for event: NSEvent) -> NSMenu? {

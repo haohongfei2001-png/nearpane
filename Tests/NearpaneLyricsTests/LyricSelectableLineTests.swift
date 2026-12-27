@@ -46,6 +46,27 @@ import LyricCore
               tokens: [], linkedCueID: nil, agentID: nil)
     }
 
+    @Test func bothHalvesOfTheLastGlyphSeekTheSameCueAndTrailingSpaceDoesNot() throws {
+        _ = NSApplication.shared
+        let view = LyricSelectableLine.TextView(frame: NSRect(x: 0, y: 0, width: 420, height: 250))
+        view.install([cue("读到这里"), cue("A second line")], documentID: UUID())
+        let layout = try #require(view.layoutManager)
+        let container = try #require(view.textContainer)
+        layout.ensureLayout(for: container)
+        for (index, suffix) in ["里", "e"].enumerated() {
+            let range = (view.string as NSString).range(of: suffix, options: .backwards)
+            try #require(range.location != NSNotFound)
+            let glyph = layout.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+            let box = layout.boundingRect(forGlyphRange: glyph, in: container)
+                .offsetBy(dx: view.textContainerOrigin.x, dy: view.textContainerOrigin.y)
+            let right = NSPoint(x: box.minX + box.width * 0.75, y: box.midY)
+            #expect(view.characterIndexForInsertion(at: right) == NSMaxRange(range))
+            #expect(view.cueIndex(at: NSPoint(x: box.minX + box.width * 0.25, y: box.midY)) == index)
+            #expect(view.cueIndex(at: right) == index)
+            #expect(view.cueIndex(at: NSPoint(x: box.maxX + 12, y: box.midY)) == nil)
+        }
+    }
+
     @Test func oneNativeSelectionIncludesLineBreaksAndSurvivesPlaybackHighlightChanges() throws {
         _ = NSApplication.shared
         let view = LyricSelectableLine.TextView(frame: NSRect(x: 0, y: 0, width: 420, height: 250))

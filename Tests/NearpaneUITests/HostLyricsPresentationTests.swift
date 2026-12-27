@@ -604,6 +604,72 @@ struct HostLyricsPresentationTests {
         #expect(findFeedback() == nil)
     }
 
+    @Test func embeddedReaderSelectsAcrossCuesAndSearchPreservesSelection() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let lyrics = HostLyrics(directory: directory, verificationOnly: true)
+        try lyrics.start()
+        defer { lyrics.stop() }
+        let first = try #require(playingSnapshot().selection)
+        func paused(_ selection: LyricDomain.Selection) -> PlaybackSnapshot {
+            let anchor = LyricDomain.PlaybackAnchor(selection: selection, positionMS: 40_000,
+                observedAt: PlaybackClock.now(), playbackRate: 0, state: .paused,
+                quality: .verifiedSourceAnchor, expectedErrorMS: 0)
+            return .init(player: .appleMusic, selection: selection, anchor: anchor, state: .paused)
+        }
+        let firstDocument = timedReadingDocument(first.recording)
+        try #require(lyrics.installVerificationSnapshot(paused(first), document: firstDocument))
+        let position = LyricReadingPosition()
+        let root = WorkbenchLyricsReader(lyrics: lyrics, model: lyrics.module.model, position: position)
+        let panel = NSPanel(contentRect: NSRect(x: 30000, y: 30000, width: 740, height: 520),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        defer { panel.orderOut(nil); panel.close() }
+        let host = NSHostingView(rootView: root.frame(width: 740, height: 520))
+        panel.contentView = host
+        panel.orderFront(nil)
+        func document(_ view: NSView) -> NSTextView? {
+            if let text = view as? NSTextView, text.accessibilityIdentifier() == "lyrics-full-text" { return text }
+            return view.subviews.lazy.compactMap(document).first
+        }
+        for _ in 0..<120 where document(host) == nil {
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let text = try #require(document(host))
+        let phrase = "测试行 39\n原创阅读测试行 40"
+        let selection = (text.string as NSString).range(of: phrase)
+        try #require(selection.location != NSNotFound)
+        text.setSelectedRange(selection)
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let query = "测试行 58"
+        let target = (text.string as NSString).range(of: query)
+        try #require(target.location != NSNotFound)
+        position.following = false
+        position.top = "39"
+        position.update(query: query)
+        func marked() -> Bool {
+            text.textStorage?.attribute(.backgroundColor, at: target.location, effectiveRange: nil) != nil
+        }
+        for _ in 0..<100 where !marked() {
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(marked())
+        position.update(query: "")
+        for _ in 0..<100 where marked() {
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(!marked())
+        #expect(text.selectedRange() == selection)
+        #expect(text.writeSelection(to: board, types: text.writablePasteboardTypes))
+        #expect(board.string(forType: .string) == phrase)
+        #expect(lyrics.module.model.playbackCue?.id == "40")
+    }
+
     @Test func readerRevealsCurrentLineWhenNewDocumentReusesItsCueID() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

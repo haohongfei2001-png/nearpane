@@ -52,6 +52,54 @@ import UniformTypeIdentifiers
         #expect(await task.value == .cancelled)
     }
 
+    @Test func onlyAnInvalidSystemConnectionGetsOneFreshRead() async {
+        let worker = ScreenshotTextRecognition.shared
+        var attempts = 0
+        let recovered = await worker.analyzeText {
+            attempts += 1
+            if attempts == 1 { throw NSError(domain: NSCocoaErrorDomain, code: 4099) }
+            return "第一行\n第二行"
+        }
+        #expect(recovered == .text("第一行\n第二行"))
+        #expect(attempts == 2)
+        attempts = 0
+        let unavailable = await worker.analyzeText {
+            attempts += 1
+            throw CocoaError(.xpcConnectionInvalid)
+        }
+        #expect(unavailable == .unavailable)
+        #expect(attempts == 2)
+        attempts = 0
+        let unrelated = await worker.analyzeText {
+            attempts += 1
+            throw NSError(domain: NSURLErrorDomain, code: 4099)
+        }
+        #expect(unrelated == .unavailable)
+        #expect(attempts == 1)
+        attempts = 0
+        let blank = await worker.analyzeText {
+            attempts += 1
+            return "  \n"
+        }
+        #expect(blank == .noText)
+        #expect(attempts == 1)
+    }
+
+    @Test func cancellationWhileTheConnectionFailsStopsRecovery() async {
+        let job = Task {
+            var attempts = 0
+            let result = await ScreenshotTextRecognition.shared.analyzeText {
+                attempts += 1
+                withUnsafeCurrentTask { $0?.cancel() }
+                throw CocoaError(.xpcConnectionInvalid)
+            }
+            return (result, attempts)
+        }
+        let (result, attempts) = await job.value
+        #expect(result == .cancelled)
+        #expect(attempts == 1)
+    }
+
     static func fixture(_ lines: [String], font: String = "Helvetica") throws -> Data {
         let canvas = try #require(CGContext(data: nil, width: 1000, height: 320,
             bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),

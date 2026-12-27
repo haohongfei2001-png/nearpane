@@ -127,6 +127,13 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         var taskFilter = "all"
         var taskScrollID: UUID?
         var unfilteredTaskID: UUID?
+        struct Viewport: Equatable {
+            let request: NotebookTaskSearch.Request
+            let size: CGSize
+            let y: CGFloat
+        }
+        var taskViewport: Viewport?
+        var unfilteredViewport: Viewport?
     }
     // A settings visit is one reversible step, independent of detail links.
     private var origin: Destination?

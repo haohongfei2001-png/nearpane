@@ -471,6 +471,61 @@ struct TaskPresentationContinuityTests {
         #expect(notebook.record(row.id)?.body == body)
     }
 
+    @Test func aSingleLongTaskRestoresItsReadingLineButDoesNotReuseAnOffsetAfterAnEdit() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let task = SidebarNotebook.Record(body: (1...96).map { "待核对的第 \($0) 行" }.joined(separator: "\n"), kind: .task)
+        try #require(notebook.edit { $0.records = [task] })
+        let navigation = SettingsNavigation()
+        navigation.page = .tasksArchive
+        func library() -> AnyView {
+            AnyView(NotebookLibraryView(notebook: notebook, kind: .tasks, navigation: navigation)
+                .frame(width: 510, height: 460).environment(\.accessibilityEnabled, true))
+        }
+        let host = NSHostingView(rootView: library())
+        host.sizingOptions = []
+        host.frame = CGRect(x: 0, y: 0, width: 510, height: 460)
+        let window = makeWindow(size: host.frame.size, title: "长待办阅读位置")
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        try await until(host, "long task mounted") { self.taskEditor(task.id, in: host) != nil }
+        let list = try #require(outerScroll(in: host))
+        try await scrollDown(list, in: window)
+        try await until(host, "middle of the same row") { list.contentView.bounds.minY > 300 }
+        let y = list.contentView.bounds.minY
+        for changed in [false, true] {
+            navigation.showModuleContent(BuiltinCatalog.memo)
+            host.rootView = AnyView(Color.clear.frame(width: 510, height: 460))
+            try await until(host, "bookmark inside a single task") {
+                self.taskIDs(in: host).isEmpty && navigation.notebookBookmark(for: .tasksArchive)?.taskScrollID == task.id
+            }
+            let anchor = try #require(navigation.notebookBookmark(for: .tasksArchive)?.taskViewport)
+            #expect(abs(anchor.y - y) <= 2)
+            if changed {
+                try #require(notebook.edit { $0.records[0].body = "更新后的正文\n" + task.body })
+            }
+            navigation.showModuleContent(BuiltinCatalog.tasks)
+            host.rootView = library()
+            func atReadingPosition() -> Bool {
+                guard let scroll = self.outerScroll(in: host), let editor = self.taskEditor(task.id, in: host),
+                      (scroll.documentView?.bounds.height ?? 0) > y + 300 else { return false }
+                return editor.string == notebook.record(task.id)?.body &&
+                    abs(scroll.contentView.bounds.minY - (changed ? 0 : y)) <= 2
+            }
+            try await until(host, "return to the correct reading position") { atReadingPosition() }
+            // A new view can briefly be at zero before SwiftUI applies its
+            // scroll command. Check through the following layout passes.
+            for _ in 0..<5 {
+                host.layoutSubtreeIfNeeded()
+                try await Task.sleep(for: .milliseconds(20))
+                #expect(atReadingPosition())
+            }
+        }
+    }
+
     @Test func taskSearchKeepsSeparateListAndResultsPositionsAcrossNavigation() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -527,6 +582,10 @@ struct TaskPresentationContinuityTests {
         }
         let bookmark = try #require(navigation.notebookBookmark(for: .tasksArchive))
         let savedMatch = try #require(bookmark.taskScrollID)
+        let resultPosition = try #require(bookmark.taskViewport)
+        let listPosition = try #require(bookmark.unfilteredViewport)
+        #expect(abs(resultPosition.y - filteredY) <= 2)
+        #expect(abs(listPosition.y - unfilteredY) <= 2)
         let savedList = try #require(bookmark.unfilteredTaskID)
         #expect(filtered.contains(savedMatch))
         #expect(unfiltered.contains(savedList))
@@ -535,14 +594,14 @@ struct TaskPresentationContinuityTests {
         try await until(host, "return to the previously scrolled results") {
             guard let list = self.outerScroll(in: host) else { return false }
             return field()?.stringValue == "资料" && !filtered.isDisjoint(with: visible())
-                && abs(list.contentView.bounds.minY - filteredY) <= 48
+                && abs(list.contentView.bounds.minY - filteredY) <= 2
         }
         let clear = try #require(node("tasks-search-clear", in: host))
         #expect(press(clear))
         try await until(host, "clear returns to the pre-search list") {
             guard let list = self.outerScroll(in: host) else { return false }
             return field()?.stringValue == "" && !unfiltered.isDisjoint(with: visible())
-                && abs(list.contentView.bounds.minY - unfilteredY) <= 48
+                && abs(list.contentView.bounds.minY - unfilteredY) <= 2
         }
         #expect(notebook.currentTasks.count == 80)
     }
@@ -606,6 +665,8 @@ struct TaskPresentationContinuityTests {
         let bookmark = try #require(navigation.notebookBookmark(for: .tasksArchive))
         let anchor = try #require(bookmark.taskScrollID)
         #expect(bookmark.taskFilter == "completed")
+        let readingPosition = try #require(bookmark.taskViewport)
+        #expect(abs(readingPosition.y - beforeY) <= 2)
         #expect(completedIDs.contains(anchor))
         navigation.showModuleContent(BuiltinCatalog.tasks)
         host.rootView = library()
@@ -614,6 +675,15 @@ struct TaskPresentationContinuityTests {
             return scroll.contentView.bounds.minY > 250 &&
                 abs(scroll.contentView.bounds.minY - beforeY) <= rowPitch + 1 &&
                 !self.visibleTaskIDs(in: host, scroll: scroll).isDisjoint(with: beforeVisible)
+        }
+        // The restored filter must own the first mounted editors. A transient
+        // All list can otherwise reset the position during a later layout.
+        for _ in 0..<5 {
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(20))
+            let current = try #require(outerScroll(in: host))
+            #expect(abs(current.contentView.bounds.minY - beforeY) <= 2)
+            #expect(self.taskIDs(in: host).isSubset(of: completedIDs))
         }
         let restored = try #require(outerScroll(in: host))
         let afterY = restored.contentView.bounds.minY
