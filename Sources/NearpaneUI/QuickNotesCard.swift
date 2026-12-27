@@ -28,11 +28,12 @@ extension SidebarNotebook {
     /// Resize by wrapping at the new width. The editor and its TextKit
     /// measurement must keep the same font while the pointer is moving.
     static func taskFontSize(isSidebar: Bool, compact: Bool) -> CGFloat {
-        if isSidebar { return 13.5 }
+        if isSidebar { return QuickNotesMetrics.bodySize }
         return compact ? 13 : 15
     }
 
-    static func taskRowLayout(_ body: String, width: Double, isSidebar: Bool, compact: Bool = false) -> (height: Double, overflows: Bool) {
+    static func taskRowLayout(_ body: String, width: Double, isSidebar: Bool, compact: Bool = false,
+                              availableHeight: CGFloat = .greatestFiniteMagnitude) -> (height: Double, overflows: Bool) {
         let font = taskFontSize(isSidebar: isSidebar, compact: compact)
         guard !body.isEmpty else { return (28, false) }
         // NSString.boundingRect and a hard 80 pt height do not describe the
@@ -52,7 +53,9 @@ extension SidebarNotebook {
         manager.addTextContainer(container)
         manager.ensureLayout(for: container)
         let inset = NotebookTextEditor.textVerticalInset
-        let limit: CGFloat = isSidebar ? 80 : .greatestFiniteMagnitude
+        // A two-key board, or a visible undo row, leaves less than 80 pt
+        // for the editor. Fit complete lines inside the outer viewport too.
+        let limit: CGFloat = isSidebar ? min(80, max(28, availableHeight)) : .greatestFiniteMagnitude
         var completeHeight: CGFloat = 0
         var overflows = false
         func include(_ line: NSRect) {
@@ -71,8 +74,10 @@ extension SidebarNotebook {
         // In a scrolling row the next fragment starts immediately after the
         // last visible one; adding a bottom inset there reveals a sliver of it.
         // Only the actual document end needs the editor's second inset.
-        let height = overflows ? completeHeight : min(limit, ceil(completeHeight + inset))
-        return (max(28, height), overflows)
+        // The two action targets retain their 28 pt height even if the text
+        // viewport can hold only one whole line beside them.
+        if overflows { return (completeHeight > 0 ? completeHeight : 28, true) }
+        return (max(28, min(limit, ceil(completeHeight + inset))), false)
     }
 }
 

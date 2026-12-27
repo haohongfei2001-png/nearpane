@@ -108,6 +108,7 @@ struct TaskBoardCard: View {
                             LazyVStack(alignment: .leading, spacing: 0) {
                                 ForEach(current) { task in
                                     TaskBoardRow(notebook: notebook, task: task, width: geometry.size.width,
+                                        availableHeight: geometry.size.height,
                                         focusRequest: addedTaskID == task.id ? addRevision : 0,
                                         onFocusRequestFinished: { if addedTaskID == task.id { addedTaskID = nil } },
                                         editorSession: session.editor(for: task.id))
@@ -125,7 +126,7 @@ struct TaskBoardCard: View {
                                     if showsCompleted {
                                         ForEach(completed) { task in
                                             TaskBoardRow(notebook: notebook, task: task, width: geometry.size.width,
-                                                editorSession: session.editor(for: task.id))
+                                                availableHeight: geometry.size.height, editorSession: session.editor(for: task.id))
                                                 .id(task.id)
                                         }
                                     }
@@ -202,6 +203,7 @@ struct TaskBoardRow: View {
     let notebook: SidebarNotebook
     let task: SidebarNotebook.Record
     let width: Double
+    var availableHeight: CGFloat = .greatestFiniteMagnitude
     var isSidebar = true
     var compact = false
     var completedOnly = false
@@ -218,7 +220,10 @@ struct TaskBoardRow: View {
 
     var body: some View {
         let editorWidth = max(1, width - 60)
-        let layout = SidebarNotebook.taskRowLayout(task.body, width: editorWidth, isSidebar: isSidebar, compact: compact)
+        let verticalPadding: CGFloat = isSidebar ? 7 : (compact ? 6 : 12)
+        let layout = SidebarNotebook.taskRowLayout(task.body, width: editorWidth, isSidebar: isSidebar,
+            compact: compact, availableHeight: availableHeight - 2 * verticalPadding)
+        let scrollHelp: String? = layout.overflows && !task.isEmpty ? "还有内容，可在待办内滚动查看" : nil
         HStack(alignment: .top, spacing: 6) {
             NativeActionButton(symbol: task.isCompleted ? "checkmark.circle.fill" : "circle",
                 label: task.isCompleted ? "取消完成" : "完成待办",
@@ -230,7 +235,7 @@ struct TaskBoardRow: View {
                 text: Binding(get: { [notebook, id = task.id] in notebook.record(id)?.body ?? "" },
                               set: { [notebook, id = task.id] in _ = notebook.updateRecord(id, body: $0, asynchronously: true) }),
                 identifier: "task-board-editor-" + task.id.uuidString,
-                accessibilityHelp: isSidebar ? nil : (task.localDayKey ?? "日期不详"),
+                accessibilityHelp: isSidebar ? scrollHelp : (task.localDayKey ?? "日期不详"),
                 isSidebarEditor: isSidebar,
                 fontSize: SidebarNotebook.taskFontSize(isSidebar: isSidebar, compact: compact), lineSpacing: NotebookTextEditor.taskLineSpacing,
                 foreground: task.isCompleted && !completedOnly ? SidebarTextColor.secondary : SidebarTextColor.primary,
@@ -263,21 +268,12 @@ struct TaskBoardRow: View {
                 .opacity(hover || accessibilityEnabled || contrast == .increased ? 1 : 0)
                 .allowsHitTesting(hover || accessibilityEnabled || contrast == .increased)
         }
-        .padding(.vertical, isSidebar ? 7 : compact ? 6 : 12)
+        .padding(.vertical, verticalPadding)
         .contentShape(Rectangle())
         .onHover { hover = $0 }
         .overlay(alignment: .bottom) {
             Divider().opacity(isSidebar ? 0.30 : 0.38).padding(.leading, isSidebar ? 30 : 0)
                 .allowsHitTesting(false)
-        }
-        .overlay(alignment: .bottomTrailing) {
-            if layout.overflows && !task.isEmpty {
-                // Use the existing action gutter so the cue neither covers
-                // the editable text nor changes the compact row height.
-                TaskBoardOverflowCue(taskID: task.id)
-                    .frame(width: 24, height: 12)
-                    .allowsHitTesting(false)
-            }
         }
     }
 
@@ -285,23 +281,5 @@ struct TaskBoardRow: View {
         NotebookTextEditor.finishMarkedText(matching: { $0 == "task-board-editor-" + task.id.uuidString })
         notebook.taskRecovery.takeFocus(in: window)
         return notebook.taskRecovery.toggleCompletion(task.id)
-    }
-}
-
-private struct TaskBoardOverflowCue: NSViewRepresentable {
-    let taskID: UUID
-
-    func makeNSView(context: Context) -> NSTextField {
-        let label = NSTextField(labelWithString: "…")
-        label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        label.textColor = .secondaryLabelColor
-        label.alignment = .center
-        label.setAccessibilityElement(true)
-        label.setAccessibilityLabel("还有内容，可在待办内滚动查看")
-        return label
-    }
-
-    func updateNSView(_ label: NSTextField, context: Context) {
-        label.setAccessibilityIdentifier("task-board-text-overflow-" + taskID.uuidString)
     }
 }

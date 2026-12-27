@@ -162,26 +162,76 @@ struct SidebarVisualV2RenderTests {
         }
     }
 
-    @Test(arguments: [false, true], ["all", "mixed", "none"])
+    @Test(arguments: [false, true])
+    func sidebarReadingPairKeepsTheSameScaleAndFrame(dark: Bool) async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let modules = EmbeddedModules(support: root.appendingPathComponent("Nearpane"), testSession: root)
+        let host = HostSession(store: MemoryConfigurationStore(), provider: UnavailableDesktopProvider(),
+            includeSampleModules: false, coreFactories: modules.factories, publicRelease: true)
+        let ids = [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.voice, BuiltinCatalog.screenshots]
+        host.registry.restore(ids.map { ModulePreference(id: $0, enabled: true) })
+        let text = "下午三点，沿河步行。\n\n桥下的水很浅，几只白鹭站在石头上。回来的路上，顺手画下旧书店的窗。"
+        let task = "整理河边的照片"
+        #expect(modules.notebook.updateContinuousText(text))
+        for body in ["标出下次散步的路线", "把速写本放进背包", task] {
+            _ = try #require(modules.notebook.appendTaskBlock(body: body))
+        }
+        let display = SurfaceDisplay()
+        display.presentationEdge = .right
+        let viewport = WorkbenchViewport(width: 240, height: 460, column: .right)
+        display.viewport = viewport
+        var first: CGSize?
+        for id in [BuiltinCatalog.memo, BuiltinCatalog.tasks] {
+            display.domainSelection.selectManually(id)
+            let source = WorkbenchComposition(host: host, modules: modules, display: display,
+                                              selection: display.domainSelection)
+            let layout = source.measure(in: viewport, settings: .init(), edge: .right).0
+            #expect(layout.activeModuleID == id)
+            let size = CGSize(width: layout.width, height: layout.height)
+            if let first { #expect(first == size) } else { first = size }
+            let (panel, view) = try await mounted(EdgeSurfaceView(host: host, modules: modules, display: display),
+                                                  size: size, dark: dark, publishAccessibility: true)
+            defer { panel.close() }
+            let memo = id == BuiltinCatalog.memo
+            let editor = try #require(nativeViews(in: view).compactMap { $0 as? NSTextView }.first {
+                $0.string.contains(memo ? "沿河步行" : task)
+            })
+            #expect(editor.font?.pointSize == 14)
+            _ = try bitmap(view, name: "reading-" + (memo ? "memo-" : "tasks-") + (dark ? "dark" : "light"))
+        }
+        #expect(!modules.voice.isListening && !host.isRunning)
+        #expect(await modules.notebook.finishSaving())
+    }
+
+    @Test(arguments: [false, true], ["all", "mixed", "none", "initial"])
     func moduleManagementLayout(compact: Bool, profile: String) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let modules = EmbeddedModules(support: root.appendingPathComponent("Nearpane"), testSession: root)
         let host = HostSession(store: MemoryConfigurationStore(), provider: UnavailableDesktopProvider(),
             includeSampleModules: false, coreFactories: modules.factories, publicRelease: true)
-        let ids = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.tasks, BuiltinCatalog.memo, BuiltinCatalog.lyrics]
-        let active = Set(ids.prefix(profile == "all" ? 5 : (profile == "mixed" ? 3 : 0)))
+        let initial = profile == "initial"
+        let ids = initial
+            ? [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.voice, BuiltinCatalog.screenshots,
+               BuiltinCatalog.lyrics, BuiltinCatalog.spaceManagement]
+            : [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.tasks, BuiltinCatalog.memo, BuiltinCatalog.lyrics]
+        let active = initial ? PublicReleasePreset.initiallyEnabled : Set(ids.prefix(profile == "all" ? 5 : (profile == "mixed" ? 3 : 0)))
         // Render the actual view without starting a recorder, player or tray.
         host.registry.restore(ids.map { ModulePreference(id: $0, enabled: active.contains($0)) })
         let nav = SettingsNavigation()
-        nav.showModules()
+        if initial { nav.select(.modules) } else { nav.showModules() }
         let settings = SettingsView(host: host, inventory: SettingsScreenInventory(),
             previewExposure: SettingsPreviewExposure(), navigation: nav, domains: modules, placementChanged: {})
-        let size = compact ? CGSize(width: 740, height: 520) : CGSize(width: 920, height: 660)
+        let size = initial ? CGSize(width: 790, height: 604)
+            : (compact ? CGSize(width: 740, height: 520) : CGSize(width: 920, height: 660))
         let (panel, view) = try await mounted(settings, size: size, dark: !compact, publishAccessibility: true)
         defer { panel.close() }
         let present = host.registry.manifests.map(\.id)
+        let entries = Set(present.filter { active.contains($0) && DualSurfacePolicy.hasButton($0) })
+        if initial { #expect(entries.count == 4 && !entries.contains(BuiltinCatalog.lyrics)) }
         let identifiers = Set(present.map { "module-enabled-" + $0 })
+            .union(entries.map { "module-entry-" + $0 })
         let nodes = try await accessibility(in: panel, requiring: identifiers)
         var frames: [CGRect] = []
         for id in present {
@@ -193,9 +243,24 @@ struct SidebarVisualV2RenderTests {
             let open = nodes.first { $0.accessibilityIdentifier() == "module-open-" + id }
             if !active.contains(id) { #expect(open == nil) }
             if let open { #expect(!rect.intersects(open.accessibilityFrame())) }
+            let entry = nodes.first { $0.accessibilityIdentifier() == "module-entry-" + id }
+            if entries.contains(id) {
+                let location = try #require(entry).accessibilityFrame()
+                #expect(!location.isEmpty && panel.frame.contains(location))
+                // AppKit's screen coordinates start at the lower left. A
+                // picker belongs below the title and switch, not beside them.
+                #expect(location.maxY <= rect.minY)
+                if let open { #expect(!location.intersects(open.accessibilityFrame())) }
+                #expect(frames.allSatisfy { !$0.intersects(location) })
+                frames.append(location)
+            } else {
+                #expect(entry == nil)
+            }
         }
         #expect(!modules.voice.isListening && !host.isRunning)
-        _ = try bitmap(view, name: "modules-" + (compact ? "compact-" : "regular-") + profile)
+        let name = initial ? (compact ? "initial-light" : "initial-dark")
+            : (compact ? "compact-" : "regular-") + profile
+        _ = try bitmap(view, name: "modules-" + name)
     }
 
     @Test(arguments: [261.0, 460.0])

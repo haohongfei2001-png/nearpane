@@ -199,15 +199,13 @@ struct NotebookLibraryView: View {
                         }
                 }
                 NotebookExportButton(notebook: notebook)
-                    .frame(width: 32, height: 32).background(Color(nsColor: .textBackgroundColor).opacity(0.78), in: Circle())
-                    .overlay(Circle().strokeBorder(.primary.opacity(0.09), lineWidth: 0.7).allowsHitTesting(false))
+                    .frame(width: 32, height: 32).modifier(LibrarySearchChrome())
                 NativeActionButton(symbol: "calendar", label: "定位日期",
                                    identifier: "notebook-date-jump", symbolSize: 13) {
                     showsDateNavigation.toggle()
                     return true
                 }
-                    .frame(width: 32, height: 32).background(Color(nsColor: .textBackgroundColor).opacity(0.78), in: Circle())
-                    .overlay(Circle().strokeBorder(.primary.opacity(0.09), lineWidth: 0.7).allowsHitTesting(false))
+                    .frame(width: 32, height: 32).modifier(LibrarySearchChrome())
                     .popover(isPresented: $showsDateNavigation) {
                         DatePicker("定位日期", selection: Binding(
                             get: { selectedDate ?? Date() },
@@ -554,8 +552,7 @@ struct NotebookLibraryView: View {
                 }.padding(.leading, 10).padding(.trailing, 4).frame(width: layout.searchWidth, height: 32)
                     .modifier(LibrarySearchChrome())
                 NotebookExportButton(notebook: notebook, tasks: true)
-                    .frame(width: 32, height: 32).background(Color(nsColor: .textBackgroundColor).opacity(0.78), in: Circle())
-                    .overlay(Circle().strokeBorder(.primary.opacity(0.09), lineWidth: 0.7).allowsHitTesting(false))
+                    .frame(width: 32, height: 32).modifier(LibrarySearchChrome())
                 Button {
                     NotebookTextEditor.finishMarkedText()
                     guard let id = notebook.appendTaskBlock(asynchronously: true) else { return }

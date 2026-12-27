@@ -1,21 +1,24 @@
 import AppKit
 import SwiftUI
 
-/// Shared library search appearance, independent from field editing and layout.
+/// Search and its adjacent tools share a single outline. A square target
+/// produces a circle without changing the native control or its focus ring.
 public struct LibrarySearchChrome: ViewModifier {
     @Environment(\.displayScale) private var displayScale
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.paneAppearance) private var appearance
 
     public init() {}
 
     public func body(content: Content) -> some View {
         let shape = Capsule()
-        let increased = contrast == .increased
+        let increased = contrast == .increased || appearance.highContrast
         return content
-            .background(Color.primary.opacity(0.05), in: shape)
+            .background(Color.white.opacity(scheme == .dark ? 0.095 : 0.78), in: shape)
             .overlay {
                 shape.strokeBorder(increased
-                    ? Color.primary.opacity(0.68) : Color.primary.opacity(0.035),
+                    ? Color.primary.opacity(0.68) : Color.primary.opacity(0.14),
                     lineWidth: increased ? 1 : 1 / max(1, displayScale))
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)

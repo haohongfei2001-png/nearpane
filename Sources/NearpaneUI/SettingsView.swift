@@ -131,7 +131,7 @@ public struct SettingsView: View {
             let page = navigation.workspacePage
             HStack(spacing: 0) {
                 sidebar.frame(width: sidebarWidth)
-                Divider().opacity(sidebarContrast == .increased ? 0.75 : 0.24)
+                Divider().opacity(sidebarContrast == .increased || host.configuration.paneAppearance.highContrast ? 0.85 : 0.46)
                 ZStack(alignment: .topLeading) {
                     // Retain the original scroll view, text system and undo manager
                     // across a visit. A cold preferences launch mounts no archive.
@@ -245,10 +245,25 @@ public struct SettingsView: View {
 
         var body: some View {
             VStack(alignment: .leading, spacing: 0) {
+                // Back and the wordmark occupy one slot. Keep the first
+                // section heading on the same baseline as the content group.
+                Group {
+                    if navigation.section == .settings {
+                        backButton(navigation.returnLabel) {
+                            navigation.exitSettings(availablePages: owner.availablePages)
+                        }.keyboardShortcut(.cancelAction)
+                    } else if let title = navigation.backTitle {
+                        backButton(title) { navigation.goBack() }
+                    } else {
+                        HStack(spacing: 8) {
+                            BundledApplicationIconView().frame(width: 32, height: 32).accessibilityHidden(true)
+                            Text("Nearpane").font(.system(size: 18, weight: .semibold))
+                        }.padding(.leading, 7)
+                    }
+                }
+                .frame(height: 34)
+                .padding(.bottom, layout.navigationInset - 2)
                 if navigation.section == .settings {
-                    backButton(navigation.returnLabel) {
-                        navigation.exitSettings(availablePages: owner.availablePages)
-                    }.keyboardShortcut(.cancelAction).padding(.bottom, 16)
                     ScrollView {
                         VStack(alignment: .leading, spacing: 3) {
                             sectionLabel("设置")
@@ -267,18 +282,6 @@ public struct SettingsView: View {
                         }
                     }
                 } else {
-                    // Keep the library rows under the pointer when opening a
-                    // document, even if it supplies its own content toolbar.
-                    Group {
-                        if let title = navigation.backTitle {
-                            backButton(title) { navigation.goBack() }
-                        } else {
-                            HStack(spacing: 9) {
-                                BundledApplicationIconView().frame(width: 28, height: 28).accessibilityHidden(true)
-                                Text("Nearpane").font(.system(size: 16, weight: .semibold))
-                            }.padding(.leading, 9)
-                        }
-                    }.frame(height: 34).padding(.bottom, layout.navigationInset + 4)
                     ScrollView {
                         VStack(alignment: .leading, spacing: 4) {
                             sectionLabel("仓库")
@@ -292,13 +295,13 @@ public struct SettingsView: View {
                                            identifier: "main-nav-settings", glyph: .settings) { navigation.select(.settings) }
                 }
             }
-            .padding(.horizontal, 12).padding(.top, layout.navigationInset + 28)
+            .padding(.horizontal, 12).padding(.top, 30)
             .padding(.bottom, layout.navigationInset)
         }
 
         private func sectionLabel(_ label: String) -> some View {
-            Text(label).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
-                .padding(.leading, 13).padding(.bottom, 5).accessibilityAddTraits(.isHeader)
+            Text(label).font(.system(size: 12, weight: .medium)).foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
+                .padding(.leading, 12).padding(.bottom, 5).accessibilityAddTraits(.isHeader)
         }
     }
 
@@ -350,10 +353,9 @@ public struct SettingsView: View {
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         func body(content: Content) -> some View {
             let dark = scheme == .dark
-            let amount = selected ? (dark ? 0.135 : 0.072) : (hovering ? (dark ? 0.070 : 0.039) : 0)
+            let amount = selected ? (dark ? 0.115 : 0.078) : (hovering ? (dark ? 0.054 : 0.035) : 0)
             content.background {
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .fill(Color.primary.opacity(amount))
+                Capsule().fill(Color.primary.opacity(amount))
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.13), value: amount)
                     .allowsHitTesting(false)
             }
@@ -387,7 +389,7 @@ public struct SettingsView: View {
                       systemImage: "exclamationmark.circle")
                     .font(.callout).foregroundStyle(.orange)
             }
-        }.padding(.horizontal, navigation.section == .settings ? 28 : layout.gutter).padding(.vertical, 12)
+        }.padding(.horizontal, navigation.section == .settings ? 24 : layout.gutter).padding(.vertical, 12)
     }
 
     @ViewBuilder private var headerAction: some View {
@@ -421,9 +423,7 @@ public struct SettingsView: View {
                 Button(action: openSettings) {
                     Image(systemName: "gearshape").font(.system(size: 14, weight: .medium))
                         .warehouseToolTarget()
-                        .frame(width: 32, height: 32)
-                        .background(Color(nsColor: .textBackgroundColor).opacity(0.78), in: Circle())
-                        .overlay(Circle().strokeBorder(.primary.opacity(0.09), lineWidth: 0.7).allowsHitTesting(false))
+                        .frame(width: 32, height: 32).modifier(LibrarySearchChrome())
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain).help("语音设置").accessibilityLabel("语音设置")
@@ -448,20 +448,23 @@ public struct SettingsView: View {
                                   action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                WorkbenchGlyph(glyph, size: navigation.section == .settings ? 18 : 20, selected: selected, fallback: symbol)
+                WorkbenchGlyph(glyph, size: navigation.section == .settings ? 19 : 21, selected: selected, fallback: symbol)
+                    .foregroundStyle(BoardSymbolStyle(accent: selected ? host.configuration.accent.color : nil,
+                                                      fallback: Color(nsColor: SidebarTextColor.secondary)))
                     .frame(width: 22).accessibilityHidden(true)
-                Text(title).font(.system(size: 14, weight: selected ? .medium : .regular)).lineLimit(1)
+                Text(title).font(.system(size: 14, weight: selected ? .semibold : .regular)).lineLimit(1)
+                    .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
                 Spacer(minLength: 0)
                 if let warning {
                     Image(systemName: "exclamationmark.triangle")
                         .help(warning).accessibilityLabel("窗口避让需要处理")
                 }
             }
-            .padding(.horizontal, 12).frame(height: navigation.section == .settings ? 36 : 38)
+            .padding(.horizontal, 12).frame(height: navigation.section == .settings ? 36 : 40)
             .modifier(NavigationRowFinish(selected: selected))
-            .overlay(alignment: .leading) {
+            .overlay {
                 if selected && (sidebarContrast == .increased || host.configuration.paneAppearance.highContrast) {
-                    Capsule().fill(.primary).frame(width: 3, height: 18)
+                    Capsule().strokeBorder(.primary, lineWidth: 1).allowsHitTesting(false)
                 }
             }
             .contentShape(Rectangle())

@@ -278,7 +278,8 @@ public struct TrayCaptureModeBoard: View {
 
     @ViewState private var hoveredMode: TrayCapture?
     private let reservedSlot: Int?
-    public init(module: TrayModule, grid: WorkbenchButtonGrid, accent: Color = .accentColor, reservedSlot: Int? = nil) {
+    public init(module: TrayModule, grid: WorkbenchButtonGrid,
+                accent: Color = Color(nsColor: SidebarTextColor.primary), reservedSlot: Int? = nil) {
         self.reservedSlot = reservedSlot
         self.module = module
         self.grid = grid

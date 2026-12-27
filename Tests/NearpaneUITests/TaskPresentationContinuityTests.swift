@@ -174,7 +174,7 @@ struct TaskPresentationContinuityTests {
         #expect(await notebook.finishSaving())
     }
 
-    @Test(arguments: [CGFloat(150), CGFloat(280)], [
+    @Test(arguments: [CGFloat(150), CGFloat(240), CGFloat(280)], [
         "第一行\n第二行\n第三行\n第四行\n第五行\n第六行\n第七行\n第八行",
         "检查中文材料和 emoji 👩🏽‍💻，以及 mixed English words 在狭窄宽度的换行是否自然。再检查末尾。\n\n"
     ])
@@ -184,9 +184,10 @@ struct TaskPresentationContinuityTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let notebook = SidebarNotebook(directory: directory)
         let id = try #require(notebook.appendTaskBlock(body: body))
+        let height: CGFloat = width == 240 ? 124 : 220
         let host = NSHostingView(rootView: TaskBoardCard(notebook: notebook)
-            .frame(width: width, height: 220).environment(\.accessibilityEnabled, true))
-        let window = makeWindow(size: CGSize(width: width, height: 220), title: "待办完整行")
+            .frame(width: width, height: height).environment(\.accessibilityEnabled, true))
+        let window = makeWindow(size: CGSize(width: width, height: height), title: "待办完整行")
         defer { window.close() }
         window.contentView = host
         window.makeKeyAndOrderFront(nil)
@@ -201,8 +202,15 @@ struct TaskPresentationContinuityTests {
         let container = try #require(editor.textContainer)
         manager.ensureLayout(for: container)
         let viewport = scroll.documentVisibleRect
-        let expected = SidebarNotebook.taskRowLayout(body, width: scroll.contentSize.width, isSidebar: true)
-        #expect(editor.font?.pointSize == 13.5, "A narrow board wraps text without changing its size")
+        let list = try #require(outerScroll(in: host))
+        let oneLine = SidebarNotebook.taskRowLayout(body, width: scroll.contentSize.width, isSidebar: true,
+            availableHeight: 28)
+        let first = manager.lineFragmentRect(forGlyphAt: 0, effectiveRange: nil)
+        #expect(oneLine.overflows && abs(oneLine.height - first.maxY - editor.textContainerInset.height) <= 1)
+        let expected = SidebarNotebook.taskRowLayout(body, width: scroll.contentSize.width, isSidebar: true,
+            availableHeight: list.contentSize.height - 14)
+        #expect(editor.font?.pointSize == 14, "Use the same body type as the notebook, including the narrow board")
+        #expect(scroll.visibleRect.height >= scroll.bounds.height - 1, "The outer list must not cut off a line")
         #expect(abs(viewport.height - expected.height) <= 1)
         #expect(viewport.height <= 80)
         #expect(viewport.minY < 1, "A newly mounted editor starts at the beginning")
@@ -223,8 +231,8 @@ struct TaskPresentationContinuityTests {
         if let firstHiddenTop {
             // A compact row must not needlessly discard a full line.
             #expect(firstHiddenTop - viewport.maxY < 2)
-            let cue = "task-board-text-overflow-" + id.uuidString
-            #expect(node(cue, in: host) != nil)
+            #expect(editor.accessibilityHelp() == "还有内容，可在待办内滚动查看")
+            #expect(node("task-board-text-overflow-" + id.uuidString, in: host) == nil)
         }
         // Native editing/navigation still accesses the last line. The task is
         // not visually shortened by rewriting or splitting its stored text.
@@ -233,7 +241,10 @@ struct TaskPresentationContinuityTests {
         editor.setSelectedRange(end)
         editor.scrollRangeToVisible(end)
         #expect(editor.selectedRange() == end)
-        #expect(editor.string == body)
+        #expect(editor.font?.pointSize == 14 && editor.string == body)
+        if expected.overflows {
+            #expect(scroll.documentVisibleRect.minY > viewport.minY)
+        }
         #expect(notebook.record(id)?.body == body)
         #expect(await notebook.finishSaving())
     }
@@ -727,10 +738,16 @@ struct TaskPresentationContinuityTests {
         let shortPaper = try #require(taskEditor(long.id, in: sidebar)?.enclosingScrollView)
         #expect(shortPaper.contentView.bounds.height <= 80 && shortPaper.contentView.bounds.height < viewportHeight)
         let overflowIdentifier = "task-board-text-overflow-" + long.id.uuidString
-        let overflow = try #require(node(overflowIdentifier, in: sidebar))
-        #expect((value(overflow, "accessibilityLabel", legacy: "AXDescription") as? String) == "还有内容，可在待办内滚动查看"
-            || (value(overflow, "accessibilityTitle", legacy: "AXTitle") as? String) == "还有内容，可在待办内滚动查看")
+        let longEditor = try #require(taskEditor(long.id, in: sidebar))
+        #expect(longEditor.accessibilityHelp() == "还有内容，可在待办内滚动查看")
+        #expect(node(overflowIdentifier, in: sidebar) == nil)
+        // Saving the synthetic record assigns its local day. Compare with
+        // the committed snapshot, not the undated input value.
+        let day = try #require(original.records.first { $0.id == long.id }?.localDayKey)
+        #expect(paper.accessibilityHelp() == day)
         for id in pendingIDs where id != long.id {
+            let editor = try #require(taskEditor(id, in: sidebar))
+            #expect(editor.accessibilityHelp() == nil)
             #expect(node("task-board-text-overflow-" + id.uuidString, in: sidebar) == nil)
         }
         #expect(node(overflowIdentifier, in: host) == nil)

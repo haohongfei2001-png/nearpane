@@ -18,9 +18,6 @@ package struct SidebarKeyStyle: ButtonStyle {
     private let selected: Bool
     private let hovered: Bool
     private let drawsSelection: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.paneAppearance) private var appearance
 
     package init(selected: Bool, hovered: Bool, drawsSelection: Bool = true) {
         self.drawsSelection = drawsSelection
@@ -29,29 +26,44 @@ package struct SidebarKeyStyle: ButtonStyle {
     }
 
     package func makeBody(configuration: Configuration) -> some View {
-        let edge = contrast == .increased || appearance.highContrast
-        let down = configuration.isPressed
         // The label also owns the native hit marker and accessibility frame.
-        // Transforming it even in visualEffect resizes both on hover. Keep
-        // feedback on the noninteractive face behind the stationary glyph.
-        return configuration.label
-            .background {
-                // A jump from notes to tasks must not highlight the camera between them.
-                // Capture modes supply their own sliding cancel cover.
+        // Keep both stationary while the noninteractive paint changes.
+        configuration.label.background { feedback(pressed: configuration.isPressed) }
+    }
+
+    package func feedback(pressed: Bool) -> some View {
+        Feedback(selected: selected, hovered: hovered, drawsSelection: drawsSelection, pressed: pressed)
+    }
+
+    private struct Feedback: View {
+        let selected: Bool
+        let hovered: Bool
+        let drawsSelection: Bool
+        let pressed: Bool
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @Environment(\.colorSchemeContrast) private var contrast
+        @Environment(\.paneAppearance) private var appearance
+
+        var body: some View {
+            let edge = contrast == .increased || appearance.highContrast
+            ZStack {
+                // A jump across another module never visits that key. Capture
+                // modes supply their own travelling cancel cover underneath.
                 if drawsSelection {
                     SidebarKeyFace(selected: true, strong: edge)
                         .opacity(selected ? 1 : 0)
                         .animation(reduceMotion ? nil : .easeOut(duration: 0.115), value: selected)
                 }
-                SidebarKeyFace(selected: false, strong: edge, pressed: down)
-                    .opacity(down || (hovered && !selected) ? 1 : 0)
-                    .scaleEffect(down && !reduceMotion ? 0.94 : 1)
+                // A full press over an existing selection washes out light ink
+                // in dark mode. Keep the extra layer lighter on an active key.
+                SidebarKeyFace(selected: false, strong: edge, pressed: pressed)
+                    .opacity(pressed ? (selected ? 0.30 : 1) : (hovered && !selected ? 1 : 0))
+                    .scaleEffect(pressed && !reduceMotion ? 0.94 : 1)
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: selected)
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: hovered)
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.09), value: down)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.09), value: pressed)
             }
+        }
     }
 }
 
@@ -78,13 +90,13 @@ package struct SidebarKeyStyle: ButtonStyle {
             let dark = scheme == .dark
             let solid = reducedTransparency || appearance.opaque
             let face = Circle()
-            let tint = Color.white.opacity(solid ? (dark ? 0.21 : 1) : (dark ? 0.115 : 0.68))
             ZStack {
                 if selected {
-                    face.fill(tint)
-                        .shadow(color: .black.opacity(dark ? 0.075 : 0.035), radius: 1, y: 0.5)
+                    // Remain visible on white paper, even with transparency
+                    // reduced. The accent belongs to the mark alone.
+                    face.fill(Color(white: dark ? 0.33 : 0.86))
                 } else {
-                    face.fill(Color.primary.opacity(pressed ? 0.11 : (solid ? 0.09 : 0.052)))
+                    face.fill(Color.primary.opacity(pressed ? 0.11 : (solid ? 0.045 : 0.035)))
                 }
                 if strong {
                     face.strokeBorder(.primary.opacity(selected ? 0.75 : 0.45), lineWidth: selected ? 1.5 : 1)
@@ -124,8 +136,7 @@ package struct SidebarKeyStyle: ButtonStyle {
 
     public var body: some View {
         let dark = scheme == .dark
-        let idle = dark ? Color(red: 0.86, green: 0.88, blue: 0.91)
-                        : Color(red: 0.21, green: 0.235, blue: 0.275)
+        let idle = Color(white: dark ? 0.84 : 0.29)
         let ink = hovered || contrast == .increased || appearance.highContrast ? Color.primary : idle
         artwork.frame(width: 24, height: 24)
             .foregroundStyle(BoardSymbolStyle(accent: selected ? accent : nil, fallback: ink))
@@ -140,7 +151,7 @@ package struct SidebarKeyStyle: ButtonStyle {
                     Capsule().frame(width: 2, height: [CGFloat(6), 13, 20, 11, 6][i])
                 }
             }
-        case .dot, .note, .shots, .todo:
+        case .dot, .shots:
             let edge = Outline(kind: kind)
             ZStack {
                 if selected { edge.fill(.foreground.opacity(0.12)) }
@@ -151,12 +162,14 @@ package struct SidebarKeyStyle: ButtonStyle {
                         ForEach(0..<3, id: \.self) { _ in Circle().frame(width: 2.25, height: 2.25) }
                     }.offset(y: -1)
                 } else {
-                    Detail(kind: kind).stroke(style: StrokeStyle(lineWidth: selected ? 1.95 : 1.65,
-                                                                 lineCap: .round, lineJoin: .round))
+                    Circle().stroke(lineWidth: selected ? 1.95 : 1.65)
+                        .frame(width: 8, height: 8).offset(y: 1)
                 }
             }
         default:
-            WorkbenchGlyph(kind, size: 23, selected: selected, fallback: fallback)
+            // Notes and tasks use the window's actual outline and solid
+            // variants, including their original cutouts at low resolution.
+            WorkbenchGlyph(kind, size: 24, selected: selected, fallback: fallback)
         }
     }
 
@@ -166,18 +179,6 @@ package struct SidebarKeyStyle: ButtonStyle {
             var p = Path()
             func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
             switch kind {
-            case .note:
-                p.move(to: at(8, 3))
-                p.addLine(to: at(16, 3))
-                p.addCurve(to: at(20, 7), control1: at(19, 3), control2: at(20, 4))
-                p.addLine(to: at(20, 14))
-                p.addQuadCurve(to: at(19, 16.5), control: at(20, 15.5))
-                p.addLine(to: at(15.5, 20))
-                p.addQuadCurve(to: at(13, 21), control: at(14.5, 21))
-                p.addLine(to: at(8, 21))
-                p.addCurve(to: at(4, 17), control1: at(5, 21), control2: at(4, 20))
-                p.addLine(to: at(4, 7))
-                p.addCurve(to: at(8, 3), control1: at(4, 4), control2: at(5, 3))
             case .shots:
                 p.move(to: at(6.2, 6))
                 p.addCurve(to: at(10, 3.5), control1: at(8.4, 6), control2: at(7.3, 3.5))
@@ -200,35 +201,9 @@ package struct SidebarKeyStyle: ButtonStyle {
                 p.addQuadCurve(to: at(5.2, 16.95), control: at(5.3, 18.6))
                 p.addQuadCurve(to: at(2.5, 11), control: at(2.5, 14.6))
                 p.addCurve(to: at(12, 3), control1: at(2.5, 6.25), control2: at(6.3, 3))
-            case .todo: p.addEllipse(in: CGRect(x: 3, y: 3, width: 18, height: 18))
             default: break
             }
             p.closeSubpath()
-            return p
-        }
-    }
-
-    private struct Detail: Shape {
-        let kind: WorkbenchGlyph.Kind?
-        func path(in rect: CGRect) -> Path {
-            var p = Path()
-            switch kind {
-            case .note:
-                p.move(to: CGPoint(x: 8, y: 8))
-                p.addLine(to: CGPoint(x: 16, y: 8))
-                p.move(to: CGPoint(x: 8, y: 12))
-                p.addLine(to: CGPoint(x: 13, y: 12))
-                p.move(to: CGPoint(x: 14, y: 20.5))
-                p.addLine(to: CGPoint(x: 14, y: 17.5))
-                p.addQuadCurve(to: CGPoint(x: 16.5, y: 15), control: CGPoint(x: 14, y: 15))
-                p.addLine(to: CGPoint(x: 19.5, y: 15))
-            case .shots: p.addEllipse(in: CGRect(x: 8, y: 9, width: 8, height: 8))
-            case .todo:
-                p.move(to: CGPoint(x: 8, y: 12))
-                p.addLine(to: CGPoint(x: 10.8, y: 14.8))
-                p.addLine(to: CGPoint(x: 16.4, y: 9))
-            default: break
-            }
             return p
         }
     }

@@ -260,7 +260,7 @@ struct DomainButtonBoard: View {
         let voiceIndex = slots.voice(manifests.firstIndex { $0.id == BuiltinCatalog.voice })
         let control = CaptureVoiceControl(voice: modules.voice, slot: voiceIndex, keyCount: grid.frames.count)
         return ZStack(alignment: .topLeading) {
-                TrayCaptureModeBoard(module: modules.tray, grid: grid, accent: host.configuration.accent.color,
+                TrayCaptureModeBoard(module: modules.tray, grid: grid,
                                      reservedSlot: control.reservedSlot)
                     .contextMenu {
                         if control.reservedSlot == nil, let title = control.stopTitle {

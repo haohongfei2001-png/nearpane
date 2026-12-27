@@ -221,8 +221,9 @@ struct ModuleManagementView: View {
 
     private func sectionHeader(_ title: String, count: Int, resetOrder: Bool = false) -> some View {
         HStack(spacing: 7) {
-            Text(title).font(.system(size: 13, weight: .semibold)).accessibilityAddTraits(.isHeader)
-            Text("\(count)").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+            Text(title).font(.system(size: 14, weight: .semibold)).accessibilityAddTraits(.isHeader)
+            Text("\(count)").font(.system(size: 12, weight: .medium)).monospacedDigit()
+                .foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
             Spacer()
             if resetOrder {
                 Button("恢复默认排列") { Task { await host.restoreDefaultModuleOrder() } }
@@ -256,7 +257,6 @@ struct ModuleManagementView: View {
 }
 
 struct ModuleManagementRow: View {
-    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.panelGlass) private var glass
     let host: HostSession
     let modules: EmbeddedModules?
@@ -377,7 +377,9 @@ struct ModuleManagementRow: View {
             if expanded {
                 controls.frame(maxWidth: .infinity, alignment: .trailing)
             }
-            if enabled {
+            if enabled && (DualSurfacePolicy.hasButton(manifest.id)
+                || host.registry.states[manifest.id] == .degraded
+                || (manifest.id == BuiltinCatalog.spaceManagement && modules?.boundary?.needsPermission == true)) {
                 HStack(spacing: 8) {
                     if let buttonNumber, movable || sidebarButtonIDs.count > 1 {
                         if movable { handle(number: buttonNumber) }
@@ -397,19 +399,11 @@ struct ModuleManagementRow: View {
                     }
                     Spacer(minLength: 0)
                     if DualSurfacePolicy.hasButton(manifest.id) { entryLocation }
-                    if host.registry.states[manifest.id] != .degraded {
-                        ModuleCardMark(id: manifest.id)
-                            .stroke(style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
-                            .foregroundStyle(.secondary)
-                            .opacity(contrast == .increased ? 1 : 0.74)
-                            .frame(width: 64, height: 28)
-                            .allowsHitTesting(false).accessibilityHidden(true)
-                    }
                 }
                 .frame(maxHeight: .infinity, alignment: .bottom)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: enabled ? .infinity : nil, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: enabled ? .infinity : nil, alignment: .leading)
         .padding(.horizontal, layout.cardInset)
         .padding(.vertical, enabled ? (layout.cardSpacing + 3) : 12)
         .modifier(ModuleCardFinish(enabled: enabled, targeted: targeted, accent: host.configuration.accent.color))
@@ -437,7 +431,7 @@ struct ModuleManagementRow: View {
             Image(systemName: "circle.grid.2x2.fill").font(.system(size: 10))
             Text(String(number)).monospacedDigit()
         }
-        .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+        .font(.system(size: 12, weight: .medium)).foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
         .frame(minWidth: 36, minHeight: 28, alignment: .leading)
         .contentShape(Rectangle())
         .draggable(manifest.id) {
@@ -478,16 +472,11 @@ struct ModuleManagementRow: View {
     }
 
     private var entryLocation: some View {
-        Picker("入口位置", selection: Binding(get: { inMenu }, set: { inMenu in
-            Task { await host.handle(.setInStatusMenu(manifest.id, inMenu)) }
-        })) {
-            Text("按钮板").tag(false)
-            Text("状态栏菜单").tag(true)
+        ModuleEntryPicker(id: manifest.id, title: ModulePresentation.title(manifest), inMenu: inMenu) { value in
+            Task { await host.handle(.setInStatusMenu(manifest.id, value)) }
         }
-        .pickerStyle(.menu).labelsHidden().controlSize(.small)
-        .fixedSize().disabled(host.configurationProtected)
-        .accessibilityLabel(ModulePresentation.title(manifest) + "入口位置")
-        .accessibilityIdentifier("module-entry-" + manifest.id)
+        .frame(width: 112, height: 28)
+        .disabled(host.configurationProtected)
     }
 
     private var detail: some View {
@@ -537,44 +526,85 @@ struct ModuleManagementRow: View {
 
     private var detailLabel: some View {
         HStack(spacing: 9) {
-            WorkbenchGlyph(.module(manifest.id), size: 23, fallback: manifest.symbol)
-                .foregroundStyle(enabled ? Color.primary : .secondary)
-                .frame(width: 36, height: 36)
-                .background(.primary.opacity(enabled ? 0.055 : 0.03), in: Circle())
-                .overlay(Circle().strokeBorder(.primary.opacity(0.09), lineWidth: 0.75))
+            ModuleCardMark(id: manifest.id, symbol: manifest.symbol, enabled: enabled)
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 8) {
-                    Text(ModulePresentation.title(manifest)).font(.system(size: 15, weight: .semibold)).lineLimit(1).fixedSize()
+                    Text(ModulePresentation.title(manifest)).font(.system(size: enabled ? 16 : 14, weight: .semibold))
+                        .foregroundStyle(Color(nsColor: SidebarTextColor.primary)).lineLimit(1).fixedSize()
                     if enabled, let state = ModulePresentation.status(host.registry.states[manifest.id] ?? .available) {
-                        Text(state).font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
+                        Text(state).font(.system(size: 11, weight: .medium)).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 if awaitingRecovery {
                     Text(inMenu ? "待恢复" : buttonNumber.map { "按钮 \($0) · 待恢复" } ?? "待恢复")
-                        .font(.caption).foregroundStyle(.secondary)
                 } else if manifest.id == BuiltinCatalog.spaceManagement {
                     Text(enabled ? "双窗自动分屏" : "窗口避开侧栏，双窗自动分屏并记住比例")
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .fixedSize(horizontal: false, vertical: true)
                 } else if manifest.id == BuiltinCatalog.tasks {
-                    Text("添加和处理待办").font(.caption).foregroundStyle(.secondary)
+                    Text("添加和处理待办")
                 } else if manifest.id == BuiltinCatalog.memo {
-                    Text("跨日连续书写").font(.caption).foregroundStyle(.secondary)
+                    Text("跨日连续书写")
                 } else if manifest.id == BuiltinCatalog.screenshots {
-                    Text("截图与历史").font(.caption).foregroundStyle(.secondary)
+                    Text("截图与历史")
                 } else if manifest.id == BuiltinCatalog.voice {
                     if prepareVoice == nil {
-                        Text("语音转文字").font(.caption).foregroundStyle(.secondary)
+                        Text("语音转文字")
                     }
                 } else if manifest.id == BuiltinCatalog.lyrics {
-                    Text("随播放自动显示歌词").font(.caption).foregroundStyle(.secondary)
+                    Text("随播放自动显示歌词")
                 } else if manifest.id == BuiltinCatalog.clock {
-                    Text("本地时间与额外时区").font(.caption).foregroundStyle(.secondary)
+                    Text("本地时间与额外时区")
                 } else if !enabled {
-                    Text(manifest.summary).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(manifest.summary).fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .font(.system(size: 12))
+            .foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
             Spacer(minLength: 2)
         }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+    }
+}
+
+/// A SwiftUI borderless menu delegates to a smaller popup labelled only
+/// "chevron.down". Keep the real AppKit target, name and choice together.
+private struct ModuleEntryPicker: NSViewRepresentable {
+    let id: String
+    let title: String
+    let inMenu: Bool
+    let choose: (Bool) -> Void
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeCoordinator() -> Coordinator { Coordinator(choose) }
+
+    func makeNSView(context: Context) -> NSPopUpButton {
+        let popup = NSPopUpButton(frame: .zero, pullsDown: false)
+        popup.isBordered = false
+        popup.controlSize = .small
+        popup.font = .systemFont(ofSize: 12, weight: .medium)
+        popup.alignment = .right
+        popup.addItems(withTitles: ["按钮板", "状态栏菜单"])
+        popup.target = context.coordinator
+        popup.action = #selector(Coordinator.select(_:))
+        return popup
+    }
+
+    func updateNSView(_ popup: NSPopUpButton, context: Context) {
+        context.coordinator.choose = choose
+        popup.isEnabled = isEnabled
+        let index = inMenu ? 1 : 0
+        if popup.indexOfSelectedItem != index { popup.selectItem(at: index) }
+        popup.setAccessibilityIdentifier("module-entry-" + id)
+        popup.setAccessibilityLabel(title + "入口位置")
+        (popup.cell as? NSPopUpButtonCell)?.setAccessibilityLabel(title + "入口位置")
+    }
+
+    @MainActor final class Coordinator: NSObject {
+        var choose: (Bool) -> Void
+        init(_ choose: @escaping (Bool) -> Void) { self.choose = choose }
+        @objc func select(_ popup: NSPopUpButton) {
+            guard popup.isEnabled, (0...1).contains(popup.indexOfSelectedItem) else { return }
+            choose(popup.indexOfSelectedItem == 1)
+        }
     }
 }
 
@@ -607,87 +637,138 @@ private struct ModuleCardFinish: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
 
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.displayScale) private var scale
+    @Environment(\.paneAppearance) private var appearance
+
     func body(content: Content) -> some View {
+        let strong = contrast == .increased || appearance.highContrast
+        let dark = scheme == .dark
+        let shape = RoundedRectangle(cornerRadius: enabled ? WorkbenchVisualPolicy.panelRadius : 16,
+                                     style: .continuous)
+        let edge = Color.primary.opacity(strong ? 0.68 : (dark ? 0.14 : 0.12))
+        let fill = enabled ? Color.white.opacity(dark ? 0.082 : 0.82) : .primary.opacity(0.022)
         content
             .background {
-                let shape = RoundedRectangle(cornerRadius: enabled ? WorkbenchVisualPolicy.panelRadius : 16, style: .continuous)
-                shape.fill(Color.primary.opacity((enabled ? 0.043 : 0.023) + (hovered ? 0.028 : 0)))
-                    .overlay(shape.strokeBorder(targeted ? accent :
-                        Color.primary.opacity(contrast == .increased ? 0.60 : (enabled ? 0.092 : 0.065)),
-                        lineWidth: targeted ? 2 : 1))
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: hovered)
+                shape.fill(fill)
+                    .shadow(color: .black.opacity(enabled && !strong ? (dark ? 0.10 : 0.044) : 0),
+                            radius: 3, y: 1)
+                    .overlay(shape.fill(Color.primary.opacity(hovered ? 0.026 : 0)))
+                    .overlay(shape.strokeBorder(targeted ? accent : edge,
+                                                 lineWidth: targeted ? 2 : (strong ? 1 : 1 / max(1, scale))))
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)
                     .allowsHitTesting(false)
             }
             .onHover { hovered = $0 }
     }
 }
 
-/// Small, static illustrations. Opening management never observes the
-/// document, image archive, player or live transcription to draw these.
-private struct ModuleCardMark: Shape {
+/// One identity per card. The small studies show what the module holds,
+/// without observing a notebook, photo, microphone, window or player.
+private struct ModuleCardMark: View {
     let id: String
+    let symbol: String
+    let enabled: Bool
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.paneAppearance) private var appearance
 
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        func line(_ x: CGFloat, _ y: CGFloat, to endX: CGFloat, _ endY: CGFloat) {
-            p.move(to: CGPoint(x: x, y: y))
-            p.addLine(to: CGPoint(x: endX, y: endY))
+    var body: some View {
+        let strong = contrast == .increased || appearance.highContrast
+        let ink = Color(nsColor: enabled || strong ? SidebarTextColor.primary : SidebarTextColor.secondary)
+        Group {
+            if enabled && Self.hasIllustration(id) {
+                Canvas { context, _ in
+                    let line = StrokeStyle(lineWidth: strong ? 2 : 1.65, lineCap: .round, lineJoin: .round)
+                    func stroke(_ path: Path, soft: Bool = false) {
+                        context.stroke(path, with: .color(ink.opacity(soft && !strong ? 0.48 : 1)), style: line)
+                    }
+                    func rule(_ x: CGFloat, _ y: CGFloat, _ x2: CGFloat, _ y2: CGFloat, soft: Bool = false) {
+                        var path = Path()
+                        path.move(to: .init(x: x, y: y))
+                        path.addLine(to: .init(x: x2, y: y2))
+                        stroke(path, soft: soft)
+                    }
+                    func paper(_ rect: CGRect, radius: CGFloat = 4) {
+                        let p = Path(roundedRect: rect, cornerRadius: radius, style: .continuous)
+                        context.fill(p, with: .color(ink.opacity(0.045)))
+                        stroke(p)
+                    }
+                    switch id {
+                    case BuiltinCatalog.memo:
+                        paper(.init(x: 6, y: 3, width: 24, height: 30))
+                        rule(11, 11, 25, 11)
+                        rule(11, 16, 25, 16, soft: true)
+                        rule(11, 21, 21, 21, soft: true)
+                    case BuiltinCatalog.tasks:
+                        for y: CGFloat in [8, 18, 28] {
+                            let ring = Path(ellipseIn: .init(x: 3, y: y-3.5, width: 7, height: 7))
+                            if y == 8 {
+                                context.fill(ring, with: .color(ink))
+                            } else { stroke(ring) }
+                            rule(15, y, y == 28 ? 26 : 33, y, soft: y == 8)
+                        }
+                    case BuiltinCatalog.voice:
+                        for (i, height) in [6, 15, 10, 26, 18, 10, 21, 12, 5].enumerated() {
+                            let x = CGFloat(i) * 3.75 + 3
+                            let bar = CGRect(x: x-1, y: 18-CGFloat(height)/2, width: 2, height: CGFloat(height))
+                            context.fill(Path(roundedRect: bar, cornerRadius: 1),
+                                         with: .color(ink.opacity(strong || (2...6).contains(i) ? 1 : 0.48)))
+                        }
+                    case BuiltinCatalog.screenshots where !strong:
+                        // A pair of static prints recalls the tray without reading it.
+                        func printCard(_ color: Color, angle: Double, x: CGFloat) {
+                            var card = context
+                            card.translateBy(x: x, y: 18)
+                            card.rotate(by: .degrees(angle))
+                            let tile = Path(roundedRect: .init(x: -12, y: -10, width: 24, height: 20),
+                                            cornerRadius: 3, style: .continuous)
+                            card.fill(tile, with: .color(color))
+                            card.stroke(tile, with: .color(.white.opacity(0.9)), lineWidth: 1)
+                            var hill = Path()
+                            hill.move(to: .init(x: -11, y: 4))
+                            hill.addCurve(to: .init(x: 11, y: 1), control1: .init(x: -1, y: -12),
+                                          control2: .init(x: -2, y: 15))
+                            card.stroke(hill, with: .color(.white.opacity(0.9)), lineWidth: 1.2)
+                            card.fill(Path(ellipseIn: .init(x: 3, y: -6, width: 3, height: 3)), with: .color(.white))
+                        }
+                        printCard(Color(red: 0.19, green: 0.39, blue: 0.53), angle: -12, x: 14.5)
+                        printCard(Color(red: 0.10, green: 0.54, blue: 0.46), angle: 7, x: 21.5)
+                    case BuiltinCatalog.screenshots:
+                        var back = Path()
+                        back.move(to: .init(x: 3, y: 24))
+                        back.addLine(to: .init(x: 3, y: 9))
+                        back.addQuadCurve(to: .init(x: 7, y: 5), control: .init(x: 3, y: 5))
+                        back.addLine(to: .init(x: 28, y: 5))
+                        stroke(back, soft: true)
+                        paper(.init(x: 7, y: 9, width: 26, height: 21))
+                        context.fill(Path(ellipseIn: .init(x: 23, y: 13, width: 4, height: 4)), with: .color(ink))
+                        rule(10, 26, 17, 19)
+                        rule(17, 19, 24, 26)
+                        rule(22, 24, 26, 20)
+                        rule(26, 20, 30, 24)
+                    case BuiltinCatalog.spaceManagement:
+                        paper(.init(x: 2, y: 6, width: 32, height: 24))
+                        rule(18, 6, 18, 30)
+                        rule(28, 10, 28, 26, soft: true)
+                    default: break
+                    }
+                }
+            } else {
+                WorkbenchGlyph(.module(id), size: enabled ? 28 : 22, fallback: symbol)
+                    .foregroundStyle(ink)
+            }
         }
-        func circle(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) {
-            p.addEllipse(in: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
-        }
+        .frame(width: 36, height: 36)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private static func hasIllustration(_ id: String) -> Bool {
         switch id {
-        case BuiltinCatalog.spaceManagement:
-            for (x, width): (CGFloat, CGFloat) in [(1, 39), (43, 25), (71, 6)] {
-                p.addRoundedRect(in: CGRect(x: x, y: 2, width: width, height: 24),
-                                 cornerSize: CGSize(width: 3, height: 3))
-            }
-        case BuiltinCatalog.screenshots:
-            line(64, 2, to: 33, 2)
-            p.addQuadCurve(to: CGPoint(x: 29, y: 6), control: CGPoint(x: 29, y: 2))
-            p.addLine(to: CGPoint(x: 29, y: 21))
-            p.addRoundedRect(in: CGRect(x: 34, y: 6, width: 38, height: 20), cornerSize: CGSize(width: 4, height: 4))
-            circle(63, 12, 2)
-            line(37, 23, to: 46, 14)
-            p.addLine(to: CGPoint(x: 54, y: 22))
-            p.addLine(to: CGPoint(x: 58, y: 18))
-            p.addLine(to: CGPoint(x: 63, y: 23))
-        case BuiltinCatalog.memo:
-            line(14, 6, to: 52, 6); line(14, 14, to: 44, 14); line(14, 22, to: 36, 22)
-            line(51, 23, to: 52, 18)
-            p.addLine(to: CGPoint(x: 67, y: 3))
-            p.addLine(to: CGPoint(x: 71, y: 7))
-            p.addLine(to: CGPoint(x: 56, y: 22))
-            p.closeSubpath()
-            line(64, 6, to: 68, 10)
-        case BuiltinCatalog.tasks:
-            circle(20, 7, 5); circle(20, 21, 5)
-            line(17.5, 7, to: 19.5, 9); p.addLine(to: CGPoint(x: 22.5, y: 5.5))
-            line(32, 7, to: 72, 7); line(32, 21, to: 58, 21)
-        case BuiltinCatalog.clock:
-            // The minute hand is shared. Don't read a live clock for the card.
-            for x: CGFloat in [29, 60] {
-                circle(x, 14, 12)
-                line(x + (x == 29 ? -5 : 5), 11, to: x, 14)
-                p.addLine(to: CGPoint(x: x + 5, y: 20))
-            }
-        case BuiltinCatalog.lyrics:
-            circle(23, 14, 12); circle(23, 14, 3)
-            p.move(to: CGPoint(x: 15, y: 14))
-            p.addQuadCurve(to: CGPoint(x: 23, y: 6), control: CGPoint(x: 15, y: 6))
-            line(43, 7, to: 66, 7); line(43, 14, to: 73, 14); line(43, 21, to: 60, 21)
-        case BuiltinCatalog.voice:
-            for (i, h) in [4, 9, 16, 10, 23, 15, 11, 20, 25, 18, 10, 6, 13, 8, 4].enumerated() {
-                let x = CGFloat(i * 5 + 3)
-                line(x, 14 - CGFloat(h) / 2, to: x, 14 + CGFloat(h) / 2)
-            }
-        default: break
+        case BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.screenshots,
+             BuiltinCatalog.voice, BuiltinCatalog.spaceManagement: true
+        default: false
         }
-        // The original illustrations share a 78 × 28 canvas. Fit it as a
-        // unit so the last stroke retains the same inset as the menu above.
-        let scale = min(rect.width / 78, rect.height / 28)
-        return p.applying(CGAffineTransform(a: scale, b: 0, c: 0, d: scale,
-                                           tx: rect.maxX - 78 * scale, ty: rect.midY - 14 * scale))
     }
 }
 

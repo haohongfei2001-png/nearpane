@@ -284,8 +284,9 @@ struct SurfaceGlassRendering: View {
         let appearance = SurfaceGlassAppearance(settings: settings, role: role, dark: dark, opaque: reduceTransparency)
         let edgeStrength = reduceTransparency ? 1 : appearance.materialOpacity
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        let edge = Color.primary.opacity((dark ? 0.12 : 0.085) * edgeStrength)
-        let pixel = 1 / max(1, displayScale)
+        // One edge is enough to separate adjacent sheets. An inset specular
+        // line made a second, brighter contour at 1×, especially in dark mode.
+        let edge = Color.primary.opacity(increasedContrast ? 0.65 : (dark ? 0.16 : 0.115) * edgeStrength)
         ZStack {
             if appearance.materialOpacity > 0 {
                 SurfaceCardMaterial(radius: radius, opacity: appearance.materialOpacity)
@@ -293,21 +294,8 @@ struct SurfaceGlassRendering: View {
             shape.fill(appearance.wash)
         }
             .clipShape(shape)
-            .overlay {
-                if increasedContrast {
-                    shape.strokeBorder(Color.primary.opacity(0.65), lineWidth: 1)
-                } else {
-                    shape.strokeBorder(edge, lineWidth: pixel)
-                    if !reduceTransparency {
-                        let light = Color.white.opacity((dark ? 0.16 : 0.84) * edgeStrength)
-                        shape.inset(by: pixel).strokeBorder(
-                            LinearGradient(colors: [light, light.opacity(0.22), .clear],
-                                           startPoint: .topLeading, endPoint: .bottomTrailing),
-                            lineWidth: pixel)
-                    }
-                }
-            }
-            .shadow(color: .black.opacity((dark ? 0.18 : 0.075) * edgeStrength), radius: 5, y: 2)
+            .overlay(shape.strokeBorder(edge, lineWidth: increasedContrast ? 1 : 1 / max(1, displayScale)))
+            .shadow(color: .black.opacity((dark ? 0.12 : 0.055) * edgeStrength), radius: 6, y: 2)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

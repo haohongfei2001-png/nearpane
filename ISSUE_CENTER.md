@@ -53,6 +53,7 @@
 
 | 编号 | 等级 | 状态 | 影响与下一步 | 依据 |
 |---|---|---|---|---|
+| NP-020-VISUAL | P2 | 已修待验 | 所有者反馈 22 版主窗与侧栏外观多处不及 20 版。23 版设计分支调整导航、模块卡片和仓库工具栏，校正轻背景下悬停压过选中的问题，统一记事本与待办字号。合入前复核首装与窄窗、亮暗背景连续切板、停留和按下，以及两键高度长待办的首尾行。保留成品多屏与高刷新率观察。 | [L286][主窗] [模块](Sources/NearpaneUI/ModuleManagementView.swift) [双板](Tests/NearpaneUITests/SidebarVisualV2RenderTests.swift) |
 | NP-022-JOURNAL-TAIL | P0 | 已修待验 | 恢复副本写入失败后，外部工具统一改写多行日志的换行符再追加，可能让隔离稿覆盖正文或待办。23 在比对原始摘要时兼容 LF 和 CRLF，不改写原件。Mac 临时库已验两种转换、半行补完、只读查看、救援导出、保存重试与重开，独立新编辑可恢复。保留签名成品复验。 | [存储](Sources/NearpaneUI/NotebookPersistence.swift) [复现与回归](Tests/NearpaneUITests/NotebookIncrementalPersistenceTests.swift) [L20][迭代022] |
 | NP-022-NOTE-UNDO-REPLAY | P0 | 已修待验 | 跨日相接的「甲乙」「丙」，以同名目录阻断恢复副本写入时，删「乙」再撤销。Mac 隔离实测保存返回成功，主快照为「甲乙丙」，只读和可写重开却都变「甲丙」，救援读取也将缺字内容标为完整。结构撤销还原旧时间，本机已撤销的删除增量仍可重放。让快照一并标记已吸收的本机增量，核对副本失败、写快照后中断、撤销后改字、冷读和导出。修好副本再试也未找回，撤销后把「乙」改成「戊」仍丢字。副本可写及删除首字的对照正常。 145 修订。保存快照前核查两份日志，已撤销而仍能重放的增量随快照隔离。副本受阻时保护未保存状态。 | [交界删除](https://github.com/haohongfei2001-png/nearpane/blob/50afdb8620ad4c42c546816da36c5b124125710e/Sources/NearpaneUI/NotebookTextProjection.swift#L380-L387) [撤销](https://github.com/haohongfei2001-png/nearpane/blob/50afdb8620ad4c42c546816da36c5b124125710e/Sources/NearpaneUI/SidebarNotebook.swift#L405-L415) [快照](https://github.com/haohongfei2001-png/nearpane/blob/50afdb8620ad4c42c546816da36c5b124125710e/Sources/NearpaneUI/NotebookPersistence.swift#L496-L531) [回放](https://github.com/haohongfei2001-png/nearpane/blob/50afdb8620ad4c42c546816da36c5b124125710e/Sources/NearpaneUI/NotebookPersistence.swift#L674-L694) |
 | NP-021-GRANT | P0 | 已修待验 | 预览曾把录屏授权绑到旧签名。分清调用组件、旧副本和用户首次确认，覆盖更新、重开、撤权后实际截图。 | [L174][双板] |
@@ -238,7 +239,6 @@
 |---|---|---|---|---|
 | NP-020-FOOTPRINT | P2 | 暂缓 | 转 0.0.23 跟进。区分资料、资源与缓存占用，核对实际差值，不按年龄清除原件、草稿或登录。 | [L228][风险] |
 | NP-020-DOT-SIZE | P2 | 暂缓 | 转 0.0.23 跟进。同架构对照下载、安装和 Chromium 常驻开销，减包后复验身份、登录、附件与语音。022 避免重复 view 尺寸更新；三次 Mac 隔离场景收起 7 s 的 Electron 工作集之和约 153–362 MiB，四进程、保留原页面；非独占内存、非同负载正式服务对比，不能据此宣称性能提升。 | [L291][主窗] |
-| NP-020-VISUAL | P2 | 暂缓 | 转 0.0.23 跟进。继续非阻塞视觉精修。用户尺寸、主要操作及跨板连续性出现实际退化时另按风险处理。 | [L286][主窗] |
 | NP-020-OPERATIONS | P2 | 暂缓 | 转 0.0.23 跟进。补英文、可访问性及长期指标，统计继续按构建和用户意愿控制。 | [L263][系统] |
 
 ## 2. Beta R4 独立待办

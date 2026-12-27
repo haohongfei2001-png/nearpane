@@ -83,29 +83,54 @@ struct DomainButtonBoardTests {
         #expect(panel.frame.insetBy(dx: -1, dy: -1).contains(frame))
     }
 
-    @Test func activeSymbolsRemainLegibleOnTintedKeysInBothAppearances() {
+    @Test(arguments: [CGFloat(1), CGFloat(2)])
+    func selectionOutweighsHoverAndKeepsPressedSymbolsLegible(scale: CGFloat) throws {
         for scheme in [ColorScheme.light, .dark] {
             var environment = EnvironmentValues()
             environment.colorScheme = scheme
             let dark = scheme == .dark
-            // Native board samples in standard contrast, including the
-            // selected key tint and the capture key's pressed overlay.
-            let base: Float = dark ? 0.18 : 0.94
+            // Sample the actual selector paint, including the held overlay.
+            // A white disk on white glass used to disappear in this state.
+            func sample(selected: Bool, hovered: Bool, pressed: Bool = false) throws -> Color.Resolved {
+                let style = SidebarKeyStyle(selected: selected, hovered: hovered)
+                let renderer = ImageRenderer(content:
+                    Color(white: dark ? 0.25 : 0.96)
+                        .overlay { style.feedback(pressed: pressed) }
+                        .frame(width: 56, height: 56)
+                        .environment(\.colorScheme, scheme)
+                        .environment(\.displayScale, scale))
+                renderer.scale = scale
+                // Sample the opaque centre in a named sRGB bitmap. AppKit's
+                // calibrated colorAt conversion can remap an sRGB byte twice.
+                let image = try #require(renderer.cgImage)
+                let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+                let pixel = try #require(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8,
+                    bytesPerRow: 4, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                pixel.draw(image, in: CGRect(x: -image.width / 2, y: -image.height / 2,
+                                             width: image.width, height: image.height))
+                let bytes = try #require(pixel.data).assumingMemoryBound(to: UInt8.self)
+                try #require(bytes[3] == 255)
+                return .init(red: Float(bytes[0]) / 255, green: Float(bytes[1]) / 255, blue: Float(bytes[2]) / 255)
+            }
+            let idle = try sample(selected: false, hovered: false)
+            let hover = try sample(selected: false, hovered: true)
+            let selected = try sample(selected: true, hovered: false)
+            let held = try sample(selected: true, hovered: true, pressed: true)
+            let sign: Float = dark ? 1 : -1
+            #expect(sign * (hover.red - idle.red) > 0.01)
+            #expect(sign * (selected.red - hover.red) > 0.03)
+            #expect(sign * (held.red - selected.red) > 0.01)
             func luminance(_ c: Color.Resolved) -> Float {
                 0.2126 * c.linearRed + 0.7152 * c.linearGreen + 0.0722 * c.linearBlue
             }
             for accent in ProductAccent.allCases {
-                let tint = accent.color.resolve(in: environment)
                 let ink = BoardSymbolStyle(accent: accent.color, fallback: .primary)
                     .resolve(in: environment).resolve(in: environment)
-                func channel(_ value: Float) -> Float {
-                    let plate = base * 0.87 + min(1, max(0, value)) * 0.13
-                    return plate * 0.87 + (dark ? 0.13 : 0)
+                for surface in [selected, held] {
+                    let a = luminance(ink), b = luminance(surface)
+                    let ratio = (max(a,b) + 0.05) / (min(a,b) + 0.05)
+                    #expect(ratio >= 3, "\(accent) in \(scheme), plate \(surface)")
                 }
-                let surface = Color.Resolved(red: channel(tint.red), green: channel(tint.green), blue: channel(tint.blue))
-                let a = luminance(ink), b = luminance(surface)
-                let ratio = (max(a,b) + 0.05) / (min(a,b) + 0.05)
-                #expect(ratio >= 3, "\(accent) in \(scheme)")
             }
         }
     }
