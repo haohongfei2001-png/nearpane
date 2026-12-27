@@ -34,11 +34,26 @@ struct ScreenshotTextRecognition: Sendable {
             .flatMap(CGImagePropertyOrientation.init(rawValue:)) ?? .up
         var config = ImageAnalyzer.Configuration([.text])
         config.locales = ["zh-Hans", "zh-Hant", "en-US"]
+        return await analyzeText {
+            let analysis = try await ImageAnalyzer().analyze(image, orientation: orientation, configuration: config)
+            return analysis.transcript
+        }
+    }
+
+    // The system analysis service can invalidate its connection between two
+    // requests. Repeat only that read, once, with a fresh analyzer. Decoding
+    // and the caller's clipboard transaction each still happen just once.
+    func analyzeText(_ read: () async throws -> String) async -> Result {
         do {
             try Task.checkCancellation()
-            let analysis = try await ImageAnalyzer().analyze(image, orientation: orientation, configuration: config)
+            let text: String
+            do {
+                text = try await read()
+            } catch let error as CocoaError where error.code == .xpcConnectionInvalid {
+                try Task.checkCancellation()
+                text = try await read()
+            }
             try Task.checkCancellation()
-            let text = analysis.transcript
             return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .noText : .text(text)
         } catch {
             return Task.isCancelled ? .cancelled : .unavailable

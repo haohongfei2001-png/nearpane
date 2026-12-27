@@ -20,7 +20,7 @@
 
 | 编号 | 等级 | 状态 | 影响与下一步 | 依据 |
 |---|---|---|---|---|
-| NP-023-OCR-COLD | P1 | 待核 | 原始 Vision 冷进程曾耗时 214 秒。改用系统实况文本，仅按用户操作读取原图。Mac 两次独立编译首次约 2.36 和 2.33 秒，4K 合成图约 1.14 秒。实际仓库详情按钮 0.99 秒写入独立剪贴板，取消、外部复制优先、简繁英、空白与截断图片通过。23 联测有一次英文两行样本在 0.08 秒返回不可用，同轮仓库复制通过。原测试包另起两进程均正常。保留首次失败，继续区分解码与系统分析错误，核对全新系统。 | [样本](Tests/NearpaneTrayTests/ScreenshotTextRecognitionTests.swift) [仓库实测](Tests/NearpaneTrayTests/ScreenshotArchiveScrollTests.swift) [识别](Sources/NearpaneTray/ScreenshotTextRecognition.swift) |
+| NP-023-OCR-COLD | P1 | 待核 | 原始 Vision 冷进程曾耗时 214 秒。改用系统实况文本，仅按用户操作读取原图。Mac 两次独立编译首次约 2.36 和 2.33 秒，4K 合成图约 1.14 秒。实际仓库详情按钮 0.99 秒写入独立剪贴板，取消、外部复制优先、简繁英、空白与截断图片通过。23 联测两次英文两行样本返回不可用，均对应 VisionKit 的 NSCocoaErrorDomain 4099。仅连接失效时换实例重读一次，不重复解码或写入。Mac 六项识别测试通过，含持续失联、同码异域和取消。仍需验证系统真实失联恢复及全新系统。 | [样本](Tests/NearpaneTrayTests/ScreenshotTextRecognitionTests.swift) [仓库实测](Tests/NearpaneTrayTests/ScreenshotArchiveScrollTests.swift) [识别](Sources/NearpaneTray/ScreenshotTextRecognition.swift) |
 | NP-023-TASK-PORTABLE-EXPORT | P2 | 回归 | 0.0.23 在待办仓库导出全部已建立记录，保留完成状态和多行正文。Mac 实测 510 和 850 点窗口的系统保存面板，取消不写入，确认后文件逐字节一致。5,000 项导出期间修改首项，导出快照不变，重开保留新修改。 | [导出](Sources/NearpaneUI/NotebookExport.swift) [测试](Tests/NearpaneUITests/NotebookExportTests.swift) |
 | NP-023-VOICE-PROFESSIONAL | P2 | 待修 | 两轮六段专业合成文件，分别使用 12 个进程录入和重开。每轮六段开头和完整 PCM 全部一致，三段短句准确。专业样本仅 8/16 个关键事实正确，2/6 段全部关键事实正确。清晰样本已错录编号和金额，加噪后术语及中英混合也会错。不以原音保存成功代替准确性，不自动改写数字。 | [文件回放](scripts/acceptance/native-spaces/p4-file-corpus.py) [评分测试](scripts/acceptance/native-spaces/test_p4_file_corpus.py) |
 | NP-023-LRC-ANGLE-SCAN | P2 | 回归 | 修复未闭合字级时间标记反复扫描。1.6 万字符未闭合输入从 2.603 秒降至 0.0088 秒，含末尾闭合从 7.375 秒降至 0.0052 秒。Mac 原生异常输入、Unicode、时间轴和离线歌词回归通过。连续选取和逐行定位另见 NP-011-LYRICS-RANGE-001。 | [读取器](Products/LyricTile/Sources/LyricServices/LRCReader.swift) [测试](Tests/NearpaneLyricsTests/LyricMalformedInputTests.swift) |
@@ -217,7 +217,7 @@
 |---|---|---|---|---|
 | NP-SCREENSHOT-NATIVE-EXPERIENCE-001 | P1 | 待核 | d98abf58 窗口截图和连续 6 轮区域截图通过。整屏仍有未确认归属的光标层，单显示器整屏无法稳定定位选择器，两个场景均发出 0 个事件。保留整屏、混合缩放、跨屏拖动、帧间停顿和系统级鼠标操作验收。 | [L417][回归] [实测][二轮022] [复测](https://github.com/haohongfei2001-png/nearpane/actions/runs/51956906968) |
 | NP-TRAY-DRAG-CRASH-001 | P1 | 待核 | 拖动持有原件时连拍刷新，覆盖取消、目标拒收和延迟回调。保留旧堆损坏诊断，未复现不视为查明。 | [L420][回归] |
-| NP-WAREHOUSE-SCREENSHOT-001 | P1 | 已修待验 | 在签名包实做连拍、手动滚动、新图到达与放大原图后收起，保持原浏览位置。 | [L424][回归] |
+| NP-WAREHOUSE-SCREENSHOT-001 | P1 | 已修待验 | 23 原生联测中，680 pt 从最新图详情返回时一次未在 3 秒内显示第 33 张，920 pt 通过。原时限下专项与下一轮联测均通过。保留反例，在签名包复查连拍、手动滚动、新图到达与放大原图后收起的位置。 | [L424][回归] |
 | NP-020-REATTACH | P1 | 已修待验 | 结果未知时由本人确认重试并重新选目标，真实草稿不重复附加、不误投、不自动发送。 | [L249][减法] |
 | NP-020-CAPTURE-STOP | P1 | 已修待验 | 停止或取消监听时目录与授权文件可能同时不可写。复测重连、重启风险提示、恢复和原图保留。 | [L300][截图] |
 | NP-020-SHOT-DELETE-RETRY | P1 | 已修待验 | 临时截图混合批次中只重试移动失败的原件，筛选往返未扩大删除范围。跨页失败后追加全选、换查询或收起原图仍需连贯复测。 | [L301][截图] |
