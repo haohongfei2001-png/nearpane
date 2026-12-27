@@ -517,6 +517,9 @@ struct NotebookLibraryView: View {
                     }
                 }.padding(.leading, 10).padding(.trailing, 4).frame(width: layout.searchWidth, height: 32)
                     .modifier(LibrarySearchChrome())
+                NotebookExportButton(notebook: notebook, tasks: true)
+                    .frame(width: 32, height: 32).background(Color(nsColor: .textBackgroundColor).opacity(0.78), in: Circle())
+                    .overlay(Circle().strokeBorder(.primary.opacity(0.09), lineWidth: 0.7).allowsHitTesting(false))
                 Button {
                     NotebookTextEditor.finishMarkedText()
                     guard let id = notebook.appendTaskBlock(asynchronously: true) else { return }

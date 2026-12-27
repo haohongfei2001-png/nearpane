@@ -43,6 +43,38 @@ import Testing
         #expect(try Data(contentsOf: target) == Data(snapshot.plainText.utf8))
     }
 
+    @Test func portableTaskSnapshotKeepsCompletedRowsAndMultilineTextWithoutDraftsOrNotes() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        #expect(notebook.updateContinuousText("这段记事本不属于待办"))
+        let first = try #require(notebook.appendTaskBlock(body: "完成实验🧪\n[ ] 第二行"))
+        let done = try #require(notebook.appendTaskBlock(body: "已完成的任务"))
+        #expect(notebook.setCompleted(done, completed: true))
+        _ = try #require(notebook.appendTaskBlock())
+        let before = notebook.contents
+        let revision = notebook.taskRevision
+        let snapshot = NotebookExport.taskSnapshot(notebook: notebook)
+        #expect(snapshot.plainText == "[ ] 完成实验🧪\n    [ ] 第二行\n[x] 已完成的任务")
+        #expect(notebook.contents == before && notebook.taskRevision == revision)
+        #expect(notebook.taskRecords.map(\.id) == [first, done])
+        #expect(notebook.updateSidebarBody(first, body: "后来修改"))
+        // Copy reflects the instant the save panel was confirmed, not a later edit.
+        #expect(snapshot.plainText.contains("完成实验"))
+        #expect(NotebookExport.taskSnapshot(notebook: notebook).plainText == "[ ] 后来修改\n[x] 已完成的任务")
+    }
+
+    @Test func portableTaskSnapshotMarksPartialRecovery() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        _ = try #require(notebook.appendTaskBlock(body: "已核验的文字"))
+        try #require(notebook.edit { $0.partialJournalRecovery = true })
+        let snapshot = NotebookExport.taskSnapshot(notebook: notebook)
+        #expect(snapshot.plainText.hasPrefix("Nearpane 当前待办文字副本（不完整）"))
+        #expect(snapshot.plainText.hasSuffix("[ ] 已核验的文字"))
+    }
+
     @Test func plainTextPreservesUnicodeWhitespaceAndUndatedContent() {
         let body = "  旧正文🧑🏽‍🔬\t\ne\u{301}，第二行\n\n"
         let withoutDates = NotebookExport.Snapshot(body: body, dateMarkers: [])
