@@ -43,7 +43,12 @@ progress {width:min(42vw,96px);height:4px;accent-color:#3785eb}
 }
 /* Height varies with the board. Keep the full notice beside its action,
    including at the 55/56 px boundary and with enlarged text. */
-body:not(.full):not(.compact) span {display:block;min-height:0;max-height:100%;overflow:auto}
+body:not(.full):not(.compact) span {
+  display:block;min-height:0;max-height:100%;overflow:auto;scrollbar-width:thin;
+  /* Space for CJK glyphs below the last baseline at fractional line heights.
+     Include this in the scroll range at both 55 and 56 pt. */
+  padding-block:2px
+}
 @media (max-height:35px), (max-width:299px) {
   body:not(.full):not(.compact) aside {flex-direction:row;gap:3px;padding:0 4px}
   body:not(.full):not(.compact) span {line-height:1.25}

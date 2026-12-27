@@ -56,10 +56,8 @@
   let pastes = 0
   wc.paste = () => { pastes++; void wc.insertText('trade-off') }
   try {
-    await showBoard({x:pos.x+24,y:pos.y+24,width:236,height:134}, 'default question')
     await ready("innerWidth===236 && innerHeight===134 && pane.dataset.npDot === 'write' && hit(field) && hit(send)", 'first draft and send')
     await inspect(`
-      window.originalShell = shell.cloneNode(true)
       field.firstElementChild.textContent = ''
       list.replaceChildren()
       shell.style.fontFamily = '-apple-system, sans-serif'
@@ -170,20 +168,5 @@
     console.log('PASS long reply, follow-up, menu, attachment, five editor sizes and route change')
   } finally {
     wc.paste = paste
-    // Simulate loss of the isolated enhancement. The CSS-only baseline
-    // remains operational, including the 58 px and 32 px paths.
-    await wc.executeJavaScriptInIsolatedWorld(1001, [{code:'globalThis.stopQuestionRow?.()'}])
-    await inspect(`
-      if (window.originalShell) {
-        const old = window.originalShell
-        old.querySelector('[data-np-actions]')?.remove()
-        const main = old.querySelector('main')
-        main.removeAttribute('data-np-dot')
-        main.removeAttribute('data-np-tools')
-        main.style.removeProperty('--np-footer')
-        shell.replaceWith(old)
-        delete window.originalShell
-      }
-    `)
   }
 }

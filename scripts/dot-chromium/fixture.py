@@ -158,6 +158,49 @@ async function requestSystemAudio() { return true }
       panel.on(event, () => snapshot('after native ' + event))
     }
     const qa = async () => {
+      const check = async (fn, why, ms = 2200) => {
+        const deadline = Date.now() + ms
+        while (!(await fn())) {
+          if (Date.now() > deadline) throw Error(why)
+          await new Promise(r => setTimeout(r, 30))
+        }
+      }
+      // Board interactions must use precisely the native host command
+      // entry point. A bare showInactive() can omit the explicit panelShown
+      // reconciliation, and bare hide() omits synchronous grant revocation.
+      const hideBoard = async label => {
+        snapshot('before hide ' + label)
+        command('hide')
+        await check(() => !panel.isVisible() && controlsParked, 'host did not conceal board: ' + label)
+        snapshot('after hide ' + label)
+      }
+      const showBoard = async (frame, label) => {
+        snapshot('before show ' + label)
+        command('board ' + [frame.x,frame.y,frame.width,frame.height].map(Math.round).join(' '))
+        await check(() => panel.isVisible() && !controlsParked, 'host did not show board: ' + label)
+        snapshot('after show ' + label)
+      }
+      // Keep UI interactions outside the original 38 s combined login,
+      // recovery and media budget. This process has its own required receipt.
+      if (process.env.DOT_FIXTURE === 'question') {
+        panel.setAlwaysOnTop(false)
+        const pos = screen.getPrimaryDisplay().workArea
+        await showBoard({x:pos.x+24,y:pos.y+24,width:236,height:134}, 'question board')
+        const base = require('./policy.cjs').base
+        await check(() => root?.painted && root.webContents.getURL() === base+'/dots',
+          'question board did not load', 7000)
+        const wc = root.webContents
+        await mountEmbedded(wc)
+        panel.setIgnoreMouseEvents(true)
+        focusPage()
+        await check(() => wc.isFocused() && wc.executeJavaScript('document.hasFocus()'),
+          'no keyboard focus for question board')
+        // TEST_QUESTION_ROW
+        const result = await fetch(base + '/qa-question/' + process.versions.electron)
+        if (!result.ok || await result.text() !== 'ok') throw Error('missing question receipt')
+        finish()
+        return
+      }
       if (process.env.DOT_FIXTURE === 'return') {
         // Start a real host pipe cold and collapsed. A process existing is
         // not consent to load the website; wait for the host hide command.
@@ -186,28 +229,6 @@ async function requestSystemAudio() { return true }
       if (process.env.DOT_FIXTURE !== 'return') {
         await fetch(require('./policy.cjs').base + '/qa-controls-ready')
         return
-      }
-      const check = async (fn, why, ms = 2200) => {
-        const deadline = Date.now() + ms
-        while (!(await fn())) {
-          if (Date.now() > deadline) throw Error(why)
-          await new Promise(r => setTimeout(r, 30))
-        }
-      }
-      // Board interactions must use precisely the native host command
-      // entry point. A bare showInactive() can omit the explicit panelShown
-      // reconciliation, and bare hide() omits synchronous grant revocation.
-      const hideBoard = async label => {
-        snapshot('before hide ' + label)
-        command('hide')
-        await check(() => !panel.isVisible() && controlsParked, 'host did not conceal board: ' + label)
-        snapshot('after hide ' + label)
-      }
-      const showBoard = async (frame, label) => {
-        snapshot('before show ' + label)
-        command('board ' + [frame.x,frame.y,frame.width,frame.height].map(Math.round).join(' '))
-        await check(() => panel.isVisible() && !controlsParked, 'host did not show board: ' + label)
-        snapshot('after show ' + label)
       }
       const exerciseLoginEditing = async contents => {
         if (!contents.getURL().startsWith('http://localhost:') || !active().login ||
@@ -560,65 +581,69 @@ async function requestSystemAudio() { return true }
       })()`)
       if (!usable) throw Error('narrow composer obscured')
       console.log('PASS narrow history scroll and composer hit targets')
-      // The signed-in document stacks three independently positioned layers.
-      // A linear log/form fixture cannot catch the profile covering the editor.
-      await wc.executeJavaScript(`(() => {
-        const shell = document.createElement('div')
-        shell.id = 'embedded-test'
-        shell.className = 'shell-debug-panel-margins'
-        shell.style.cssText = 'position:relative;height:100dvh;background:white'
-        shell.innerHTML = \\`
-          <style>
-            body { margin:0 }
-            #embedded-test * {box-sizing:border-box}
-            #embedded-test button {width:36px;height:36px;padding:0}
-            .shell-header-controls {display:flex;position:fixed;inset:0 0 auto;height:52px;z-index:3}
-            .origin-top {position:absolute;inset:0 0 auto;z-index:4;pointer-events:none}
-            .origin-top > div {display:flex;justify-content:center;padding-top:6px}
-            .origin-top button {position:absolute;inset:0;width:100% !important;height:100% !important;pointer-events:auto}
-            .reply-chain-room-avatar {width:56px;height:56px;background:orange;border-radius:50%}
-            .thread-pane {position:relative;height:100%}
-            .messages-scroll {position:absolute;inset:0;overflow:auto;padding-top:112px}
-            .conversation-footer {position:absolute;inset:auto 0 0}
-            .h-0 {height:0;position:relative}
-            .h-0 button {position:absolute;right:0;top:-4px}
-            .composer-wrap {padding-bottom:10px}
-            .mx-auto {padding-inline:16px}
-            #grid {display:grid;grid-template-columns:36px 1fr auto;gap:0 8px;align-items:center;padding:0 8px 8px}
-            #entry {grid-column:1/-1;margin:0 -8px}
-            #entry > div {padding:15px 14px 16px 15px}
-            .message-body, .message-bubble, .markdown-prose-text, .ProseMirror, .ProseMirror > p {
-              font-size:16px;line-height:26px;margin:0
-            }
-            .ProseMirror {min-height:26px;overflow-wrap:anywhere}
-            .justify-self-end {grid-area:2/3;display:flex}
-          </style>
-          <header class="shell-header-controls"><button>☰</button><button>↗</button>
-            <button>✎</button><button>☷</button><button>＋</button></header>
-          <div class="origin-top"><div><div style="position:relative"><button aria-label="个人菜单"></button>
-            <div class="reply-chain-room-avatar"></div><div style="height:26px">Dot</div>
-          </div></div></div>
-          <main class="thread-pane">
-            <div class="messaging-root messaging-embedded"><div class="messages-scroll">
-              <div class="message-list"><div class="message-body"><div class="message-bubble">
-                <p class="markdown-prose-text">在侧栏里阅读回复，也能直接接着写。</p>
-              </div></div>\\${'对话内容<br>'.repeat(60)}<span id="last-reply">最后一行</span></div><div id="measured-space"></div>
-            </div></div>
-            <div class="conversation-footer"><div class="h-0"><button>↓</button></div>
-              <div class="reply-chain-host"><div class="composer-wrap">
-              <div class="mx-auto"><div id="grid">
-                <div id="entry"><div><div class="text-size-chat">
-                  <div class="ProseMirror" contenteditable="true"><p>草稿</p></div>
-                </div></div></div>
-                <div class="justify-self-start"><button>＋</button></div>
-                <div class="justify-self-end"><button>◉</button><button>↑</button></div>
-              </div></div>
+      async function mountEmbedded(wc) {
+        // The signed-in document stacks three independently positioned layers.
+        // A linear log/form fixture cannot catch the profile covering the editor.
+        await wc.executeJavaScript(`(() => {
+          const shell = document.createElement('div')
+          shell.id = 'embedded-test'
+          shell.className = 'shell-debug-panel-margins'
+          shell.style.cssText = 'position:relative;height:100dvh;background:white'
+          shell.innerHTML = \\`
+            <style>
+              body { margin:0 }
+              #embedded-test * {box-sizing:border-box}
+              #embedded-test button {width:36px;height:36px;padding:0}
+              .shell-header-controls {display:flex;position:fixed;inset:0 0 auto;height:52px;z-index:3}
+              .origin-top {position:absolute;inset:0 0 auto;z-index:4;pointer-events:none}
+              .origin-top > div {display:flex;justify-content:center;padding-top:6px}
+              .origin-top button {position:absolute;inset:0;width:100% !important;height:100% !important;pointer-events:auto}
+              .reply-chain-room-avatar {width:56px;height:56px;background:orange;border-radius:50%}
+              .thread-pane {position:relative;height:100%}
+              .messages-scroll {position:absolute;inset:0;overflow:auto;padding-top:112px}
+              .conversation-footer {position:absolute;inset:auto 0 0}
+              .h-0 {height:0;position:relative}
+              .h-0 button {position:absolute;right:0;top:-4px}
+              .composer-wrap {padding-bottom:10px}
+              .mx-auto {padding-inline:16px}
+              #grid {display:grid;grid-template-columns:36px 1fr auto;gap:0 8px;align-items:center;padding:0 8px 8px}
+              #entry {grid-column:1/-1;margin:0 -8px}
+              #entry > div {padding:15px 14px 16px 15px}
+              .message-body, .message-bubble, .markdown-prose-text, .ProseMirror, .ProseMirror > p {
+                font-size:16px;line-height:26px;margin:0
+              }
+              .ProseMirror {min-height:26px;overflow-wrap:anywhere}
+              .justify-self-end {grid-area:2/3;display:flex}
+            </style>
+            <header class="shell-header-controls"><button>☰</button><button>↗</button>
+              <button>✎</button><button>☷</button><button>＋</button></header>
+            <div class="origin-top"><div><div style="position:relative"><button aria-label="个人菜单"></button>
+              <div class="reply-chain-room-avatar"></div><div style="height:26px">Dot</div>
             </div></div></div>
-          </main>\\`
-        document.body.prepend(shell)
-      })()`)
+            <main class="thread-pane">
+              <div class="messaging-root messaging-embedded"><div class="messages-scroll">
+                <div class="message-list"><div class="message-body"><div class="message-bubble">
+                  <p class="markdown-prose-text">在侧栏里阅读回复，也能直接接着写。</p>
+                </div></div>\\${'对话内容<br>'.repeat(60)}<span id="last-reply">最后一行</span></div><div id="measured-space"></div>
+              </div></div>
+              <div class="conversation-footer"><div class="h-0"><button>↓</button></div>
+                <div class="reply-chain-host"><div class="composer-wrap">
+                <div class="mx-auto"><div id="grid">
+                  <div id="entry"><div><div class="text-size-chat">
+                    <div class="ProseMirror" contenteditable="true"><p>草稿</p></div>
+                  </div></div></div>
+                  <div class="justify-self-start"><button>＋</button></div>
+                  <div class="justify-self-end"><button>◉</button><button>↑</button></div>
+                </div></div>
+              </div></div></div>
+            </main>\\`
+          document.body.prepend(shell)
+        })()`)
+      }
+      // Explicitly exercise the baseline when enhancement is unavailable.
+      await wc.executeJavaScriptInIsolatedWorld(1001, [{code:'globalThis.stopQuestionRow?.()'}])
+      await mountEmbedded(wc)
       try {
-        // TEST_QUESTION_ROW
         for (const [width,height] of [[236,153],[236,134],[184,172],[236,230],[236,440],[510,400],[236,114],[236,96],[236,58]]) {
           await showBoard({x:pos.x+24,y:pos.y+24,width,height}, 'embedded thread')
           // A resize changes the viewport before the next ResizeObserver
@@ -939,7 +964,18 @@ async function requestSystemAudio() { return true }
           note.style.fontSize = ''
           note.scrollTop = 0
           return true
-        })()`), 'clipped notice at ' + width + 'x' + height)
+        })()`), 'clipped notice at ' + width + 'x' + height).catch(async error => {
+          const bounds = await ui(`(() => {
+            const note = document.getElementById('note'), button = document.getElementById('return')
+            const r = document.createRange()
+            r.selectNodeContents(note)
+            const b = button.getBoundingClientRect()
+            return [innerWidth,innerHeight,note.style.fontSize,note.clientWidth,note.scrollWidth,
+              note.clientHeight,note.scrollHeight,note.scrollTop,r.getBoundingClientRect().bottom,
+              b.top,b.bottom,button.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))]
+          })()`)
+          throw Error(error.message+' '+JSON.stringify(bounds))
+        })
       }
       await ui("document.getElementById('return').click()")
       await check(() => !message, 'permission notice not dismissed')
@@ -1141,8 +1177,6 @@ async function requestSystemAudio() { return true }
     """
     marker = '  initializeContent()'
     assert marker in text
-    # Exercise the real single-row installation before explicitly taking it
-    # down to run all the previous editor, measured-spacer and portrait tests.
     marker_row = '// TEST_QUESTION_ROW'
     assert test.count(marker_row) == 1
     test = test.replace(marker_row, Path(__file__).with_name('fixture-row.cjs').read_text())
@@ -1215,6 +1249,8 @@ if __name__ == '__main__':
     restored = threading.Event()
     popup_attachment = threading.Event()
     results = []
+    question_active = False
+    question_receipts = []
     return_receipts = []
     cold_receipts = []
     cold_ready = threading.Event()
@@ -1223,6 +1259,11 @@ if __name__ == '__main__':
         def do_GET(self):
             if self.path == '/capability':
                 body = '<title>Local availability check</title>'
+            elif question_active and self.path == '/dots':
+                body = '<p>Ready</p>'
+            elif question_active and self.path.startswith('/qa-question/'):
+                question_receipts.append(self.path.split('/')[-1])
+                body = 'ok'
             elif self.path == '/dots':
                 # Returning to home inside one running helper retains the
                 # temporary test marker. A process restart must drop it.
@@ -1342,7 +1383,7 @@ if __name__ == '__main__':
             self.send_header('Content-Type','image/svg+xml' if self.path.endswith('.svg') else 'text/html')
             self.send_header('Cache-Control','no-store')
             self.send_header('Permissions-Policy','camera=(), publickey-credentials-get=(self)')
-            if self.path == '/dots':
+            if self.path == '/dots' and not question_active:
                 self.send_header('Set-Cookie', f'{tag}session=temp; Path=/; HttpOnly; SameSite=Lax')
                 age = 0 if results[-1] else 180
                 self.send_header('Set-Cookie', f'{tag}=test; Max-Age={age}; Path=/; HttpOnly; SameSite=Lax')
@@ -1371,6 +1412,23 @@ if __name__ == '__main__':
         finally:
             server.shutdown()
         raise SystemExit(0)
+    # A separate temporary profile ensures the additional document cannot
+    # seed the existing cookie, cold launch or persistent storage checks.
+    runtime = plistlib.loads((exe.parents[1] / 'Info.plist').read_bytes())['CFBundleVersion']
+    question_active = True
+    with tempfile.TemporaryDirectory(prefix='nearpane-dot-qa-') as data:
+        env = dict(os.environ, DOT_FIXTURE='question', DOT_TEST_SCRATCH=data)
+        with subprocess.Popen([exe, '--nearpane-board', '--disable-audio-output', str(server.server_port)],
+                              stdin=subprocess.PIPE, env=env) as child:
+            try:
+                if child.wait(timeout=20):
+                    raise RuntimeError('isolated question board failed')
+            finally:
+                if child.poll() is None: child.kill()
+    question_active = False
+    if question_receipts != [runtime]:
+        raise RuntimeError(('missing or mismatched question receipt', question_receipts, runtime))
+    print('PASS isolated question board', runtime, flush=True)
     for attempt in range(2):
         outcome.clear()
         status_ready.clear()
@@ -1411,7 +1469,6 @@ if __name__ == '__main__':
             finally:
                 if proc.poll() is None: proc.kill()
         mode = 'lock' if os.environ.get('DOT_TEST_LOCK') == '1' else 'revoke' if args.device else 'collapse'
-        runtime = plistlib.loads((exe.parents[1] / 'Info.plist').read_bytes())['CFBundleVersion']
         if cold_receipts != [runtime]:
             raise RuntimeError(('missing or mismatched cold host receipt', cold_receipts, runtime))
         verify_return_receipt(return_receipts, mode, runtime)
