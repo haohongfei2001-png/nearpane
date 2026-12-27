@@ -86,8 +86,12 @@ struct NativeStagePanelPlacementTests {
     func occupiedEdgeReusesTheFloatingPanelAndRestoresItsGeometry(edge: SurfaceEdge) async throws {
         _ = NSApplication.shared
         let (host, store) = await makeHost(edge: edge)
-        let bounds = SurfaceRect(width: 1440, height: 900)
-        let screen = ScreenGeometry(id: fixtureScreen.id, frame: bounds, visibleFrame: bounds)
+        // An ordered NSPanel is constrained by AppKit's real menu bar and
+        // Dock. Keep the synthetic thumbnails in that same coordinate space.
+        let display = try #require(SystemScreens.geometry().first)
+        let bounds = display.visibleFrame
+        let screen = ScreenGeometry(id: fixtureScreen.id, frame: display.frame, visibleFrame: bounds,
+                                    rotationDegrees: display.rotationDegrees, backingScale: display.backingScale)
         let controller = EdgeWindowController(host: host)
         let panels = DisplayPanels(host: host, primary: controller, present: { _ in })
         defer { panels.stop(); controller.close(); host.stop() }
@@ -99,8 +103,11 @@ struct NativeStagePanelPlacementTests {
         let panel = try #require(controller.window)
         let initial = panel.frame, saved = store.value
         let content = try #require(panel.contentView)
-        let blockedEdge = [0.0, 300, 600].map {
-            CGRect(x: edge == .left ? 0 : 1300, y: $0, width: 140, height: 300)
+        let tileWidth = min(140, bounds.width / 4)
+        let tileHeight = bounds.height / 3
+        let tileX = edge == .left ? bounds.x : bounds.x + bounds.width - tileWidth
+        let blockedEdge = (0..<3).map { index in
+            CGRect(x: tileX, y: bounds.y + Double(index) * tileHeight, width: tileWidth, height: tileHeight)
         }
         controller.nativeStageThumbnailFrames = blockedEdge
         place()
@@ -109,7 +116,9 @@ struct NativeStagePanelPlacementTests {
         #expect(controller.hasPlacement && !panels.isSidebarMinimized && !controller.placementNeedsRecovery)
         #expect(controller.unavailablePlacementDisplayID == nil && panel.contentView === content)
         #expect(overlay.height == WorkbenchButtonGrid.minimumHeight && overlay.width > WorkbenchViewport.columnWidth)
-        #expect(overlay.maxY == initial.maxY && blockedEdge.contains { $0.intersects(overlay) })
+        #expect(overlay.maxY == initial.maxY)
+        #expect(overlay.maxY == bounds.y + bounds.height)
+        #expect(blockedEdge.contains { $0.intersects(overlay) })
         #expect(edge == .left ? overlay.minX == initial.minX : overlay.maxX == initial.maxX)
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo && store.value == saved)
         for _ in 0..<8 { place(); #expect(panel.frame == overlay && panel.contentView === content) }
