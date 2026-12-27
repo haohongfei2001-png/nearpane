@@ -240,7 +240,10 @@ enum UnifiedWorkbenchAcceptance {
                           && singleMainWindow() && window.windowNumber == originalNumber,
                           detail: "The production module-to-Host callback reused the same main window.")
                 if page == "permissions" {
+                    let ready = try await permissionPageReady(in: window)
                     try await picture("10-permissions-explanation")
+                    try check("permissions-status-and-actions", ready,
+                              detail: "Read-only system status rows and their actions must be visible, not just a loading page.", required: true)
                     try check("permissions-explanation-single-window", singleMainWindow() && window.windowNumber == originalNumber,
                               detail: "The window-access explanation is an internal page of the retained main window; no system authorization button was invoked.")
                 }
@@ -855,6 +858,26 @@ enum UnifiedWorkbenchAcceptance {
 
     static func visibleDomainIDs(in window: NSWindow) -> Set<String> {
         Set(visibleDomainFrames(in: window).keys)
+    }
+
+    // Inspect the real page. Never press a permission control or simulate a grant.
+    static func permissionPageReady(in window: NSWindow) async throws -> Bool {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+        let identifiers = ["settings-permission-accessibility", "settings-permission-screen-capture"]
+        repeat {
+            window.contentView?.layoutSubtreeIfNeeded()
+            let rows = accessibilityNodes(in: window, includeHitTests: true).filter { node in
+                guard node.identifier.hasPrefix("settings-permission-"),
+                      let frame = accessibilityFrame(node.object) else { return false }
+                return window.isVisible && frame.width > 1 && frame.height > 1 && window.frame.contains(frame)
+            }
+            if identifiers.allSatisfy({ id in
+                rows.contains { $0.identifier == id && !$0.value.isEmpty } &&
+                rows.contains { $0.identifier.hasPrefix(id + "-") && $0.role == "AXButton" && $0.enabled }
+            }) { return true }
+            try await Task.sleep(for: .milliseconds(80))
+        } while ContinuousClock.now < deadline
+        return false
     }
 
     private static func mountedTray(in window: NSWindow) -> NSScrollView? {

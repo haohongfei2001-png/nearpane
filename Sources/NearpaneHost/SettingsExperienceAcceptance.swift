@@ -225,7 +225,9 @@ enum SettingsExperienceAcceptance {
             try await picture("06-position-compact-dark", size: .init(width: 740, height: 520), appearance: .darkAqua)
 
             navigation.showPermissions()
+            let permissionsReady = try await UnifiedWorkbenchAcceptance.permissionPageReady(in: window)
             try await picture("07-permissions-light")
+            check("permission-actions-loaded", permissionsReady, "The status and actual control for each system row must be visible.")
             visible("settings-permission-accessibility", "permission-status-loaded")
             navigation.showApplicationServices()
             try await picture("09-about-update-light")

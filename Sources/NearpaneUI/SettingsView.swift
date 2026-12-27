@@ -376,7 +376,8 @@ public struct SettingsView: View {
                     ForEach(availableSpacesPages) { page in
                         Text(page == .windowManagement ? "调度" : page == .desktop ? "窗口显示" : "规则").tag(page)
                     }
-                }.pickerStyle(.segmented).frame(maxWidth: 340)
+                }.labelsHidden().pickerStyle(.segmented).frame(maxWidth: 340)
+                    .accessibilityLabel("空间调度页面")
                     .accessibilityIdentifier("module-spaces-pages")
             }
             if host.configurationProtected || host.configurationSaveFailed {

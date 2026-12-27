@@ -1949,6 +1949,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             embedded.startPermissionGuidance(host: host, presentAutomaticGuidance: false)
             await embedded.permissions.refresh()
             session.traceStartup("permission-refresh-end")
+        } else if ProcessInfo.processInfo.environment["NEARPANE_WORKBENCH_EXPERIENCE"] == session.directory.lastPathComponent {
+            // This fixture has no installation service. Let the production page
+            // supply its live management requirements only while it is visible.
+            embedded.permissions.start(presentAutomaticGuidance: false) { [] }
         }
         session.traceStartup("settings-prepare-begin")
         connectUpdater(ApplicationUpdater(allowNetwork: false), modules: embedded)
