@@ -23,20 +23,42 @@ def check(path, expected):
     if path.is_symlink() or not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
         raise SystemExit("Unexpected Saytile input: " + path.name)
 
-def install(app):
+def prepare():
+    # Only the pinned image is shared between worktrees. Each build verifies
+    # its private input again before mounting, including in offline mode.
     cache = ROOT / ".build/saytile-021"
     cache.mkdir(parents=True, exist_ok=True)
     image = cache / "saytile.dmg"
+    shared = Path.home() / "Library/Caches/Nearpane/BuildInputs" / (DMG + ".dmg")
     with tempfile.TemporaryDirectory(dir=cache) as temp:
-        if not image.exists():
-            if os.environ.get("NEARPANE_OFFLINE") == "1":
-                raise SystemExit("Offline build needs the pinned Saytile 1.0.0 image")
+        if not image.exists() and not image.is_symlink():
             stage = Path(temp) / "input.dmg"
-            subprocess.run(["/usr/bin/curl", "--proto", "=https", "--proto-redir", "=https",
-                            "-fsSL", "--retry", "2", "--max-time", "240", "-o", stage, URL], check=True)
+            if shared.is_file() and not shared.is_symlink():
+                shutil.copyfile(shared, stage)
+            elif os.environ.get("NEARPANE_OFFLINE") == "1":
+                raise SystemExit("Missing pinned Saytile 1.0.0. Run scripts/prepare-saytile-runtime.py --prepare-only with python3 online before the offline build.")
+            else:
+                subprocess.run(["/usr/bin/curl", "--proto", "=https", "--proto-redir", "=https",
+                                "-fsSL", "--retry", "2", "--max-time", "240", "-o", stage, URL], check=True)
             check(stage, DMG)
             stage.replace(image)
         check(image, DMG)
+        if not shared.exists():
+            try:
+                shared.parent.mkdir(parents=True, exist_ok=True)
+                with tempfile.TemporaryDirectory(dir=shared.parent) as folder:
+                    staged = Path(folder) / "verified.dmg"
+                    shutil.copyfile(image, staged)
+                    check(staged, DMG)
+                    staged.replace(shared)
+            except OSError:
+                # Read-only user caches do not invalidate the checked local input.
+                pass
+    return image
+
+def install(app):
+    image = prepare()
+    with tempfile.TemporaryDirectory(dir=image.parent) as temp:
         mount = Path(temp) / "volume"
         mount.mkdir()
         subprocess.run(["/usr/bin/hdiutil", "attach", "-readonly", "-nobrowse", "-quiet",
@@ -57,4 +79,7 @@ def install(app):
             subprocess.run(["/usr/bin/hdiutil", "detach", "-quiet", mount], check=True)
 
 if __name__ == "__main__":
-    install(Path(sys.argv[1]))
+    if sys.argv[1:] == ["--prepare-only"]:
+        prepare()
+    else:
+        install(Path(sys.argv[1]))

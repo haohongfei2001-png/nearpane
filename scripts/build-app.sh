@@ -13,6 +13,7 @@ export NEARPANE_ENGINE_ARCHIVE
 python3 scripts/prepare-domains.py
 if [ "${NEARPANE_FOUNDATION_ONLY:-0}" != 1 ]; then
   python3 scripts/prepare-update-runtime.py
+  python3 -B scripts/prepare-saytile-runtime.py --prepare-only
 fi
 configuration="${1:-debug}"
 case "$configuration" in debug|release) ;; *) echo "Usage: $0 [debug|release]" >&2; exit 2 ;; esac

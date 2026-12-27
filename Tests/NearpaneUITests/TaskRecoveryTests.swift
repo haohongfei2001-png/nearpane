@@ -375,6 +375,11 @@ import Testing
         #expect(context.window === panel && application.keyWindow === panel)
         #expect(notebook.continuousText == noteText)
 
+        try await settle([tasks], "mouse undo identifies the first deletion") {
+            self.button(in: tasks, id: "tasks-undo-delete")?.accessibilityLabel() ==
+                "撤销删除待办「first recoverable task」"
+        }
+        let priorAction = try #require(button(in: tasks, id: "tasks-undo-delete")?.operation)
         let undo = NSMenuItem(title: "撤销", action: Selector(("undo:")), keyEquivalent: "z")
         let redo = NSMenuItem(title: "重做", action: Selector(("redo:")), keyEquivalent: "z")
         #expect(context.validateUserInterfaceItem(undo))
@@ -394,8 +399,13 @@ import Testing
         let secondDelete = try #require(button(in: tasks, id: "task-board-delete-" + second.uuidString))
         #expect(secondDelete.accessibilityPerformPress())
         #expect(notebook.taskRecords.isEmpty && application.keyWindow === panel)
-        try await settle([tasks], "mouse undo is visible after deleting both tasks") {
-            self.button(in: tasks, id: "tasks-undo-delete") != nil
+        #expect(!priorAction(panel))
+        #expect(notebook.taskRecords.isEmpty && notebook.taskRecovery.undoTarget?.id == second)
+        // SwiftUI can still present the first deletion under the same AX id.
+        // An old action must never consume the next undo item.
+        try await settle([tasks], "mouse undo identifies the second deletion") {
+            self.button(in: tasks, id: "tasks-undo-delete")?.accessibilityLabel() ==
+                "撤销删除待办「second recoverable task」"
         }
         let mouseUndo = try #require(button(in: tasks, id: "tasks-undo-delete"))
         other.makeKey()

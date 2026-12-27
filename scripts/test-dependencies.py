@@ -18,6 +18,35 @@ COMMIT = "a" * 40
 FILES = {"Sources/one.swift": b"first", "Sources/two.swift": b"second"}
 
 
+class SaytileRuntimeTests(unittest.TestCase):
+    def test_offline_worktree_requires_verified_image_before_build(self):
+        spec = importlib.util.spec_from_file_location("runtime", Path(__file__).with_name("prepare-saytile-runtime.py"))
+        runtime = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(runtime)
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(runtime.os.environ, {"NEARPANE_OFFLINE": "1"}), \
+                patch.object(Path, "home", return_value=Path(tmp)), patch.object(runtime.subprocess, "run") as network:
+            runtime.ROOT = Path(tmp) / "first"
+            runtime.DMG = hashlib.sha256(b"fixture").hexdigest()
+            with self.assertRaisesRegex(SystemExit, "Missing pinned"):
+                runtime.prepare()
+            original = runtime.ROOT / ".build/saytile-021/saytile.dmg"
+            original.write_bytes(b"fixture")
+            self.assertEqual(runtime.prepare(), original)
+            runtime.ROOT = Path(tmp) / "second"
+            copied = runtime.prepare()
+            self.assertEqual(copied.read_bytes(), b"fixture")
+            copied.write_bytes(b"invalid")
+            with self.assertRaisesRegex(SystemExit, "Unexpected"):
+                runtime.prepare()
+            copied.unlink()
+            shared, = (Path(tmp) / "Library/Caches/Nearpane/BuildInputs").glob("*.dmg")
+            shared.write_bytes(b"invalid")
+            with self.assertRaisesRegex(SystemExit, "Unexpected"):
+                runtime.prepare()
+            self.assertFalse(copied.exists())
+            network.assert_not_called()
+
+
 class PackagedWindowEngineTests(unittest.TestCase):
     def test_only_the_reviewed_installed_guest_rule_and_pin_are_admitted(self):
         spec = importlib.util.spec_from_file_location("package_verifier", Path(__file__).with_name("verify-packages.py"))

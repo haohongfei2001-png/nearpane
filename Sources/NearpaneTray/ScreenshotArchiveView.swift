@@ -1065,9 +1065,8 @@ enum ArchiveBrowserFeedback: Equatable {
             // A newly mounted page also waits for the accepted move before
             // reading. Ending the operation invalidates that page's load key.
             defer { navigation.deleting = false }
-            let removed = await module.deleteArchiveImages(records, session: session)
-            guard module.archiveSession == session else { return }
-            if !removed.isEmpty {
+            let applyCommitted: @MainActor @Sendable (Set<UUID>) -> Void = { removed in
+                guard module.archiveSession == session, !removed.isEmpty else { return }
                 readToken = UUID()
                 navigation.forget(removed)
                 if let id = selectedEntry?.id, removed.contains(id) { selectedEntry = nil }
@@ -1077,7 +1076,11 @@ enum ArchiveBrowserFeedback: Equatable {
                     if next != anchor { navigation.scrollID = next }
                 }
             }
-            guard module.archiveSession == session, generation == navigation.queryGeneration else { return }
+            let removed = await module.deleteArchiveImages(records, session: session,
+                beforeDragWait: applyCommitted)
+            guard module.archiveSession == session else { return }
+            applyCommitted(removed)
+            guard generation == navigation.queryGeneration else { return }
             let unsuccessful = requested.subtracting(removed)
             if !unsuccessful.isEmpty {
                 // Rollback restores the record but advances its revision to

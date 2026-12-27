@@ -415,9 +415,7 @@ struct NotebookLibraryView: View {
                 $0.id == previous.id && $0.range == previous.range
             }) { selectedMatchIndex = index }
             else { selectedMatchIndex = min(selectedMatchIndex, max(0, found.hits.count - 1)) }
-            if let saved = restoredTaskScrollID, found.ranges[saved] != nil { taskScrollID = saved }
         }
-        restoredTaskScrollID = nil
         if let id = filteredAdditionID, notebook.record(id) == nil || found.ranges[id] != nil {
             filteredAdditionID = nil
         }
@@ -497,7 +495,10 @@ struct NotebookLibraryView: View {
                                        prompt: "搜索待办", identifier: "tasks-search") {
                         guard !taskSearchRequest.query.isEmpty else { return }
                         if taskResults.request == taskSearchRequest { selectTaskMatch(taskResults, step: 1) }
-                        else { pendingTaskStep = (pendingTaskStep ?? 0) + 1 }
+                        else {
+                            restoredTaskScrollID = nil
+                            pendingTaskStep = (pendingTaskStep ?? 0) + 1
+                        }
                     }
                     if !query.isEmpty {
                         Button { editTaskQuery("") } label: {
@@ -621,6 +622,15 @@ struct NotebookLibraryView: View {
                             if taskScrollID == nil { scrollToSelection(proxy) }
                         }
                     }
+                    .onChange(of: taskResults.request) { _, loaded in
+                        guard let saved = restoredTaskScrollID, loaded == request else { return }
+                        restoredTaskScrollID = nil
+                        guard taskResults.ranges[saved] != nil else { return }
+                        // Apply the bookmark in the filtered layout, even if the
+                        // same UUID was already visible in the unfiltered layout.
+                        taskScrollID = saved
+                        proxy.scrollTo(saved, anchor: .top)
+                    }
                     .task(id: query) {
                         // Wait for the unfiltered rows to replace the search
                         // results before requesting a row in their coordinate space.
@@ -724,6 +734,7 @@ struct NotebookLibraryView: View {
             taskScrollID = bookmark.taskScrollID
             if kind == .tasks, !NotebookTextSearch.normalizedQuery(query).isEmpty {
                 restoredTaskScrollID = bookmark.taskScrollID
+                taskScrollID = nil
             }
             unfilteredTask = bookmark.unfilteredTaskID
             // A date jump is a one-shot action. The retained native paper
@@ -742,7 +753,7 @@ struct NotebookLibraryView: View {
         navigation?.rememberNotebookBookmark(.init(query: query, selectedDate: selectedDate,
             targetBlockID: targetBlockID, handledLinkRevision: handledLinkRevision,
             searchMatchIndex: selectedMatchIndex, taskFilter: taskFilter.rawValue,
-            taskScrollID: taskScrollID, unfilteredTaskID: unfilteredTask), for: archivePage)
+            taskScrollID: restoredTaskScrollID ?? taskScrollID, unfilteredTaskID: unfilteredTask), for: archivePage)
     }
 
     private func applyNavigation() {

@@ -1490,7 +1490,8 @@ public final class TrayModule: HostModule {
     }
 
     @discardableResult func deleteArchiveImages(_ records: [AssetRecord], session: UUID,
-                                                onRemoved: (@MainActor @Sendable (UUID) -> Void)? = nil) async -> Set<UUID> {
+                                                onRemoved: (@MainActor @Sendable (UUID) -> Void)? = nil,
+                                                beforeDragWait: (@MainActor @Sendable (Set<UUID>) -> Void)? = nil) async -> Set<UUID> {
         guard session == archiveSession, let owner = owner ?? archiveOwner else { return [] }
         // Reserve every new ID before the first suspension, on the same actor
         // as native drag admission. Join only identical, already-admitted work.
@@ -1518,7 +1519,14 @@ public final class TrayModule: HostModule {
             // Other selected records finish even while a native drag holds one.
             let ordered = admitted.filter { !dragging.contains($0.id) } + admitted.filter { dragging.contains($0.id) }
             try? await owner.performWork {
+                // Flush the committed prefix once before an unbounded drag wait.
+                // The ordinary batch still rebuilds its grid only once.
+                var reportedPrefix = false
                 for record in ordered {
+                    if !reportedPrefix, dragging.contains(record.id) {
+                        reportedPrefix = true
+                        if !removed.isEmpty { beforeDragWait?(removed) }
+                    }
                     do {
                         try await awaitDragOriginals(record.id)
                         try await retireArchiveImage(record, afterDrag: dragging.contains(record.id),
