@@ -9,19 +9,23 @@ private typealias ViewState<Value> = State<Value>
 // Keep one semantic control with the same binding and disabled state
 // as the switch's pointer and keyboard actions.
 private struct GeneralSwitch: View {
-    let title: String
+    let title: LocalizedStringKey
     @Binding var isOn: Bool
     @Environment(\.isEnabled) private var enabled
 
-    init(_ title: String, isOn: Binding<Bool>) {
+    init(_ title: LocalizedStringKey, isOn: Binding<Bool>) {
         self.title = title
         _isOn = isOn
     }
 
     var body: some View {
-        PlacementSwitch(title, isOn: $isOn)
-            .frame(minHeight: 52)
+        Toggle(isOn: $isOn) {
+            Text(title).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+        }
+            .toggleStyle(.switch)
+            .contentShape(Rectangle())
             .accessibilityElement(children: .combine)
+            .accessibilityLabel(Text(title))
             .accessibilityAction { if enabled { isOn.toggle() } }
     }
 }
