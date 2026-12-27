@@ -41,6 +41,8 @@ struct NotebookLibraryView: View {
     // Observed row identity is a bookmark, never a scroll command. In
     // particular an outgoing list must not overwrite the new list's target.
     @ViewState private var taskScrollID: UUID?
+    @ViewState private var taskViewport: SettingsNavigation.NotebookBookmark.Viewport?
+    @ViewState private var unfilteredViewport: SettingsNavigation.NotebookBookmark.Viewport?
     @ViewState private var taskPosition = ScrollPosition()
     @ViewState private var taskViewportRevision: UInt64 = 0
     @ViewState private var taskFindRequest: NotebookTextEditor.TaskFindRequest?
@@ -459,11 +461,19 @@ struct NotebookLibraryView: View {
         guard previous != next else { return }
         filteredAdditionID = nil
         targetBlockID = nil
-        if previous.isEmpty { unfilteredTask = taskScrollID }
+        if previous.isEmpty {
+            unfilteredTask = restoredTaskScrollID ?? taskScrollID
+            unfilteredViewport = taskViewport
+        }
         resetTaskSelection(for: next)
+        taskViewport = nil
         if next.isEmpty {
             taskScrollID = nil
-            if unfilteredTask == nil {
+            restoredTaskScrollID = unfilteredTask
+            taskViewport = unfilteredViewport
+            unfilteredTask = nil
+            unfilteredViewport = nil
+            if restoredTaskScrollID == nil {
                 taskPosition = ScrollPosition()
                 taskViewportRevision &+= 1
             }
@@ -550,6 +560,8 @@ struct NotebookLibraryView: View {
                     taskFilter = $0
                     filteredAdditionID = nil
                     unfilteredTask = nil
+                    unfilteredViewport = nil
+                    taskViewport = nil
                     taskViewportRevision &+= 1
                     taskPosition = ScrollPosition()
                     resetTaskSelection(for: term)
@@ -633,6 +645,13 @@ struct NotebookLibraryView: View {
                     }
                     .scrollIndicators(.never)
                     .scrollPosition($taskPosition)
+                    .onScrollGeometryChange(for: CGFloat.self) { scroll in
+                        max(0, scroll.contentOffset.y + scroll.contentInsets.top)
+                    } action: { _, y in
+                        guard !pending, request == taskSearchRequest, restoredTaskScrollID == nil,
+                              navigation == nil || navigation?.page == archivePage else { return }
+                        taskViewport = .init(request: request, size: geometry.size, y: y)
+                    }
                     .onScrollTargetVisibilityChange(idType: UUID.self, threshold: 0.01) { ids in
                         guard !ids.isEmpty, !pending, request == taskSearchRequest,
                               restoredTaskScrollID == nil, navigation == nil || navigation?.page == archivePage else { return }
@@ -641,35 +660,37 @@ struct NotebookLibraryView: View {
                             taskScrollID = first.id
                         }
                     }
-                    // Only a status change needs a new list.
+                    // Rebuild only for a different filter or a lost bookmark.
                     .id(taskViewportRevision)
                     .onAppear {
                         DispatchQueue.main.async {
-                            if taskScrollID == nil { scrollToSelection(proxy) }
+                            if taskScrollID == nil && restoredTaskScrollID == nil { scrollToSelection(proxy) }
                         }
                     }
-                    .onChange(of: taskResults.request) { _, loaded in
-                        guard let saved = restoredTaskScrollID, loaded == request else { return }
-                        restoredTaskScrollID = nil
-                        guard taskResults.ranges[saved] != nil else { return }
-                        // Apply the bookmark in the filtered layout, even if the
-                        // same UUID was already visible in the unfiltered layout.
-                        taskScrollID = saved
-                        taskPosition.scrollTo(id: saved, anchor: .top)
-                    }
-                    .task(id: query) {
-                        // Wait for the unfiltered rows to replace the search
-                        // results before requesting a row in their coordinate space.
-                        guard NotebookTextSearch.normalizedQuery(query).isEmpty, let saved = unfilteredTask else { return }
+                    .task(id: !pending && restoredTaskScrollID != nil ? request : nil) {
+                        // A row can be many screens tall. Restore the actual reading
+                        // offset once the same rows are mounted, otherwise use identity.
+                        guard !pending, let saved = restoredTaskScrollID else { return }
                         await Task.yield()
-                        guard !Task.isCancelled, saved == unfilteredTask,
-                              NotebookTextSearch.normalizedQuery(query).isEmpty else { return }
-                        unfilteredTask = nil
-                        if let row = notebook.record(saved), taskFilter.includes(row) {
-                            taskScrollID = saved
-                            taskPosition.scrollTo(id: saved, anchor: .top)
-                        } else {
+                        guard !Task.isCancelled, restoredTaskScrollID == saved,
+                              request == taskSearchRequest,
+                              navigation == nil || navigation?.page == archivePage else { return }
+                        restoredTaskScrollID = nil
+                        guard let row = visible.firstIndex(where: { $0.id == saved }) else {
+                            taskViewport = nil
                             taskViewportRevision &+= 1
+                            return
+                        }
+                        taskScrollID = saved
+                        if let savedView = taskViewport, savedView.request == request,
+                           savedView.size == geometry.size {
+                            taskPosition.scrollTo(y: savedView.y)
+                        } else {
+                            taskViewport = nil
+                            // Align the list itself for the first row so its
+                            // normal top inset survives a reflow or edit.
+                            if row == visible.startIndex { taskPosition.scrollTo(edge: .top) }
+                            else { taskPosition.scrollTo(id: saved, anchor: .top) }
                         }
                     }
                     .onChange(of: focusRevision) { _, _ in
@@ -759,11 +780,11 @@ struct NotebookLibraryView: View {
             selectedMatchIndex = bookmark.searchMatchIndex
             taskFilter = TaskFilter(rawValue: bookmark.taskFilter) ?? .all
             taskScrollID = bookmark.taskScrollID
-            if kind == .tasks, !NotebookTextSearch.normalizedQuery(query).isEmpty {
+            if kind == .tasks {
                 restoredTaskScrollID = bookmark.taskScrollID
+                taskViewport = bookmark.taskViewport
+                unfilteredViewport = bookmark.unfilteredViewport
                 taskScrollID = nil
-            } else if kind == .tasks, let saved = bookmark.taskScrollID {
-                taskPosition.scrollTo(id: saved, anchor: .top)
             }
             unfilteredTask = bookmark.unfilteredTaskID
             // A date jump is a one-shot action. The retained native paper
@@ -782,7 +803,8 @@ struct NotebookLibraryView: View {
         navigation?.rememberNotebookBookmark(.init(query: query, selectedDate: selectedDate,
             targetBlockID: targetBlockID, handledLinkRevision: handledLinkRevision,
             searchMatchIndex: selectedMatchIndex, taskFilter: taskFilter.rawValue,
-            taskScrollID: restoredTaskScrollID ?? taskScrollID, unfilteredTaskID: unfilteredTask), for: archivePage)
+            taskScrollID: restoredTaskScrollID ?? taskScrollID, unfilteredTaskID: unfilteredTask,
+            taskViewport: taskViewport, unfilteredViewport: unfilteredViewport), for: archivePage)
     }
 
     private func applyNavigation() {
@@ -794,6 +816,8 @@ struct NotebookLibraryView: View {
             resetTaskSelection(for: "")
             taskScrollID = nil
             unfilteredTask = nil
+            unfilteredViewport = nil
+            taskViewport = nil
             filteredAdditionID = nil
         }
         guard let id = navigation.selectedNotebookRecordID, let record = notebook.record(id) else { return }

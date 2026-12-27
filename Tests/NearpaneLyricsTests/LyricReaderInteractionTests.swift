@@ -10,6 +10,43 @@ import LyricCore
 /// native candidate acceptance paths, not synthetic Swift Testing events.
 @MainActor @Suite(.serialized)
 struct LyricReaderInteractionTests {
+    @Test func repeatedEmbeddedReaderDragsReplaceTheCopyAfterClickAndLeftArrow() async throws {
+        let fixture = try await Fixture(embedded: true)
+        defer { fixture.window.close() }
+        let view = fixture.view
+        let first = try #require(view.lineRect("46"))
+        let last = try #require(view.lineRect("47"))
+        let a = view.convert(NSPoint(x: first.minX + 1, y: first.midY), to: nil)
+        let b = view.convert(NSPoint(x: last.maxX - 1, y: last.midY), to: nil)
+        let inside = view.convert(NSPoint(x: first.midX, y: first.midY), to: nil)
+        try #require(fixture.window.makeFirstResponder(view))
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        func gesture(from start: NSPoint, to end: NSPoint, number: Int) throws {
+            let down = try fixture.event(.leftMouseDown, at: start, number: number)
+            let up = try fixture.event(.leftMouseUp, at: end, number: number + 2)
+            let drag = try fixture.event(.leftMouseDragged, at: end, number: number + 1)
+            NSApp.postEvent(up, atStart: true)
+            if start != end { NSApp.postEvent(drag, atStart: true) }
+            view.mouseDown(with: down)
+        }
+        for turn in 0..<3 {
+            if turn == 1 { try gesture(from: inside, to: inside, number: 4) }
+            if turn == 2 { view.moveLeft(nil) }
+            try #require(view.selectedRange().length == 0)
+            try gesture(from: turn == 1 ? b : a, to: turn == 1 ? a : b, number: turn * 10 + 1)
+            let expected = "PATROL LINE 46\nPATROL LINE 47"
+            #expect((view.string as NSString).substring(with: view.selectedRange()) == expected)
+            board.clearContents()
+            try #require(board.setString("old-\(turn)", forType: .string))
+            let previous = board.changeCount
+            try #require(view.writeSelection(to: board, types: view.writablePasteboardTypes))
+            #expect(board.changeCount > previous)
+            #expect(board.string(forType: .string) == expected)
+            #expect(fixture.state.jumped.isEmpty)
+        }
+    }
+
     @Test func menuSeekDoesNotLeaveAnIncidentalSelectionForTheNextDrag() async throws {
         let fixture = try await Fixture()
         defer { fixture.window.close() }
@@ -151,11 +188,14 @@ struct LyricReaderInteractionTests {
 
     private struct Reader: View {
         @ObservedObject var state: State
+        var embedded = false
         var body: some View {
             ScrollView {
                 LyricSelectableLine(cues: state.cues, documentID: state.document,
                     currentID: "46", follow: state.follow, reveal: state.reveal, canSeek: true,
-                    seekTitle: "Jump", seek: { state.jumped.append($0.id) }, interact: { state.follow = false })
+                    seekTitle: "Jump", seek: { state.jumped.append($0.id) }, interact: { state.follow = false },
+                    reader: embedded ? ReaderOptions(text: { $0.text }, translation: false, font: 20,
+                        spacing: 24, match: nil, range: nil, bookmark: nil, save: { _ in }) : nil)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(22)
             }
@@ -169,10 +209,10 @@ struct LyricReaderInteractionTests {
         let host: NSHostingView<Reader>
         let view: LyricSelectableLine.TextView
         let scroll: NSScrollView
-        init() async throws {
+        init(embedded: Bool = false) async throws {
             _ = NSApplication.shared
             let state = State()
-            let host = NSHostingView(rootView: Reader(state: state))
+            let host = NSHostingView(rootView: Reader(state: state, embedded: embedded))
             let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
             let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000)
                 : CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)

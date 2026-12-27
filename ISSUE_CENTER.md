@@ -12,32 +12,26 @@
 
 **维护**　同一根因只改原行。只保留当前影响、下一步和可回查的依据。关闭时把编号、版本、提交、成品身份、环境、实测结论和链接移到[历史记录](ISSUE_HISTORY.md)或对应版本记录，保留仍有效的回归。未复现、跳过与未执行均不算通过。
 
-### 0.0.23 提前开发 · 仅限 23 开发线
+### 0.0.23 开发中 · dev/stable-023
 
 继承 22 正式候选及其后验收的有效成果；22 原有修复、签名、公证和发行不转移、不被此专项阻塞。2026-12-27 所有者已裁决[模块独立、跨应用必要性、模块内检索及不做截图后处理](PRODUCT_CONSTITUTION.md#2-模块与资料归属)。不开发跨模块业务联动、跨模块统一检索、泛化跨应用整合或截图编辑。原有独立 OCR 复制专项不修改图片。
 
-本轮整合截图、资料、语音与歌词专项，合并 Dot 和审美中心的独立成果。不新增侧栏板、统一检索或采集权限。
+本版只在 `dev/stable-023` 继续集成。[设计精修](https://github.com/haohongfei2001-png/nearpane/pull/126)与[截图和核心能力](https://github.com/haohongfei2001-png/nearpane/pull/127)已合入。22 正式发行后再核对标签、最终差异和成品回执。
 
 | 编号 | 等级 | 状态 | 影响与下一步 | 依据 |
 |---|---|---|---|---|
+| NP-023-OCR-COLD | P1 | 待核 | 原始 Vision 冷进程曾耗时 214 秒。改用系统实况文本，仅按用户操作读取原图。Mac 两次独立编译首次约 2.36 和 2.33 秒，4K 合成图约 1.14 秒。实际仓库详情按钮 0.99 秒写入独立剪贴板，取消、外部复制优先、简繁英、空白与截断图片通过。23 联测有一次英文两行样本在 0.08 秒返回不可用，同轮仓库复制通过。原测试包另起两进程均正常。保留首次失败，继续区分解码与系统分析错误，核对全新系统。 | [样本](Tests/NearpaneTrayTests/ScreenshotTextRecognitionTests.swift) [仓库实测](Tests/NearpaneTrayTests/ScreenshotArchiveScrollTests.swift) [识别](Sources/NearpaneTray/ScreenshotTextRecognition.swift) |
 | NP-023-TASK-PORTABLE-EXPORT | P2 | 回归 | 0.0.23 在待办仓库导出全部已建立记录，保留完成状态和多行正文。Mac 实测 510 和 850 点窗口的系统保存面板，取消不写入，确认后文件逐字节一致。5,000 项导出期间修改首项，导出快照不变，重开保留新修改。 | [导出](Sources/NearpaneUI/NotebookExport.swift) [测试](Tests/NearpaneUITests/NotebookExportTests.swift) |
 | NP-023-VOICE-PROFESSIONAL | P2 | 待修 | 两轮六段专业合成文件，分别使用 12 个进程录入和重开。每轮六段开头和完整 PCM 全部一致，三段短句准确。专业样本仅 8/16 个关键事实正确，2/6 段全部关键事实正确。清晰样本已错录编号和金额，加噪后术语及中英混合也会错。不以原音保存成功代替准确性，不自动改写数字。 | [文件回放](scripts/acceptance/native-spaces/p4-file-corpus.py) [评分测试](scripts/acceptance/native-spaces/test_p4_file_corpus.py) |
-| NP-023-LRC-ANGLE-SCAN | P2 | 回归 | 修复未闭合字级时间标记反复扫描。1.6 万字符未闭合输入从 2.603 秒降至 0.0088 秒，含末尾闭合从 7.375 秒降至 0.0052 秒。Mac 原生异常输入、Unicode、时间轴和离线歌词回归通过。连续选取和逐行定位按 22 正式标签接收。 | [读取器](Products/LyricTile/Sources/LyricServices/LRCReader.swift) [测试](Tests/NearpaneLyricsTests/LyricMalformedInputTests.swift) |
+| NP-023-LRC-ANGLE-SCAN | P2 | 回归 | 修复未闭合字级时间标记反复扫描。1.6 万字符未闭合输入从 2.603 秒降至 0.0088 秒，含末尾闭合从 7.375 秒降至 0.0052 秒。Mac 原生异常输入、Unicode、时间轴和离线歌词回归通过。连续选取和逐行定位另见 NP-011-LYRICS-RANGE-001。 | [读取器](Products/LyricTile/Sources/LyricServices/LRCReader.swift) [测试](Tests/NearpaneLyricsTests/LyricMalformedInputTests.swift) |
 
 **2026-12-27 单机实测**　macOS 27.0、Apple M5、临时测试资料和独立剪贴板。未替换日用安装，未使用真实麦克风或发送账号消息。
 
+- [待办仓库](Tests/NearpaneUITests/TaskPresentationContinuityTests.swift)在 510 点窄窗回到 96 行待办的原阅读位置。编辑后按首项恢复曾丢失 10 点上边距，修正后跨布局刷新复核。800 点窗口的列表与搜索结果分别回到原处，误差均在 2 点内。
 - 备份恢复只补缺失记录，笔记和待办分别加入后重开核对。冲突原文可查看复制。取消、修改来源、审核后追加输入、保存失败和重试均有保护。未建立额外的已删除内容留存。
 - 记事本原生编辑器验证插入 UTF-8 文件、保留选区文字、一次撤销与重做、重开。过大、无效编码、空文件、光标或正文变化时不插入。1,540,000 字节合成文档命中 35,000 处普通文字和 34,999 处跨行文字，逐一核对原生位置，耗时 0.227 和 0.280 秒。
 - 回归包括损坏音频、缺少本地引擎、模块启动失败、离线歌词、旧档恢复及待办搜索。单次文件校验的内存对照见[资源基线](docs/research/stable-0.0.23-resource-baseline.md)。不把隔离测试推及多设备、真实账号或长时间运行。
 - 正式产品仍要求 Apple 芯片、macOS 26 或以上。Foundation-only 构建目标从 14 校准到 15，与已有滚动接口的最低可用版本一致，NearpaneUI 在 macOS 27.0 上指定 15 目标编译通过。未在旧系统运行。22 版发行后，以正式提交核对完整祖先关系和 23 合并后的行为，保留新旧两侧有效修改。
-
-### 0.0.23 截图文字专项 · 独立开发，非发行阻断继承项
-
-基于 022 发行线 c27591ff 与 023 主线 a05bdbc3。在 `feature/023-screenshot-local` 内验证，未改变 22 版的任何问题状态或证据。
-
-| 编号 | 等级 | 状态 | 影响与下一步 | 依据 |
-|---|---|---|---|---|
-| NP-023-OCR-COLD | P1 | 回归 | 原始 Vision 冷进程曾耗时 214 秒。改用系统实况文本，仅按用户操作读取原图。Mac 两次独立编译首次约 2.36 和 2.33 秒，4K 合成图约 1.14 秒。实际仓库详情按钮 0.99 秒写入独立剪贴板，取消、外部复制优先、简繁英、空白与截断图片通过。未测试所有图片格式与全新系统首次安装。 | [仓库实测](Tests/NearpaneTrayTests/ScreenshotArchiveScrollTests.swift) [识别](Sources/NearpaneTray/ScreenshotTextRecognition.swift) |
 
 ### 0.0.22 新增 · 仅限开发分支
 
@@ -272,7 +266,7 @@
 | NP-LYRICS-PERSISTENCE-001 | P1 | 已修待验 | 重开核对手选结果、来源和绑定，切换播放器或编辑歌词后保留用户选择。 | [L418][回归] |
 | NP-011-LYRICS-TIMING-001 | P1 | 已修待验 | 核对播放、跳转和切歌时的逐行同步、空格与缩进，区分真正无时间轴的曲目。 022 悬停进度刷新服从下一歌词边界，短句不再等到下次固定刷新。 | [L418][回归] [L28][复用022] |
 | NP-011-LYRICS-OFFLINE-MENU-001 | P1 | 待核 | 验断网菜单、离线阅读与恢复联网，不反复查询、误覆盖手选来源或卡住。 | [L418][回归] |
-| NP-011-LYRICS-RANGE-001 | P1 | 待核 | 022 公证包 8e356ea0 在 46–47 行连续拖选两次出现选区可见但复制未更新。左方向键清空、核对松手的对照通过正反拖选、重复复制和越界滚动。023 合并时保留搜索、定位与选区，分别用鼠标和键盘清空后复验剪贴板及暂停位置。 | [022 修复](https://github.com/haohongfei2001-png/nearpane/commit/113cccaf) [鼠标](https://github.com/haohongfei2001-png/nearpane/actions/runs/52052655148) [对照](https://github.com/haohongfei2001-png/nearpane/actions/runs/52055677471) |
+| NP-011-LYRICS-RANGE-001 | P1 | 待核 | 022 公证包 8e356ea0 在 46–47 行连续拖选两次出现选区可见但复制未更新。左方向键清空、核对松手的对照通过正反拖选、重复复制和越界滚动。023 接入原生跨行选择与逐句定位，按字形修复末字右半边漏点。Mac 原生文本视图内，模拟单击和向左移动清空选区后，正反拖选三次均更新独立剪贴板，全文一致。整包鼠标、系统复制和真实播放器暂停位置仍待核。 | [原生回归](Tests/NearpaneLyricsTests/LyricReaderInteractionTests.swift) [022 修复](https://github.com/haohongfei2001-png/nearpane/commit/113cccaf) [鼠标](https://github.com/haohongfei2001-png/nearpane/actions/runs/52052655148) [对照](https://github.com/haohongfei2001-png/nearpane/actions/runs/52055677471) |
 | NP-020-LYRIC-OPTIN | P1 | 回归 | 缺旧字段时保留关闭联网的选择，未知格式不覆盖，检查实际查询次数。 | [L326][资料] |
 | NP-020-LYRIC-SAVE | P1 | 已修待验 | 格式未知时保留可核验的播放器与字号，不确定的目标暂停跟随，实测主动切换和重开。 | [L370][恢复] |
 | NP-020-PLAYER-GUIDE | P2 | 回归 | 主动权限引导仅列适用目标，手动管理仍能看到已安装的播放器。 | [L333][资料] |

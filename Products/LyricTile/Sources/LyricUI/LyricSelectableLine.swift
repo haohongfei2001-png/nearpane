@@ -298,6 +298,19 @@ struct LyricSelectableLine: NSViewRepresentable {
             return seek?(index)
         }
 
+        // The insertion point on the trailing half of the last glyph belongs
+        // to the following newline. A click targets the glyph itself.
+        func cueIndex(at point: NSPoint) -> Int? {
+            guard let layout = layoutManager, let container = textContainer else { return nil }
+            let local = NSPoint(x: point.x - textContainerOrigin.x, y: point.y - textContainerOrigin.y)
+            let glyph = layout.glyphIndex(for: local, in: container)
+            guard glyph < layout.numberOfGlyphs,
+                  layout.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: container)
+                    .contains(local) else { return nil }
+            let character = layout.characterIndexForGlyph(at: glyph)
+            return ranges.firstIndex { NSLocationInRange(character, $0) }
+        }
+
         override func mouseDown(with event: NSEvent) {
             following = false
             cancelReveal()
@@ -305,14 +318,13 @@ struct LyricSelectableLine: NSViewRepresentable {
             pendingTarget = nil
             let initial = documentID
             let point = convert(event.locationInWindow, from: nil)
-            let location = characterIndexForInsertion(at: point)
             let click = reader != nil && event.clickCount == 1 && selectedRange().length == 0 &&
                 event.modifierFlags.intersection([.command, .shift, .option, .control]).isEmpty
-            let jump = click ? action(at: location) : nil
+            let index = click ? cueIndex(at: point) : nil
+            let jump = index.flatMap { seek?($0) }
             super.mouseDown(with: event)
             guard let jump, documentID == initial, selectedRange().length == 0,
-                  let window, let i = ranges.firstIndex(where: { NSLocationInRange(location, $0) }),
-                  let rect = lineRect(ids[i]), rect.contains(point) else { return }
+                  let window, cueIndex(at: point) == index else { return }
             let end = convert(window.mouseLocationOutsideOfEventStream, from: nil)
             if hypot(end.x - point.x, end.y - point.y) < 3 { jump() }
         }
