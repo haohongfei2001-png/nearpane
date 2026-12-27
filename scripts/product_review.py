@@ -187,7 +187,7 @@ ISSUES_BY_CHECK = {
         "NP-022-VOICE-CLEAR-LIVE NP-022-VOICE-RETRY-TRUNCATION NP-022-VOICE-DELETE-PENDING"),
     "four_edges_light_dark": (
         "NP-021-FRAME NP-021-MATERIAL NP-021-INK NP-021-CONTENT NP-021-LIBRARY "
-        "NP-014-EDGE-CLEARANCE-AND-ANCHOR-001 NP-022-PANEL-HEIGHT NP-022-RAIL NP-022-BOARD-DRAG "
+        "NP-014-EDGE-CLEARANCE-AND-ANCHOR-001 NP-022-PANEL-HEIGHT NP-022-RAIL NP-023-STAGE-CLEARANCE NP-022-BOARD-DRAG "
         "NP-022-SCREEN NP-022-RAIL-PROOF NP-022-VOICE-DAYS NP-022-VOICE-LINES"),
     "system_screenshot_collection": (
         "NP-SCREENSHOT-NATIVE-EXPERIENCE-001 NP-WAREHOUSE-SCREENSHOT-001 NP-020-SHOT-START "
@@ -505,8 +505,11 @@ def daily_review(work, full=False):
             flag = "设计分歧 · 交付时说明" if "设计分歧" in body else ("延期复核" if state == "暂缓" else "确认缺陷")
             summary = body.split("。", 1)[0] if state == "暂缓" and "设计分歧" not in body else body
             print("REVIEW", flag, level, key, state, f"ISSUE_CENTER.md:{line}", summary)
-        if state != "暂缓":
-            checks[CHECK_BY_ISSUE.get(key)].append((key, level, state))
+        check = CHECK_BY_ISSUE.get(key)
+        if not check and level in ("P0", "P1"):
+            print("REVIEW", "缺少验收绑定", level, key, f"ISSUE_CENTER.md:{line}", "ISSUES_BY_CHECK")
+        elif state != "暂缓":
+            checks[check].append((key, level, state))
     print("REVIEW 同场可合测，逐项判定" + ("" if full else " · 仅展开待核，--all 展开全部"))
     for check, rows in checks.items():
         ids = [f"{level}/{state}/{key}" for key, level, state in rows if full or state == "待核"]

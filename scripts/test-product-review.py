@@ -188,6 +188,18 @@ class ProductReviewTests(unittest.TestCase):
             output.assert_any_call("REVIEW 同版相交", "other/topic", "Sources/Shared.swift")
             output.assert_any_call("REVIEW 跨分支相交，版本待核", "fix/023-topic", "Sources/Shared.swift")
 
+    def test_unassigned_release_work_surfaces_even_in_brief_daily_review(self):
+        work = {"NP-NEW": ("P1", "已修待验", "待复测", 13),
+                "NP-URGENT": ("P0", "暂缓", "待复查", 16),
+                "NP-SMALL": ("P2", "回归", "待复查", 18)}
+        for full in (False, True):
+            with patch("builtins.print") as output:
+                review.daily_review(work, full)
+            warnings = [c.args for c in output.call_args_list if c.args[:2] == ("REVIEW", "缺少验收绑定")]
+            self.assertEqual(warnings, [
+                ("REVIEW", "缺少验收绑定", "P0", "NP-URGENT", "ISSUE_CENTER.md:16", "ISSUES_BY_CHECK"),
+                ("REVIEW", "缺少验收绑定", "P1", "NP-NEW", "ISSUE_CENTER.md:13", "ISSUES_BY_CHECK")])
+
     def test_real_ledger_binds_each_release_obligation_exactly_once(self):
         issues = review.priorities(Path(__file__).resolve().parents[1])
         bindings = [key for group in review.ISSUES_BY_CHECK.values() for key in group.split()]
