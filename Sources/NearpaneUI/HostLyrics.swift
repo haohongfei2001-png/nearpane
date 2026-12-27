@@ -526,7 +526,7 @@ struct WorkbenchLyricsReader: View {
     private var compact: Bool { layout.compact }
     @Environment(\.isEnabled) private var enabled
     @ViewState private var matches = [LyricHit]()
-    @ViewState private var reveal = 0
+    @ViewState private var reveal = UUID()
     private var currentID: String? {
         let ids = Set(model.frame.presentedCues.map(\.cueID))
         return model.leadCues.first(where: { ids.contains($0.id) })?.id
@@ -535,26 +535,17 @@ struct WorkbenchLyricsReader: View {
     private func search() {
         guard !position.query.isEmpty else {
             matches.removeAll()
-            if enabled, position.following { reveal &+= 1 }
+            if enabled, position.following { reveal = UUID() }
             return
         }
         matches = LyricHit.matches(model.leadCues.map { ($0.id, model.readingText(for: $0)) }, query: position.query)
         if !matches.indices.contains(position.index) { position.index = 0 }
-        if !matches.isEmpty { reveal &+= 1 }
+        if !matches.isEmpty { reveal = UUID() }
     }
     private func step(_ increment: Int) {
         guard !matches.isEmpty else { return }
         position.index = (position.index + increment + matches.count) % matches.count
-        reveal &+= 1
-    }
-    private func line(_ text: String, id: String) -> AttributedString {
-        var styled = AttributedString(text)
-        if let hit, hit.id == id, let range = Range(hit.range, in: text),
-           let start = AttributedString.Index(range.lowerBound, within: styled),
-           let end = AttributedString.Index(range.upperBound, within: styled) {
-            styled[start..<end].backgroundColor = Color.accentColor.opacity(0.32)
-        }
-        return styled
+        reveal = UUID()
     }
     var body: some View {
         VStack(spacing: 0) {
@@ -614,7 +605,7 @@ struct WorkbenchLyricsReader: View {
             .onDisappear { lyrics.showReader(false) }
             .onChange(of: enabled) { _, value in
                 lyrics.showReader(value)
-                if value, position.following, position.query.isEmpty { reveal &+= 1 }
+                if value, position.following, position.query.isEmpty { reveal = UUID() }
             }
             .onChange(of: model.document?.id, initial: true) { _, document in
                 position.switchSong(document.map { String(describing: $0) })
@@ -652,57 +643,26 @@ struct WorkbenchLyricsReader: View {
                     position.update(query: "")
                     position.top = current
                     position.following = true
-                    reveal &+= 1
+                    reveal = UUID()
                 }.accessibilityIdentifier("lyrics-current-line")
             }
         }.frame(width: layout.readingColumn).padding(.vertical, 10)
     }
 
     private var lines: some View {
-        let playing = currentID
         let document = model.document?.id
-        let selection = model.snapshot.selection
-        return ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: compact ? 18 : 24) {
-                    ForEach(model.leadCues, id: \.id) { cue in
-                        let active = cue.id == playing
-                        Text(line(model.readingText(for: cue), id: cue.id))
-                            .font(.system(size: (compact ? 17 : 20) + (model.settings.largeText ? 3 : 0), weight: active ? .semibold : .regular))
-                            .foregroundStyle(active ? Color.primary : Color.primary.opacity(0.66))
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
-                            .onTapGesture {
-                                guard model.canSeek, model.snapshot.selection == selection,
-                                      model.document?.id == document, cue.sourceStartMS != nil else { return }
-                                model.seek(to: cue)
-                            }
-                            .accessibilityActions {
-                                if model.canSeek, cue.sourceStartMS != nil {
-                                    Button("跳到这一句") {
-                                        guard model.snapshot.selection == selection, model.document?.id == document else { return }
-                                        model.seek(to: cue)
-                                    }
-                                }
-                            }.id(cue.id)
-                    }
-                }.scrollTargetLayout().padding(.vertical, 16)
-            }.scrollPosition(id: $position.top, anchor: .top)
-                .onScrollPhaseChange { _, phase in
-                    if phase == .interacting { position.following = false }
-                }
-                .onChange(of: playing, initial: true) { _, next in
-                    guard enabled, position.following, position.query.isEmpty, let next else { return }
-                    proxy.scrollTo(next, anchor: .center)
-                }
-                .onChange(of: reveal, initial: true) { _, _ in
-                    if let id = hit?.id {
-                        proxy.scrollTo(id, anchor: .center)
-                    } else if enabled, position.following, position.query.isEmpty, let playing {
-                        proxy.scrollTo(playing, anchor: .center)
-                    }
-                }
+        return ScrollView {
+            model.selectableReader(current: currentID,
+                follow: enabled && position.following && position.query.isEmpty, reveal: reveal,
+                font: (compact ? 17 : 20) + (model.settings.largeText ? 3 : 0), spacing: compact ? 18 : 24,
+                match: hit?.id, range: hit?.range, bookmark: position.top,
+                save: { id in
+                    if model.document?.id == document, position.query.isEmpty, !position.following { position.top = id }
+                }, interact: { position.following = false })
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 16)
+        }
+        .onScrollPhaseChange { _, phase in
+            if phase == .interacting { position.following = false }
         }
     }
 }
