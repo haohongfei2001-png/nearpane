@@ -217,7 +217,7 @@ def evidence_check(key):
     return check
 
 
-def validate_motion(key, item):
+def validate_motion(key, item, *, check_stalls=False):
     """Reject snapshots and contradictions. Frame pacing still needs a like-for-like review."""
     samples = item.get("timeline")
     if not nonempty(item.get("conditions")) or not isinstance(samples, list) or len(samples) < 3:
@@ -245,6 +245,8 @@ def validate_motion(key, item):
                 raise ValueError("Unstable thumbnail hover: " + key)
         elif not number(sample.get("frameMs")) or sample["frameMs"] <= 0:
             raise ValueError("Missing frame interval: " + key)
+        elif check_stalls and phase == "during" and sample["frameMs"] >= 100:
+            raise ValueError("Active frame gap >= 100 ms: " + key)
         elif key == "NP-022-SCREEN":
             if not nonempty(sample.get("display")) or sample.get("complete") is not True:
                 raise ValueError("Incomplete transition: " + key)
@@ -262,6 +264,15 @@ def validate_motion(key, item):
             raise ValueError("Missing round trip: " + key)
     elif len({s["scrollPt"] for s in samples}) < 2:
         raise ValueError("No movement recorded: " + key)
+
+
+def requires_experience(app):
+    # final_gate verifies this identity against the actual app. A branch name,
+    # top-level report version or current checkout is not the candidate.
+    version = app.get("version")
+    if not isinstance(version, str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+        raise ValueError("Missing or invalid verified candidate version")
+    return tuple(map(int, version.split("."))) >= (0, 0, 23)
 
 
 def observations(root, paths, package, digests):
@@ -305,7 +316,10 @@ def observations(root, paths, package, digests):
             if key == "design_integration" and not nonempty(item.get("designReference")):
                 raise ValueError("Missing design reference: " + key)
             if key in ("NP-022-ARCHIVE-SCROLL", "NP-022-RAIL", "NP-022-SCREEN"):
-                validate_motion(key, item)
+                validate_motion(key, item, check_stalls=requires_experience(package["app"]))
+            if key == "version_delta" and requires_experience(package["app"]):
+                import experience
+                experience.check(experience.analyze(item.get("experience"), full=True, app=package["app"]))
             if key in ("version_delta", "design_integration") and (
                     not nonempty(item.get("baseline")) or item["baseline"].strip() == data["sourceRevision"]
                     or not nonempty(item.get("conditions"))):
@@ -535,6 +549,7 @@ def scan(full=False, base=None, target=None, series=None):
     elif full:
         review_peers(series or branch_series(), issues)
     if full:
+        print("REVIEW 0.0.23+ 性能与体验 · PERFORMANCE_EXPERIENCE_CENTER.md · scripts/dev experience --full <JSON>")
         for label, keys in {**GROUPS, **SCENARIOS}.items():
             print("REVIEW", label, keys)
     print("REVIEW 按 REVIEW_CENTER.md 复核，确认缺陷后修复并复测，未验证项保留。")

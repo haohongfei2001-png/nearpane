@@ -132,7 +132,8 @@ def acceptance_fixture(root):
     entry = {"path": evidence.name, "sha256": release.sha(evidence)}
     archive = root / "candidate.zip"
     archive.write_bytes(b"test-only candidate artifact")
-    package = {"sourceRevision": "a" * 40, "app": {"executableSHA256": "b" * 64},
+    package = {"sourceRevision": "a" * 40,
+               "app": {"version": "0.0.22", "build": 145, "executableSHA256": "b" * 64},
                "signing": "DEVELOPER_ID", "sourceState": "clean",
                "notarization": "ACCEPTED_APP_MODULE_AND_DMG", "gatekeeper": "PASS",
                "artifacts": {archive.name: {"sha256": release.sha(archive), "byteCount": archive.stat().st_size}}}
@@ -141,6 +142,24 @@ def acceptance_fixture(root):
                "checks": {key: {"status": "PASS", "evidence": [entry]} for key in release.REQUIRED_CHECKS}}
     receipt["productReview"] = review
     return receipt, package
+
+
+def synthetic_experience():
+    def idle(version, build):
+        return dict(status="MEASURED", exceeded=[], unavailable=[], macOS="27.0", arch="arm64",
+                    onDiskVersion=version, onDiskBuild=build, samples=13, elapsedSeconds=60,
+                    hostCPUPercent=0.1, familyCPUPercent=0.2, familyPeakMiB=90, familyEndMiB=85,
+                    familyGrowthMiB=1, maxLiveChildren=1, embeddedDotSamples=0,
+                    embeddedDotPeakMiB=0, hostEstimatedMilliwatts=None)
+
+    def samples(version, build):
+        return {"switch": [[15, 60, 120]] * 20, "input": [[20]] * 20, "load": [[16, 100]] * 20,
+                "launch": [[811], [790], [803]], "idle": idle(version, build),
+                **{k: dict(activeMs=10000, hitchesMs=[8.3]) for k in ("scroll", "drag", "transition")}}
+
+    prior, current = samples("0.0.22", "145"), samples("0.0.23", "999")
+    return {k: dict(kind=k, hz=120, source="synthetic fixture", baseline=prior[k], candidate=current[k])
+            for k in current}
 
 
 def accept_scroll_feel(receipt):
@@ -223,6 +242,39 @@ class PublicReleaseGates(unittest.TestCase):
         evidence.write_text(json.dumps(data))
         for check in receipt["checks"].values():
             check["evidence"][0]["sha256"] = release.sha(evidence)
+
+    def test_experience_follows_verified_app_before_and_after_publication(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            receipt, package = acceptance_fixture(root)
+            package["version"] = "0.0.23"  # An unrelated report field cannot change a frozen app's rules.
+            for pre in (True, False):
+                self.assertEqual(release.validate_acceptance(receipt, package, root, prepublish=pre), [])
+            package["version"] = "0.0.22"
+            package["app"].update(version="0.0.23", build=999)
+            for pre in (True, False):
+                with self.assertRaisesRegex(ValueError, "experience"):
+                    release.validate_acceptance(receipt, package, root, prepublish=pre)
+            rows = synthetic_experience()
+            self.rewrite_cases(root, receipt, lambda c: c["version_delta"].update(experience=list(rows.values())))
+            for pre in (True, False):
+                self.assertEqual(release.validate_acceptance(receipt, package, root, prepublish=pre), [])
+
+            original = json.loads((root / "native.json").read_bytes())["productCases"]
+            for error, mutate in (
+                ("drag", lambda r, c: r.pop("drag")),
+                ("input", lambda r, c: r["input"].update(candidate=[[55]] * 20, investigation="reviewed")),
+                ("idle", lambda r, c: r["idle"]["candidate"].update(onDiskBuild="145")),
+                ("NP-022-ARCHIVE-SCROLL", lambda r, c: c["NP-022-ARCHIVE-SCROLL"]["timeline"][1].update(frameMs=100)),
+                ("NP-022-SCREEN", lambda r, c: c["NP-022-SCREEN"]["timeline"][1].update(frameMs=125)),
+            ):
+                cases, rows = copy.deepcopy(original), synthetic_experience()
+                mutate(rows, cases)
+                cases["version_delta"]["experience"] = list(rows.values())
+                self.rewrite_cases(root, receipt, lambda c: c.update(cases))
+                for pre in (True, False):
+                    with self.subTest(error=error, pre=pre), self.assertRaisesRegex(ValueError, error):
+                        release.validate_acceptance(receipt, package, root, prepublish=pre)
 
     def test_reject_unrelated_wrong_direction_and_missing_evidence(self):
         with tempfile.TemporaryDirectory() as tmp:

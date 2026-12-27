@@ -67,7 +67,7 @@ if series:
     args.extend(["--series", series])
 subprocess.run([sys.executable, "-B", str(scripts / "dev"), "review", "--base", base, *args], check=True)
 if os.getenv("GITHUB_OUTPUT") and git("diff", "--name-only", base, "HEAD", "--",
-        "scripts/dev", "scripts/test-dev.py", "scripts/product_review.py", "scripts/test-product-review.py",
+        "scripts/dev", "scripts/test-dev.py", "scripts/experience.py", "scripts/product_review.py", "scripts/test-product-review.py",
         "scripts/public-release.py", "scripts/test-public-release.py", "scripts/fetch-review-peers.sh",
         "scripts/test-review-peers.py", ".github/workflows/product-review.yml",
         ".github/workflows/public-release-000.yml", ".github/workflows/stable-006-development.yml"):

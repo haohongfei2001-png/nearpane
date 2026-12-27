@@ -9,6 +9,7 @@ from io import BytesIO
 from unittest.mock import patch
 import review_distribution as distribution
 import product_review as review
+import experience
 
 
 LEDGER = """### P0 · NP-QUIT · 退出
@@ -22,6 +23,75 @@ LEDGER = """### P0 · NP-QUIT · 退出
 ## 3. 已验证
 | P0 | NP-OLD | |
 """
+
+
+class ExperienceTests(unittest.TestCase):
+    def row(self, kind, data, **options):
+        return dict(kind=kind, candidate=data, source="instrument fixture", hz=120, **options)
+
+    def test_nearest_rank_and_isolated_delay_are_distinct(self):
+        row = self.row("switch", [[50, 100, 200]] * 19 + [[101, 150, 201]])
+        result, = experience.analyze([row])
+        self.assertEqual(result["candidate"]["feedback"], {"median": 50, "p95": 50, "max": 101})
+        self.assertEqual(result["status"], "REVIEW")
+        with self.assertRaisesRegex(ValueError, "isolated"):
+            experience.check([result])
+        row.update(investigation="retained trace and compared second run")
+        experience.check(experience.analyze([row]))
+        row["candidate"][0] = [51, 101, 201]
+        with self.assertRaisesRegex(ValueError, "feedback.*ready.*settled"):
+            experience.check(experience.analyze([row]))
+
+    def test_do_not_promote_short_samples_or_accept_impossible_values(self):
+        row = self.row("input", [[14]])
+        self.assertNotIn("p95", experience.analyze([row])[0]["candidate"]["glyph"])
+        with self.assertRaisesRegex(ValueError, "20 samples"):
+            experience.analyze([row], full=True)
+        for bad in (None, [], [[1, 2]], [[True]], [[0]], [[float("nan")]], [[float("inf")]], [[-1]]):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                experience.analyze([self.row("input", bad)])
+        for bad in ({"hz": 0}, {"source": " "}, {"kind": "unknown"}, {"baseline": []}):
+            with self.assertRaises(ValueError):
+                experience.analyze([{**row, **bad}])
+        with self.assertRaisesRegex(ValueError, "ordered"):
+            experience.analyze([self.row("load", [[71, 40]])])
+
+    def test_hitches_use_active_time_and_keep_the_worst_pause(self):
+        row = self.row("scroll", dict(activeMs=5000, hitchesMs=[8, 16]))
+        result, = experience.analyze([row])
+        self.assertAlmostEqual(result["candidate"]["msPerSecond"], 4.8)
+        self.assertEqual(result["status"], "MEASURED")
+        for active, hitches in ((5000, [9, 16]), (60000, [100])):
+            with self.assertRaisesRegex(ValueError, "hitch"):
+                experience.check(experience.analyze([row, self.row("drag", dict(activeMs=active, hitchesMs=hitches))]))
+        short = dict(activeMs=3000, hitchesMs=[16.67])
+        with self.assertRaisesRegex(ValueError, "5000"):
+            experience.analyze([self.row("transition", short, baseline=short)], full=True)
+        for invalid in (None, [True], [0], [float("inf")], [5001]):
+            with self.assertRaises(ValueError):
+                experience.analyze([self.row("drag", dict(activeMs=5000, hitchesMs=invalid))])
+
+    def test_separate_refresh_rates_regressions_and_launch_tail(self):
+        row = self.row("input", [[32]] * 20, baseline=[[20]] * 20)
+        slow_launch = self.row("launch", [[810], [850], [120000]], baseline=[[800], [840], [820]])
+        results = experience.analyze([{**row, "hz": 60}, row, slow_launch])
+        self.assertEqual([r["status"] for r in results], ["MEASURED", "REVIEW", "REVIEW"])
+        self.assertIn("launch outlier", results[-1]["alerts"])
+
+    def test_resource_comparison_rejects_stale_or_incomparable_counters(self):
+        prior = dict(status="MEASURED", exceeded=[], unavailable=[], elapsedSeconds=60, samples=13,
+                     macOS="27", arch="arm64", onDiskVersion="0.0.22", onDiskBuild="145",
+                     familyCPUPercent=0.2, familyPeakMiB=130, familyEndMiB=110)
+        now = dict(prior, onDiskVersion="0.0.23", onDiskBuild="146", hostEstimatedMilliwatts=None)
+        row = self.row("idle", now, baseline=prior)
+        experience.check(experience.analyze([row]))
+        for bad in (prior, dict(now, arch="other"), dict(now, elapsedSeconds=120),
+                    dict(now, status="INCOMPLETE"), dict(now, exceeded=["familyPeakMiB"])):
+            with self.assertRaises(ValueError):
+                experience.analyze([{**row, "candidate": bad}])
+        now.update(familyCPUPercent=1.2)
+        with self.assertRaisesRegex(ValueError, "familyCPUPercent"):
+            experience.check(experience.analyze([row]))
 
 
 class ProductReviewTests(unittest.TestCase):
