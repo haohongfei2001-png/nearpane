@@ -90,7 +90,7 @@ struct FullscreenToolSettingsTests {
         let expected = [BuiltinCatalog.lyrics, BuiltinCatalog.memo, BuiltinCatalog.voice,
                         BuiltinCatalog.clock, BuiltinCatalog.screenshots]
         #expect(layout.visibleModuleIDs == expected)
-        #expect(layout.width == 300 && layout.content.windowArea.height == 0)
+        #expect(layout.width == 298 && layout.content.windowArea.height == 0)
         let frames = try expected.map { try #require(layout.content.frame(for: $0)) }
         for index in frames.indices.dropFirst() {
             #expect(frames[index].y >= frames[index - 1].y + frames[index - 1].height)
@@ -139,11 +139,12 @@ struct FullscreenToolSettingsTests {
             #expect(screen.visibleFrame.geometry.intersection(expanded.geometry) == expanded.geometry)
             if edge.isHorizontal {
                 #expect(rail.width == 44 && rail.height == 82)
-                // Three complete single-column cells fit this 224pt bar. The
-                // remaining sequence stays reachable through native scrolling.
-                #expect(workspace.content.screenshots.width == 126 && workspace.content.screenshots.height == 213)
-                #expect(workspace.content.screenshots.y == (edge == .bottom ? 11 : 0))
-                #expect(workspace.content.additionalTools[BuiltinCatalog.lyrics]?.height == 224)
+                // A 224 pt request snaps to a three-key column (182 pt).
+                // Two full image cells use 144 pt, leaving 38 pt at the inner edge.
+                #expect(workspace.referenceHeight == 182)
+                #expect(workspace.content.screenshots.width == 126 && workspace.content.screenshots.height == 144)
+                #expect(workspace.content.screenshots.y == (edge == .bottom ? 38 : 0))
+                #expect(workspace.content.additionalTools[BuiltinCatalog.lyrics]?.height == 182)
                 #expect(workspace.content.additionalTools[BuiltinCatalog.lyrics]!.x > workspace.content.screenshots.x)
                 let last = workspace.content.additionalTools[BuiltinCatalog.lyrics]!
                 #expect(workspace.content.contentWidth == last.x + last.width)
@@ -217,7 +218,7 @@ struct FullscreenToolSettingsTests {
             buttonCount: 1, usesDualSurface: true))
         #expect(music.visibleModuleIDs == [BuiltinCatalog.lyrics])
         #expect(music.content.buttonBoard == nil)
-        #expect(music.content.frame(for: BuiltinCatalog.lyrics)?.height == 192)
+        #expect(music.content.frame(for: BuiltinCatalog.lyrics)?.height == 144)
         #expect(music.content.frame(for: BuiltinCatalog.desktop) == nil)
     }
 

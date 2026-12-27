@@ -95,13 +95,14 @@ struct OrdinaryWindowSpaceTests {
         #expect(panel.contentView?.toolTip == nil)
         controller.ordinaryWindowThicknessLimit = 100
         place()
-        #expect(panel.frame.height == 124 && !controller.placementNeedsRecovery)
-        #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
+        // Below two keys keep the whole selector and suspend only the workspace.
+        #expect(panel.frame.height == 124 && controller.placementNeedsRecovery)
+        #expect(panel.frame.width == 68 && controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
         // Even a narrower temporary allowance cannot expose a partial control.
         controller.domainSelection.selectManually(BuiltinCatalog.screenshots)
         place()
-        #expect(panel.frame.height == 124 && !controller.placementNeedsRecovery)
-        #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.screenshots)
+        #expect(panel.frame.height == 124 && controller.placementNeedsRecovery)
+        #expect(panel.frame.width == 68 && controller.domainSelection.activeModuleID == BuiltinCatalog.screenshots)
         controller.ordinaryWindowThicknessLimit = DisplaySettings.notebookHeightRange.lowerBound
         place()
         #expect(panel.frame.height == DisplaySettings.notebookHeightRange.lowerBound && !controller.placementNeedsRecovery)

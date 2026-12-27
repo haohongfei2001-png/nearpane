@@ -939,7 +939,7 @@ struct DomainButtonBoardTests {
         preferences: [ModulePreference]? = nil, modules: EmbeddedModules? = nil, width: Double = 240) -> NSPanel {
         _ = NSApplication.shared
         let resolvedPreferences = preferences ?? self.preferences
-        let height = WorkbenchVisualPolicy.keyStripThickness
+        let height = width == WorkbenchViewport.columnWidth ? WorkbenchButtonGrid.minimumHeight : WorkbenchVisualPolicy.keyStripThickness
         let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
         let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000) :
             CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)

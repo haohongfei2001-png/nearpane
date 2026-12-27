@@ -633,7 +633,9 @@ struct PanelResizeGripTests {
         defer { controller.removePlacement(); controller.close(); host.stop() }
         #expect(await host.updateDisplaySettings(id: main.id) { $0.measures[.panelWidth] = Measure(420) })
         #expect(await host.setSurfaceMinimized(true))
-        controller.nativeStageThumbnailFrames = [.init(x: 1026, y: 720, width: 90, height: 150)]
+        // Keep the fixture in the right-hand quarter of the screen, leaving
+        // enough clear width for the 240 pt minimum editor plus its rail.
+        controller.nativeStageThumbnailFrames = [.init(x: 1082, y: 720, width: 28, height: 150)]
         controller.place(on: main, primary: main.id, content: .toolsOnly)
         controller.domainSelection.selectManually(BuiltinCatalog.memo)
         controller.place(on: main, primary: main.id, content: .toolsOnly)

@@ -76,7 +76,7 @@ struct WorkspaceProjectionTests {
         let safe = SurfaceRect(width: 1600, height: 900)
         let screen = ScreenGeometry(id: "a", frame: safe, visibleFrame: safe)
         let restoredA = try #require(host.configuration.displays["a"])
-        #expect(restoredA.panel(on: screen, fallbackEdge: .right)?.width == 300)
+        #expect(restoredA.panel(on: screen, fallbackEdge: .right)?.width == 298)
         #expect(restoredA.referenceExtent(for: .panelWidth, screen: screen, primary: true) == 1600)
         #expect(try JSONDecoder().decode(DisplaySettings.self, from: Data("{}".utf8)).placement == .docked)
         var invalid = a

@@ -170,7 +170,7 @@ struct DotWebPanelTests {
                 let board = try #require(layout.buttonBoard)
                 let rect = try #require(layout.content.frame(for: id))
                 #expect(layout.activeModuleID == id)
-                #expect(rect.width == 240 && rect.height == (column == nil ? 144 : 240))
+                #expect(rect.width == 240 && rect.height == (column != nil || horizontal ? 240 : 144))
                 if column != nil { #expect(rect.height == board.height && rect.y == board.y) }
                 #expect(rect.x >= 0 && rect.y >= 0 && rect.x + rect.width <= layout.width &&
                         rect.y + rect.height <= layout.height)

@@ -93,7 +93,7 @@ import Testing
         let frame = SurfaceRect(x: -1440, y: 40, width: 1440, height: 900)
         let roomy = ScreenGeometry(id: "menu-rail", frame: frame, visibleFrame: frame)
         let short = ScreenGeometry(id: roomy.id, frame: frame,
-            visibleFrame: .init(x: frame.x, y: 400, width: frame.width, height: 100))
+            visibleFrame: .init(x: frame.x, y: 400, width: frame.width, height: 124))
         controller.place(on: roomy, primary: roomy.id, content: .full)
         controller.domainSelection.selectManually(BuiltinCatalog.screenshots)
         let saved = store.value
@@ -101,6 +101,7 @@ import Testing
 
         controller.place(on: short, primary: short.id, content: .full)
         let compact = try #require(controller.requestedFrame)
+        #expect(compact.height == 124 && compact.width == 316)
         #expect(!panels.isSidebarMinimized && !host.configuration.surfaceMinimized)
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.screenshots)
         await panels.toggleSidebarMinimization()

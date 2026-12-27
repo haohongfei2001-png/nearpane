@@ -43,10 +43,12 @@ struct BoardDragGestureTests {
         drag.configure(board: board, buttons: 3, in: panel)
         #expect(try !held(200, 256))
         #expect(try !held(260, 298))
-        // 280 pt rail, centre at 150 and a 62 pt pitch.
-        #expect(try !held(282, 212))
-        #expect(try !held(282, 150))
-        #expect(try held(282, 181))
+        // In a 280 pt budget the four-key stop is 240 pt. Its three
+        // centred keys start at y = 228 and advance by 58 pt.
+        #expect(try !held(282, 228))
+        #expect(try !held(282, 170))
+        #expect(try !held(282, 112))
+        #expect(try held(282, 199))
         #expect(try held(272, 50))
         #expect(try held(254, 242))
         #expect(try held(310, 242))
@@ -56,7 +58,7 @@ struct BoardDragGestureTests {
         #expect(try !held(254, 264))
         editor.removeFromSuperview()
         drag.configure(board: board, buttons: 2, alignment: .bottom)
-        #expect(try !held(282, 121))
+        #expect(try !held(282, 101))
         #expect(try held(282, 270))
         drag.configure(board: board, buttons: 1, alignment: .center)
         #expect(try !held(272, 150))
