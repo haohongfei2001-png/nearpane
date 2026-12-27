@@ -189,6 +189,7 @@ struct WorkbenchPlacement {
         var workspaceSuppressed = resizing?.viewport.workspaceSuppressed
             ?? (source.activeID != nil && (needsSpaceRail || needsHeightRail))
         var needsAnchoredColumn = false
+        var floatsOverStage = false
         if let resizing {
             band = edge.isHorizontal
                 ? CGRect(x: resizing.band.minX, y: strip.minY, width: resizing.band.width, height: strip.height)
@@ -268,24 +269,29 @@ struct WorkbenchPlacement {
                             avoiding: obstacles, anchor: settings.anchor, minimumHeight: minimumWorkspaceHeight)
                         if band.height >= minimumWorkspaceHeight { break }
                     }
-                    if band.height < minimumWorkspaceHeight, source.activeID != nil {
-                        // No complete workspace fits. Keep the actual domain
-                        // buttons, including capture/cancel, before
-                        // withdrawing the only on-screen entry. Do not mutate
-                        // selection or save this temporary width as a preference.
+                    if band.height < minimumWorkspaceHeight, railWidth > 0 {
                         let rail = footprint(width, selectorOnly: true)
-                        band = StageManagerPanelPlacement.anchoredVerticalBand(for: rail,
-                            in: visible, avoiding: obstacles, anchor: settings.anchor, minimumHeight: minimumWorkspaceHeight)
-                            ?? StageManagerPanelPlacement.verticalBand(for: rail,
-                                in: visible, avoiding: obstacles, anchor: settings.anchor, minimumHeight: minimumWorkspaceHeight)
-                        workspaceSuppressed = true
+                        band = StageManagerPanelPlacement.verticalBand(for: rail, in: visible,
+                            avoiding: obstacles, anchor: settings.anchor, minimumHeight: minimumWorkspaceHeight)
+                        if band.height >= minimumWorkspaceHeight {
+                            workspaceSuppressed = source.activeID != nil
+                        } else if !floating && strip.height >= minimumWorkspaceHeight && visible.height >= minimumWorkspaceHeight {
+                            // Only a completely occupied edge may overlap Stage Manager.
+                            // Reuse the floating panel and keep its selector draggable.
+                            // A user's closed board and ordinary-window limits still win.
+                            floatsOverStage = true
+                            band = strip
+                            switch settings.anchor {
+                            case .top: band.origin.y = strip.maxY - minimumWorkspaceHeight
+                            case .center: band.origin.y = strip.midY - minimumWorkspaceHeight / 2
+                            case .bottom: break
+                            }
+                            band.size.height = minimumWorkspaceHeight
+                        }
                     }
                 }
             }
             let height = band.height
-            // Stage Manager can take every usable slot on this edge.
-            // Do not manufacture a row over its thumbnails. The controller
-            // keeps the selection and retries on the next geometry change.
             guard height >= minimumWorkspaceHeight else { return nil }
             // Feed a stable capacity into the observable surface. Distinct
             // thumbnail gaps within one step must not relayout live text.
@@ -334,7 +340,7 @@ struct WorkbenchPlacement {
         if column || (!floating && !edge.isHorizontal), layout.buttonBoard != nil {
             let limits = CGRect(x: boundedX, y: visible.minY, width: layout.width, height: visible.height)
             let slots = StageManagerPanelPlacement.verticalSlots(for: limits, in: visible,
-                avoiding: obstacles, minimumHeight: layout.height)
+                avoiding: floatsOverStage ? [] : obstacles, minimumHeight: layout.height)
             let keyHeight = min(layout.height, layout.buttonBoard?.height ?? layout.compactButtonExtent)
             let slack = layout.height - keyHeight
             let anchor: PanelAnchor = edge.isHorizontal ? (edge == .bottom ? .bottom : .top) : settings.anchor

@@ -491,7 +491,7 @@ import Testing
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
     }
 
-    @Test func fullyOccupiedEdgeNeverPublishesAnOverlappingPanelAndRecoversInPlace() async throws {
+    @Test func fullyOccupiedEdgeFloatsOnlyUntilAClearSlotReturns() async throws {
         let host = HostSession(store: MemoryConfigurationStore())
         await host.start()
         let controller = EdgeWindowController(host: host)
@@ -505,7 +505,10 @@ import Testing
         let rail = [0, 300, 600].map { CGRect(x: 1320, y: CGFloat($0), width: 120, height: 300) }
         controller.nativeStageThumbnailFrames = rail
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
-        #expect(!controller.hasPlacement && controller.window?.isVisible == false)
+        let overlay = try #require(controller.requestedFrame)
+        #expect(controller.hasPlacement && !controller.placementNeedsRecovery)
+        #expect(overlay.height == WorkbenchButtonGrid.minimumHeight && overlay.maxX == original.maxX)
+        #expect(overlay.width > WorkbenchViewport.columnWidth && rail.contains { $0.intersects(overlay) })
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
         controller.nativeStageThumbnailFrames = Array(rail.dropLast())
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)

@@ -82,47 +82,53 @@ struct NativeStagePanelPlacementTests {
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.screenshots && store.value == saved)
     }
 
-    @Test func restoreRetriesAnUnusableEdgeWithoutDiscardingTheSelection() async throws {
+    @Test(arguments: [SurfaceEdge.left, .right])
+    func occupiedEdgeReusesTheFloatingPanelAndRestoresItsGeometry(edge: SurfaceEdge) async throws {
         _ = NSApplication.shared
-        let (host, store) = await makeHost(edge: .right)
+        let (host, store) = await makeHost(edge: edge)
         let bounds = SurfaceRect(width: 1440, height: 900)
         let screen = ScreenGeometry(id: fixtureScreen.id, frame: bounds, visibleFrame: bounds)
         let controller = EdgeWindowController(host: host)
         let panels = DisplayPanels(host: host, primary: controller, present: { _ in })
         defer { panels.stop(); controller.close(); host.stop() }
-        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        func place() { controller.place(on: screen, primary: screen.id, content: .toolsOnly) }
+        place()
         controller.domainSelection.selectManually(BuiltinCatalog.memo)
-        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        place()
         controller.presentIfNeeded()
-        let saved = store.value
+        let panel = try #require(controller.window)
+        let initial = panel.frame, saved = store.value
+        let content = try #require(panel.contentView)
         let blockedEdge = [0.0, 300, 600].map {
-            CGRect(x: 1300, y: $0, width: 140, height: 300)
+            CGRect(x: edge == .left ? 0 : 1300, y: $0, width: 140, height: 300)
         }
         controller.nativeStageThumbnailFrames = blockedEdge
-        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
-        #expect(!controller.hasPlacement && controller.window?.isVisible == false)
-        #expect(panels.isSidebarMinimized && controller.unavailablePlacementDisplayID == screen.id)
-        await panels.toggleSidebarMinimization()
-        #expect(!controller.hasPlacement && panels.isSidebarMinimized)
+        place()
+        let overlay = panel.frame
+        #expect(panel.isVisible && panel.level == .floating && !panel.ignoresMouseEvents)
+        #expect(controller.hasPlacement && !panels.isSidebarMinimized && !controller.placementNeedsRecovery)
+        #expect(controller.unavailablePlacementDisplayID == nil && panel.contentView === content)
+        #expect(overlay.height == WorkbenchButtonGrid.minimumHeight && overlay.width > WorkbenchViewport.columnWidth)
+        #expect(overlay.maxY == initial.maxY && blockedEdge.contains { $0.intersects(overlay) })
+        #expect(edge == .left ? overlay.minX == initial.minX : overlay.maxX == initial.maxX)
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo && store.value == saved)
+        for _ in 0..<8 { place(); #expect(panel.frame == overlay && panel.contentView === content) }
 
-        panels.refresh = {
-            controller.nativeStageThumbnailFrames = []
-            controller.place(on: screen, primary: screen.id, content: .toolsOnly)
-            controller.presentIfNeeded()
-        }
+        panels.refresh = { place() }
         await panels.toggleSidebarMinimization()
-        #expect(controller.hasPlacement && !controller.placementNeedsRecovery && controller.window?.isVisible == true)
-        #expect(store.value == saved)
+        place()
+        #expect(panels.isSidebarMinimized && panel.isVisible)
+        #expect(panel.frame.size == CGSize(width: WorkbenchViewport.columnWidth, height: WorkbenchButtonGrid.minimumHeight))
+        controller.domainSelection.selectManually(BuiltinCatalog.memo)
+        place()
+        #expect(panel.frame == overlay && !panels.isSidebarMinimized)
+        controller.nativeStageThumbnailFrames = []
+        place()
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
-
-        // Detachment clears only this display’s transient recovery target.
-        controller.nativeStageThumbnailFrames = blockedEdge
-        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
-        #expect(controller.unavailablePlacementDisplayID == screen.id)
+        #expect(host.configuration.surfaceMinimized)
+        #expect(panel.isVisible && panel.frame.height > overlay.height && panel.contentView === content)
         controller.removePlacement()
-        #expect(controller.unavailablePlacementDisplayID == nil)
-        #expect(!controller.placementNeedsRecovery && store.value == saved)
+        #expect(!controller.hasPlacement && !controller.placementNeedsRecovery && controller.unavailablePlacementDisplayID == nil)
     }
 
     @Test(arguments: [false, true])

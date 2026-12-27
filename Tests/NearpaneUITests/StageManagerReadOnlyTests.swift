@@ -26,7 +26,7 @@ struct StageManagerReadOnlyTests {
                 StageManagerThumbnailObservation.read(menuBarScreenTop: top)
             }.value
             guard let raw, StageManagerPreference.read() == true,
-                  displayFrames == NSScreen.screens.map(\.frame) else {
+                  displayFrames == NSScreen.screens.map(\.frame), screens == SystemScreens.geometry() else {
                 print("NP_STAGE_READ_ONLY NOT_RUN unavailableOrChanged sample=\(sample)")
                 return
             }
@@ -69,7 +69,7 @@ struct StageManagerReadOnlyTests {
         }
         let expanded = try await compare(screen: screen, edge: .right, frames: frames, current: frames,
                                          sample: 0, screenIndex: 0)
-        #expect(expanded == (clearance == 400))
+        #expect(expanded == (clearance != 76))
     }
 
     private func compare(screen: ScreenGeometry, edge: SurfaceEdge, frames: [CGRect], current: [CGRect],
@@ -100,7 +100,8 @@ struct StageManagerReadOnlyTests {
                                                              minimumHeight: minimum).isEmpty
         }
         let railFits = fits(rail)
-        let boardFits = fits(WorkbenchVisualPolicy.widthRange(in: safe.width).lowerBound + WorkbenchViewport.columnInset)
+        let minBoard = WorkbenchVisualPolicy.widthRange(in: safe.width).lowerBound
+        let boardFits = fits(minBoard + WorkbenchViewport.columnInset)
         var expanded = true
         for phase in ["workspace", "column", "reopen"] {
             if phase == "column" { try #require(await host.setSurfaceMinimized(true)) }
@@ -108,29 +109,34 @@ struct StageManagerReadOnlyTests {
             controller.place(on: screen, primary: screen.id, content: .toolsOnly)
             let context = (sample == 0 ? "fixture " : "") + "sample=\(sample) display=\(screenIndex) edge=\(edge.rawValue) mode=\(phase)"
             try #require(!panel.isVisible)
-            if !controller.hasPlacement {
-                print("NP_STAGE_READ_ONLY \(context) noPlacement railFits=\(railFits) recovery=\(controller.placementNeedsRecovery)")
-                try #require(!railFits && controller.placementNeedsRecovery)
-                expanded = false
-                continue
-            }
+            try #require(controller.hasPlacement)
             let accepted = panel.frame
             let overlaps = current.filter { !$0.intersection(accepted).isEmpty }.count
             print("NP_STAGE_READ_ONLY \(context) " +
-                  "surfaces=\(current.count) width=\(accepted.width) height=\(accepted.height) intersections=\(overlaps)")
-            #expect(overlaps == 0)
+                  "surfaces=\(current.count) width=\(accepted.width) height=\(accepted.height) intersections=\(overlaps) railFits=\(railFits)")
+            if railFits {
+                let strip = CGRect(x: accepted.minX, y: anchor.y, width: accepted.width, height: anchor.height)
+                let slots = StageManagerPanelPlacement.verticalSlots(for: strip, in: safe, avoiding: frames,
+                                                                     minimumHeight: minimum)
+                #expect(slots.contains { $0.insetBy(dx: -1, dy: -1).contains(accepted) })
+                #expect(overlaps == 0)
+            } else {
+                #expect(panel.level == .floating && !controller.placementNeedsRecovery)
+                #expect(accepted.height == minimum && safe.insetBy(dx: -1, dy: -1).contains(accepted))
+                if sample == 0 { #expect(overlaps > 0) }
+            }
             #expect(abs((edge == .left ? accepted.minX : accepted.maxX) - x) <= 1)
             #expect(Double(accepted.height) >= minimum)
             if phase == "column" {
                 #expect(Double(accepted.width) == rail)
             } else if Double(accepted.width) == rail {
-                try #require(!boardFits && controller.placementNeedsRecovery)
+                try #require(railFits && !boardFits && controller.placementNeedsRecovery)
                 expanded = false
             } else {
-                #expect(Double(accepted.width) > rail)
+                #expect(Double(accepted.width) >= minBoard)
             }
         }
-        if !expanded {
+        if !expanded || !railFits {
             // Only remove obstacles from this unordered test panel. Never
             // count recovery under synthetic clearance as a live expansion.
             #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
