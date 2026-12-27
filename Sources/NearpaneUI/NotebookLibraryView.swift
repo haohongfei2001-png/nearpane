@@ -363,7 +363,7 @@ struct NotebookLibraryView: View {
     }
 
     private func beginSearch() -> Bool {
-        guard editorSession.yieldToSearch() else { return false }
+        guard editorSession.yieldEditingFocus() else { return false }
         openingSearch = true
         showsSearch = true
         return true
@@ -536,7 +536,8 @@ struct NotebookLibraryView: View {
                 HStack(spacing: 7) {
                     LibrarySearchGlyph()
                     LibrarySearchField(text: Binding(get: { query }, set: { editTaskQuery($0) }),
-                                       prompt: "搜索待办", identifier: "tasks-search") {
+                                       prompt: "搜索待办", identifier: "tasks-search",
+                                       reference: (navigation?.taskBoardSession ?? localTaskSession).composer) {
                         guard !taskSearchRequest.query.isEmpty else { return }
                         if taskResults.request == taskSearchRequest { selectTaskMatch(taskResults, step: 1) }
                         else {
@@ -555,8 +556,9 @@ struct NotebookLibraryView: View {
                 NotebookExportButton(notebook: notebook, tasks: true)
                     .frame(width: 32, height: 32).modifier(LibrarySearchChrome())
                 Button {
-                    NotebookTextEditor.finishMarkedText()
-                    guard let id = notebook.appendTaskBlock(asynchronously: true) else { return }
+                    let board = navigation?.taskBoardSession ?? localTaskSession
+                    guard let id = board.beginAddition(in: notebook) else { return }
+                    restoredTaskScrollID = nil
                     // Pin the new row while editing, even in a filtered list.
                     // The query and status still describe the surrounding rows.
                     filteredAdditionID = nil
@@ -713,7 +715,13 @@ struct NotebookLibraryView: View {
                         }
                     }
                     .onChange(of: focusRevision) { _, _ in
-                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) { scrollToSelection(proxy) }
+                        if let addedTaskID, visible.first?.id == addedTaskID {
+                            // The draft is first. Reveal it in the same layout
+                            // without racing a center animation or old bookmark.
+                            taskPosition.scrollTo(edge: .top)
+                        } else {
+                            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) { scrollToSelection(proxy) }
+                        }
                     }
                 }
             }

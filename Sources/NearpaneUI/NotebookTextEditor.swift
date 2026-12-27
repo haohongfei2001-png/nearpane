@@ -154,18 +154,16 @@ struct NotebookTextEditor: NSViewRepresentable {
             }
         }
 
-        /// End only this document's editing before the search control is
-        /// inserted. AppKit settles the input context, keeping its selection
-        /// and any committed composition out of the incoming search query.
-        func yieldToSearch() -> Bool {
+        /// End only this editor's input before inserting a search field or
+        /// another task. AppKit settles the old editor's own input context.
+        func yieldEditingFocus() -> Bool {
             guard let editor = scroll?.documentView as? NSTextView,
                   let coordinator = editorCoordinator,
                   let window = editor.window, window.firstResponder === editor else { return true }
             NotebookTextEditor.finishNativeEditing(editor, coordinator: coordinator)
             // Leaving the responder chain and receiving the IME's final
-            // insertText are separate events. The document stays mounted and
-            // owns any remaining marked range, just as when clicking a search
-            // field that is already open. Only a refused handoff blocks search.
+            // insertText are separate events. The old editor still owns
+            // any remaining marked range. Only a refused handoff blocks us.
             return window.firstResponder !== editor
         }
 
@@ -632,6 +630,25 @@ struct NotebookTextEditor: NSViewRepresentable {
             // is queued, a newly chosen key window supersedes it.
             weak var initialKeyWindow = NSApp.keyWindow
             let startedKey = panel.isKeyWindow
+            // An explicit new row can be visible to the next key event
+            // before a queued main-thread block runs. Claim an empty slot
+            // now. Never displace an editor or activate a different panel.
+            if !focusInvalidated, allowsEditingFocus, panel.isKeyWindow,
+               previous == nil || previous === panel, panel.attachedSheet == nil,
+               !isHiddenOrHasHiddenAncestor, let owner = delegate as? Coordinator,
+               owner.parent.onEndTaskEditing != nil, !hasMarkedText(),
+               panel.focusForEditing(self) {
+                if !string.isEmpty && !hasMarkedText() {
+                    setSelectedRange(NSRange(location: string.utf16.count, length: 0))
+                }
+                pendingFocusRequest = false
+                DispatchQueue.main.async { [weak self, weak owner] in
+                    guard let self, let owner, self.requestGeneration == generation,
+                          self.delegate === owner else { return }
+                    owner.parent.onFocusRequestFinished()
+                }
+                return
+            }
             // An attachment and an update can both enqueue work. Only the latest
             // request may run, and a later explicit focus change takes priority.
             func attempt(retry: Bool) {

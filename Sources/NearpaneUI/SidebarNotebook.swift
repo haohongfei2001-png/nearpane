@@ -192,6 +192,11 @@ import SwiftUI
         return noteRecords[id] ?? taskRecordsByID[id]
     }
 
+    // A cleared saved row is still an edit, never a reusable empty task.
+    var unstartedTaskID: UUID? {
+        taskDrafts.first { $0.isEmpty && taskRecordsByID[$0.id] == nil }?.id
+    }
+
     func stageTask(_ item: Record) {
         taskDrafts.removeAll { $0.id == item.id }
         taskDrafts.append(item)

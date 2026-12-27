@@ -94,10 +94,16 @@ package struct LibrarySearchField: NSViewRepresentable {
 
     private let prompt: String
     private let identifier: String
+    @MainActor package final class Reference {
+        package weak var field: NSTextField?
+        package init() {}
+    }
+    private let reference: Reference?
     private let submit: (@MainActor () -> Void)?
 
     package init(text: Binding<String>, prompt: String, identifier: String,
-                 onSubmit: (@MainActor () -> Void)? = nil) {
+                 reference: Reference? = nil, onSubmit: (@MainActor () -> Void)? = nil) {
+        self.reference = reference
         submit = onSubmit
         _text = text
         self.prompt = prompt
@@ -124,6 +130,7 @@ package struct LibrarySearchField: NSViewRepresentable {
     }
 
     package func updateNSView(_ field: NSTextField, context: Context) {
+        reference?.field = field
         context.coordinator.text = $text
         context.coordinator.submit = submit
         field.isEnabled = context.environment.isEnabled

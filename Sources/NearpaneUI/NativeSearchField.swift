@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import NearpaneCore
 
 /// A newly revealed search field takes the next keystroke from the document.
 /// SwiftUI appearance can precede native attachment, so the request belongs to
@@ -10,8 +11,7 @@ struct NativeSearchField: NSViewRepresentable {
     let prompt: String
     let identifier: String
     var focusWhenAttached = false
-    @MainActor final class Reference { weak var field: NSTextField? }
-    var reference: Reference? = nil
+    var reference: LibrarySearchField.Reference? = nil
     // Only an unsent task composer opts in; ordinary searches still ignore
     // marked IME text until it becomes a committed query.
     var retainVisibleDraft: ((String) -> Void)? = nil

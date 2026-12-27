@@ -10,7 +10,7 @@ private typealias TaskBoardState<Value> = State<Value>
 @MainActor final class TaskBoardSession {
     // Drafts are private to this display, never written into the notebook until submission.
     var draft = ""
-    let composer = NativeSearchField.Reference()
+    let composer = LibrarySearchField.Reference()
     var isComposing: Bool { (composer.field?.currentEditor() as? NSTextView)?.hasMarkedText() == true }
     var showsCompleted = false
     var scrollID: UUID?
@@ -27,6 +27,30 @@ private typealias TaskBoardState<Value> = State<Value>
             if recent.count > Self.limit { recent.removeFirst() }
         }
         return session
+    }
+
+    func beginAddition(in notebook: SidebarNotebook) -> UUID? {
+        guard notebook.readable else { return nil }
+        // Yield only this board's search or empty composer before mounting
+        // the row. Typed submissions deliberately keep the composer active.
+        if let field = composer.field, let editor = field.currentEditor(),
+           let window = field.window, window.firstResponder === editor {
+            guard window.makeFirstResponder(nil), window.firstResponder !== editor else { return nil }
+        }
+        // A lazy row may arrive late or be denied focus. Stop the old row
+        // receiving keystrokes before creating a different destination.
+        if let draft = notebook.unstartedTaskID,
+           let client = NSApp?.keyWindow?.firstResponder as? NotebookTextEditor.TextView,
+           client.accessibilityIdentifier() == "task-board-editor-" + draft.uuidString,
+           client.hasMarkedText() {
+            // This draft may be composing on the other surface. It cannot be
+            // reused while its input method still owns provisional text.
+            NotebookTextEditor.finishMarkedText()
+            guard !client.hasMarkedText() else { return nil }
+        }
+        if let current = recent.last, current.id != notebook.unstartedTaskID,
+           !current.session.yieldEditingFocus() { return nil }
+        return notebook.appendTaskBlock(asynchronously: true)
     }
 
     func discardMissing(in notebook: SidebarNotebook) {
@@ -157,11 +181,14 @@ struct TaskBoardCard: View {
                 HStack(spacing: 6) {
                     Button {
                         guard !session.isComposing else { return }
-                        NotebookTextEditor.finishMarkedText { $0.hasPrefix("task-board-editor-") }
                         if draftText.isEmpty {
-                            addedTaskID = notebook.appendTaskBlock(asynchronously: true)
-                            if addedTaskID != nil { addRevision &+= 1 }
-                        } else { submitDraft() }
+                            guard let id = session.beginAddition(in: notebook) else { return }
+                            addedTaskID = id
+                            addRevision &+= 1
+                        } else {
+                            NotebookTextEditor.finishMarkedText { $0.hasPrefix("task-board-editor-") }
+                            submitDraft()
+                        }
                     } label: {
                         Image(systemName: addsEmptyRow ? "plus" : "arrow.up.circle.fill")
                             .font(.system(size: addsEmptyRow ? 14 : 18, weight: .medium))

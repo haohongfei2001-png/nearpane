@@ -548,11 +548,7 @@ extension SidebarNotebook {
         let now = Date(), item = Record(body: body, kind: .task, createdAt: now, updatedAt: now,
             localDayKey: Self.localDayKey(for: now), timeZoneIdentifier: TimeZone.current.identifier)
         if item.isEmpty {
-            // Several add events can arrive before the first editor mounts.
-            // Reuse only a new draft, never a saved task being rewritten.
-            if let draft = taskDrafts.first(where: { draft in
-                draft.isEmpty && !taskRecords.contains { $0.id == draft.id }
-            }) { return draft.id }
+            if let id = unstartedTaskID { return id }
             stageTask(item)
             return item.id
         }

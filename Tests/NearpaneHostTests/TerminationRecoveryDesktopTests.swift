@@ -7,6 +7,17 @@ import Testing
 /// Opt-in production component observation. No Host, journal, updater or user document is opened.
 @MainActor @Suite(.serialized)
 struct TerminationRecoveryDesktopTests {
+    @Test func unpublishedRecoveryWindowsAreNotReadyOrAFinalVerdict() {
+        _ = NSApplication.shared
+        let panel = WindowRecoveryPanel(installing: false, canResumeInstall: false,
+                                        status: { "Test" }, completion: { _ in })
+        let fixture = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: true)
+        fixture.isReleasedWhenClosed = false
+        defer { panel.invalidate(); panel.close(); fixture.close() }
+        let sample = try? visibleControls(panel, fixture: fixture, controls: [panel.retryButton])
+        #expect(sample == nil)
+    }
+
     @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_TERMINATION_RECOVERY_DESKTOP"] == "1"))
     func recoveryControlsStayVisibleOnTheOwnedNativeFullscreenSpace() async throws {
         let path = try #require(ProcessInfo.processInfo.environment["NEARPANE_TERMINATION_RECOVERY_OUTPUT"])
@@ -225,11 +236,18 @@ struct TerminationRecoveryDesktopTests {
     private func visibleControls(_ panel: WindowRecoveryPanel, fixture: NSWindow, controls: [NSButton],
                                  verified: [String: [Int]] = [:]) throws -> [String: Any] {
         let rows = windowRows(), pid = ProcessInfo.processInfo.processIdentifier
-        let index = try #require(rows.firstIndex { number($0) == panel.windowNumber && ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == pid })
-        let panelFrame = try #require(bounds(rows[index]))
-        let fixtureRow = try #require(rows.first { number($0) == fixture.windowNumber && ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == pid })
-        let fixtureFrame = try #require(bounds(fixtureRow))
-        let top = try #require(NSScreen.screens.first?.frame.maxY)
+        // This probe is also polled during a Space transition. Throw on an
+        // incomplete sample without recording a test issue until the final read.
+        func owned(_ row: [String: Any], _ window: NSWindow) -> Bool {
+            number(row) == window.windowNumber && (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == pid
+        }
+        guard let index = rows.firstIndex(where: { owned($0, panel) }),
+              let panelFrame = bounds(rows[index]),
+              let fixtureRow = rows.first(where: { owned($0, fixture) }),
+              let fixtureFrame = bounds(fixtureRow),
+              let top = NSScreen.screens.first?.frame.maxY else {
+            throw RecoveryDesktopError(description: "Owned windows not both on screen. fullscreen=\(fixture.isOnActiveSpace) panel=\(panel.isOnActiveSpace)")
+        }
         try require(fixture.isOnActiveSpace && fixture.styleMask.contains(.fullScreen) && panel.isOnActiveSpace
                     && panel.screen == fixture.screen, "The panel and native fullscreen fixture are not on the same active display")
         var observations: [[String: Any]] = []
