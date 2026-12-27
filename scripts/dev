@@ -18,7 +18,6 @@ import time
 
 sys.dont_write_bytecode = True
 import product_review
-from acceptance.native_process_diagnostics import verify_native_captures
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = Path(".build/dev")
@@ -302,6 +301,8 @@ NATIVE_REPORTS = {
 
 def desktop_evidence(name, source):
     """Recheck the persisted native result and images, also on resume and report."""
+    from acceptance.native_process_diagnostics import verify_native_captures
+
     root = Path("build") / (name + "-evidence")
     native = root / "native"
     path = root / "runner-receipt.json"
