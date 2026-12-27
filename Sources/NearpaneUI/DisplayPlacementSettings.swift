@@ -85,7 +85,7 @@ struct DisplayPlacementSettings: View {
                         Text("连接显示器后可调整侧栏。").foregroundStyle(.secondary)
                     }
                 }
-                .padding(.horizontal, 32).padding(.bottom, 28)
+                .padding(.horizontal, 24).padding(.bottom, 28)
             }
         }
         .font(.system(size: 14)).toggleStyle(.switch)

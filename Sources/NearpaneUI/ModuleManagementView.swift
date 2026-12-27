@@ -175,7 +175,8 @@ struct ModuleManagementView: View {
                                         ForEach(page.enabled) { manifest in
                                             row(manifest, enabled: true,
                                                 movable: page.buttons.count > 1 && page.buttons.contains(manifest.id),
-                                                hasHistory: false)
+                                                hasHistory: false,
+                                                spansRow: page.enabled.count % 2 == 1 && manifest.id == page.enabled.last?.id)
                                         }
                                     }
                                 }
@@ -221,21 +222,21 @@ struct ModuleManagementView: View {
 
     private func sectionHeader(_ title: String, count: Int, resetOrder: Bool = false) -> some View {
         HStack(spacing: 7) {
-            Text(title).font(.system(size: 14, weight: .semibold)).accessibilityAddTraits(.isHeader)
+            Text(title).font(.system(size: 13, weight: .medium)).accessibilityAddTraits(.isHeader)
             Text("\(count)").font(.system(size: 12, weight: .medium)).monospacedDigit()
                 .foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
             Spacer()
             if resetOrder {
                 Button("恢复默认排列") { Task { await host.restoreDefaultModuleOrder() } }
                     .font(.system(size: 12)).buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(host.configuration.accent.color)
                     .disabled(host.configurationProtected)
                     .accessibilityIdentifier("module-reset-order")
             }
         }
     }
 
-    private func row(_ manifest: ModuleManifest, enabled: Bool, movable: Bool, hasHistory: Bool) -> some View {
+    private func row(_ manifest: ModuleManifest, enabled: Bool, movable: Bool, hasHistory: Bool, spansRow: Bool = false) -> some View {
         let preparation: (() -> Void)?
         #if canImport(NearpaneVoice)
         preparation = enabled && manifest.id == BuiltinCatalog.voice && modules?.voice.needsLocalSetup == true
@@ -246,7 +247,8 @@ struct ModuleManagementView: View {
         return VStack(alignment: .leading, spacing: 0) {
             ModuleManagementRow(host: host, modules: modules, switches: switches, manifest: manifest,
                 enabled: enabled, movable: movable && !host.configurationProtected, open: open, canOpen: canOpen,
-                openHistory: hasHistory ? { history = manifest } : nil, prepareVoice: preparation)
+                openHistory: hasHistory ? { history = manifest } : nil, prepareVoice: preparation,
+                spansRow: spansRow)
                 .disabled(switches.removalOrigins[manifest.id] != nil)
             if switches.removalOrigins[manifest.id] == nil {
                 ModuleSwitchNotice(switches: switches, id: manifest.id, host: host, modules: modules)
@@ -263,6 +265,9 @@ struct ModuleManagementRow: View {
     let switches: ModuleSwitchCoordinator
     let manifest: ModuleManifest
     let enabled: Bool
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.displayScale) private var displayScale
+    private let spansRow: Bool
     private let permitsMove: Bool
     private var movable: Bool { permitsMove && orderedEnabledIDs.count > 1 }
     let open: (String) -> Void
@@ -273,12 +278,14 @@ struct ModuleManagementRow: View {
 
     init(host: HostSession, modules: EmbeddedModules?, switches: ModuleSwitchCoordinator,
          manifest: ModuleManifest, enabled: Bool, movable: Bool, open: @escaping (String) -> Void,
-         canOpen: @escaping (String) -> Bool, openHistory: (() -> Void)?, prepareVoice: (() -> Void)? = nil) {
+         canOpen: @escaping (String) -> Bool, openHistory: (() -> Void)?, prepareVoice: (() -> Void)? = nil,
+         spansRow: Bool = false) {
         self.host = host
         self.modules = modules
         self.switches = switches
         self.manifest = manifest
         self.enabled = enabled
+        self.spansRow = spansRow
         self.permitsMove = movable
         self.open = open
         self.canOpen = canOpen
@@ -352,10 +359,15 @@ struct ModuleManagementRow: View {
 
     var body: some View {
         let expanded = separateActions
-        VStack(alignment: .leading, spacing: layout.cardSpacing) {
+        VStack(alignment: .leading, spacing: 4) {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 8) {
                     detail
+                    if enabled && spansRow {
+                        ModuleCardArtwork(id: manifest.id)
+                            .frame(width: 146, height: 46)
+                            .padding(.trailing, 20)
+                    }
                     if let openHistory {
                         Button("查看历史资料", action: openHistory)
                             .buttonStyle(.plain).font(.callout)
@@ -373,6 +385,12 @@ struct ModuleManagementRow: View {
                         .accessibilityIdentifier("voice-prepare-local")
                         .padding(.leading, 45)
                 }
+            }
+            if enabled && !spansRow {
+                ModuleCardArtwork(id: manifest.id)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: layout.moduleArtworkHeight - (prepareVoice == nil ? 0 : 16))
+                    .padding(.vertical, layout.cardSpacing - 8)
             }
             if expanded {
                 controls.frame(maxWidth: .infinity, alignment: .trailing)
@@ -405,7 +423,7 @@ struct ModuleManagementRow: View {
         }
         .frame(maxWidth: .infinity, maxHeight: enabled ? .infinity : nil, alignment: .leading)
         .padding(.horizontal, layout.cardInset)
-        .padding(.vertical, enabled ? (layout.cardSpacing + 3) : 12)
+        .padding(.vertical, enabled ? layout.cardSpacing + 1 : 10)
         .modifier(ModuleCardFinish(enabled: enabled, targeted: targeted, accent: host.configuration.accent.color))
         .contentShape(Rectangle())
         .dropDestination(for: String.self) { ids, _ in
@@ -428,7 +446,7 @@ struct ModuleManagementRow: View {
 
     private func handle(number: Int) -> some View {
         HStack(spacing: 6) {
-            Image(systemName: "circle.grid.2x2.fill").font(.system(size: 10))
+            Image(systemName: "line.3.horizontal").font(.system(size: 12, weight: .medium))
             Text(String(number)).monospacedDigit()
         }
         .font(.system(size: 12, weight: .medium)).foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
@@ -526,10 +544,18 @@ struct ModuleManagementRow: View {
 
     private var detailLabel: some View {
         HStack(spacing: 9) {
-            ModuleCardMark(id: manifest.id, symbol: manifest.symbol, enabled: enabled)
+            WorkbenchGlyph(.module(manifest.id), size: enabled ? 23 : 20, fallback: manifest.symbol)
+                .foregroundStyle(Color(nsColor: enabled ? SidebarTextColor.primary : SidebarTextColor.secondary))
+                .frame(width: 36, height: 36)
+                .background {
+                    if enabled {
+                        Circle().fill(.white.opacity(scheme == .dark ? 0.06 : 0.58))
+                            .overlay(Circle().strokeBorder(.primary.opacity(0.11), lineWidth: 1 / max(1, displayScale)))
+                    }
+                }
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 8) {
-                    Text(ModulePresentation.title(manifest)).font(.system(size: enabled ? 16 : 14, weight: .semibold))
+                    Text(ModulePresentation.title(manifest)).font(.system(size: enabled ? 15 : 14, weight: .semibold))
                         .foregroundStyle(Color(nsColor: SidebarTextColor.primary)).lineLimit(1).fixedSize()
                     if enabled, let state = ModulePresentation.status(host.registry.states[manifest.id] ?? .available) {
                         Text(state).font(.system(size: 11, weight: .medium)).fixedSize(horizontal: false, vertical: true)
@@ -580,7 +606,7 @@ private struct ModuleEntryPicker: NSViewRepresentable {
         let popup = NSPopUpButton(frame: .zero, pullsDown: false)
         popup.isBordered = false
         popup.controlSize = .small
-        popup.font = .systemFont(ofSize: 12, weight: .medium)
+        popup.font = .systemFont(ofSize: 12)
         popup.alignment = .right
         popup.addItems(withTitles: ["按钮板", "状态栏菜单"])
         popup.target = context.coordinator
@@ -646,129 +672,20 @@ private struct ModuleCardFinish: ViewModifier {
         let dark = scheme == .dark
         let shape = RoundedRectangle(cornerRadius: enabled ? WorkbenchVisualPolicy.panelRadius : 16,
                                      style: .continuous)
-        let edge = Color.primary.opacity(strong ? 0.68 : (dark ? 0.14 : 0.12))
-        let fill = enabled ? Color.white.opacity(dark ? 0.082 : 0.82) : .primary.opacity(0.022)
+        let edge = Color.primary.opacity(strong ? 0.68 : (dark ? 0.13 : 0.08))
+        let fill = Color.white.opacity(enabled ? (dark ? 0.085 : 0.78) : (dark ? 0.038 : 0.44))
         content
             .background {
                 shape.fill(fill)
-                    .shadow(color: .black.opacity(enabled && !strong ? (dark ? 0.10 : 0.044) : 0),
-                            radius: 3, y: 1)
-                    .overlay(shape.fill(Color.primary.opacity(hovered ? 0.026 : 0)))
+                    .shadow(color: .black.opacity(enabled && !strong ? (hovered ? 0.065 : 0.026) : 0),
+                            radius: hovered ? 5 : 3, y: hovered ? 2 : 1)
+                    .overlay(shape.fill(Color.white.opacity(hovered ? (dark ? 0.044 : 0.18) : 0)))
                     .overlay(shape.strokeBorder(targeted ? accent : edge,
                                                  lineWidth: targeted ? 2 : (strong ? 1 : 1 / max(1, scale))))
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)
                     .allowsHitTesting(false)
             }
             .onHover { hovered = $0 }
-    }
-}
-
-/// One identity per card. The small studies show what the module holds,
-/// without observing a notebook, photo, microphone, window or player.
-private struct ModuleCardMark: View {
-    let id: String
-    let symbol: String
-    let enabled: Bool
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.paneAppearance) private var appearance
-
-    var body: some View {
-        let strong = contrast == .increased || appearance.highContrast
-        let ink = Color(nsColor: enabled || strong ? SidebarTextColor.primary : SidebarTextColor.secondary)
-        Group {
-            if enabled && Self.hasIllustration(id) {
-                Canvas { context, _ in
-                    let line = StrokeStyle(lineWidth: strong ? 2 : 1.65, lineCap: .round, lineJoin: .round)
-                    func stroke(_ path: Path, soft: Bool = false) {
-                        context.stroke(path, with: .color(ink.opacity(soft && !strong ? 0.48 : 1)), style: line)
-                    }
-                    func rule(_ x: CGFloat, _ y: CGFloat, _ x2: CGFloat, _ y2: CGFloat, soft: Bool = false) {
-                        var path = Path()
-                        path.move(to: .init(x: x, y: y))
-                        path.addLine(to: .init(x: x2, y: y2))
-                        stroke(path, soft: soft)
-                    }
-                    func paper(_ rect: CGRect, radius: CGFloat = 4) {
-                        let p = Path(roundedRect: rect, cornerRadius: radius, style: .continuous)
-                        context.fill(p, with: .color(ink.opacity(0.045)))
-                        stroke(p)
-                    }
-                    switch id {
-                    case BuiltinCatalog.memo:
-                        paper(.init(x: 6, y: 3, width: 24, height: 30))
-                        rule(11, 11, 25, 11)
-                        rule(11, 16, 25, 16, soft: true)
-                        rule(11, 21, 21, 21, soft: true)
-                    case BuiltinCatalog.tasks:
-                        for y: CGFloat in [8, 18, 28] {
-                            let ring = Path(ellipseIn: .init(x: 3, y: y-3.5, width: 7, height: 7))
-                            if y == 8 {
-                                context.fill(ring, with: .color(ink))
-                            } else { stroke(ring) }
-                            rule(15, y, y == 28 ? 26 : 33, y, soft: y == 8)
-                        }
-                    case BuiltinCatalog.voice:
-                        for (i, height) in [6, 15, 10, 26, 18, 10, 21, 12, 5].enumerated() {
-                            let x = CGFloat(i) * 3.75 + 3
-                            let bar = CGRect(x: x-1, y: 18-CGFloat(height)/2, width: 2, height: CGFloat(height))
-                            context.fill(Path(roundedRect: bar, cornerRadius: 1),
-                                         with: .color(ink.opacity(strong || (2...6).contains(i) ? 1 : 0.48)))
-                        }
-                    case BuiltinCatalog.screenshots where !strong:
-                        // A pair of static prints recalls the tray without reading it.
-                        func printCard(_ color: Color, angle: Double, x: CGFloat) {
-                            var card = context
-                            card.translateBy(x: x, y: 18)
-                            card.rotate(by: .degrees(angle))
-                            let tile = Path(roundedRect: .init(x: -12, y: -10, width: 24, height: 20),
-                                            cornerRadius: 3, style: .continuous)
-                            card.fill(tile, with: .color(color))
-                            card.stroke(tile, with: .color(.white.opacity(0.9)), lineWidth: 1)
-                            var hill = Path()
-                            hill.move(to: .init(x: -11, y: 4))
-                            hill.addCurve(to: .init(x: 11, y: 1), control1: .init(x: -1, y: -12),
-                                          control2: .init(x: -2, y: 15))
-                            card.stroke(hill, with: .color(.white.opacity(0.9)), lineWidth: 1.2)
-                            card.fill(Path(ellipseIn: .init(x: 3, y: -6, width: 3, height: 3)), with: .color(.white))
-                        }
-                        printCard(Color(red: 0.19, green: 0.39, blue: 0.53), angle: -12, x: 14.5)
-                        printCard(Color(red: 0.10, green: 0.54, blue: 0.46), angle: 7, x: 21.5)
-                    case BuiltinCatalog.screenshots:
-                        var back = Path()
-                        back.move(to: .init(x: 3, y: 24))
-                        back.addLine(to: .init(x: 3, y: 9))
-                        back.addQuadCurve(to: .init(x: 7, y: 5), control: .init(x: 3, y: 5))
-                        back.addLine(to: .init(x: 28, y: 5))
-                        stroke(back, soft: true)
-                        paper(.init(x: 7, y: 9, width: 26, height: 21))
-                        context.fill(Path(ellipseIn: .init(x: 23, y: 13, width: 4, height: 4)), with: .color(ink))
-                        rule(10, 26, 17, 19)
-                        rule(17, 19, 24, 26)
-                        rule(22, 24, 26, 20)
-                        rule(26, 20, 30, 24)
-                    case BuiltinCatalog.spaceManagement:
-                        paper(.init(x: 2, y: 6, width: 32, height: 24))
-                        rule(18, 6, 18, 30)
-                        rule(28, 10, 28, 26, soft: true)
-                    default: break
-                    }
-                }
-            } else {
-                WorkbenchGlyph(.module(id), size: enabled ? 28 : 22, fallback: symbol)
-                    .foregroundStyle(ink)
-            }
-        }
-        .frame(width: 36, height: 36)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
-    private static func hasIllustration(_ id: String) -> Bool {
-        switch id {
-        case BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.screenshots,
-             BuiltinCatalog.voice, BuiltinCatalog.spaceManagement: true
-        default: false
-        }
     }
 }
 

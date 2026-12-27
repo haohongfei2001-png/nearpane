@@ -87,6 +87,8 @@ struct PaneAppearanceSettings: View {
                                 .padding(.vertical, 12)
                         }
                     }
+                }
+                VStack(alignment: .leading, spacing: 9) {
                     Text("全部显示器").font(.system(size: 13, weight: .semibold)).padding(.leading, 4)
                     PreferenceGroup {
                         PlacementSwitch("降低透明度", isOn: Binding(get: { systemOpaque || saved.opaque }, set: { value in
@@ -105,7 +107,7 @@ struct PaneAppearanceSettings: View {
                         Text("跟随 macOS 辅助功能设置").font(.caption).foregroundStyle(.secondary)
                     }
                 }
-            }.padding(.horizontal, 32).padding(.top, 9).padding(.bottom, 24)
+            }.padding(.horizontal, 24).padding(.top, 9).padding(.bottom, 24)
         }
     }
 
@@ -198,8 +200,26 @@ struct PaneAppearanceSettings: View {
             .background(wash, in: .rect(cornerRadius: 5))
         }
         .frame(width: 100, height: 58)
-        .background(LinearGradient(colors: dark ? [.indigo, Color(white: 0.10)] : [.cyan.opacity(0.45), .indigo.opacity(0.62)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing))
+        .background {
+            // A fixed horizon on both halves gives the transparency slider
+            // a stable reference. The demo does not sample the desktop.
+            let dawn = [Color(red: 0.63, green: 0.84, blue: 0.98), Color(red: 0.98, green: 0.87, blue: 0.73)]
+            let dusk = [Color(red: 0.12, green: 0.17, blue: 0.39), Color(red: 0.58, green: 0.52, blue: 0.73)]
+            LinearGradient(colors: dark ? dusk : dawn, startPoint: .top, endPoint: .bottom)
+            Circle().fill(.white.opacity(0.84)).frame(width: 9, height: 9).offset(x: 36, y: -14)
+            Path { ridge in
+                ridge.move(to: CGPoint(x: 0, y: 19))
+                ridge.addCurve(to: CGPoint(x: 100, y: 28), control1: CGPoint(x: 22, y: 15), control2: CGPoint(x: 59, y: 59))
+                ridge.addLine(to: CGPoint(x: 100, y: 58))
+                ridge.addLine(to: CGPoint(x: 0, y: 58))
+            }.fill(dark ? Color.indigo.opacity(0.74) : Color.teal.opacity(0.52))
+            Path { shore in
+                shore.move(to: CGPoint(x: 0, y: 50))
+                shore.addQuadCurve(to: CGPoint(x: 100, y: 40), control: CGPoint(x: 61, y: 19))
+                shore.addLine(to: CGPoint(x: 100, y: 58))
+                shore.addLine(to: CGPoint(x: 0, y: 58))
+            }.fill(dark ? Color(red: 0.11, green: 0.15, blue: 0.28) : Color(red: 0.22, green: 0.54, blue: 0.65))
+        }
         .environment(\.colorScheme, dark ? .dark : .light)
         .accessibilityHidden(true)
     }

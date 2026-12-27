@@ -204,6 +204,31 @@ struct SidebarVisualV2RenderTests {
         #expect(await modules.notebook.finishSaving())
     }
 
+    @Test(arguments: [false, true])
+    func moduleIllustrationsHaveInkAndClearEdges(dark: Bool) async throws {
+        let size = CGSize(width: 200, height: 64)
+        for id in [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.voice, BuiltinCatalog.screenshots,
+                   BuiltinCatalog.lyrics, BuiltinCatalog.spaceManagement, BuiltinCatalog.clock] {
+            let art = ModuleCardArtwork(id: id).background(dark ? Color.black : Color.white)
+            let (panel, view) = try await mounted(art, size: size, dark: dark)
+            defer { panel.close() }
+            let image = try bitmap(view, name: "module-art-" + id + (dark ? "-dark" : "-light"))
+            var ink = 0
+            var edge = 0
+            for y in stride(from: 0, to: 64, by: 3) {
+                for x in stride(from: 0, to: 200, by: 3) {
+                    let pixel = try color(image, at: CGPoint(x: Double(x) + 0.5, y: Double(y) + 0.5), logicalSize: size)
+                    let rgb = [pixel.redComponent, pixel.greenComponent, pixel.blueComponent]
+                    guard rgb.contains(where: { dark ? $0 > 0.18 : $0 < 0.82 }) else { continue }
+                    ink += 1
+                    if y == 0 || y == 63 || x == 0 || x == 198 { edge += 1 }
+                }
+            }
+            #expect(ink > 20, "Missing illustration for \(id)")
+            #expect(edge == 0, "Clipped illustration for \(id)")
+        }
+    }
+
     @Test(arguments: [false, true], ["all", "mixed", "none", "initial"])
     func moduleManagementLayout(compact: Bool, profile: String) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -250,6 +275,11 @@ struct SidebarVisualV2RenderTests {
                 // AppKit's screen coordinates start at the lower left. A
                 // picker belongs below the title and switch, not beside them.
                 #expect(location.maxY <= rect.minY)
+                if initial || profile == "all" {
+                    // The paired cards reserve a strip for their artwork.
+                    // A trailing full-width card carries its art inline.
+                    #expect(rect.minY - location.maxY >= 32)
+                }
                 if let open { #expect(!location.intersects(open.accessibilityFrame())) }
                 #expect(frames.allSatisfy { !$0.intersects(location) })
                 frames.append(location)

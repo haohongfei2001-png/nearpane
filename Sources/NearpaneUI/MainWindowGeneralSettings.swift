@@ -49,7 +49,7 @@ struct MainWindowGeneralSettings: View {
 
     var body: some View {
         Form {
-            Section {
+            Section("启动") {
                 GeneralSwitch("登录时打开 Nearpane", isOn: Binding(get: { loginStatus == .enabled || loginStatus == .requiresApproval }, set: { updateLogin($0) }))
                     .disabled(loginChanging || loginStatus == nil)
                     .accessibilityIdentifier("settings-login-item")
@@ -66,6 +66,8 @@ struct MainWindowGeneralSettings: View {
                     .accessibilityIdentifier("settings-login-item-approval")
                 }
                 if let loginIssue { Text(loginIssue).font(.caption).foregroundStyle(.secondary) }
+            }
+            Section("菜单栏与按钮板") {
                 GeneralSwitch("在菜单栏显示 Nearpane 图标", isOn: Binding(get: { host.menuBarIconVisible }, set: { visible in
                     Task { if await host.setShowsMenuBarIcon(visible) { menuVisibilityChanged(host.menuBarIconVisible) } }
                 })).disabled(host.hasMenuTools).accessibilityIdentifier("settings-menu-bar-icon")

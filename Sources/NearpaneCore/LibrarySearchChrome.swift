@@ -15,10 +15,10 @@ public struct LibrarySearchChrome: ViewModifier {
         let shape = Capsule()
         let increased = contrast == .increased || appearance.highContrast
         return content
-            .background(Color.white.opacity(scheme == .dark ? 0.095 : 0.78), in: shape)
+            .background(Color.white.opacity(scheme == .dark ? 0.085 : 0.74), in: shape)
             .overlay {
                 shape.strokeBorder(increased
-                    ? Color.primary.opacity(0.68) : Color.primary.opacity(0.14),
+                    ? Color.primary.opacity(0.68) : Color.primary.opacity(0.10),
                     lineWidth: increased ? 1 : 1 / max(1, displayScale))
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -56,6 +56,9 @@ package struct WorkbenchLayout: Equatable, Sendable {
     package var navigationInset: CGFloat { 12 + 8 * vertical }
     package var sectionSpacing: CGFloat { 18 + 6 * vertical }
     package var cardSpacing: CGFloat { 10 + 4 * vertical }
+    // Keep the entire four-button gallery and automatic module reachable
+    // on a short display. Artwork takes the extra height, not the controls.
+    package var moduleArtworkHeight: CGFloat { 42 + 32 * vertical }
     package var cardInset: CGFloat { 14 + 3 * horizontal }
     package var readingColumn: CGFloat { 150 + 62 * horizontal }
     package var columnSpacing: CGFloat { 20 + 12 * horizontal }
