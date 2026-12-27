@@ -362,6 +362,25 @@ struct DomainButtonBoardTests {
         #expect(nav.workWindow === panel)
         try await invoke("main-go-back")
         try #require(nav.page == .modules)
+        // Exercise both placement choices on the actual control, then read
+        // the saved preference before leaving the module page.
+        let entryID = "module-entry-" + BuiltinCatalog.memo
+        for menu in [true, false] {
+            _ = try await requireNode(entryID, in: panel)
+            let popup = try #require(Self.nativeViews(view).compactMap { $0 as? NSPopUpButton }
+                .first { $0.accessibilityIdentifier() == entryID })
+            #expect(popup.isEnabled && popup.accessibilityLabel() == "记事本入口位置")
+            #expect(popup.bounds.width >= 110 && popup.bounds.height >= 26)
+            #expect(popup.itemTitles == ["按钮板", "状态栏菜单"])
+            popup.selectItem(at: menu ? 1 : 0)
+            try #require(popup.sendAction(popup.action, to: popup.target))
+            try await settle {
+                host.configuration.modules.first { $0.id == BuiltinCatalog.memo }?.inStatusMenu == menu
+                    && host.hasSavedModuleState(BuiltinCatalog.memo, enabled: true)
+            }
+            let snapshot = try await FileConfigurationStore(url: file).load()
+            #expect(snapshot.modules.first { $0.id == BuiltinCatalog.memo }?.inStatusMenu == menu)
+        }
         let settingsButton = try await requireNode("main-nav-settings", in: panel)
         #expect(Self.value(settingsButton, "accessibilityLabel") as? String == "设置")
         try await invoke("main-nav-settings")
@@ -373,7 +392,8 @@ struct DomainButtonBoardTests {
             while !done(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
             try #require(done())
         }
-        try await settle { host.configuration.showsMenuBarIcon != menuBefore }
+        // The store publishes its snapshot before the settings callback resumes.
+        try await settle { host.configuration.showsMenuBarIcon != menuBefore && !menuChanges.isEmpty }
         #expect(host.configuration.showsMenuBarIcon != menuBefore)
         #expect(menuChanges == [!menuBefore])
         try await invoke("settings-nav-dimensions")
@@ -434,10 +454,8 @@ struct DomainButtonBoardTests {
         try await invoke("main-go-back")
         try #require(nav.page == .modules)
         try await invoke(toggle)
-        let limit = ContinuousClock.now.advanced(by: .seconds(2))
-        while host.registry.states[BuiltinCatalog.memo] != .disabled, ContinuousClock.now < limit {
-            try await Task.sleep(for: .milliseconds(20))
-        }
+        // Disabling the live board can precede the asynchronous configuration save.
+        try await settle { host.hasSavedModuleState(BuiltinCatalog.memo, enabled: false) }
         #expect(host.registry.states[BuiltinCatalog.memo] == .disabled)
         #expect(panel.contentView === backdrop && view.superview === backdrop && view.window === panel)
         let reopened = try await FileConfigurationStore(url: file).load()
