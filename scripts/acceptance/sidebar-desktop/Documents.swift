@@ -85,6 +85,7 @@ final class Documents: NSObject, NSApplicationDelegate {
 
     init(directory: URL) { self.directory = directory }
     func applicationDidFinishLaunching(_ notification: Notification) {
+        guard NSApp.activationPolicy() == .regular else { fputs("Visual Documents is not a regular application.\n", stderr); exit(3) }
         update()
         timer = Timer.scheduledTimer(withTimeInterval: 0.12, repeats: true) { [weak self] _ in self?.update() }
     }
@@ -293,7 +294,7 @@ guard CommandLine.arguments.count == 2 else { exit(2) }
 let localGallery = ProcessInfo.processInfo.environment["NEARPANE_LOCAL_GALLERY"] == "1"
 let app = NSApplication.shared
 // DesktopPreviewOwner only admits ordinary applications, including in the local gallery.
-guard app.setActivationPolicy(.regular) else { exit(3) }
+if app.activationPolicy() != .regular { app.setActivationPolicy(.regular) }
 let delegate = Documents(directory: URL(fileURLWithPath: CommandLine.arguments[1]))
 app.delegate = delegate
 app.run()
