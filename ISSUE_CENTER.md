@@ -2,11 +2,11 @@
 
 ## 1. 当前未关闭的 Stable 问题
 
-**当前正式版**　[0.0.21（143）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.21) 于 2026-12-26 发布。验收限安装和升级，未完成完整产品验收。[验收范围](docs/release/0.0.21/UPDATE-RELEASE.json) · [成品与更新源](docs/release/0.0.21/PUBLICATION.json) · [使用说明](docs/release/0.0.21/INSTALL.md) · [隐私说明](docs/release/0.0.21/PRIVACY.md)
+**当前正式版**　[0.0.22（145）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.22) 于 2026-12-27 发布。验收限安装和升级，未完成完整产品验收。[验收范围](docs/release/0.0.22/UPDATE-RELEASE.json) · [成品与更新源](docs/release/0.0.22/PUBLICATION.json) · [使用说明](docs/release/0.0.22/INSTALL.md) · [隐私说明](docs/release/0.0.22/PRIVACY.md)
 
-**范围**　按实际候选和上一正式版验证。编号中的版本仅表示首次登记。142 和 144 是隔离测试构建，不是正式版。发行状态以 [Releases](https://github.com/haohongfei2001-png/nearpane/releases) 和对应成品回执为准。
+**范围**　按实际候选和上一正式版验证。编号中的版本仅表示首次登记。142、144 和 146 是隔离测试构建，不是正式版。发行状态以 [Releases](https://github.com/haohongfei2001-png/nearpane/releases) 和对应成品回执为准。
 
-**优先处理**　先排查启动、退出、升级、资料和权限。台前调度开启时对照组也未确认最小化，不能归因于产品。真实账号、授权延续、混合缩放、整屏截图、真实曲库和长期资源仍有证据缺口。语音按授权仅做静音、文件和模拟状态验证。[0.0.21 发行交接][交接] · [141 → 143 升级基线](docs/release/0.0.21/UPDATE-RELEASE.json)
+**优先处理**　145 已核对安装、重启和六条升级路径。隔离测试机的台前调度下，已最小化的外部窗口在退出升级后保持原状。按本版限定发行决定，保留未验项目，交给 23 版继续跟进。账号延续、系统授权变化、语音输入、资料恢复与回退、跨屏等尚未完整验证。播放器退出见 [NP-023-MUSIC-EXIT](https://github.com/haohongfei2001-png/nearpane/commit/fe6bd67d587bbb7d5897a1774b9d0d95b16550e9)。
 
 **读表**　待修表示有明确缺陷，已修待验表示改动仍缺目标环境验证，待核表示风险或结果尚不确定，回归表示已有分项证据仍需确认候选，暂缓仅限已授权范围。等级代表后果，状态不自动解除[发行检查](REVIEW_CENTER.md)。同场景可合测，分编号记录实际结果。依据链接标明旧表原始行号，历史结论限于受测版本。
 
@@ -14,9 +14,9 @@
 
 ### 0.0.23 开发中 · dev/stable-023
 
-继承 22 正式候选及其后验收的有效成果；22 原有修复、签名、公证和发行不转移、不被此专项阻塞。2026-12-27 所有者已裁决[模块独立、跨应用必要性、模块内检索及不做截图后处理](PRODUCT_CONSTITUTION.md#2-模块与资料归属)。不开发跨模块业务联动、跨模块统一检索、泛化跨应用整合或截图编辑。原有独立 OCR 复制专项不修改图片。
+2026-12-27 所有者已裁决[模块独立、跨应用必要性、模块内检索及不做截图后处理](PRODUCT_CONSTITUTION.md#2-模块与资料归属)。不开发跨模块业务联动、跨模块统一检索、泛化跨应用整合或截图编辑。原有独立 OCR 复制专项不修改图片。
 
-本版只在 `dev/stable-023` 继续集成。[设计精修](https://github.com/haohongfei2001-png/nearpane/pull/126)与[截图和核心能力](https://github.com/haohongfei2001-png/nearpane/pull/127)已合入。22 正式发行后再核对标签、最终差异和成品回执。
+本版只在 `dev/stable-023` 继续集成。[设计精修](https://github.com/haohongfei2001-png/nearpane/pull/126)与[截图和核心能力](https://github.com/haohongfei2001-png/nearpane/pull/127)已合入。已继承 [22 正式源码](https://github.com/haohongfei2001-png/nearpane/tree/nearpane-v0.0.22)（c4e072a1）和[发行回执](docs/release/0.0.22/PUBLICATION.json)（bf180726）。145 的限定发行授权仅对 22 生效，未完整验收的项目仍需验证。
 
 | 编号 | 等级 | 状态 | 影响与下一步 | 依据 |
 |---|---|---|---|---|
@@ -34,9 +34,9 @@
 - 回归包括损坏音频、缺少本地引擎、模块启动失败、离线歌词、旧档恢复及待办搜索。单次文件校验的内存对照见[资源基线](docs/research/stable-0.0.23-resource-baseline.md)。不把隔离测试推及多设备、真实账号或长时间运行。
 - 正式产品仍要求 Apple 芯片、macOS 26 或以上。Foundation-only 构建目标从 14 校准到 15，与已有滚动接口的最低可用版本一致，NearpaneUI 在 macOS 27.0 上指定 15 目标编译通过。未在旧系统运行。22 版发行后，以正式提交核对完整祖先关系和 23 合并后的行为，保留新旧两侧有效修改。
 
-### 0.0.22 新增 · 仅限开发分支
+### 0.0.22 开发与验收记录
 
-[dev/stable-022][开发022] 从 143（5ecb8d32）及其说明修订 79dce9fd 分出。分支验收仅适用于对应源码和测试资料，不改变 143、R4 或更新源。每项按所列依据复查合并结果，账号、线上附件、真实收音、混合物理屏与正式升级仍需分别核实。
+[dev/stable-022][开发022] 从 143（5ecb8d32）及其说明修订 79dce9fd 分出。下列分支验收仅适用于对应源码和测试资料。正式成品的验证范围以 [145 发行记录](docs/release/0.0.22/UPDATE-RELEASE.json) 为准。
 
 - [首轮及 Dot 复测][首轮022]　27 组 330 项原生专项和离线 Dot 复测通过。操作条超时首次原因仍待跟踪，临时网页与合成信号不代替真实账号。
 - [第二轮原始记录][二轮022]　[8440806c 产品审查](https://github.com/haohongfei2001-png/nearpane/actions/runs/51934662403)和[开发包回归](https://github.com/haohongfei2001-png/nearpane/actions/runs/51934664423)通过。Mac 上 13 组记事本输入组合修复前均失败，修复后通过。扩大范围后发现窄窗及宽窗清空搜索偶发回顶，保留 1 pt 误差修复并复测。36 组 251 项通过，另重复 3 轮重点场景。云端主测试实际通过 2,387 项，条件跳过 22 项，失败 0 项。原生全屏 148 项、浏览器全屏 37 项、普通窗口避让 8 项、窗口截图及连续 6 轮区域截图通过，另测退出恢复 4 项通过。两种整屏截图仍未执行，详见 NP-SCREENSHOT-NATIVE-EXPERIENCE-001。该次测试早于空间管理、Dot 紧凑布局及语音侧栏整合。
@@ -248,7 +248,7 @@
 
 | 编号 | 等级 | 状态 | 影响与下一步 | 依据 |
 |---|---|---|---|---|
-| NP-021-DOT | P0 | 待核 | 022 的 145 实测中，重开正式组件后要求重新登录，Apple 表单透出宿主和桌面。已同步签名验收隔离与授权页背景修复，保留真实会话失效原因待查。143 登录后头像遮挡输入。此前 022 签名组件沿用原会话，七档可输入和滚动，236 × 134 时消息净高仅 50 pt。0.0.23 开发线合入 [Dot 专项](https://github.com/haohongfei2001-png/nearpane/commit/b2a95100d1b09615156cf5139b34b0ec269069de)，改为个人菜单省略号、底部单行输入，保留 14 px 字号。Mac Electron 45.8.2 隔离页九档验证，236 × 134 时输入区 48 → 34 px、消息净高 50 → 72 px，236 × 153 时净高 69 → 91 px。含中文输入、超高附件、空对话、末行和 58 pt 提示条。高负载时曾遇到提示条超时，已修未就绪空占位和销毁重入，原时限复测通过，保留冷启动延迟观察。提示条和取消加载见 NP-022-DOT-NOTICE-CLIP、NP-022-DOT-ABORT-LOADING。023 后续改为[顶行输入与题目切换](scripts/dot-chromium/question-row.cjs)，同尺寸消息净高 72 → 100 px。Mac [隔离页](scripts/dot-chromium/fixture-row.cjs)验证首击模拟粘贴、连点不误发、原词单次回环、发送后阅读、追问、停止及附件。补测同词历史、输入框与消息重建、发送中和延迟失败。真实网页结构、输入法选词、发收、附件和收音待验。 | [布局](scripts/dot-chromium/policy.cjs) [隔离回归](scripts/dot-chromium/fixture.py) [此前紧凑模式][紧凑022] [L178][双板] |
+| NP-021-DOT | P0 | 待核 | 022 的 145 实测中，重开正式组件后要求重新登录，Apple 表单透出宿主和桌面。签名验收已隔离资料目录、会话和单实例锁，为登录与同意页增加不透明背景，保留真实会话失效原因待查。143 登录后头像遮挡输入。此前 022 签名组件沿用原会话，七档可输入和滚动，236 × 134 时消息净高仅 50 pt。0.0.23 开发线合入 [Dot 专项](https://github.com/haohongfei2001-png/nearpane/commit/b2a95100d1b09615156cf5139b34b0ec269069de)，改为个人菜单省略号、底部单行输入，保留 14 px 字号。Mac Electron 45.8.2 隔离页九档验证，236 × 134 时输入区 48 → 34 px、消息净高 50 → 72 px，236 × 153 时净高 69 → 91 px。含中文输入、超高附件、空对话、末行和 58 pt 提示条。高负载时曾遇到提示条超时，已修未就绪空占位和销毁重入，原时限复测通过，保留冷启动延迟观察。提示条和取消加载见 NP-022-DOT-NOTICE-CLIP、NP-022-DOT-ABORT-LOADING。023 后续改为[顶行输入与题目切换](scripts/dot-chromium/question-row.cjs)，同尺寸消息净高 72 → 100 px。Mac [隔离页](scripts/dot-chromium/fixture-row.cjs)验证首击模拟粘贴、连点不误发、原词单次回环、发送后阅读、追问、停止及附件。补测同词历史、输入框与消息重建、发送中和延迟失败。真实网页结构、输入法选词、发收、附件和收音待验。 | [布局](scripts/dot-chromium/policy.cjs) [隔离回归](scripts/dot-chromium/fixture.py) [此前紧凑模式][紧凑022] [L178][双板] |
 | NP-021-DOT-KEYCHAIN | P1 | 已修待验 | 已在主线隔离登录资料并处理宿主退出后的进程清理。正式、预览和测试身份共存时仍需核对签名整包升级后的钥匙串归属、续聊和退出，不迁移或删除旧资料。 | [L200][钥匙串] · [原提案 #116](https://github.com/haohongfei2001-png/nearpane/pull/116) · [主线实现](https://github.com/haohongfei2001-png/nearpane/commit/126a9bcc8ac2d5a10709235ab5a06677c538bd44) |
 | NP-020-DOT-UNSENT | P1 | 待核 | 分开核验保留登录、原页面、文字和附件。网页获麦权限后收起会关页，必须停止采集，风险提示不能证明保稿。 022 此前 Mac 隔离页验证带附件草稿在模拟失败、休眠、收起中保留，撤权或收起关页仍可能丢稿，重开明确提示。新增反例，离线模拟从普通页不刷新进入 Dot，下一次导航在提交前失败，旧页被隐藏，点重开未询问即重载。直接打开对话则保留旧页、询问一次，取消后不重载。复查同页切入、无恢复地址、菜单返回、后退、慢加载及卡顿时的确认和过期检查。 | [L224][风险] [L26][复用022] [保护条件](https://github.com/haohongfei2001-png/nearpane/blob/42f478e1ab56f156e27de458861e3c3bf92457be/scripts/dot-chromium/main.cjs#L472-L501) [转场与失败](https://github.com/haohongfei2001-png/nearpane/blob/42f478e1ab56f156e27de458861e3c3bf92457be/scripts/dot-chromium/main.cjs#L698-L750) |
 | NP-020-DOT-VOICE | P1 | 待核 | 022 仅允许可见且已就绪的 Dot 对话主框架申请音频，登录和加载时拒绝。Mac Electron 45.8.2 隔离测试（假设备、禁实际麦克风）完成 WebRTC 回环有解码包及录制字节、撤销/收起/模拟锁屏终止页面与恢复原安全链接。拒绝后续权限仍不能结束已存活的轨道，保留关闭授权页面的安全边界。真实服务收音、自然结束与打断待实测。 | [L288][主窗] |

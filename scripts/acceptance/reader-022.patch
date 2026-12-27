@@ -1,0 +1,194 @@
+--- a/audit/music_use.py
++++ b/audit/music_use.py
+@@ -285,28 +285,26 @@
+                 press(host,"id","nearpane-domain-"+LYRIC)
+         reveal_transport(titles[0])
+         observed_a=view("nearpane-playing-A",titles[0])
+-        controls=[]
+-        for expected in ("paused","playing"):
+-            applied=reveal_transport(titles[0]) and press(host,"id","lyric-playback-toggle",mouse_required=True)
+-            if applied:
+-                time.sleep(.9)
+-                result=read("after-host-toggle-"+expected)
+-            else:
+-                result={}
+-            host_confirmed=applied and result.get("state")==expected and ready(result,titles[0])
+-            ctrl={"expected":expected,"hostDispatched":applied,"hostConfirmedByMusic":host_confirmed}
+-            if not host_confirmed:
+-                action="pause" if expected=="paused" else "play"
+-                captions=("Pause","暂停") if expected=="paused" else ("Play","播放")
+-                gui=any(node(music_start,"text",c).get("role")=="AXButton" and press(music_start,"text",c) for c in captions)
+-                if gui: rc,err=0,""
+-                else: rc,_,err=script('tell application id "com.apple.Music" to '+action)
+-                ctrl["playerFallbackMethod"]="Music UI" if gui else "Apple Music scripting command"
+-                time.sleep(.7)
+-                state=read("after-player-"+action)
+-                ctrl.update(playerFallbackExit=rc,playerFallbackConfirmed=state.get("state")==expected and ready(state,titles[0]),playerError=err[:280])
+-            controls.append(ctrl);view("nearpane-"+expected+"-A",titles[0])
+-        report["transport"]=controls
++        dispatched = reveal_transport(titles[0]) and press(host,"id","lyric-playback-toggle",mouse_required=True)
++        paused = returned = False
++        for _ in range(32):
++            state = read("after-host-pause")
++            if dispatched and ready(state,titles[0]) and state["state"]=="paused" and not node(host,"id","nearpane-lyrics-card"):
++                paused = True
++                break
++            time.sleep(.2)
++        if not paused or node(host,"id","nearpane-domain-"+LYRIC):
++            raise RuntimeError("Pause, auto-hide or removal of manual player button not confirmed")
++        rc,_,err=script('tell application id "com.apple.Music" to play')
++        for _ in range(36):
++            state = read("resumed-by-player")
++            if rc==0 and ready(state,titles[0]) and state["state"]=="playing" and node(host,"id","nearpane-lyrics-card"):
++                returned = True
++                break
++            time.sleep(.25)
++        if not returned:
++            raise RuntimeError("The live card did not return on Apple Music playback")
++        report["transport"]={"hostPauseAndAutoHide":paused,"playerResumeAndAutoReturn":returned}
+         r=command(["open","-a","Music",files[1]]);time.sleep(1.5);b=read("after-open-B")
+         observed_b=view("nearpane-B",titles[1])
+         for attempt in range(1,7):
+@@ -324,7 +322,7 @@
+         report["checks"]={
+             "hostObservedBothTracks":report["nearpaneObservedAandB"],
+             "realPlayerTrackTransition":report["playerTrackTransition"],
+-            "hostPauseAndResume":len(controls)==2 and all(x["hostConfirmedByMusic"] for x in controls),
++            "hostPauseAndAutoHide":paused, "playerResumeAndAutoReturn":returned,
+         }
+         if opts.lyrics:
+             report["checks"].update(
+--- a/audit/music_lyrics.py
++++ b/audit/music_lyrics.py
+@@ -113,9 +113,11 @@
+         guide="product-permission-guidance-close"
+         if node(host,"id",guide):
+             require(press(host,"id",guide) and wait(lambda:not node(host,"id",guide),3),"The first-use permission guide still covers the management page.")
+-        press(host,"id","main-nav-modules")
+-        press(host,"id","module-open-com.holdsnow.nearpane.lyrictile")
+-        wait(lambda:node(host,"id","lyrics-empty-import") or node(host,"id","archive-lyrics-settings") or node(host,"id","nearpane-lyrics-import"),5)
++        entry="main-module-nav-com.holdsnow.nearpane.lyrictile"
++        if not node(host,"id",entry):
++            require(press(host,"id","main-nav-settings"),"Settings did not open")
++        require(wait(lambda:node(host,"id",entry),6) and press(host,"id",entry),"Music settings unavailable")
++        require(wait(lambda:node(host,"id","nearpane-lyrics-import"),7),"No lyrics import for paused track")
+         if node(host,"id","lyrics-empty-import"):
+             require(click_control("lyrics-empty-import"),"Empty reader import was not hit by the mouse.")
+         else:
+@@ -169,13 +171,24 @@
+             if submit:ctl("click",*submit[2]);time.sleep(.5)
+             elif chooser() and not node(host,"id","lyrics-current-line"):keyboard("return");time.sleep(.55)
+         command(["/usr/sbin/screencapture","-x",out/"long-lyrics-after-submit.png"])
+-        require(wait(lambda:node(host,"id","lyrics-current-line") or node(host,"id","nearpane-lyrics-full"),7),"No reader or full-lyrics route after submitting the file panel.")
+-        if not node(host,"id","lyrics-current-line"):
+-            require(click_control("nearpane-lyrics-full"),"The full-lyrics entry was not hit by the mouse.")
+-        require(wait(lambda:node(host,"id","lyrics-current-line"),5),"Timed lyrics were not present in the reader.")
+-        time.sleep(.45); first=evidence("lyrics-first-paused")
+         def current_button():
+-            return node(host,"text","回到当前句") or node(host,"text","Current line")
++            return node(host,"id","lyrics-current-line")
++        def reader():
++            return node(host,"id","lyrics-full-text")
++        require(wait(lambda:reader() or node(host,"id","nearpane-lyrics-full"),7),"Missing native reader route")
++        if not reader():
++            require(click_control("nearpane-lyrics-full"),"The full-lyrics entry was not hit")
++        require(wait(reader,5),"No selectable document")
++        time.sleep(.45)
++        first=evidence("lyrics-first-paused")
++        if not current_button():
++            x,y,w,h=node(host,"id","nearpane-main-window")["frame"]
++            point=(round(x+w*.62),round(y+h*.55))
++            require(ctl("point",*point).get("pid")==host,"Reader not frontmost")
++            for _ in range(5):
++                require(ctl("wheel",*point,-6).get("posted"),"Reader wheel not posted")
++                time.sleep(.17)
++            result["beforeFirstReturn"]=evidence("lyrics-before-first-return")
+         button=wait(current_button)
+         require(button and button.get("role")=="AXButton","The current-line button was not found.")
+         name="回到当前句" if node(host,"text","回到当前句") else "Current line"
+@@ -388,9 +401,9 @@
+         # One distinct full-window case: close the real sidebar content, then
+         # allow the real player to advance beyond the initial reader viewport.
+         # Music.play is an independent stimulus, never credited as host control.
+-        full={"status":"BLOCKED","scope":"Real playback while only the full-lyrics management page is visible."}
++        full={"status":"BLOCKED","scope":"Live reader and automatic music card after player resumes."}
+         result["fullWindowPlayback"]=full
+-        result["checks"]["fullWindowPlaybackWithoutSidebar"]=False
++        result["checks"]["fullWindowPlaybackWithAutomaticCard"]=False
+         domain="nearpane-domain-com.holdsnow.nearpane.lyrictile"
+         def sidebar_state():
+             button=node(host,"id",domain)
+@@ -432,21 +445,8 @@
+             full["returnMouseClick"]=click_control("lyrics-current-line")
+             time.sleep(.4)
+             before=sidebar_state();full["sidebarBefore"]=before
+-            require(before["card"] and before["button"].get("role")=="AXButton" and before.get("window"),
+-                    "The real sidebar music content or its window was not identified.")
+-            # SwiftUI's inverse AX hit can name the enclosing scroll area even
+-            # at the live semantic button centre. The owning WindowServer
+-            # window and post-click unmount are independently required.
+-            require(before["hit"].get("pid")==host,
+-                    "The sidebar close point was not owned by this candidate.")
+-            command(["/usr/sbin/screencapture","-x",out/"lyrics-full-window-sidebar-before.png"])
+-            require(ctl("click",*before["point"]).get("posted"),"The sidebar close input was not posted.")
+-            require(wait(lambda:not node(host,"id","nearpane-lyrics-card")),"The sidebar music content remained mounted.")
+-            after=wait(collapsed_sidebar)
+-            full["sidebarAfterClose"]=after or sidebar_state()
+-            require(after and before["window"]["frame"][3]>after["window"]["frame"][3]+40,
+-                    "The window geometry did not confirm only the compact button board remained.")
+-            require(current_button().get("role")=="AXButton","The full-lyrics page was no longer present.")
++            require(not before["card"] and not before["button"],"Unexpected paused music card or manual shortcut")
++            require(reader() and node(host,"id","lyrics-reader-playback-toggle"),"Lost the full reader")
+             full["initialRows"]=evidence("lyrics-full-window-before-play")
+             initial_numbers=cue_numbers(full["initialRows"])
+             require(45 in initial_numbers,"The full-window reader did not return to the paused starting line.")
+@@ -470,8 +470,8 @@
+             full["sidebarDuringPlayback"]=sidebar_state()
+             full["musicAfterLiveCapture"]=read("full-window-playing-after-capture")
+             full["checks"]={
+-                "sidebarContentUnmounted":not full["sidebarDuringPlayback"]["card"],
+-                "buttonBoardRetained":only_button_board(full["sidebarDuringPlayback"]),
++                "automaticCardReturned":bool(full["sidebarDuringPlayback"]["card"]),
++                "noManualMusicShortcut":not full["sidebarDuringPlayback"]["button"],
+                 "liveViewportAdvanced":bool(live_numbers) and min(live_numbers)>max(initial_numbers),
+                 "currentPlayingLineVisible":bool(live_numbers)
+                     and any(abs(n-int(float(live["seconds"])))<=1 for n in live_numbers),
+@@ -479,7 +479,7 @@
+                     and full["musicAfterLiveCapture"].get("title")==title,
+             }
+             full["status"]="OBSERVED" if all(full["checks"].values()) else "INCONCLUSIVE"
+-            result["checks"]["fullWindowPlaybackWithoutSidebar"]=full["status"]=="OBSERVED"
++            result["checks"]["fullWindowPlaybackWithAutomaticCard"]=full["status"]=="OBSERVED"
+         finally:
+             script('tell application id "com.apple.Music" to pause')
+             full["musicAfterCleanup"]=read("full-window-paused-cleanup")
+@@ -492,7 +492,7 @@
+             full["checks"]["cleanupReturnedPaused"]=(cleanup.get("exit")==0
+                 and cleanup.get("state")=="paused" and cleanup.get("title")==title)
+             full["status"]="OBSERVED" if all(full["checks"].values()) else "INCONCLUSIVE"
+-        result["checks"]["fullWindowPlaybackWithoutSidebar"]=full["status"]=="OBSERVED"
++        result["checks"]["fullWindowPlaybackWithAutomaticCard"]=full["status"]=="OBSERVED"
+         result["status"]="OBSERVED" if all(result["checks"].values()) else "INCONCLUSIVE"
+     except (OSError,TypeError,KeyError,RuntimeError,ValueError,TimeoutError,subprocess.SubprocessError) as e:
+         result["reason"]=str(e)
+@@ -527,7 +527,7 @@
+             if card.get("frame"):
+                 x,y,w,h=card["frame"];ctl("hover",round(x+w/2),round(y+h/2));time.sleep(.3)
+             result["buttons"]=[]
+-            for control,wanted in (("forward.end.fill",titles[1]),("backward.end.fill",titles[0])):
++            for control,wanted in (("lyric-next-track",titles[1]),("lyric-previous-track",titles[0])):
+                 exists=ctl("inside",host,"nearpane-lyrics-card","id",control)
+                 dispatched=bool(exists and exists.get("role")=="AXButton" and press(host,"id",control))
+                 item={"control":control,"target":wanted,"dispatched":dispatched}
+--- a/audit/lyric_lines.swift
++++ b/audit/lyric_lines.swift
+@@ -2,7 +2,8 @@
+ import Vision
+ let url = URL(fileURLWithPath: CommandLine.arguments[1])
+ let req = VNRecognizeTextRequest()
+-req.recognitionLevel = .accurate
++req.recognitionLevel = .fast
++req.usesCPUOnly = true
+ req.usesLanguageCorrection = false
+ req.recognitionLanguages = ["en-US"]
+ do {

@@ -46,12 +46,30 @@ function updateQualified021(value) {
      "outgoingUpdate"].every(key => value.verification?.[key] === true);
 }
 
+function updateQualified022(value) {
+  return value.version === "0.0.22" && value.build === 145 &&
+    value.sourceCommit === "c4e072a1e3e29460c840c0157d0ecb43e63fedf4" &&
+    value.minimumMacOS === "26.0" &&
+    value.download?.bytes === 209772585 &&
+    value.download?.sha256 === "1d3c6798034690065a941be17630b673e4d3cff9595601e77c5f00eb78975f6c" &&
+    value.verification?.realScreenshotAttachment === false &&
+    value.acceptanceScope?.result === "GO_UPDATE_QUALIFIED" &&
+    value.acceptanceScope?.fullProductAcceptance === "INCOMPLETE" &&
+    typeof value.acceptanceScope?.limitation === "string" &&
+    value.acceptanceScope.limitation.trim().length > 0 &&
+    ["signed", "notarized", "gatekeeper", "cleanInstall", "combinedInstallRestart",
+     "automaticUpdate", "updateDataPreservation", "updateFailureRecovery",
+     "outgoingUpdate", "realMusicPlayback"].every(key => value.verification?.[key] === true);
+}
+
 export function qualifiedRelease(value) {
   if (!value || value.schemaVersion !== 1 || value.product !== "Nearpane" || !["READY_FOR_PUBLIC_READBACK", "GO"].includes(value.status)) return null;
   if (!/^\d+\.\d+\.\d+$/.test(value.version || "") || !Number.isSafeInteger(value.build) || value.build < 100) return null;
   if (value.architecture !== "arm64" || !/^\d+\.\d+(?:\.\d+)?$/.test(value.minimumMacOS || "")) return null;
   if (!/^[a-f\d]{40}$/.test(value.sourceCommit || "") || !Number.isFinite(Date.parse(value.publishedAt || ""))) return null;
-  if (value.version === "0.0.21" || value.build === 143) {
+  if (value.version === "0.0.22" || value.build === 145) {
+    if (!updateQualified022(value)) return null;
+  } else if (value.version === "0.0.21" || value.build === 143) {
     if (!updateQualified021(value)) return null;
   } else if (value.version === "0.0.20" && value.build === 141) {
     if (!updateQualified020(value)) return null;
@@ -99,6 +117,7 @@ export function displayRelease(release, document) {
   document.querySelectorAll("[data-release-only]").forEach(node => { node.hidden = false; });
   // This existing release-notes paragraph claims completed release acceptance.
   document.querySelectorAll(".document-notice [data-release-only]").forEach(node => { node.hidden = !isFinal; });
+  if (updateQualified022(release)) text("[data-release-acceptance]", "已验证安装、重启、双向升级和故障恢复。账号、权限和其他未验项目见下方说明。");
   if (updateQualified021(release)) text("[data-release-acceptance]", "本版已验证安装、重启、升级和中断恢复。其他使用场景见下方验证范围与已知问题。");
   if (updateQualified020(release)) text("[data-release-acceptance]", "本版已验证签名、公证、安装、升级和故障后重试。见下方验证范围与已知问题。");
   if (updateQualified012(release)) text("[data-release-acceptance]", "本版已验证签名、公证、安装与更新；其余已知问题见发行说明。");

@@ -21,9 +21,9 @@
 <header class="document-header"><div class="header-inner"><a class="wordmark" href="./" aria-label="Nearpane 首页"><img src="assets/brand/nearpane-logo.png" alt="" width="736" height="112"></a><nav class="document-nav" aria-label="网站导航"><a href="./#music">音乐板</a><a href="help.html">帮助</a><a href="release-notes.html">发行状态</a></nav></div></header>
 <main class="document-main" id="main"><p class="kicker">NEARPANE / 使用帮助</p><h1>从第一首歌开始。</h1><p class="document-lead">音乐板与记事本随 Nearpane 提供。想留下屏幕上的内容，再安装截图板。模块管理、截图仓库和设置，都在同一个主窗口。</p><div class="document-body">
 <div class="document-notice" data-hold-only><p><strong>下载与版本信息</strong></p><p>以下为本版的安装与使用说明。当前正式下载、系统兼容范围和支持的播放器见<a href="release-notes.html">发行说明</a>。</p></div>
-<p class="document-meta">适用于 Nearpane 0.0.21（143）。模块获取方式与实测兼容范围见<a href="release-notes.html#compatibility">发行说明</a>。</p>
+<p class="document-meta">适用于 Nearpane 0.0.22（145）。模块获取方式与实测兼容范围见<a href="release-notes.html#compatibility">发行说明</a>。</p>
 <h2 id="install">安装 Nearpane</h2>
-<ol><li>从<a href="./#download">nearpane.com 的下载入口</a>获取 Nearpane 安装包。确认文件名以 <strong>Nearpane</strong> 开头；独立 LyricTile 的安装包是另一个产品。</li><li>打开 DMG，将 Nearpane 拖入“应用程序”。从“应用程序”打开 Nearpane，然后推出安装磁盘。</li><li>首次打开后，音乐板已经安装并启用。没有正在播放或暂停的有效歌曲时，桌面上没有音乐卡片，这是正常状态。</li><li>点击菜单栏中的 Nearpane，可重新打开主窗口，管理模块、资料和设置。</li></ol>
+<ol><li>从<a href="./#download">nearpane.com 的下载入口</a>获取 Nearpane 安装包。确认文件名以 <strong>Nearpane</strong> 开头；独立 LyricTile 的安装包是另一个产品。</li><li>打开 DMG，将 Nearpane 拖入“应用程序”。从“应用程序”打开 Nearpane，然后推出安装磁盘。</li><li>首次打开后，音乐板已经安装并启用。没有正在播放的歌曲时，桌面上没有音乐卡片，这是正常状态。</li><li>点击菜单栏中的 Nearpane，可重新打开主窗口，管理模块、资料和设置。</li></ol>
 <p><span data-release-compatibility>适用于 Apple 芯片 Mac，要求 macOS 26 或更新版本。</span>不需要先安装独立 LyricTile 或 Riftlet，也不需要开发工具。</p>
 <h2 id="music">播放第一首歌</h2>
 <ol><li>在已支持的播放器中选一首歌并播放。播放器支持范围见<a href="release-notes.html#compatibility">实测兼容列表</a>。</li><li>如果 macOS 询问是否允许 Nearpane 控制该播放器，选择允许，音乐板才能读取当前歌曲并提供播放控制。</li><li>有同步歌词时，音乐板会跟随播放进度。把指针移入面板可查看封面和控制播放。工作区空闲时，音乐板随播放自动出现。暂停或停止播放时隐藏，打开其他工具时也会让出位置。</li></ol>
@@ -54,6 +54,8 @@
 <p>从菜单栏将侧栏最小化后，屏幕边缘仍留有一列功能按钮。点击记事本，就能在旁边直接书写。再点记事本，收起正文。点击相机则直接开始截图，点“×”结束截图。</p>
 <p>如果启用了全屏工具，进入 macOS 原生全屏后也能看到这列按钮。按钮板浮在窗口上方，不改变全屏窗口的大小。若挡住内容，可以沿边上下拖动。Nearpane 会记住这块屏幕上的位置。</p>
 <p>全屏工具可在主窗口设置中单独关闭。新安装默认开启；升级保留已保存的选择，之前明确关闭的全屏工具不会被重新开启。全屏识别与窗口避让需要辅助功能授权；未授权时，可先使用各模块已经允许的能力，再从设置中的提示进入系统设置。</p>
+<h2 id="space-management">空间管理</h2>
+<p>在「模块」中打开「空间管理」，按需允许辅助功能。启用避让后，普通窗口会给侧栏留出空间。两个窗口分屏时可拖动相邻边缘调整比例。窗口自身的最小尺寸可能限制调整范围。退出后会保留当前窗口位置。</p>
 <h2 id="permissions">每项权限，都有对应的用途</h2>
 <p>权限按使用触发，无须在第一次打开时全部授权。可以暂时拒绝；返回 Nearpane 主窗口处理对应提示后，再试一次。</p>
 <table><thead><tr><th>权限</th><th>何时需要</th><th>暂时不允许时</th></tr></thead><tbody>
@@ -65,7 +67,7 @@
 </tbody></table>
 <p>系统权限位于苹果菜单 → 系统设置 → 隐私与安全。根据功能进入“自动化”“文件与文件夹”“辅助功能”或“录屏与系统录音”（名称可能随 macOS 版本略有不同）。在列表中找到 <strong>Nearpane</strong>，以及系统提示中对应的浏览器或播放器。给独立 LyricTile、Riftlet 的授权不会自动等于给 Nearpane 授权。</p>
 <p>授权后回到 Nearpane 再次尝试。若 macOS 提示退出并重新打开，按系统提示重启 Nearpane；无需删除资料，也无需关闭系统安全保护。浏览器可能另要求允许来自 Apple 事件的 JavaScript，Nearpane 会在实际连接浏览器时提示。</p>
-<p>使用语音板或 dot 语音需要麦克风权限。普通记事和截图无需授权麦克风。空间调度仍在开发中。</p>
+<p>使用语音板或 dot 语音需要麦克风权限。普通记事和截图无需授权麦克风。完整的空间调度仍在开发中。</p>
 <p class="document-meta">系统说明：<a href="https://support.apple.com/zh-cn/guide/mac-help/mchl07817563/mac" target="_blank" rel="noopener">Apple · 自动化权限</a> · <a href="https://support.apple.com/zh-cn/guide/mac-help/mchld6aa7d23/mac" target="_blank" rel="noopener">Apple · 录屏权限</a> · <a href="https://support.apple.com/zh-cn/guide/mac-help/mchl211c911f/mac" target="_blank" rel="noopener">Apple · 隐私与安全设置</a></p>
 <h2 id="modules">停用、删除和重新下载</h2>
 <p>在主窗口模块页操作。停用后，模块停止业务运行并离开侧栏；重新启用会恢复。删除模块能力默认保留你的截图、歌词绑定和其他个人资料，重新下载后仍可继续使用。清除个人资料是另外的操作。</p>

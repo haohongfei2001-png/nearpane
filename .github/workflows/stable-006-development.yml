@@ -436,6 +436,27 @@ jobs:
           archive, = report["artifacts"]
           shutil.copyfile(package / archive, package.parent / "Nearpane-Stable-development-only.zip")
           PYTHON
+      - name: Record signed historical module checks for the optional reader
+        if: ${{ !cancelled() && inputs.check_lyrics && steps.stable_package.outputs.host_ready == 'true' }}
+        run: |
+          set -euo pipefail
+          export NEARPANE_DEVELOPMENT_APP="$PWD/build/stable-development/package/Nearpane.app"
+          export NEARPANE_SIGNED_RIFTLET_132="$NEARPANE_DEVELOPMENT_APP/Contents/Resources/DevelopmentModules/Nearpane-0.0.12-132-riftlet.zip"
+          for b in 133 134; do
+            v="0.0.$((b - 120))"
+            name="Nearpane-$v-$b-riftlet.zip"
+            curl --proto '=https' -fsSL --retry 3 --max-time 60 -o "$RUNNER_TEMP/$name" \
+              "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-$v-$b/$name"
+            export "NEARPANE_SIGNED_RIFTLET_$b=$RUNNER_TEMP/$name"
+          done
+          bin="$(cd .build/native/debug && pwd -P)"
+          export NEARPANE_NATIVE_TEST_BUNDLE="$bin/NearpanePackageTests.xctest/Contents/MacOS/NearpanePackageTests"
+          log=build/stable-development/development-modules.log
+          "$bin/nearpane-native-test-host" --no-parallel --filter 'isolatedDevelopmentModulesKeepTheirPublishedSeals|signed13[234]CanStartOfflineAndAChangedResourceCannot' 2>&1 | tee "$log"
+          for name in isolatedDevelopmentModulesKeepTheirPublishedSeals signed{132,133,134}CanStartOfflineAndAChangedResourceCannot; do
+            grep -Fq "✔ Test $name() passed after " "$log"
+          done
+          grep -Fq '✔ Test run with 4 tests in 2 suites passed after ' "$log"
       - name: Save completed native compilation before GUI scenarios
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
         if: ${{ !cancelled() && steps.native-cache.outputs.cache-hit != 'true' }}
@@ -642,7 +663,7 @@ jobs:
     # The exact package's independent reader exercise remains meaningful if a
     # later, unrelated desktop scenario fails. Native still fails its own job.
     if: ${{ !cancelled() && inputs.check_lyrics && needs.native.outputs.lyric_source_ready == 'true' && needs.native.outputs.package_id != '' }}
-    runs-on: macos-26
+    runs-on: ${{ inputs.native_runner }}
     timeout-minutes: 12
     permissions:
       actions: read
@@ -677,6 +698,10 @@ jobs:
             --artifact-sha256 "$DIGEST" --output "$RUNNER_TEMP/package.zip" > evidence/qualification.json
           ditto -x -k "$RUNNER_TEMP/package.zip" "$RUNNER_TEMP/reader"
           codesign --verify --deep --strict "$RUNNER_TEMP/reader/Nearpane.app"
+      - name: Apply versioned workbench controls to the pinned observer
+        run: |
+          git -C qa apply --check "$PWD/scripts/acceptance/reader-022.patch"
+          git -C qa apply "$PWD/scripts/acceptance/reader-022.patch"
       - name: Prepare native lyric OCR before desktop interaction
         run: |
           mkdir -p evidence
