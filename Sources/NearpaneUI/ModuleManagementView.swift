@@ -353,26 +353,26 @@ struct ModuleManagementRow: View {
     var body: some View {
         let expanded = separateActions
         VStack(alignment: .leading, spacing: layout.cardSpacing) {
-            HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 8) {
                     detail
-                    if let prepareVoice {
-                        // Keep setup a separate target from the private archive.
-                        Button("准备本机识别…", action: prepareVoice)
-                            .buttonStyle(.plain)
-                            .font(.caption)
+                    if let openHistory {
+                        Button("查看历史资料", action: openHistory)
+                            .buttonStyle(.plain).font(.callout)
                             .foregroundStyle(host.configuration.accent.color)
-                            .accessibilityIdentifier("voice-prepare-local")
-                            .padding(.leading, 45)
+                            .accessibilityIdentifier("module-history-" + manifest.id)
                     }
+                    if !expanded { controls }
                 }
-                if let openHistory {
-                    Button("查看历史资料", action: openHistory)
-                        .buttonStyle(.plain).font(.callout)
+                if let prepareVoice {
+                    // Keep setup a separate target without lowering the switch.
+                    Button("准备本机识别…", action: prepareVoice)
+                        .buttonStyle(.plain)
+                        .font(.caption)
                         .foregroundStyle(host.configuration.accent.color)
-                        .accessibilityIdentifier("module-history-" + manifest.id)
+                        .accessibilityIdentifier("voice-prepare-local")
+                        .padding(.leading, 45)
                 }
-                if !expanded { controls }
             }
             if expanded {
                 controls.frame(maxWidth: .infinity, alignment: .trailing)
@@ -683,7 +683,11 @@ private struct ModuleCardMark: Shape {
             }
         default: break
         }
-        return p
+        // The original illustrations share a 78 × 28 canvas. Fit it as a
+        // unit so the last stroke retains the same inset as the menu above.
+        let scale = min(rect.width / 78, rect.height / 28)
+        return p.applying(CGAffineTransform(a: scale, b: 0, c: 0, d: scale,
+                                           tx: rect.maxX - 78 * scale, ty: rect.midY - 14 * scale))
     }
 }
 

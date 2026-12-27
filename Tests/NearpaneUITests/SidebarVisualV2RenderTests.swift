@@ -266,13 +266,18 @@ struct SidebarVisualV2RenderTests {
                                               publishAccessibility: true)
         defer { panel.close() }
         let openID = "module-open-" + BuiltinCatalog.voice
-        let nodes = try await accessibility(in: panel, requiring: [openID, "voice-prepare-local"])
+        let switchID = "module-enabled-" + BuiltinCatalog.voice
+        let nodes = try await accessibility(in: panel, requiring: [openID, "voice-prepare-local", switchID])
+        let toggle = try #require(nodes.first { $0.accessibilityIdentifier() == switchID })
         let archive = try #require(nodes.first { $0.accessibilityIdentifier() == openID })
         let prepare = try #require(nodes.first { $0.accessibilityIdentifier() == "voice-prepare-local" })
         let detail = archive.accessibilityFrame(), shortcut = prepare.accessibilityFrame()
         #expect(panel.frame.contains(detail) && panel.frame.contains(shortcut))
         #expect(abs(shortcut.minX - detail.minX - 45) < 4)
         #expect(!detail.intersects(shortcut))
+        let control = toggle.accessibilityFrame()
+        #expect(abs(control.midY - detail.midY) < 2)
+        #expect(!control.intersects(shortcut) && !control.intersects(detail))
         try #require(prepare.accessibilityPerformPress())
         #expect(prepares == 1 && opened.isEmpty)
         try #require(archive.accessibilityPerformPress())
