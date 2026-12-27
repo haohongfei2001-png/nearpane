@@ -325,8 +325,9 @@ public final class OfficialModuleStore {
         states[id] = .notInstalled
         pendingCleanup.insert(id)
         try await Task.detached {
-            try Self.checkPath(installed)
-            if FileManager.default.fileExists(atPath: installed.path) { try FileManager.default.removeItem(at: installed) }
+            if try Self.hasInstallContainer(installed, for: item) {
+                try FileManager.default.removeItem(at: installed)
+            }
         }.value
         pendingCleanup.remove(id)
     }
@@ -536,9 +537,7 @@ public final class OfficialModuleStore {
         // The receipt is a sibling of the signed bundle. No sealed contents change.
         try JSONEncoder().encode(receipt).write(to: staging.appendingPathComponent("install-receipt.json"), options: .atomic)
         let destination = installedContainer(item)
-        try Self.checkPath(destination)
-        let existed = FileManager.default.fileExists(atPath: destination.path)
-        if existed {
+        if try Self.hasInstallContainer(destination, for: item) {
             // One atomic directory exchange keeps the old install intact on interruption.
             guard renameatx_np(AT_FDCWD, staging.path, AT_FDCWD, destination.path, UInt32(RENAME_SWAP)) == 0
             else { throw CocoaError(.fileWriteUnknown) }
@@ -549,6 +548,31 @@ public final class OfficialModuleStore {
         if marker != nil && unlink(tombstone(item).path) != 0 { throw CocoaError(.fileWriteUnknown) }
         pendingCleanup.remove(item.id)
         states[item.id] = .installed(version: item.version)
+    }
+
+    /// Both removal and replacement eventually delete the old tree. An ID
+    /// alone does not identify an installation if the location was reused.
+    /// Keep damaged bundles repairable without requiring a valid signature,
+    /// and allow cleanup to resume with just a receipt or an empty shell.
+    nonisolated private static func hasInstallContainer(_ url: URL, for item: OfficialModuleArtifact) throws -> Bool {
+        try checkPath(url)
+        var info = stat()
+        guard lstat(url.path, &info) == 0 else {
+            if errno == ENOENT { return false }
+            throw OfficialModuleError.unsafePath
+        }
+        guard info.st_mode & S_IFMT == S_IFDIR else { throw OfficialModuleError.unsafePath }
+        if lstat(url.appendingPathComponent(item.bundleName).path, &info) == 0 {
+            guard info.st_mode & S_IFMT == S_IFDIR else { throw OfficialModuleError.unsafePath }
+            return true
+        }
+        guard errno == ENOENT else { throw OfficialModuleError.unsafePath }
+        for name in try FileManager.default.contentsOfDirectory(atPath: url.path) {
+            guard name == "install-receipt.json" || name == ".DS_Store",
+                  lstat(url.appendingPathComponent(name).path, &info) == 0,
+                  info.st_mode & S_IFMT == S_IFREG else { throw OfficialModuleError.unsafePath }
+        }
+        return true
     }
 
     nonisolated private static func safeDirectory(_ url: URL) throws {

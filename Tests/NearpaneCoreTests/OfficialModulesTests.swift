@@ -1002,6 +1002,69 @@ struct OfficialModulesTests {
         #expect(FileManager.default.fileExists(atPath: fixture.payload(fixture.music).path))
     }
 
+    @Test(arguments: ["remove", "reinstall", "startup"], [false, true])
+    func aReplacedModuleLocationDoesNotAuthorizeDeletionOrReplacement(_ action: String, folder: Bool) async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let fm = FileManager.default
+        let store = fixture.store()
+        let item = fixture.music, other = fixture.riftlet
+        try fixture.archiveBytes.write(to: fixture.seed(other))
+        await store.prepare(seedScreenshots: true)
+        try #require(store.isInstalled(item.id) && store.isInstalled(other.id))
+        let location = fixture.container(item)
+        try fm.moveItem(at: location, to: fixture.userData.appendingPathComponent("original"))
+        if folder { try fm.createDirectory(at: location, withIntermediateDirectories: false) }
+        let unexpected = folder ? location.appendingPathComponent("notes.txt") : location
+        let bytes = Data("保留这份独立资料".utf8)
+        try bytes.write(to: unexpected)
+        let restarted = fixture.store()
+        switch action {
+        case "remove":
+            await #expect(throws: OfficialModuleError.unsafePath) { try await store.remove(item.id) }
+            await restarted.prepare()
+            #expect(restarted.state(item.id) == .notInstalled && restarted.pendingCleanup.contains(item.id))
+            await #expect(throws: OfficialModuleError.unsafePath) { try await restarted.remove(item.id) }
+        case "reinstall":
+            await #expect(throws: OfficialModuleError.unsafePath) { try await store.install(item.id) }
+            await restarted.prepare()
+        default:
+            await restarted.prepare()
+        }
+        #expect(await !restarted.permitsStart(item.id))
+        #expect(await restarted.permitsStart(other.id))
+        #expect(try fixture.stagingDirectories().isEmpty)
+        try #require((try? Data(contentsOf: unexpected)) == bytes)
+        let saved = fixture.userData.appendingPathComponent("saved")
+        try fm.moveItem(at: location, to: saved)
+        if action == "remove" { try await restarted.remove(item.id) }
+        try await restarted.install(item.id)
+        #expect(await restarted.permitsStart(item.id))
+        #expect(try Data(contentsOf: folder ? saved.appendingPathComponent("notes.txt") : saved) == bytes)
+    }
+
+    @Test(arguments: ["bundle-only", "receipt-only", "empty"])
+    func partialInstallationCanStillBeRepairedAndRemoved(_ remains: String) async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let store = fixture.store()
+        let item = fixture.music
+        await store.prepare()
+        for repair in [true, false] {
+            try #require(store.isInstalled(item.id))
+            if remains != "bundle-only" { try FileManager.default.removeItem(at: fixture.installed(item)) }
+            if remains != "receipt-only" { try FileManager.default.removeItem(at: fixture.receipt(item)) }
+            if repair {
+                try await store.install(item.id)
+                #expect(await store.permitsStart(item.id))
+            } else {
+                try await store.remove(item.id)
+                #expect(!FileManager.default.fileExists(atPath: fixture.container(item).path))
+                #expect(!store.pendingCleanup.contains(item.id))
+            }
+        }
+    }
+
     @Test func successfulReinstallReplacesTheContainerAndCleansOldStaging() async throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }
