@@ -865,9 +865,14 @@ enum UnifiedWorkbenchAcceptance {
     static func permissionPageReady(in window: NSWindow) async throws -> Bool {
         let deadline = ContinuousClock.now.advanced(by: .seconds(5))
         let identifiers = ["settings-permission-accessibility", "settings-permission-screen-capture"]
+        // Give the page a render turn before AX discovery. Start with the
+        // semantic tree. Scanning the whole hit-test grid on every poll can
+        // starve the asynchronous system readback on a busy desktop.
+        var hitTests = false
         repeat {
+            try await Task.sleep(for: .milliseconds(80))
             window.contentView?.layoutSubtreeIfNeeded()
-            let rows = accessibilityNodes(in: window, includeHitTests: true).filter { node in
+            let rows = accessibilityNodes(in: window, includeHitTests: hitTests).filter { node in
                 guard node.identifier.hasPrefix("settings-permission-"),
                       let frame = accessibilityFrame(node.object) else { return false }
                 return window.isVisible && frame.width > 1 && frame.height > 1 && window.frame.contains(frame)
@@ -876,9 +881,15 @@ enum UnifiedWorkbenchAcceptance {
                 rows.contains { $0.identifier == id && !$0.value.isEmpty } &&
                 rows.contains { $0.identifier.hasPrefix(id + "-") && $0.role == "AXButton" && $0.enabled }
             }) { return true }
-            try await Task.sleep(for: .milliseconds(80))
-        } while ContinuousClock.now < deadline
-        return false
+            if hitTests && ContinuousClock.now >= deadline {
+                for row in rows {
+                    print("PERMISSION_AX", row.identifier, row.role, "hasStatus", !row.value.isEmpty,
+                          "enabled", row.enabled, "enabledKnown", row.enabledKnown)
+                }
+                return false
+            }
+            hitTests = !rows.isEmpty || ContinuousClock.now >= deadline
+        } while true
     }
 
     private static func mountedTray(in window: NSWindow) -> NSScrollView? {

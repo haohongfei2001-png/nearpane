@@ -454,7 +454,13 @@ struct NotebookLibraryView: View {
         let hit = result.hit(at: selectedMatchIndex)
         // A mounted row reveals the exact text range in its native editor.
         // Re-anchoring that same row would undo a jump deep into long text.
-        if let hit, taskScrollID != hit.id { taskPosition.scrollTo(id: hit.id, anchor: .top) }
+        if step == 0, hit != nil, editingTaskID == nil, addedTaskID == nil {
+            // A new filtered list starts at its first hit. The previous list's
+            // lazy row may still be mounted at an entirely different offset.
+            taskPosition.scrollTo(edge: .top)
+        } else if let hit, taskScrollID != hit.id {
+            taskPosition.scrollTo(id: hit.id, anchor: .top)
+        }
         taskScrollID = hit?.id
         taskFindRequest = hit.map { NotebookTextEditor.TaskFindRequest(id: $0.id, range: $0.range) }
     }

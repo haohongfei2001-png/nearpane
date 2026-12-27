@@ -570,7 +570,8 @@ struct TaskPresentationContinuityTests {
         input.insertText("资料", replacementRange: NSRange(location: 0, length: 0))
         let first = try #require(notebook.currentTasks.first { $0.body.contains("资料") })
         try await until(host, "new query starts at its first result") {
-            visible().contains(first.id) && visible().allSatisfy { notebook.record($0)?.body.contains("资料") == true }
+            let current = visible()
+            return current.contains(first.id) && current.allSatisfy { notebook.record($0)?.body.contains("资料") == true }
         }
         #expect(window.firstResponder === input)
         let filtered = try await browse()
@@ -796,10 +797,19 @@ struct TaskPresentationContinuityTests {
     }
     private func visibleTaskIDs(in host: NSView, scroll: NSScrollView) -> Set<UUID> {
         let viewport = scroll.contentView.convert(scroll.contentView.bounds, to: nil)
-        return Set(taskIDs(in: host).filter { id in
-            guard let paper = taskEditor(id, in: host)?.enclosingScrollView else { return false }
+        // Take one snapshot per poll. Rewalking every native subtree for every
+        // row competes with the main-actor layout and search being observed.
+        let prefix = "task-board-editor-"
+        var seen = Set<UUID>()
+        return Set(presentedViews(in: host).compactMap { view -> UUID? in
+            guard let editor = view as? NotebookTextEditor.TextView else { return nil }
+            let key: String? = editor.accessibilityIdentifier()
+            guard let key, key.hasPrefix(prefix),
+                  let id = UUID(uuidString: String(key.dropFirst(prefix.count))),
+                  key == prefix + id.uuidString, seen.insert(id).inserted,
+                  let paper = editor.enclosingScrollView else { return nil }
             let intersection = viewport.intersection(paper.convert(paper.bounds, to: nil))
-            return !intersection.isNull && intersection.height > 1
+            return !intersection.isNull && intersection.height > 1 ? id : nil
         })
     }
     private func until(_ host: NSView, _ stage: String, sourceLocation: SourceLocation = #_sourceLocation,
