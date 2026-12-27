@@ -269,7 +269,7 @@ actor ScreenshotArchiveMedia {
                 throw errno == ENOENT ? RestoreFailure.missing : RestoreFailure.unreadable
             }
             guard leaf.st_mode & S_IFMT == S_IFREG, leaf.st_nlink == 1 else { throw RestoreFailure.replaced }
-            guard let verified = try ScreenshotArchiveMedia.readVerifiedOriginal(image, root: root)?.stamp,
+            guard let verified = try ScreenshotArchiveMedia.readVerifiedStamp(image, root: root),
                   ScreenshotArchiveMedia.stamp(leaf) == verified else { throw RestoreFailure.replaced }
             return DragOriginal(root: root, image: image, verified: verified)
         }
@@ -282,7 +282,7 @@ actor ScreenshotArchiveMedia {
     func checkedOriginal(_ image: ImportedAsset, root: URL) async throws -> DragOriginal? {
         try Task.checkCancellation()
         let reading = Task.detached(priority: .userInitiated) {
-            try Self.readVerifiedOriginal(image, root: root)?.stamp
+            try Self.readVerifiedStamp(image, root: root)
         }
         return try await withTaskCancellationHandler {
             let result = try await reading.value
@@ -304,6 +304,26 @@ actor ScreenshotArchiveMedia {
     private static func readVerifiedOriginal(_ image: ImportedAsset, root: URL) throws -> (bytes: Data, stamp: TrayFileFingerprint)? {
         guard !Task.isCancelled, let file = try openOriginal(image, root: root) else { return nil }
         return try verify(image, handle: FileHandle(fileDescriptor: file, closeOnDealloc: true))
+    }
+
+    /// A drag URL or restore admission needs the verified identity, not a
+    /// full Data copy. Preserve the same descriptor and digest checks, and
+    /// reject a source whose identity or times change during streamed reading.
+    private static func readVerifiedStamp(_ image: ImportedAsset, root: URL) throws -> TrayFileFingerprint? {
+        try Task.checkCancellation()
+        guard let file = try openOriginal(image, root: root) else { return nil }
+        let handle = FileHandle(fileDescriptor: file, closeOnDealloc: true)
+        var before = stat(), after = stat()
+        guard fstat(file, &before) == 0 else { throw CocoaError(.fileReadUnknown) }
+        guard before.st_mode & S_IFMT == S_IFREG, before.st_size == image.byteCount,
+              before.st_nlink == 1 else { return nil }
+        guard try ScreenshotFileDigest.sha256(handle, byteCount: image.byteCount) == image.sha256
+        else { return nil }
+        try Task.checkCancellation()
+        guard fstat(file, &after) == 0 else { throw CocoaError(.fileReadUnknown) }
+        guard after.st_mode & S_IFMT == S_IFREG, after.st_nlink == 1, stamp(before) == stamp(after)
+        else { return nil }
+        return stamp(after)
     }
 
     private static func verify(_ image: ImportedAsset, handle: FileHandle, held: Bool = false) throws -> (bytes: Data, stamp: TrayFileFingerprint)? {

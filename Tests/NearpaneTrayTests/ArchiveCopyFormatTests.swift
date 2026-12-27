@@ -6,6 +6,26 @@ import UniformTypeIdentifiers
 @testable import NearpaneTray
 
 @MainActor struct ArchiveCopyFormatTests {
+    @Test func textCopyPreservesExistingClipboardOnFailureAndSupersession() throws {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        board.clearContents()
+        try #require(board.setString("existing", forType: .string))
+        #expect(!ArchiveCopyRequest(board).commitText(nil))
+        #expect(board.string(forType: .string) == "existing")
+        let first = ArchiveCopyRequest(board)
+        let second = ArchiveCopyRequest(board)
+        #expect(!first.commitText("obsolete"))
+        #expect(first.superseded)
+        #expect(second.commitText("中文\nEnglish 4287"))
+        #expect(board.string(forType: .string) == "中文\nEnglish 4287")
+        let external = ArchiveCopyRequest(board)
+        board.clearContents()
+        try #require(board.setString("external", forType: .string))
+        #expect(!external.commitText("late"))
+        #expect(board.string(forType: .string) == "external")
+    }
+
     @Test func pasteboardHasExactOriginalAndNativeImageFallback() throws {
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
