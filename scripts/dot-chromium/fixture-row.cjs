@@ -90,7 +90,7 @@
     await inspect("pane.querySelector('[data-np-actions]').remove()")
     await ready("pane.querySelectorAll('[data-np-actions]').length === 1", 'remount after host replacement')
     await inspect("send.setAttribute('aria-label','停止生成');send.textContent='■'")
-    await ready("hit(send) && pane.hasAttribute('data-np-busy')", 'stop action while generating')
+    await ready("hit(send) && hit(send.previousElementSibling) && !hit(field) && pane.dataset.npDot === 'stop' && pane.hasAttribute('data-np-busy')", 'stop action while generating')
     await inspect("send.previousElementSibling.remove();field.contentEditable='false'")
     await ready("hit(send) && !hit(field) && pane.dataset.npDot === 'stop'", 'streaming with temporarily disabled editor')
     await inspect("send.setAttribute('aria-label','发送');send.textContent='↑';field.contentEditable='true'")

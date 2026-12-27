@@ -305,7 +305,7 @@ public struct CandidateWorkRectView: View {
                             Button("停止兼容窗口管理并恢复位置") { session.send("disable") }
                         }
                     }
-                    Text("在「设置 → 外观与布局」调整侧栏宽度，在本页的「规则」中设置应用排除。")
+                    Text("在「设置 → 侧栏」调整宽度，在「规则」中设置应用排除。")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading).padding()

@@ -571,6 +571,8 @@ struct ModuleManagementRow: View {
                     }
                 } else if manifest.id == BuiltinCatalog.lyrics {
                     Text("随播放自动显示歌词").font(.caption).foregroundStyle(.secondary)
+                } else if manifest.id == BuiltinCatalog.clock {
+                    Text("本地时间与额外时区").font(.caption).foregroundStyle(.secondary)
                 } else if !enabled {
                     Text(manifest.summary).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
@@ -666,6 +668,13 @@ private struct ModuleCardMark: Shape {
             circle(20, 7, 5); circle(20, 21, 5)
             line(17.5, 7, to: 19.5, 9); p.addLine(to: CGPoint(x: 22.5, y: 5.5))
             line(32, 7, to: 72, 7); line(32, 21, to: 58, 21)
+        case BuiltinCatalog.clock:
+            // The minute hand is shared. Don't read a live clock for the card.
+            for x: CGFloat in [29, 60] {
+                circle(x, 14, 12)
+                line(x + (x == 29 ? -5 : 5), 11, to: x, 14)
+                p.addLine(to: CGPoint(x: x + 5, y: 20))
+            }
         case BuiltinCatalog.lyrics:
             circle(23, 14, 12); circle(23, 14, 3)
             p.move(to: CGPoint(x: 15, y: 14))
