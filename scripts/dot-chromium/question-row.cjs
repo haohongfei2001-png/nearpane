@@ -133,8 +133,9 @@ exports.mount = function mountQuestionRow(enabled) {
       content:""; width:3px; height:3px; border-radius:50%; background:currentColor;
       box-shadow:-5px 0 currentColor, 5px 0 currentColor
     }
-    /* The next click must not land on Send when Paste disappears. */
-    button:nth-child(3) { margin-right:32px }
+    /* Reserve the full width of the original button plus its insets.
+       Both positions are relative to the pane, not the viewport. */
+    button:nth-child(3) { margin-right:calc(var(--np-key) + 10px) }
     button[aria-expanded=true]::after {
       content:"×"; font-size:19px; width:auto; height:auto; background:none; box-shadow:none
     }
