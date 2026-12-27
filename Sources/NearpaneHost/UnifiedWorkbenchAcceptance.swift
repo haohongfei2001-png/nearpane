@@ -1333,14 +1333,22 @@ enum UnifiedWorkbenchAcceptance {
     /// accessibility tree. No layout, scroll or model state is changed here.
     static func nativeControlFrame(_ identifier: String, in window: NSWindow, named titles: [String] = [],
                                    roles: Set<String> = ["AXButton", "AXCheckBox", "AXRadioButton", "AXSwitch"]) -> NSRect? {
-        let rows = accessibilityNodes(in: window, includeHitTests: true)
-        for match in matchingControlNodes(identifier, named: titles, roles: roles, rows: rows, in: window) {
-            let candidate = match.index
-            guard rows[candidate].enabled,
-                  let frame = accessibilityFrame(rows[candidate].object),
-                  frame.origin.x.isFinite, frame.origin.y.isFinite,
-                  frame.width.isFinite, frame.height.isFinite, frame.width > 1, frame.height > 1 else { continue }
-            return frame
+        // Mouse delivery rechecks live geometry inside AppKit's event monitor.
+        // Do not scan a whole display on every event when the unique control
+        // already exists in the window tree. Virtual rows still need hit tests.
+        for hitTests in [false, true] {
+            if !hitTests && !titles.isEmpty { continue }
+            let rows = accessibilityNodes(in: window, includeHitTests: hitTests)
+            let matches = matchingControlNodes(identifier, named: titles, roles: roles, rows: rows, in: window)
+            if !hitTests && matches.count != 1 { continue }
+            for match in matches {
+                let candidate = match.index
+                guard rows[candidate].enabled,
+                      let frame = accessibilityFrame(rows[candidate].object),
+                      frame.origin.x.isFinite, frame.origin.y.isFinite,
+                      frame.width.isFinite, frame.height.isFinite, frame.width > 1, frame.height > 1 else { continue }
+                return frame
+            }
         }
         return nil
     }
