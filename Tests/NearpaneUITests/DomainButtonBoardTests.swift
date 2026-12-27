@@ -418,6 +418,16 @@ struct DomainButtonBoardTests {
         #expect(host.configuration.displays["example"]?.fullscreenTools.enabled == !current)
         try await invoke("settings-nav-permissions")
         try #require(nav.page == .permissions)
+        // Page selection starts asynchronous system reads. Wait for the
+        // actual snapshot without a new refresh or a forced layout in the
+        // loading state. Keep the separate two-second native AX assertion.
+        let permissionDeadline = ContinuousClock.now.advanced(by: .seconds(10))
+        while modules.permissions.states[.accessibility] == nil && ContinuousClock.now < permissionDeadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        try #require(modules.permissions.states[.accessibility] != nil,
+            "System permission read did not finish on the visible settings page")
+        try #require(nav.page == .permissions && panel.isVisible)
         _ = try await requireNode("settings-permission-accessibility", in: panel)
         try await invoke("main-go-back")
         try #require(nav.page == .modules)
