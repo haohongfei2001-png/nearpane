@@ -1,7 +1,7 @@
 name: Nearpane product review
 on:
   push:
-    branches: ['dev/**', 'fix/**', 'feature/**', 'design/**', 'reliability/**', 'quality/**', 'integrate/**', 'release/**', main]
+    branches: ['dev/**', 'fix/**', 'feature/**', 'design/**', 'reliability/**', 'quality/**', 'integrate/**', 'refactor/**', 'release/**', main]
   merge_group:
   pull_request:
     branches: [main, 'dev/stable-*']
@@ -16,6 +16,9 @@ permissions:
 jobs:
   review:
     if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    permissions:
+      contents: read
+      pull-requests: read
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -25,6 +28,15 @@ jobs:
           persist-credentials: false
       - run: python3 -B scripts/test-product-review.py
       - run: python3 -B scripts/test-review-peers.py
+      - name: Identify same-repository PR targets for integration review
+        if: github.event_name != 'push' || startsWith(github.ref_name, 'dev/stable-') || startsWith(github.ref_name, 'integrate/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eo pipefail
+          targets=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
+            | jq -cs '[.[][] | select(.head.repo.full_name == .base.repo.full_name) | [.head.ref,.head.sha,.base.ref]]')
+          echo "REVIEW_PULL_TARGETS=$targets" >> "$GITHUB_ENV"
       - name: Review the complete push, PR or merge group
         id: scope
         env:

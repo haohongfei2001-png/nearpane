@@ -136,6 +136,58 @@ class ProductReviewTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 review.inventory(bad)
 
+    def test_daily_work_keeps_low_priority_defects_and_design_separate_from_release(self):
+        table = """## 1. 当前未关闭的 Stable 问题
+| 编号 | 等级 | 状态 | 影响与下一步 | 依据 |
+| NP-023-VOICE-PROFESSIONAL | P2 | 待修 | 关键事实错录 | sample |
+| NP-REVIEW | P3 | 待核 | 设计分歧，预期不一致 | note |
+| NP-020-INCIDENT | P1 | 待核 | 模拟启动事故 | log |
+| NP-020-PREFLIGHT | P0 | 已修待验 | 升级预检 | log |
+| NP-020-UPDATE-ROLLOUT | P1 | 回归 | 升级重试 | log |
+| NP-LATER | P2 | 暂缓 | 转 0.0.23 跟进 | note |
+## 2. Beta R4
+| NP-BETA | P0 | 待修 | 不属于 Stable | sample |
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "ISSUE_CENTER.md").write_text(table)
+            work = {}
+            self.assertEqual(review.priorities(root, work=work), {
+                "NP-020-PREFLIGHT": "P0", "NP-020-INCIDENT": "P1", "NP-020-UPDATE-ROLLOUT": "P1"})
+        self.assertEqual(len(work), 6)
+        for full in (False, True):
+            with patch("builtins.print") as output:
+                review.daily_review(work, full)
+            lines = [" ".join(map(str, c.args)) for c in output.call_args_list]
+            result = "\n".join(lines)
+            for expected in ("确认缺陷 P2 NP-023-VOICE-PROFESSIONAL", "ISSUE_CENTER.md:3", "设计分歧 · 交付时说明",
+                             "NP-REVIEW", "延期复核 P2 NP-LATER", "转 0.0.23 跟进"):
+                self.assertIn(expected, result)
+            self.assertNotIn("NP-BETA", result)
+            group, = [line for line in lines if review.UPDATE in line]
+            self.assertIn("P1/待核/NP-020-INCIDENT", group)
+            self.assertEqual("P0/已修待验/NP-020-PREFLIGHT" in group, full)
+            self.assertEqual("P1/回归/NP-020-UPDATE-ROLLOUT" in group, full)
+
+    def test_pr_target_beats_prefix_and_overlap_alone_is_not_a_release_assignment(self):
+        self.assertEqual(review.branch_series("refactor/023-product-1227"), "023")
+        rows = [["other/topic", "abc", "dev/stable-023"], ["fix/023-topic", "def", "dev/stable-024"]]
+        with patch.dict("os.environ", REVIEW_PULL_TARGETS=json.dumps(rows)):
+            refs = "refs/remotes/origin/other/topic abc\nrefs/remotes/origin/fix/023-topic def"
+            targets = review.peer_targets()
+            self.assertTrue(review.same_series("other/topic", "abc", "023", targets))
+            self.assertFalse(review.same_series("other/topic", "stale", "023", targets))
+            self.assertFalse(review.same_series("fix/023-topic", "def", "023", targets))
+            def git(*args):
+                return refs if args[0] == "for-each-ref" else "Sources/Shared.swift\0"
+            with patch.object(review, "git", side_effect=git), patch.object(review, "triage") as triage, \
+                    patch.object(review, "peer_issues"), patch("builtins.print") as output, \
+                    patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0, "fork")):
+                review.review_peers("023", {}, {}, {"Sources/Shared.swift"})
+            triage.assert_called_once_with("fork", "abc")
+            output.assert_any_call("REVIEW 同版相交", "other/topic", "Sources/Shared.swift")
+            output.assert_any_call("REVIEW 跨分支相交，版本待核", "fix/023-topic", "Sources/Shared.swift")
+
     def test_real_ledger_binds_each_release_obligation_exactly_once(self):
         issues = review.priorities(Path(__file__).resolve().parents[1])
         bindings = [key for group in review.ISSUES_BY_CHECK.values() for key in group.split()]

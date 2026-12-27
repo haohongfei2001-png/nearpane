@@ -10,7 +10,7 @@ import sys
 
 scripts = Path(sys.argv[1]).resolve()
 sys.path.insert(0, str(scripts))
-from product_review import branch_series, git
+from product_review import branch_series, git, peer_targets, same_series
 
 review = sys.argv[2:] == ["--review"]
 event = os.getenv("GITHUB_EVENT_NAME") if review else None
@@ -32,10 +32,11 @@ if base and not re.fullmatch("[0-9a-f]{40}", base):
 
 refs = []
 if series:
+    targets = peer_targets()
     for row in git("ls-remote", "--heads", "origin").splitlines():
         sha, ref = row.split()
         name = ref.removeprefix("refs/heads/")
-        if branch_series(name) == series:
+        if same_series(name, sha, series, targets):
             refs.append(sha + ":refs/remotes/origin/" + name)
 if event == "pull_request" and base and subprocess.run(
         ["git", "merge-base", "--is-ancestor", base, "HEAD"], stderr=subprocess.DEVNULL).returncode:

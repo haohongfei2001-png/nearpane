@@ -2,6 +2,7 @@
 from collections import Counter, defaultdict
 import json
 import math
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -67,7 +68,7 @@ RULES = {
 }
 
 
-def inventory(markdown):
+def inventory(markdown, *, work=None):
     """Read declarations only. Cross-references, Beta and archived IDs are not findings."""
     # Old snapshots also declared issues before section 1. Read them when
     # comparing frozen releases, but keep the new ledger in one active section.
@@ -81,7 +82,7 @@ def inventory(markdown):
     findings = {}
     # Only the declaration column is authoritative. Chinese text may follow P0 directly.
     rank = re.compile(r"^(P[0-3](?:/P[0-3])*)(?![A-Za-z0-9])")
-    for number, line in enumerate((before + "\n" + active).splitlines(), 1):
+    for number, line in enumerate((before + active).splitlines(), 1):
         line = line.strip().replace("*", "").replace("`", "")
         cells = []
         if line.startswith("|") or (table and line.startswith("NP-") and "|" in line):
@@ -112,12 +113,14 @@ def inventory(markdown):
             if key in findings:
                 raise ValueError("Duplicate Stable issue: " + key + " (merge evidence under the existing ID)")
             findings[key] = level
+            if table and work is not None:
+                work[key] = (level, cells[2], cells[3], number)
     return findings
 
 
-def priorities(root, revision=None, *, include_unrated=False):
+def priorities(root, revision=None, *, include_unrated=False, work=None):
     ledger = root / "ISSUE_CENTER.md"
-    current = inventory(ledger.read_text(encoding="utf-8"))
+    current = inventory(ledger.read_text(encoding="utf-8"), work=work)
     if not include_unrated and "UNRATED" in current.values():
         raise ValueError("Classify Stable issues before release: " + ", ".join(k for k,v in current.items() if v == "UNRATED"))
     if revision:
@@ -456,9 +459,31 @@ def changes(base, target=None):
     return touched
 
 
-def triage(base, target=None):
+def daily_review(work, full=False):
+    """Schedule from the existing Stable rows without changing release eligibility."""
+    if not work:
+        return
+    states = Counter(state for _, state, _, _ in work.values())
+    print("REVIEW 当前 Stable", len(work), *(f"{s} {states[s]}" for s in ("待修", "待核", "已修待验", "回归", "暂缓")))
+    checks = defaultdict(list)
+    for key, (level, state, body, line) in sorted(work.items(), key=lambda item: item[1][0]):
+        if state == "待修" or "设计分歧" in body or state == "暂缓":
+            flag = "设计分歧 · 交付时说明" if "设计分歧" in body else ("延期复核" if state == "暂缓" else "确认缺陷")
+            summary = body.split("。", 1)[0] if state == "暂缓" and "设计分歧" not in body else body
+            print("REVIEW", flag, level, key, state, f"ISSUE_CENTER.md:{line}", summary)
+        if state != "暂缓":
+            checks[CHECK_BY_ISSUE.get(key)].append((key, level, state))
+    print("REVIEW 同场可合测，逐项判定" + ("" if full else " · 仅展开待核，--all 展开全部"))
+    for check, rows in checks.items():
+        ids = [f"{level}/{state}/{key}" for key, level, state in rows if full or state == "待核"]
+        if ids:
+            print("REVIEW", check or "无绑定，分别安排", *ids)
+
+
+def triage(base, target=None, *, touched=None):
     risks = defaultdict(list)
-    touched = changes(base, target)
+    if touched is None:
+        touched = changes(base, target)
     tests_added = False
     for name, sides in touched.items():
         test = TEST.search(name)
@@ -518,44 +543,80 @@ def branch_series(branch=None):
     """Match participating work, never the version of an installed or packaged build."""
     if branch is None:
         branch = git("branch", "--show-current").strip()
-    match = re.fullmatch(r"(?:dev/stable-|(?:dev|fix|feature|design|reliability|quality|integrate)/)"
+    match = re.fullmatch(r"(?:dev/stable-|(?:dev|fix|feature|design|reliability|quality|integrate|refactor)/)"
                          r"([0-9]{3,})(?:-.+)?", branch)
     return match[1] if match else None
 
 
-def peer_issues(sha, issues):
-    peer = inventory(git("show", "--no-textconv", sha + ":ISSUE_CENTER.md"))
+def peer_targets():
+    """CI supplies current same-repository PR heads. Offline review never contacts GitHub."""
+    targets = defaultdict(set)
+    for branch, sha, base in json.loads(os.environ.get("REVIEW_PULL_TARGETS") or "[]"):
+        if base != "main":
+            targets[branch, sha].add(branch_series(base))
+    return targets
+
+
+def same_series(name, sha, series, targets):
+    bases = targets.get((name, sha))
+    return series in bases if bases else branch_series(name) == series
+
+
+def peer_issues(sha, issues, work):
+    tasks = {}
+    peer = inventory(git("show", "--no-textconv", sha + ":ISSUE_CENTER.md"), work=tasks)
     pending = [k for k, level in peer.items() if level in ("P0", "P1") and level < issues.get(k, "Z")]
     if pending:
         print("PEER 独有或等级更高", *pending)
+    for key, (level, state, body, _) in tasks.items():
+        if (state in ("待修", "待核", "暂缓") or "设计分歧" in body) and work.get(key, ())[:3] != (level, state, body):
+            print("PEER 待对齐", level, key, state, body)
 
 
-def review_peers(series, issues):
+def review_peers(series, issues, work, touched):
     if not series:
         print("REVIEW 未指定开发系列，同版分支未检查。可用 --series 或 --target 明确范围。")
         return
     print("REVIEW 同版分支", series, "· 本地 origin 引用")
     seen = set()
+    targets = peer_targets()
+    if not targets:
+        print("REVIEW 未提供开放 PR 目标或无记录，按分支名和本地改动交集检查")
     for row in git("for-each-ref", "--format=%(refname) %(objectname)", "refs/remotes/origin/").splitlines():
         ref, sha = row.split()
         name = ref.removeprefix("refs/remotes/origin/")
-        if branch_series(name) != series:
+        same = same_series(name, sha, series, targets)
+        if not same and not touched:
             continue
-        fork = git("merge-base", "HEAD", sha).strip()
+        # Do not assume a shared file implies the same release (e.g. independent Beta).
+        ancestor = subprocess.run(["git", "merge-base", "HEAD", sha], text=True, stdout=subprocess.PIPE)
+        if ancestor.returncode == 1 and not same:
+            continue
+        ancestor.check_returncode()
+        fork = ancestor.stdout.strip()
         if fork == sha:
+            continue
+        overlap = set(touched)
+        for left in (fork, "HEAD"):
+            if overlap:
+                overlap.intersection_update(git("diff", "--no-renames", "--name-only", "-z", left, sha).split("\0"))
+        if overlap:
+            print("REVIEW 同版相交" if same else "REVIEW 跨分支相交，版本待核", name, *sorted(overlap)[:6])
+        if not same:
             continue
         print("PEER", name, sha[:10])
         if sha in seen:
             continue
         seen.add(sha)
-        peer_issues(sha, issues)
+        peer_issues(sha, issues, work)
         triage(fork, sha)
 
 
 def scan(full=False, base=None, target=None, series=None):
     if series is not None and (not re.fullmatch("[0-9]{3,}", series) or not full or target):
         raise ValueError("--series requires --all and a numeric series such as 021, without --target")
-    issues = priorities(Path.cwd(), include_unrated=True)
+    work = {}
+    issues = priorities(Path.cwd(), include_unrated=True, work=work)
     def commit(ref):
         return git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}").strip()
     if target:
@@ -571,15 +632,17 @@ def scan(full=False, base=None, target=None, series=None):
         elif full:
             print("REVIEW 默认只看上一提交以来的变化，跨提交任务请传 --base <任务起点>")
     print("REVIEW · 风险筛查，产品判断及实机结果另验 ·", base, "→", target or "工作区")
+    daily_review(work, full)
     for level in ("P0", "P1", "UNRATED"):
         ids = [k for k, v in issues.items() if v == level]
         if ids:
             print(level, len(ids), *(ids if full or level != "P1" else []))
-    triage(base, target)
+    touched = changes(base, target)
+    triage(base, target, touched=touched)
     if full and target:
-        peer_issues(target, issues)
+        peer_issues(target, issues, work)
     elif full:
-        review_peers(series or branch_series(), issues)
+        review_peers(series or branch_series(), issues, work, touched)
     if full:
         print("REVIEW 0.0.23+ 性能与体验 · PERFORMANCE_EXPERIENCE_CENTER.md · scripts/dev experience --full <JSON>")
         for label, keys in {**GROUPS, **SCENARIOS}.items():
