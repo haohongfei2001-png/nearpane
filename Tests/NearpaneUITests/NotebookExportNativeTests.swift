@@ -54,8 +54,11 @@ struct NotebookExportNativeTests {
             (other.attachedSheet as? NSSavePanel)?.cancel(nil)
             other.close()
         }
+        // AppKit can deliver the key-window change on the next event-loop turn.
+        // Require the actual competing key window before pressing the AX button.
         other.makeKeyAndOrderFront(nil)
         other.makeKey()
+        try await settle(host) { NSApp.keyWindow === other && other.isKeyWindow }
         try #require(NSApp.keyWindow === other && window.attachedSheet == nil && other.attachedSheet == nil)
         try #require(button.window === window)
         let pressReturned = button.accessibilityPerformPress()
@@ -83,6 +86,7 @@ struct NotebookExportNativeTests {
         other.orderOut(nil)
         window.makeKeyAndOrderFront(nil)
         window.makeKey()
+        try await settle(host) { NSApp.keyWindow === window && window.isKeyWindow }
         try #require(NSApp.keyWindow === window)
         let saveButton = try #require(exportButton(in: host))
         let savePressReturned = saveButton.accessibilityPerformPress()
