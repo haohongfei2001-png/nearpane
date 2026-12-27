@@ -321,6 +321,46 @@ class ProductReviewTests(unittest.TestCase):
             self.assertFalse(git(work, "for-each-ref", "refs/remotes/origin/dev/019-*"))
             self.assertEqual(git(work, "rev-parse", "HEAD"), head)
 
+    def test_owner_disagreement_in_evidence_and_removed_from_a_branch(self):
+        import os
+        with tempfile.TemporaryDirectory() as tmp:
+            here = Path.cwd()
+            os.chdir(tmp)
+            try:
+                def git(*args):
+                    return review.git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", *args)
+                git("init", "-q")
+                ledger = Path("ISSUE_CENTER.md")
+                table = """## 1. 当前未关闭的 Stable 问题
+| 编号 | 等级 | 状态 | 影响与下一步 | 依据 |
+| NP-OWNER | P2 | 已修待验 | 保留 | 设计分歧，原意待核 |
+## 2. Beta R4
+| NP-BETA | P0 | 待核 | 设计分歧 | Beta |
+"""
+                ledger.write_text(table)
+                git("add", ".")
+                git("commit", "-qm", "baseline")
+                def scan(*args):
+                    with patch("builtins.print") as output:
+                        review.scan(False, *args)
+                    return "\n".join(" ".join(map(str, c.args)) for c in output.call_args_list)
+                with self.subTest("evidence"):
+                    self.assertIn("设计分歧 · 交付时说明 P2 NP-OWNER", scan("HEAD"))
+                ledger.write_text(table.replace("设计分歧，原意待核", "note").replace("设计分歧", "normal"))
+                for target in (None, "HEAD"):
+                    if target:
+                        git("commit", "-qam", "remove marker")
+                        ledger.write_text(table)
+                    with self.subTest(target=target):
+                        result = scan("HEAD^" if target else "HEAD", target)
+                        self.assertIn("移除设计分歧", result)
+                        self.assertIn("NP-OWNER", result)
+                        self.assertNotIn("NP-BETA", result)
+                ledger.write_text(table.replace("保留 | 设计分歧，原意待核", "设计分歧 | note"))
+                self.assertNotIn("移除设计分歧", scan("HEAD^"))
+            finally:
+                os.chdir(here)
+
     def test_missing_guard_and_deleted_tests_across_branches(self):
         import os
         with tempfile.TemporaryDirectory() as tmp:
@@ -337,6 +377,11 @@ class ProductReviewTests(unittest.TestCase):
                 authority.write_text("Keep first click focus.\n")
                 Path("PRODUCT_DEFINITION.md").write_text("Sidebar\n")
                 Path("design/proposals/README.md").write_text("Draft\n")
+                protected = ["AGENTS.md", "IMPLEMENTATION_CENTER.md", "Resources/Nearpane.icns",
+                             "design/assets/brand-20261205/brand-reference-approved.png"]
+                for name in protected:
+                    Path(name).parent.mkdir(parents=True, exist_ok=True)
+                    Path(name).write_bytes(b"owner" if name.endswith(".md") else b"old\0")
                 app = Path("Sources/App.swift")
                 test = Path("Tests/Exit.swift")
                 app.write_text("guard saveDocument() else { return .terminateCancel }\n")
@@ -345,6 +390,8 @@ class ProductReviewTests(unittest.TestCase):
                 git("commit","-qm","baseline")
                 app.write_text('// .terminateCancel\n/*\n .terminateCancel\n*/\nlet title = "terminateCancel"\n')
                 test.unlink()
+                for name in protected:
+                    Path(name).write_bytes(b"new" if name.endswith(".md") else b"new\0")
                 authority.write_text("Move focus.\n")
                 Path("PRODUCT_DEFINITION.md").unlink()
                 Path("design/proposals/README.md").write_text("Still a draft.\n")
@@ -354,7 +401,7 @@ class ProductReviewTests(unittest.TestCase):
                     with patch("builtins.print"):
                         risks = review.triage("HEAD^" if new else "HEAD", new)
                     self.assertCountEqual(next(v for k, v in risks.items() if k.startswith("产品或设计定义")),
-                                          ["PRODUCT_DEFINITION.md", "design/INTERACTION-SPEC.md"])
+                                          ["PRODUCT_DEFINITION.md", "design/INTERACTION-SPEC.md", *protected])
                     self.assertIn("删除保护或保存逻辑（旧版行号）", risks)
                     self.assertIn("移除测试或断言", risks)
                     self.assertNotIn("退出与安装被无关任务否决", risks)

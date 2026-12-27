@@ -65,7 +65,9 @@ def contains_fact(text, candidate):
         grouped = format(int(yuan), ",")
         pattern = f"(?:{yuan}|{grouped})元[{jiao}{'零一二三四五六七八九'[int(jiao)]}]角"
     if numeral(candidate[0]):
-        left = "(?<![" + digits + "a-z.,+负負−-])"
+        # A clause comma can separate a label from the amount. A comma
+        # following a digit, sign or separator can still be part of a number.
+        left = "(?<![" + digits + "a-z.+负負−-])(?<![" + digits + ".,+负負−-],)"
     elif candidate[0].isascii() and candidate[0].isalnum():
         left = r"(?<![a-z0-9])"
     if numeral(candidate[-1]):
@@ -77,7 +79,7 @@ def contains_fact(text, candidate):
     # This is a lexical check, not proof of sentence meaning. Direct negation
     # cannot count as a match even if the original word remains intact.
     for match in re.finditer(left + pattern + right, text):
-        if not re.search(r"(?:不是|并非|禁止|不要|不用|无需|不得|不可|勿|不|别|未)(?:再|进行)?$", text[:match.start()]):
+        if not re.search(r"(?:不是|并非|禁止|不要|不用|无需|不得|不可|勿|不|别|未)(?:再|进行)?,?$", text[:match.start()]):
             return True
     return False
 

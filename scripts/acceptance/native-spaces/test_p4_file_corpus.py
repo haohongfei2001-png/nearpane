@@ -54,6 +54,15 @@ class ProfessionalQualityEvidence(unittest.TestCase):
         self.assertGreater(evidence["strictCER"],0)
         self.assertTrue(evidence["punctuationSequenceMatches"])
 
+    def test_clause_comma_does_not_hide_or_invent_an_amount(self):
+        item=corpus.PROFESSIONAL[0]
+        for prefix in ("金额，", "金额, ", "请核对，"):
+            evidence=corpus.professional_score(item, prefix+"3025.50元")
+            self.assertTrue(evidence["facts"]["金额"])
+            self.assertGreater(evidence["strictCER"], 0)
+        for prefix in ("1,", "一，", "1,,", "负，", "−,", "不是，", "并非,"):
+            self.assertFalse(corpus.professional_score(item, prefix+"3025.50元")["facts"]["金额"])
+
     def test_similar_but_wrong_identifiers_and_amounts_fail(self):
         item=corpus.PROFESSIONAL[0]
         evidence=corpus.professional_score(item,"请核对编号 AA1720，金额 13025.5元。")

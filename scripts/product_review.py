@@ -114,7 +114,8 @@ def inventory(markdown, *, work=None):
                 raise ValueError("Duplicate Stable issue: " + key + " (merge evidence under the existing ID)")
             findings[key] = level
             if table and work is not None:
-                work[key] = (level, cells[2], cells[3], number)
+                body = cells[3] + (" · " + cells[4] if "设计分歧" in cells[4] else "")
+                work[key] = (level, cells[2], body, number)
     return findings
 
 
@@ -458,17 +459,22 @@ def git(*args):
     return subprocess.check_output(["git", "-c", "core.quotePath=false", *args], text=True, errors="replace")
 
 
-DEFINITIONS = ("PRODUCT_CONSTITUTION.md", "PRODUCT_DEFINITION.md", "docs/governance/README.md")
+BRAND = "design/assets/brand-20261205/"
+DEFINITIONS = ("PRODUCT_CONSTITUTION.md", "PRODUCT_DEFINITION.md", "docs/governance/README.md",
+               "AGENTS.md", "IMPLEMENTATION_CENTER.md", "Resources/Nearpane.icns")
 
 
 def changes(base, target=None):
     """Use line ranges from Git, including deletions. Inspect both sides with comment context."""
     scope = ("Sources", "Engine", "Products", "Resources", "Package.swift", "Dependencies", "services",
-             "Tests", "scripts", ".github/workflows", *DEFINITIONS, ":(top,glob)design/*.md")
+             "Tests", "scripts", ".github/workflows", *DEFINITIONS, ":(top,glob)design/*.md",
+             BRAND, ":(exclude)" + BRAND + "native-review", "ISSUE_CENTER.md")
     revisions = [base, target] if target else [base]
     diff = git("diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "-U0",
                *revisions, "--", *scope)
-    touched = {}
+    # Binary changes and mode-only changes have no ---/+++ headers.
+    names = git("diff", "--no-renames", "--name-only", "-z", *revisions, "--", *scope)
+    touched = {name: ([], []) for name in names.split("\0") if name}
     for line in diff.splitlines():
         if line.startswith("diff --git "):
             name = None
@@ -508,13 +514,36 @@ def daily_review(work, full=False):
             print("REVIEW", check or "无绑定，分别安排", *ids)
 
 
+def design_disagreements(revision):
+    name = "ISSUE_CENTER.md"
+    if revision:
+        if not git("ls-tree", "--name-only", revision, "--", name):
+            return set()
+        text = git("show", "--no-textconv", revision + ":" + name)
+    else:
+        text = Path(name).read_text(encoding="utf-8")
+    if "设计分歧" not in text:
+        return set()
+    work = {}
+    inventory(text, work=work)
+    return {key for key, (_, _, body, _) in work.items() if "设计分歧" in body}
+
+
 def triage(base, target=None, *, touched=None):
     risks = defaultdict(list)
     if touched is None:
         touched = changes(base, target)
     tests_added = False
     for name, sides in touched.items():
-        if name in DEFINITIONS or (Path(name).parent == Path("design") and name.endswith(".md")):
+        if name == "ISSUE_CENTER.md":
+            before, after = design_disagreements(base), design_disagreements(target)
+            for key in sorted(before - after):
+                print("REVIEW 移除设计分歧，核对所有者裁决并主动说明", key)
+            if target:
+                for key in sorted(after - before):
+                    print("REVIEW 分支设计分歧 · 交付时说明", key)
+            continue
+        if name in DEFINITIONS or name.startswith(BRAND) or (Path(name).parent == Path("design") and name.endswith(".md")):
             risks["产品或设计定义变化，核对所有者原意，分歧写回问题中心并主动说明"].append(name)
             continue
         test = TEST.search(name)
