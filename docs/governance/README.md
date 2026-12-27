@@ -4,16 +4,20 @@
 
 | 要回答的问题 | 维护位置 |
 | --- | --- |
-| 没有具体图稿时如何自主设计、选择方案、继承审美和复用代码 | [设计基础](../../design/NEARPANE-DESIGN-FOUNDATION.md)（共同设计方法与样本入口） |
+| 哪些设计理念和裁决长期稳定 | [设计基础](../../design/NEARPANE-DESIGN-FOUNDATION.md)及下列专项规则 |
+| 如何自主探索、精修、学习优秀案例和复用成熟实现 | [审美中心](../../AESTHETIC_CENTER.md)（会随实践进化，不是新的硬性设计规范） |
 | 如何切板、取景、附加、收音、保留草稿和返回原任务 | [交互与会话](../../design/INTERACTION-SPEC.md) |
 | 控件形状、材质、默认板幅、横竖几何与无障碍 | [统一视觉](../../design/NEARPANE-VISUAL-AUTHORITY.md#全产品统一设计) |
 | 调宽、四边、多屏、留白、紧凑、最小化与全屏 | [自适应工作台](../../design/ADAPTIVE-WORKBENCH-013.md) |
 | 连续正文、换日、待办、保存和恢复 | [连续记事本](../../design/CONTINUOUS-NOTEBOOK.md) |
 | 首次使用、设置、模块管理和权限 | [设置](../../design/SETTINGS.md) |
 | 品牌原图、图标和导出 | [品牌](../../design/NEARPANE-BRAND-AUTHORITY.md) |
-| 怎么开发、并行和收尾 | [开发规范](../../DEVELOPMENT_STANDARD.md)及[验收复用](../../EFFICIENCY_CENTER.md) |
+| 怎么开发、并行和收尾 | [开发规范](../../DEVELOPMENT_STANDARD.md) |
+| 如何避免重复工作、争用资源与重复跑验收 | [额度控制中心](../../EFFICIENCY_CENTER.md) |
 | 怎样判定影响、回归与发行资格 | [审查中心](../../REVIEW_CENTER.md) |
 | 还有什么问题、下一步做什么 | [问题中心](../../ISSUE_CENTER.md) |
+
+职责不交叉：设计规范记录已确认的产品约束，审美中心沉淀可推翻的经验，开发规范管理实施，额度控制中心协调资源，问题中心维护实际缺陷及状态，审查中心据现行规则与证据判断质量。只在负责该主题的文件维护信息；不另设审批、评分、复查台账，也不把审美探索直接变成发行条件。
 
 ## 修改规则时
 
