@@ -201,6 +201,7 @@ async function requestSystemAudio() { return true }
         finish()
         return
       }
+      const ui = script => controls?.ready ? controls.webContents.executeJavaScript(script) : Promise.resolve('')
       if (process.env.DOT_FIXTURE === 'return') {
         // Start a real host pipe cold and collapsed. A process existing is
         // not consent to load the website; wait for the host hide command.
@@ -221,15 +222,22 @@ async function requestSystemAudio() { return true }
           await new Promise(r => setTimeout(r, 20))
         }
         console.log('PASS real host pipe opens the previously cold document')
-      }
-      if (!controls.ready) await require('node:events').once(controls.webContents, 'did-finish-load')
-      const ui = script => controls?.ready ? controls.webContents.executeJavaScript(script) : Promise.resolve('')
-      if (!await ui("document.getElementById('note').textContent.length > 0")) throw Error('no controls')
-      console.log('controls ready (ms)', Date.now() - time)
-      if (process.env.DOT_FIXTURE !== 'return') {
+      } else {
+        // The persistence probes run in a hidden window. A fast page may
+        // retire an idle loading strip before it ever paints. Request a real
+        // notice after the popup closes, within the same host deadline.
+        await check(() => root?.painted && !root.navigating && !popup, 'persistence page not ready', 10000)
+        notify('附件已保存')
+        await check(() => ui(`document.getElementById('note').textContent === '附件已保存' &&
+          !document.querySelector('aside').hidden && !document.getElementById('return').hidden &&
+          document.getElementById('return').textContent === '知道了'`), 'missing persistence notice', 10000)
+        console.log('PASS persistence notice and dismiss action (ms)', Date.now() - time)
         await fetch(require('./policy.cjs').base + '/qa-controls-ready')
         return
       }
+      if (!controls.ready) await require('node:events').once(controls.webContents, 'did-finish-load')
+      if (!await ui("document.getElementById('note').textContent.length > 0")) throw Error('no controls')
+      console.log('controls ready (ms)', Date.now() - time)
       const exerciseLoginEditing = async contents => {
         if (!contents.getURL().startsWith('http://localhost:') || !active().login ||
             active().webContents !== contents) throw Error('not a local login document')
@@ -1251,11 +1259,24 @@ if __name__ == '__main__':
     results = []
     question_active = False
     question_receipts = []
+    submissions = []
     return_receipts = []
     cold_receipts = []
     cold_ready = threading.Event()
     class Page(BaseHTTPRequestHandler):
         def log_message(self, *args): pass
+        def do_POST(self):
+            if not question_active or self.path != '/qa-word':
+                return self.send_error(404)
+            submissions.append(True)
+            word = b'trade-off'
+            if self.headers.get('Content-Length') != str(len(word)) or self.rfile.read(len(word)) != word:
+                return self.send_error(400)
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/plain; charset=utf-8')
+            self.end_headers()
+            self.wfile.write('取舍。想得到一种好处，往往得放弃另一种好处。比如字越大，一屏能放的字越少。'.encode())
+
         def do_GET(self):
             if self.path == '/capability':
                 body = '<title>Local availability check</title>'
@@ -1426,6 +1447,8 @@ if __name__ == '__main__':
             finally:
                 if child.poll() is None: child.kill()
     question_active = False
+    if len(submissions) != 1:
+        raise RuntimeError(('expected exactly one word submission', len(submissions)))
     if question_receipts != [runtime]:
         raise RuntimeError(('missing or mismatched question receipt', question_receipts, runtime))
     print('PASS isolated question board', runtime, flush=True)

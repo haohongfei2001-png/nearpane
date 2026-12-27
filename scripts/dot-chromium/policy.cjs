@@ -411,7 +411,9 @@ exports.boardStyleSync = (wc, styleFor, paste) => {
           { code: 'globalThis.waitForDotPaste?.()' }
         ])
         if (request !== true || installation !== key || !desired) return
-        await paste(wc)
+        // A lost focus/frame can reject a single request. Re-arm for a new
+        // click, never replay the old one into whichever field now has focus.
+        try { await paste(wc) } catch { /* Discard just this gesture. */ }
       }
     } catch { /* A replaced page must not receive a previous paste request. */ }
   }

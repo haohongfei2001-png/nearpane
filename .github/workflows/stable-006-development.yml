@@ -125,6 +125,8 @@ jobs:
           set -eo pipefail
           python3 -B scripts/dot-chromium/fixture.py --lifecycle 2>&1 | tee build/dot-offline/lifecycle.log
       - name: Actual Electron conversation, attachment and native collapse
+        env:
+          NEARPANE_DOT_TEST_PASTE: ${{ runner.environment }}
         if: ${{ !cancelled() && steps.dot_fixture.outcome == 'success' }}
         timeout-minutes: 3
         run: |
