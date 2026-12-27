@@ -374,6 +374,40 @@ class DevTests(unittest.TestCase):
         self.assertEqual(self.receipt()["steps"][1]["command"][-2:], ["--filter", "DotWebPanelTests|Dot.*Tests"])
         self.assertEqual(len(self.receipt()["steps"]), 2)
 
+    def test_native_window_pixels_match_receipt_and_content_at_one_scale(self):
+        import runpy
+        import struct
+        import zlib
+
+        verify = runpy.run_path(str(self.scripts / "dev"))["verify_capture_size"]
+
+        def png(width, height):
+            def chunk(tag, data):
+                return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
+            header = struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0)
+            scanlines = zlib.compress(bytes((width + 1) * height))
+            return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", scanlines) + chunk(b"IEND", b"")
+
+        def window(width, height):
+            return dict(file="window.png", pixelsWide=width, pixelsHigh=height, captureWidth=920, captureHeight=660,
+                        captureScale=2 if width >= 1840 else 1)
+
+        for size in ((920, 660), (922, 662), (1840, 1320), (1844, 1324)):
+            with self.subTest(valid=size):
+                verify(png(*size), window(*size))
+        for size in ((198, 210), (946, 806), (460, 330), (1840, 660), (1840, 1325)):
+            with self.subTest(invalid=size), self.assertRaisesRegex(ValueError, "Non-native"):
+                verify(png(*size), window(*size))
+        with self.assertRaisesRegex(ValueError, "differs from receipt"):
+            verify(png(198, 210), window(1840, 1320))
+        with self.assertRaisesRegex(ValueError, "Invalid PNG"):
+            verify(png(920, 660)[:24], window(920, 660))
+        with self.assertRaisesRegex(ValueError, "Non-native"):
+            verify(png(198, 210), dict(file="panel.png", pixelsWide=198, pixelsHigh=210))
+        with self.assertRaisesRegex(ValueError, "Non-native"):
+            verify(png(920, 660), dict(window(920, 660), captureScale=2))
+        verify(png(480, 288), dict(window(480, 288), captureWidth=240, captureHeight=144, captureScale=2))
+
     def test_native_resume_honors_failed_session_and_does_not_hide_independent_results(self):
         for name in ("unified-workbench", "stable-settings", "sidebar-desktop"):
             path = self.scripts / "acceptance" / name / "run.py"
@@ -394,7 +428,7 @@ data = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
 def image(file):
     (native / file).write_bytes(data)
     return dict(file=file, sha256=hashlib.sha256(data).hexdigest(), method="WindowServer screencapture",
-                windowServerVisible=True)
+                windowServerVisible=True, pixelsWide=1, pixelsHigh=1, captureWidth=1, captureHeight=1, captureScale=1)
 row = image("window.png")
 report = dict(status=state, sourceCommit=head, fixtureSession=identity, screenshots=[row])
 if name == "sidebar-desktop":

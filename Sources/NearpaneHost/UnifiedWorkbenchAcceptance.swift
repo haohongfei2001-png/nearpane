@@ -147,6 +147,14 @@ enum UnifiedWorkbenchAcceptance {
             try check("native-window-visible", window.isVisible && window.contentView != nil,
                       detail: "The actual retained Nearpane management NSWindow is ordered on the cloud desktop.", required: true)
             try check("single-main-window-initial", singleMainWindow(), detail: "Exactly one standard management window.", required: true)
+            // The compact layout is visited after the main-window journeys.
+            // Exercise the fresh default, then keep these generated assets
+            // current for this isolated run. Expiry has its own timed checks.
+            try check("tray-fresh-duration", modules.tray.screenshotDisplaySeconds == 120,
+                      detail: "The fresh tray defaults to two minutes.", required: true)
+            modules.tray.setScreenshotDisplaySeconds(600)
+            try check("tray-layout-input", modules.tray.screenshotDisplaySeconds == 600,
+                      detail: "Only this disposable profile keeps the five generated pictures for ten minutes.", required: true)
 
             navigation.showModules()
             // Preserve the actual UI before probing any accessibility bridge.
@@ -280,6 +288,8 @@ enum UnifiedWorkbenchAcceptance {
                     guard let panel = edge.window else { throw Failure("The real sidebar panel was not constructed.") }
                     panel.appearance = NSAppearance(named: .aqua)
                     if selected == BuiltinCatalog.screenshots {
+                        try check("compact-menu-fixture", Set(modules.tray.visibleIDs).count == 4,
+                                  detail: "Four distinct sample images in the disposable tray before camera input.", required: true)
                         try await activateCamera(in: panel, name: "single-camera-starts-default-capture")
                         try await cancelCamera(in: panel, name: "single-camera-cancel-retains-workspace")
                         let previous = host.configuration.displays[screen.id] ?? DisplaySettings()
@@ -2230,6 +2240,8 @@ enum UnifiedWorkbenchAcceptance {
                            "windowNumber": window.windowNumber, "windowServerVisible": true,
                            "elapsedSeconds": elapsed, "keyWindow": window.isKeyWindow,
                            "frontLayer101": overlays, "forcedDisplay": false,
+                           "captureWidth": window.frame.width, "captureHeight": window.frame.height,
+                           "captureScale": window.backingScaleFactor,
                            "pixelsWide": image.pixelsWide, "pixelsHigh": image.pixelsHigh,
                            "sha256": SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()])
         }
@@ -2285,7 +2297,10 @@ enum UnifiedWorkbenchAcceptance {
         guard let image = NSBitmapImageRep(data: data), image.pixelsWide > 20, image.pixelsHigh > 20 else {
             throw Failure("The native capture was invalid: " + name)
         }
+        // -l includes the window frame. cacheDisplay covers just the content view.
+        let size = method == "WindowServer screencapture" ? window.frame.size : view.bounds.size
         return ["file": target.lastPathComponent, "method": method,
+                "captureWidth": size.width, "captureHeight": size.height, "captureScale": window.backingScaleFactor,
                 "windowNumber": window.windowNumber, "windowServerVisible": observed,
                 "contentWidth": view.bounds.width, "contentHeight": view.bounds.height,
                 "pixelsWide": image.pixelsWide, "pixelsHigh": image.pixelsHigh,
