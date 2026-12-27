@@ -30,11 +30,11 @@ private typealias TaskBoardState<Value> = State<Value>
     }
 
     func beginAddition(in notebook: SidebarNotebook) -> UUID? {
-        guard notebook.readable else { return nil }
+        guard notebook.readable, let field = composer.field, let window = field.window,
+              window.attachedSheet == nil else { return nil }
         // Yield only this board's search or empty composer before mounting
         // the row. Typed submissions deliberately keep the composer active.
-        if let field = composer.field, let editor = field.currentEditor(),
-           let window = field.window, window.firstResponder === editor {
+        if let editor = field.currentEditor(), window.firstResponder === editor {
             guard window.makeFirstResponder(nil), window.firstResponder !== editor else { return nil }
         }
         // A lazy row may arrive late or be denied focus. Stop the old row
@@ -50,6 +50,9 @@ private typealias TaskBoardState<Value> = State<Value>
         }
         if let current = recent.last, current.id != notebook.unstartedTaskID,
            !current.session.yieldEditingFocus() { return nil }
+        // Check the original IME client above before moving the keyboard.
+        // Claim it on the explicit action, never on a later lazy-row mount.
+        guard window.takeEditingKey() else { return nil }
         return notebook.appendTaskBlock(asynchronously: true)
     }
 

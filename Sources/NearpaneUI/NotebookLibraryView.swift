@@ -610,10 +610,11 @@ struct NotebookLibraryView: View {
                 if let id = noticeID {
                     Text("已添加，不在当前结果中").font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     NativeActionButton(title: "查看", label: "查看刚添加的待办",
-                        identifier: "tasks-show-filtered-addition", windowAction: { _ in
+                        identifier: "tasks-show-filtered-addition", windowAction: { window in
                         // Reuse the existing pin and focus request. Neither
                         // the saved query nor the surrounding list changes.
-                        guard filteredAdditionID == id, notebook.record(id) != nil else { return false }
+                        guard filteredAdditionID == id, notebook.record(id) != nil,
+                              window?.takeEditingKey() == true else { return false }
                         filteredAdditionID = nil
                         editingTaskID = id
                         addedTaskID = id

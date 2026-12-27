@@ -664,8 +664,10 @@ struct NotebookTextEditor: NSViewRepresentable {
                         self.pendingFocusRequest = false
                         owner.parent.onFocusRequestFinished()
                     }
+                    // Task actions already claimed the keyboard at the click.
+                    // A different key window now means the user moved on.
                     let stillRequested = panel.isKeyWindow ||
-                        (!startedKey && NSApp.keyWindow === initialKeyWindow)
+                        (owner.parent.onEndTaskEditing == nil && !startedKey && NSApp.keyWindow === initialKeyWindow)
                     let alreadyFocused = panel.firstResponder === self
                     guard !self.focusInvalidated, self.allowsEditingFocus,
                           stillRequested, panel.attachedSheet == nil,

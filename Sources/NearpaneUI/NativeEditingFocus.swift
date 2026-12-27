@@ -7,11 +7,17 @@ import AppKit
 }
 
 extension NSWindow {
-    @discardableResult func focusForEditing(_ responder: NSResponder) -> Bool {
+    func takeEditingKey() -> Bool {
+        guard attachedSheet == nil else { return false }
         if let panel = self as? NativeEditingFocusWindow, !panel.prepareForEditing() { return false }
+        if !isKeyWindow { makeKey() }
+        return isKeyWindow
+    }
+
+    @discardableResult func focusForEditing(_ responder: NSResponder) -> Bool {
+        guard takeEditingKey() else { return false }
         // Moving the native first responder also finalizes its actual IME
         // client before a row can disappear or its record can be restored.
-        makeKey()
         guard makeFirstResponder(responder) else { return false }
         return firstResponder === responder && isKeyWindow
     }

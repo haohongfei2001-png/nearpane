@@ -401,10 +401,14 @@ struct TaskAdditionFocusTests {
         }
         try await settle(host) { revealButton() != nil }
         let reveal = try #require(revealButton())
+        let other = makePanel(size: CGSize(width: 240, height: 120))
+        defer { other.close() }
+        other.makeKeyAndOrderFront(nil)
+        try #require(!panel.isKeyWindow && other.isKeyWindow)
         try #require(reveal.accessibilityPerformPress())
         try await settle(host) {
             guard let pinned = self.editor(in: host, id: "task-board-editor-" + id.uuidString) else { return false }
-            return panel.firstResponder === pinned && pinned.string == "你好"
+            return panel.isKeyWindow && panel.firstResponder === pinned && pinned.string == "你好"
         }
         try #require(panel.makeFirstResponder(nil))
         try await settle(host) { editor(in: host, id: "task-board-editor-" + id.uuidString) == nil }
@@ -564,12 +568,7 @@ struct TaskAdditionFocusTests {
             }
             let id = try #require(notebook.taskDrafts.first(where: { expected[$0.id] == nil })?.id)
             try #require(panel.isKeyWindow)
-            for type in [NSEvent.EventType.keyDown, .keyUp] {
-                let event = try #require(NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [],
-                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber, context: nil,
-                    characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: UInt16(code)))
-                panel.sendEvent(event)
-            }
+            try sendKey(key, code: UInt16(code), to: panel)
             await nextMainTurn()
             if let oldField { #expect(oldField.stringValue == "") }
             for (earlier, body) in expected { #expect(notebook.record(earlier)?.body == body) }
@@ -707,13 +706,7 @@ struct TaskAdditionFocusTests {
             let receiver = panel.firstResponder as? NSTextView
             #expect(panel.isKeyWindow)
             #expect(receiver?.accessibilityIdentifier() == identifier)
-            for type in [NSEvent.EventType.keyDown, .keyUp] {
-                let event = try #require(NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [],
-                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
-                    context: nil, characters: marker, charactersIgnoringModifiers: marker,
-                    isARepeat: false, keyCode: code))
-                panel.sendEvent(event)
-            }
+            try sendKey(marker, code: code, to: panel)
             #expect(notebook.record(id)?.body == marker)
             added[id] = marker
         }
@@ -979,8 +972,17 @@ struct TaskAdditionFocusTests {
         #expect(reopened.taskRecords.map(\.body) == (clearExisting ? ["切板后保留"] : []))
     }
 
-    @Test(arguments: [false, true])
-    func addingFromANonKeyToolPanelTransfersKeyboardToTheNewTask(fullscreen: Bool) async throws {
+    private func sendKey(_ key: String, code: UInt16, to panel: NSWindow) throws {
+        for type in [NSEvent.EventType.keyDown, .keyUp] {
+            let event = try #require(NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber, context: nil,
+                characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: code))
+            panel.sendEvent(event)
+        }
+    }
+
+    @Test(arguments: [false, true], [false, true])
+    func addingFromANonKeyToolPanelTransfersKeyboardToTheNewTask(fullscreen: Bool, switchBack: Bool) async throws {
         let application = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("task-add-key-window-" + UUID().uuidString)
@@ -1026,27 +1028,49 @@ struct TaskAdditionFocusTests {
         try #require(application.keyWindow === other && !panel.isKeyWindow)
         if fullscreen { try #require(!panel.canBecomeKey) }
         let add = try #require(accessibilityNode(host, identifier: "task-board-add"))
-        _ = performPress(add)
+        if let tools = panel as? ToolPanel, !switchBack {
+            tools.permitInteraction = { false }
+            try #require(performPress(add))
+            await nextMainTurn()
+            #expect(notebook.visibleTaskRecords.count == 1)
+            #expect(application.keyWindow === other)
+            tools.permitInteraction = { true }
+        }
+        try #require(performPress(add))
         try await settle(host) { notebook.visibleTaskRecords.count == 2 }
+        if switchBack {
+            other.makeKeyAndOrderFront(nil)
+            try #require(other.makeFirstResponder(previous))
+            previous.setSelectedRange(NSRange(location: previous.string.utf16.count, length: 0))
+        }
         let id = try #require(notebook.taskDrafts.first { $0.id != originalID }?.id)
         let identifier = "task-board-editor-" + id.uuidString
-        let focused = await wait(host) {
-            application.keyWindow === panel &&
-                (panel.firstResponder as? NSTextView)?.accessibilityIdentifier() == identifier
+        try await settle(host) {
+            guard let row = editor(in: host, id: identifier) else { return false }
+            return row.window === panel && !row.visibleRect.isEmpty
         }
-        if !focused {
-            let row = editor(in: host, id: identifier)
-            Issue.record("Task handoff failed. Row mounted \(row != nil), attached \(row?.window === panel), key panel \(application.keyWindow === panel), previous key \(application.keyWindow === other), row responder \(row != nil && panel.firstResponder === row), draft retained \(notebook.taskDrafts.contains { $0.id == id }).")
+        // Send the first key to the actual recipient as soon as the row is visible.
+        // A later handoff cannot repair a character already written to another window.
+        let active = try #require(application.keyWindow)
+        try #require(active === panel || active === other)
+        try sendKey("1", code: 18, to: active)
+        await nextMainTurn()
+        await nextMainTurn()
+        if switchBack {
+            #expect(application.keyWindow === other)
+            #expect(other.firstResponder === previous)
+            #expect(previous.string == "other window stays unchanged1")
+            #expect(notebook.record(id)?.body != "1")
+        } else {
+            #expect(application.keyWindow === panel)
+            #expect((panel.firstResponder as? NSTextView)?.accessibilityIdentifier() == identifier)
+            #expect(previous.string == "other window stays unchanged")
+            #expect(notebook.record(id)?.body == "1")
         }
-        try #require(focused, "Adding a task must transfer actual keyboard ownership to its panel.")
-        let receiver = try #require(application.keyWindow?.firstResponder as? NSTextView)
-        receiver.insertText("first input for the new task", replacementRange: NSRange(location: NSNotFound, length: 0))
-        #expect(notebook.record(id)?.body == "first input for the new task")
         #expect(notebook.record(originalID)?.body == "existing task stays unchanged")
-        #expect(previous.string == "other window stays unchanged")
-        #expect(await notebook.finishSaving())
+        try #require(await notebook.finishSaving())
         let reopened = SidebarNotebook(directory: directory)
-        #expect(reopened.record(id)?.body == "first input for the new task")
+        if !switchBack { #expect(reopened.record(id)?.body == "1") }
         #expect(reopened.record(originalID)?.body == "existing task stays unchanged")
     }
 
