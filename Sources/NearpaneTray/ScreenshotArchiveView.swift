@@ -331,6 +331,7 @@ enum ArchiveBrowserFeedback: Equatable {
         nonmutating set { feedback = newValue.map(ArchiveBrowserFeedback.action) }
     }
     @ViewState private var copyID: UUID?
+    @ViewState private var textCopyTask: Task<Void, Never>?
     private struct ActionTarget {
         let entry: ScreenshotArchiveEntry
         let generation: UUID
@@ -467,19 +468,24 @@ enum ArchiveBrowserFeedback: Equatable {
             if navigation.selectedID == nil { navigation.deletionFailures.formIntersection(ids) }
         }
         .onChange(of: navigation.queryGeneration) { _, _ in
+            cancelTextCopy()
             cancelDelete()
             requestedNewest = false
             copyNotice = nil
             recoveryTarget = nil
         }
         .onChange(of: navigation.selectedID) { _, _ in
+            cancelTextCopy()
             cancelDelete()
             copyNotice = nil
             recoveryTarget = nil
             detailPresentation = UUID()
             zoomOffset = nil
         }
-        .onDisappear { detailPresentation = UUID() }
+        .onDisappear {
+            cancelTextCopy()
+            detailPresentation = UUID()
+        }
     }
 
     @Environment(\.workbenchLayout) private var layout
@@ -498,6 +504,7 @@ enum ArchiveBrowserFeedback: Equatable {
 
     private func requestDelete(_ records: [AssetRecord]) {
         guard currentSnapshot, !deleting, !records.isEmpty else { return }
+        cancelTextCopy()
         pendingDelete = records
         pendingGeneration = navigation.queryGeneration
         confirmingDelete = true
@@ -990,6 +997,7 @@ enum ArchiveBrowserFeedback: Equatable {
 
     private func copy(_ target: ActionTarget) {
         guard isCurrent(target) else { return }
+        cancelTextCopy()
         let request = ArchiveCopyRequest(copyPasteboard ?? .general)
         copyID = request.id
         copyNotice = nil
@@ -998,6 +1006,53 @@ enum ArchiveBrowserFeedback: Equatable {
             guard copyID == request.id, isCurrent(target) else { return }
             if copied { copyNotice = "已复制原图" }
             else if !request.superseded { copyNotice = "原图暂时不可用" }
+        }
+    }
+
+    private func cancelTextCopy() {
+        guard let task = textCopyTask else { return }
+        task.cancel()
+        textCopyTask = nil
+        copyNotice = nil
+    }
+
+    private func copyText(_ target: ActionTarget) {
+        guard isCurrent(target), selectedEntry?.record.image == target.entry.record.image else { return }
+        cancelTextCopy()
+        let request = ArchiveCopyRequest(copyPasteboard ?? .general)
+        copyID = request.id
+        copyNotice = "正在识别文字…"
+        textCopyTask = Task {
+            defer {
+                if copyID == request.id { textCopyTask = nil }
+            }
+            let result: ScreenshotTextRecognition.Result
+            if let original = await module.archiveOriginalData(target.entry.record.image, session: session),
+               !Task.isCancelled, isCurrent(target) {
+                result = await ScreenshotTextRecognition.shared.recognize(original)
+            } else {
+                result = .unavailable
+            }
+            guard !Task.isCancelled, copyID == request.id, isCurrent(target),
+                  selectedEntry?.record.image == target.entry.record.image else {
+                _ = request.commitText(nil)
+                return
+            }
+            switch result {
+            case .text(let text):
+                let copied = request.commitText(text)
+                copyNotice = copied ? "已复制图片中的文字" :
+                    (request.superseded ? "剪贴板已更新，本次未复制。" : "未能复制文字，请重试。")
+            case .noText:
+                _ = request.commitText(nil)
+                copyNotice = "没有识别到文字"
+            case .unavailable:
+                _ = request.commitText(nil)
+                copyNotice = "暂时无法识别原图，请重试。"
+            case .cancelled:
+                _ = request.commitText(nil)
+                copyNotice = nil
+            }
         }
     }
 
@@ -1157,6 +1212,17 @@ enum ArchiveBrowserFeedback: Equatable {
                 }
                 Button { copy(actionTarget(entry)) } label: { Label("复制", systemImage: "doc.on.doc").archiveGlyph() }
                 .accessibilityIdentifier("screenshot-library-copy").help("复制原图")
+                Button {
+                    if textCopyTask != nil {
+                        cancelTextCopy()
+                        copyNotice = "已取消文字识别"
+                    } else { copyText(actionTarget(entry)) }
+                } label: {
+                    Label(textCopyTask == nil ? "复制图片中的文字" : "取消文字识别",
+                          systemImage: textCopyTask == nil ? "text.viewfinder" : "xmark.circle").archiveGlyph()
+                }
+                .accessibilityIdentifier("screenshot-library-copy-text")
+                .help(textCopyTask == nil ? "在本机识别并复制图片中的文字" : "取消本次文字识别")
                 if !readOnly {
                     Button { export(actionTarget(entry)) } label: {
                         Label("导出图片", systemImage: "square.and.arrow.up").archiveGlyph()
