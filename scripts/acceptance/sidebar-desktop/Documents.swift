@@ -292,7 +292,8 @@ final class Documents: NSObject, NSApplicationDelegate {
 guard CommandLine.arguments.count == 2 else { exit(2) }
 let localGallery = ProcessInfo.processInfo.environment["NEARPANE_LOCAL_GALLERY"] == "1"
 let app = NSApplication.shared
-app.setActivationPolicy(localGallery ? .accessory : .regular)
+// DesktopPreviewOwner only admits ordinary applications, including in the local gallery.
+guard app.setActivationPolicy(.regular) else { exit(3) }
 let delegate = Documents(directory: URL(fileURLWithPath: CommandLine.arguments[1]))
 app.delegate = delegate
 app.run()
