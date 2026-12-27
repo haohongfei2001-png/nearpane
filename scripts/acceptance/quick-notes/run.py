@@ -20,24 +20,23 @@ import time
 import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from native_process_diagnostics import require_exact_clean_candidate, wait_for_host
+from native_process_diagnostics import (fresh_evidence, require_exact_clean_candidate,
+                                       wait_for_host, write_receipt)
 
 
 def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def write_json(path: Path, value: object) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(path.suffix + ".next")
-    temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n")
-    temporary.replace(path)
-
-
 def main() -> int:
     repo = Path(__file__).resolve().parents[3]
     output = repo / "build/quick-notes-evidence"
-    output.mkdir(parents=True, exist_ok=True)
+    with fresh_evidence(output, "legacy", "*-prepare.log", "native-ui.log", "normal-restart.log", "crash-*.log",
+                        "legacy-migration*.log", "*-app-startup.jsonl"):
+        return run(repo, output)
+
+
+def run(repo: Path, output: Path) -> int:
     receipt: dict = {"schema": 1, "status": "RUNNING", "processes": [], "checks": [],
                      "evidenceScope": "Packaged native UI; isolated generated contents; no real Spaces or player qualification"}
     sessions: list[tuple[str, Path]] = []
@@ -140,7 +139,7 @@ def main() -> int:
             except (OSError, ValueError, TypeError):
                 row["nativeReceiptPassed"] = False
             row["passed"] = row.get("exit") == expected_exit and "error" not in row and row["nativeReceiptPassed"]
-            write_json(output / "runner-receipt.json", receipt)
+            write_receipt(output / "runner-receipt.json", receipt)
             return row["passed"]
 
         identifier, session = prepare("native")
@@ -201,12 +200,6 @@ def main() -> int:
             if child.poll() is None:
                 child.kill()
                 child.wait(timeout=10)
-        for label, session in sessions:
-            source = session / "quick-notes"
-            if source.is_dir():
-                shutil.copytree(source, output / label, dirs_exist_ok=True)
-            if (session / "app-startup.jsonl").is_file():
-                shutil.copy2(session / "app-startup.jsonl", output / (label + "-app-startup.jsonl"))
         if transparency_changed:
             command = ["defaults", "delete", "com.apple.universalaccess", "reduceTransparency"] if transparency_original is None else [
                 "defaults", "write", "com.apple.universalaccess", "reduceTransparency", "-bool", "true" if transparency_original in ("1", "true", "YES") else "false"]
@@ -215,7 +208,13 @@ def main() -> int:
             if restored.returncode:
                 receipt["status"] = "FAIL"
                 receipt["materialPreference"]["restoreError"] = restored.stderr.strip()
-        write_json(output / "runner-receipt.json", receipt)
+        for label, session in sessions:
+            source = session / "quick-notes"
+            if source.is_dir():
+                shutil.copytree(source, output / label)
+            if (session / "app-startup.jsonl").is_file():
+                shutil.copy2(session / "app-startup.jsonl", output / (label + "-app-startup.jsonl"))
+        write_receipt(output / "runner-receipt.json", receipt)
         print(json.dumps(receipt, ensure_ascii=False, indent=2))
     return 0 if receipt["status"] == "PASS" else 1
 

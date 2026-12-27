@@ -19,7 +19,7 @@ spec = importlib.util.spec_from_file_location("native_acceptance", Path(__file__
 native = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(native)
 sys.path.insert(0, str(Path(__file__).with_name("acceptance")))
-from native_process_diagnostics import require_exact_clean_candidate
+from native_process_diagnostics import fresh_evidence, require_exact_clean_candidate, verify_native_result, write_receipt
 
 
 def event(t, **changes):
@@ -199,6 +199,59 @@ class RecognitionAttemptTests(unittest.TestCase):
 
 
 class NativeAcceptanceTests(unittest.TestCase):
+    def test_runner_retries_keep_prior_files_outside_current_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "workbench"
+            runner = output / "runner-receipt.json"
+            with fresh_evidence(output, "status-menu.json"):
+                (output / "native").mkdir()
+                (output / "native/old.png").write_bytes(b"old")
+                (output / "status-menu.json").touch()
+                (output / "native-workbench-timeout.sample.txt").touch()
+                (output / "build.log").touch()
+                write_receipt(runner, {"status": "PASS"})
+                with self.assertRaises(BlockingIOError), fresh_evidence(output):
+                    self.fail("A concurrent run must not move active evidence")
+            with self.assertRaisesRegex(OSError, "interrupted copy"), fresh_evidence(output, "status-menu.json"):
+                self.assertEqual({p.name for p in output.iterdir()}, {"build.log"})
+                (output / "native").mkdir()
+                (output / "native/partial.png").touch()
+                raise OSError("interrupted copy")
+            self.assertEqual(json.loads(runner.read_text())["status"], "FAIL")
+            previous, = output.parent.glob("previous-workbench-*")
+            self.assertEqual((previous / "native/old.png").read_bytes(), b"old")
+            self.assertFalse((output / "native/old.png").exists())
+            with fresh_evidence(output):
+                self.assertEqual({p.name for p in output.iterdir()}, {"build.log"})
+
+    def test_compact_tray_requires_matching_session_capture_and_native_geometry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            session = Path(tmp)
+            runner = dict(fixtureSession=str(uuid.uuid4()), fixtureExecutableSHA256="a"*64, sourceCommit="b"*40)
+            marker = dict(session=runner["fixtureSession"].upper(), executableSHA256=runner["fixtureExecutableSHA256"])
+            write_receipt(session / "session.json", marker)
+            image = session / "13-menu-camera-two-key-height.png"
+            image.write_bytes(b"native screenshot fixture")
+            shot = dict(file=image.name, sha256=hashlib.sha256(image.read_bytes()).hexdigest())
+            check = dict(check="compact-menu-four-thumbnails", passed=True)
+            result = dict(status="PASS", sourceCommit=runner["sourceCommit"], checks=[check], screenshots=[shot])
+            def verify(**changes):
+                write_receipt(session / "result.json", dict(result, **changes))
+                verify_native_result(session, runner, "result.json", compact_tray=True)
+            verify()
+            for changes in [dict(status="FAIL"), dict(sourceCommit="c"*40), dict(checks=[]),
+                            dict(checks=[dict(check, passed=False)]), dict(screenshots=[]), dict(screenshots=[shot, shot])]:
+                with self.subTest(changes=changes), self.assertRaises(RuntimeError):
+                    verify(**changes)
+            for changes in [dict(session=str(uuid.uuid4())), dict(executableSHA256="c"*64)]:
+                write_receipt(session / "session.json", dict(marker, **changes))
+                with self.assertRaises(RuntimeError):
+                    verify()
+            write_receipt(session / "session.json", marker)
+            image.write_bytes(b"different screenshot")
+            with self.assertRaises(RuntimeError):
+                verify()
+
     def test_native_candidate_identity_precedes_fixture_relabeling(self):
         with tempfile.TemporaryDirectory() as tmp:
             app = Path(tmp) / "Nearpane.app"

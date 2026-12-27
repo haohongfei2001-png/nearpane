@@ -296,6 +296,9 @@ enum UnifiedWorkbenchAcceptance {
                         try check("compact-menu-camera", compact && abs(panel.frame.height - 124) <= 1,
                                   detail: "A native camera menu action fits three live targets into the two-key height.", required: true)
                         pictures.append(try await capture(panel, name: "13-menu-camera-two-key-height", to: output))
+                        let thumbnails = compactTrayGeometry(in: panel)
+                        try check("compact-menu-four-thumbnails", thumbnails.complete,
+                                  detail: thumbnails.detail, required: true)
                         try await ExperienceV24Acceptance.click("tray-capture-cancel", in: panel, captureTargetSide: 36)
                         await host.setDisplaySettings(previous, id: screen.id)
                         _ = await host.handle(.setInStatusMenu(selected, false))
@@ -854,6 +857,44 @@ enum UnifiedWorkbenchAcceptance {
         Set(visibleDomainFrames(in: window).keys)
     }
 
+    private static func mountedTray(in window: NSWindow) -> NSScrollView? {
+        var views = window.contentView.map { [$0] } ?? []
+        while let view = views.popLast() {
+            guard !view.isHiddenOrHasHiddenAncestor, view.alphaValue > 0 else { continue }
+            views.append(contentsOf: view.subviews)
+            guard let tray = view as? NSScrollView, tray.window === window,
+                  tray.identifier?.rawValue == "nearpane-screenshot-scroll",
+                  tray.documentView is NSCollectionView else { continue }
+            let shown = tray.visibleRect.intersection(tray.bounds)
+            if shown.width > 1 && shown.height > 1 { return tray }
+        }
+        return nil
+    }
+
+    /// Four distinct mounted cells must fit the actual clip view, including
+    /// the first row. AppKit counts a partially cropped cell as visible.
+    private static func compactTrayGeometry(in panel: NSWindow) -> (complete: Bool, detail: String) {
+        guard let tray = mountedTray(in: panel), let collection = tray.documentView as? NSCollectionView
+        else { return (false, "Missing native screenshot collection.") }
+        let clip = tray.contentView
+        let viewport = clip.visibleRect.intersection(clip.bounds)
+        let tolerance = 1 / panel.backingScaleFactor
+        let allowed = viewport.insetBy(dx: -tolerance, dy: -tolerance)
+        var identities = Set<String>()
+        var cells: [NSRect] = []
+        for index in collection.indexPathsForVisibleItems() {
+            guard let item = collection.item(at: index), let id = item.representedObject as? String,
+                  !item.view.isHiddenOrHasHiddenAncestor, item.view.alphaValue > 0 else { continue }
+            let frame = clip.convert(item.view.bounds, from: item.view)
+            guard frame.intersects(viewport), frame.width > 1, frame.height > 1 else { continue }
+            identities.insert(id)
+            cells.append(frame)
+        }
+        let complete = identities.count == 4 && cells.count == 4 && cells.allSatisfy { allowed.contains($0) }
+            && cells.indices.allSatisfy { i in !cells.prefix(i).contains { $0.intersects(cells[i]) } }
+        return (complete, "Four full thumbnail cells in clip coordinates. Viewport \(viewport), cells \(cells).")
+    }
+
     private static func visibleDomainFrames(in window: NSWindow) -> [String: NSRect] {
         guard window.isVisible else { return [:] }
         func visible(_ frame: NSRect?) -> Bool {
@@ -893,22 +934,9 @@ enum UnifiedWorkbenchAcceptance {
            let row = rows.first(where: { $0.identifier == "tray-content" && visible($0.frame) }) {
             frames[BuiltinCatalog.screenshots] = row.frame
         }
-        if frames[BuiltinCatalog.screenshots] == nil, let root = window.contentView {
-            // The empty collection can lose its SwiftUI AX group. Require a
-            // mounted and unclipped native tray, never infer it from the camera.
-            var views = [root]
-            while let view = views.popLast() {
-                guard !view.isHiddenOrHasHiddenAncestor, view.alphaValue > 0 else { continue }
-                views.append(contentsOf: view.subviews)
-                guard let tray = view as? NSScrollView, tray.window === window,
-                      tray.identifier?.rawValue == "nearpane-screenshot-scroll",
-                      tray.documentView is NSCollectionView else { continue }
-                let shown = tray.visibleRect.intersection(tray.bounds)
-                guard shown.width > 1, shown.height > 1 else { continue }
-                let frame = window.convertToScreen(tray.convert(shown, to: nil))
-                if visible(frame) { frames[BuiltinCatalog.screenshots] = frame }
-                break
-            }
+        if frames[BuiltinCatalog.screenshots] == nil, let tray = mountedTray(in: window) {
+            let frame = window.convertToScreen(tray.convert(tray.visibleRect.intersection(tray.bounds), to: nil))
+            if visible(frame) { frames[BuiltinCatalog.screenshots] = frame }
         }
         if frames[BuiltinCatalog.memo] == nil,
            let editor = nativeTextEditor("quick-notes-editor", in: window),

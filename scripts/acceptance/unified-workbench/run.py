@@ -19,7 +19,8 @@ import sys
 import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from native_process_diagnostics import require_exact_clean_candidate, wait_for_host
+from native_process_diagnostics import (fresh_evidence, require_exact_clean_candidate, verify_native_result,
+                                       wait_for_host, write_receipt)
 
 
 def main() -> int:
@@ -28,7 +29,12 @@ def main() -> int:
     parser.add_argument("candidate", type=Path)
     candidate = parser.parse_args().candidate.resolve()
     output = repo / "build/unified-workbench-evidence"
-    output.mkdir(parents=True, exist_ok=True)
+    with fresh_evidence(output, "native-prepare.log", "native-workbench.log", "status-menu.json",
+                        "app-startup.jsonl", "real-player"):
+        return run(repo, output, candidate)
+
+
+def run(repo: Path, output: Path, candidate: Path) -> int:
     session_id = str(uuid.uuid4())
     staging = repo / "build" / ("unified-workbench." + session_id)
     app = staging / "Nearpane.app"
@@ -69,9 +75,7 @@ def main() -> int:
                 code = wait_for_host(process, timeout=timeout, output=output, label=Path(name).stem)
             if code:
                 raise RuntimeError(f"{mode} exited {code}; see {name}")
-        native = json.loads((session / "workbench/native-workbench-receipt.json").read_text())
-        if native["status"] != "PASS":
-            raise RuntimeError("Native workbench receipt did not pass")
+        verify_native_result(session, receipt, "workbench/native-workbench-receipt.json", compact_tray=True)
         receipt["status"] = "PASS"
     except Exception as error:
         receipt["status"] = "FAIL"
@@ -80,12 +84,12 @@ def main() -> int:
         # Persist only the generated acceptance evidence, never a reusable fixture
         # library or an unknown system window/screen capture.
         if (session / "workbench").is_dir():
-            shutil.copytree(session / "workbench", output / "native", dirs_exist_ok=True)
+            shutil.copytree(session / "workbench", output / "native")
         if (session / "status-menu.json").is_file():
             shutil.copy2(session / "status-menu.json", output / "status-menu.json")
         if (session / "app-startup.jsonl").is_file():
             shutil.copy2(session / "app-startup.jsonl", output / "app-startup.jsonl")
-        (output / "runner-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
+        write_receipt(output / "runner-receipt.json", receipt)
         print(json.dumps(receipt, indent=2))
     return 0 if receipt["status"] == "PASS" else 1
 

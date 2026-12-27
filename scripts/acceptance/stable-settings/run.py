@@ -18,7 +18,8 @@ import sys
 import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from native_process_diagnostics import require_exact_clean_candidate
+from native_process_diagnostics import (fresh_evidence, require_exact_clean_candidate, verify_native_result,
+                                       write_receipt)
 
 
 def main() -> int:
@@ -27,7 +28,11 @@ def main() -> int:
     parser.add_argument("candidate", type=Path)
     candidate = parser.parse_args().candidate.resolve()
     output = repo / "build/stable-settings-evidence"
-    output.mkdir(parents=True, exist_ok=True)
+    with fresh_evidence(output, "prepare.log", "native-settings.log"):
+        return run(repo, output, candidate)
+
+
+def run(repo: Path, output: Path, candidate: Path) -> int:
     session_id = str(uuid.uuid4())
     staging = repo / "build" / ("stable-settings." + session_id)
     app = staging / "Nearpane.app"
@@ -65,17 +70,15 @@ def main() -> int:
                                          cwd=repo, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=timeout)
             if process.returncode:
                 raise RuntimeError(f"{mode} exited {process.returncode}; see {name}")
-        native = json.loads((session / "settings-experience/native-settings-receipt.json").read_text())
-        if native["status"] != "PASS":
-            raise RuntimeError("Native settings receipt did not pass")
+        verify_native_result(session, receipt, "settings-experience/native-settings-receipt.json")
         receipt["status"] = "PASS"
     except Exception as error:
         receipt["status"] = "FAIL"
         receipt["error"] = str(error)
     finally:
         if (session / "settings-experience").is_dir():
-            shutil.copytree(session / "settings-experience", output / "native", dirs_exist_ok=True)
-        (output / "runner-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
+            shutil.copytree(session / "settings-experience", output / "native")
+        write_receipt(output / "runner-receipt.json", receipt)
         print(json.dumps(receipt, indent=2))
         shutil.rmtree(staging, ignore_errors=True)
     return 0 if receipt["status"] == "PASS" else 1

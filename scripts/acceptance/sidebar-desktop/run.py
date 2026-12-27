@@ -23,7 +23,8 @@ import uuid
 from workspace_measurements import build_report, write_report
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from native_process_diagnostics import require_exact_clean_candidate
+from native_process_diagnostics import (fresh_evidence, require_exact_clean_candidate,
+                                       write_receipt)
 
 
 def helper_inventory(app: Path) -> dict:
@@ -60,7 +61,12 @@ def main() -> int:
     repo = Path(__file__).resolve().parents[3]
     candidate = args.candidate.resolve()
     output = repo / "build/sidebar-desktop-evidence"
-    output.mkdir(parents=True, exist_ok=True)
+    with fresh_evidence(output, "prepare.log", "documents-build.log", "documents.log", "native-desktop.log",
+                        "source-window-captures", "cohort", "workspace-area-study.json", "workspace-area-study.csv"):
+        return run(repo, output, candidate, args)
+
+
+def run(repo: Path, output: Path, candidate: Path, args: argparse.Namespace) -> int:
     identifier = str(uuid.uuid4())
     stage = repo / "build" / ("sidebar-desktop." + identifier)
     session = repo / "build/native-acceptance" / identifier
@@ -185,10 +191,10 @@ def main() -> int:
                 fixture.wait(timeout=5)
         for source, target in [("desktop-visual", "native"), ("visual-document-captures", "source-window-captures")]:
             if (session / source).is_dir():
-                shutil.copytree(session / source, output / target, dirs_exist_ok=True)
+                shutil.copytree(session / source, output / target)
         if (session / "visual-documents").is_dir():
-            shutil.copytree(session / "visual-documents", output / "cohort", dirs_exist_ok=True)
-        (output / "runner-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
+            shutil.copytree(session / "visual-documents", output / "cohort")
+        write_receipt(output / "runner-receipt.json", receipt)
         print(json.dumps(receipt, indent=2))
     return 0 if receipt["status"] == "PASS" else 1
 
