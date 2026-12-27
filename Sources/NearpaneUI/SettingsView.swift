@@ -229,21 +229,27 @@ public struct SettingsView: View {
         @Environment(\.workbenchLayout) var layout
         private var navigation: SettingsNavigation { owner.navigation }
 
+        private func backButton(_ title: String, action: @escaping () -> Void) -> some View {
+            Button(action: action) {
+                HStack(spacing: 7) {
+                    Image(systemName: "chevron.left").font(.system(size: 12, weight: .medium))
+                    Text("返回" + title).lineLimit(1)
+                }
+                .padding(.horizontal, 12).frame(height: 34)
+                .background(.primary.opacity(0.052), in: Capsule())
+                .contentShape(Capsule())
+            }.buttonStyle(.plain)
+                .accessibilityLabel("返回" + title)
+                .accessibilityIdentifier("main-go-back")
+                .padding(.leading, 5)
+        }
+
         var body: some View {
             VStack(alignment: .leading, spacing: 0) {
                 if navigation.section == .settings {
-                    Button {
+                    backButton(navigation.returnLabel) {
                         navigation.exitSettings(availablePages: owner.availablePages)
-                    } label: {
-                        HStack(spacing: 7) {
-                            Image(systemName: "chevron.left").font(.system(size: 12, weight: .medium))
-                            Text("返回" + navigation.returnLabel).lineLimit(1)
-                        }
-                        .padding(.horizontal, 12).frame(height: 34)
-                        .background(.primary.opacity(0.052), in: Capsule())
-                    }.buttonStyle(.plain).keyboardShortcut(.cancelAction)
-                        .accessibilityIdentifier("main-go-back")
-                        .padding(.leading, 5).padding(.bottom, 16)
+                    }.keyboardShortcut(.cancelAction).padding(.bottom, 16)
                     ScrollView {
                         VStack(alignment: .leading, spacing: 3) {
                             sectionLabel("设置")
@@ -262,20 +268,20 @@ public struct SettingsView: View {
                         }
                     }
                 } else {
-                    HStack(spacing: 9) {
-                        BundledApplicationIconView().frame(width: 28, height: 28).accessibilityHidden(true)
-                        Text("Nearpane").font(.system(size: 16, weight: .semibold))
-                    }.padding(.leading, 9).padding(.bottom, layout.navigationInset + 10)
+                    // Keep the library rows under the pointer when opening a
+                    // document, even if it supplies its own content toolbar.
+                    Group {
+                        if let title = navigation.backTitle {
+                            backButton(title) { navigation.goBack() }
+                        } else {
+                            HStack(spacing: 9) {
+                                BundledApplicationIconView().frame(width: 28, height: 28).accessibilityHidden(true)
+                                Text("Nearpane").font(.system(size: 16, weight: .semibold))
+                            }.padding(.leading, 9)
+                        }
+                    }.frame(height: 34).padding(.bottom, layout.navigationInset + 4)
                     ScrollView {
                         VStack(alignment: .leading, spacing: 4) {
-                            if navigation.canGoBack && navigation.page.hasLibraryToolbar && !owner.emptyLibrary {
-                                Button { navigation.goBack() } label: {
-                                    Label("返回" + (navigation.backTitle ?? ""), systemImage: "chevron.left")
-                                        .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                                        .padding(.leading, 12).frame(height: 32)
-                                        .contentShape(Rectangle())
-                                }.buttonStyle(.plain).accessibilityIdentifier("main-go-back")
-                            }
                             sectionLabel("仓库")
                             owner.navigationGroup(pages: [.screenshotArchive, .memoArchive, .tasksArchive,
                                                           .lyricReader, .voiceArchive, .wordArchive])
@@ -359,15 +365,6 @@ public struct SettingsView: View {
     private func pageHeader(layout: WorkbenchLayout) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
-                if navigation.canGoBack && navigation.section != .settings {
-                    Button { navigation.goBack() } label: {
-                        Image(systemName: "chevron.left").font(.system(size: 13, weight: .semibold))
-                            .frame(width: 28, height: 28).contentShape(Rectangle())
-                    }.buttonStyle(.plain).foregroundStyle(.secondary)
-                        .help("返回" + (navigation.backTitle ?? ""))
-                        .accessibilityLabel("返回" + (navigation.backTitle ?? ""))
-                        .accessibilityIdentifier("main-go-back")
-                }
                 Text(pageTitle).font(.system(size: 23, weight: .semibold))
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 12)
@@ -589,7 +586,15 @@ public struct SettingsView: View {
                 let page = SettingsNavigation.contentPage(for: id)
                 return page == .module ? host.registry.manifests.contains { $0.id == id && $0.capabilities.settings } : isAvailable(page)
             }, initialModuleID: navigation.workspaceModuleID, prepareVoice: { navigation.showModule(BuiltinCatalog.voice) })
-        case .module: genericModule
+        case .module:
+            if navigation.moduleID == BuiltinCatalog.clock {
+                Form {
+                    Section {
+                        moduleHealth(BuiltinCatalog.clock)
+                        ClockDetails(host: host)
+                    }
+                }.formStyle(.grouped)
+            } else { genericModule }
         case .lyrics, .lyricReader:
             #if canImport(NearpaneLyricsModule)
             if let lyrics = domains?.lyrics {
@@ -646,28 +651,31 @@ public struct SettingsView: View {
         }
     }
 
+    @ViewBuilder private func moduleHealth(_ id: String) -> some View {
+        if let state = ModulePresentation.status(host.registry.states[id] ?? .available) {
+            HStack {
+                Text(state).font(.callout).foregroundStyle(.secondary)
+                if host.registry.states[id] == .degraded {
+                    Button("重新启动") { Task { await moduleSwitches.setEnabled(id, true, host: host, modules: domains) } }
+                        .disabled(!moduleSwitches.canSetEnabled(true, host: host))
+                }
+            }
+        }
+    }
+
     @ViewBuilder private var genericModule: some View {
         if let id = navigation.moduleID,
            let manifest = host.registry.manifests.first(where: { $0.id == id }) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     Text(manifest.summary).font(.callout).foregroundStyle(.secondary)
-                    if let state = ModulePresentation.status(host.registry.states[id] ?? .available) {
-                        HStack {
-                            Text(state).font(.callout).foregroundStyle(.secondary)
-                            if host.registry.states[id] == .degraded {
-                                Button("重新启动") { Task { await moduleSwitches.setEnabled(id, true, host: host, modules: domains) } }
-                                    .disabled(!moduleSwitches.canSetEnabled(true, host: host))
-                            }
-                        }
-                    }
-                    if id == BuiltinCatalog.clock { ClockDetails(host: host) }
+                    moduleHealth(id)
                     if let library = manifest.capabilities.library {
                         Button { openLibrary(library) } label: { Label("在仓库中查看内容", systemImage: "tray.full") }
                     }
                     Text("外观和尺寸沿用 Nearpane 的全局设置。")
                         .font(.caption).foregroundStyle(.secondary)
-                    Button("外观与布局", action: navigation.showAppearance).font(.callout)
+                    Button("外观", action: navigation.showAppearance).font(.callout)
                 }.padding(.horizontal, 28).padding(.bottom, 24).frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollIndicators(.never)

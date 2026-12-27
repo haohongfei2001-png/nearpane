@@ -325,7 +325,19 @@ let controls, retire, controlsParked = false, rebuiltControls = false
 let actionIdentity, actionRevision = 0
 const shell = require('node:fs').readFileSync(path.join(__dirname, 'controls.html'), 'utf8')
 function scheduleControlsRelease() {
-  if (controls && !retire) retire = setTimeout(releaseControls, 1200)
+  if (!controls || retire) return
+  const view = controls
+  // A fast conversation can paint before the independent local document.
+  // Don't cancel its first load mid-handoff. Allow one more grace period
+  // only while visible. Never keep a stalled or collapsed view indefinitely.
+  retire = setTimeout(() => {
+    if (controls !== view) return
+    if (!view.ready && !controlsParked && panel.isVisible()) {
+      retire = setTimeout(releaseControls, 1200)
+      return
+    }
+    releaseControls()
+  }, 1200)
 }
 function releaseControls() {
   actionIdentity = undefined
@@ -341,7 +353,10 @@ function releaseControls() {
 function ensureControls() {
   if (controls) return
   const view = new WebContentsView({ webPreferences: {
-    ...preferences, partition: 'dot-controls', preload: path.join(__dirname, 'controls.cjs')
+    // This script-free local view is hidden until it loads. Avoid treating
+    // its first navigation as background work during a visible login return.
+    ...preferences, partition: 'dot-controls', preload: path.join(__dirname, 'controls.cjs'),
+    backgroundThrottling: false
   } })
   controls = view
   if (inBoard) view.setBackgroundColor('#00000000')
@@ -372,6 +387,7 @@ function ensureControls() {
   wc.setWindowOpenHandler(() => ({ action: 'deny' }))
   wc.once('did-finish-load', () => {
     if (controls !== view) return
+    wc.setBackgroundThrottling(true)
     view.ready = true
     render()
   })

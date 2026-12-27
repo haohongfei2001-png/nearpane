@@ -145,9 +145,15 @@ enum UnifiedWorkbenchAcceptance {
             try await picture("02-modules-dark", appearance: .darkAqua)
             try await picture("03-modules-compact", size: NSSize(width: 740, height: 520))
 
+            let screenshotNav = "settings-nav-screenshotArchive"
+            let beforeOpen = nativeControlFrame(screenshotNav, in: window)
             try await input("module-open-" + BuiltinCatalog.screenshots, name: "module-content-route",
                             expected: { navigation.selectedPageIdentifier == "screenshotArchive" },
                             fallback: { navigation.showModuleContent(BuiltinCatalog.screenshots) })
+            window.contentView?.layoutSubtreeIfNeeded()
+            let afterOpen = nativeControlFrame(screenshotNav, in: window)
+            try check("library-navigation-stays-in-place", beforeOpen != nil && beforeOpen == afterOpen,
+                      detail: "Opening the archive must not move its navigation target when Back appears.")
             try await picture("04-screenshot-workspace")
             try await input("main-go-back", name: "module-content-return",
                             expected: { navigation.selectedPageIdentifier == "modules" }, fallback: navigation.showModules)
