@@ -125,6 +125,8 @@ async function requestSystemAudio() { return true }
     text = text.replace(status_load, """
   const qaControlID = wc.id, qaStarted = Date.now()
   console.log('local status created', qaControlID)
+  wc.once('dom-ready', () => console.log('local status DOM ready', qaControlID, 'ms', Date.now()-qaStarted))
+  wc.once('unresponsive', () => console.log('local status unresponsive', qaControlID, 'ms', Date.now()-qaStarted))
   wc.on('did-finish-load', () => console.log('local status loaded', qaControlID, 'ms', Date.now()-qaStarted))
   wc.on('did-fail-load', (_, code, description, url, main) => console.log('local status load failure', qaControlID, code, main))
   wc.on('render-process-gone', (_, details) => console.log('local status renderer gone', qaControlID, details.reason))
@@ -981,8 +983,33 @@ async function requestSystemAudio() { return true }
       await wc.executeJavaScript('new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(() => ok(true))))')
       console.log('PASS same renderer, selection and attachment bytes; two frames (ms)',Date.now()-reopened)
       metrics('reopened-same-draft')
+      const compactStarted = Date.now()
+      const compactReady = () => panel.isVisible() && !controlsParked && root.getBounds().y === 36 &&
+        ui(`(() => {
+          const button = document.getElementById('return'), b = button.getBoundingClientRect()
+          return document.getElementById('note').textContent === '附件已保存' &&
+            button.textContent === '知道了' &&
+            button.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))
+        })()`)
       notify('附件已保存')
-      await check(async () => await localAction() === '知道了', 'missing compact notice')
+      // A renderer can hang inside executeJavaScript too. Keep a strict
+      // 2.2 s pass deadline even in that case. Observe later readiness
+      // with the same probe for diagnosis only, never as a second attempt.
+      const compactProbe = check(compactReady, 'missing compact notice', 4700).then(() => true)
+      const observeCompact = async ms => {
+        let timeout
+        try {
+          return await Promise.race([compactProbe,
+            new Promise(resolve => { timeout = setTimeout(resolve, ms, false) })])
+        } finally { clearTimeout(timeout) }
+      }
+      if (!await observeCompact(2200) || Date.now()-compactStarted > 2200) {
+        snapshot('compact notice missed deadline')
+        const late = await observeCompact(2500).catch(() => false)
+        console.error('compact notice', late ? 'late' : 'still unavailable', 'ms', Date.now()-compactStarted)
+        throw Error('missing compact notice')
+      }
+      console.log('PASS compact notice hit target (ms)', Date.now()-compactStarted)
       await check(async () => await ui("document.documentElement.scrollWidth <= innerWidth && document.querySelector('aside').scrollHeight <= innerHeight"), 'compact notice overflow')
       await ui("document.getElementById('return').click()")
       await check(() => !message && root.getBounds().y === 0, 'compact notice not dismissed')

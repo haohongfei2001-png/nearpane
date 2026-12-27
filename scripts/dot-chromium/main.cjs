@@ -356,15 +356,14 @@ function releaseControls() {
 function ensureControls() {
   if (controls) return
   const view = new WebContentsView({ webPreferences: {
-    // This script-free local view is hidden until it loads. Avoid treating
-    // its first navigation as background work during a visible login return.
+    // Load behind the conversation in the visible panel. The empty shell
+    // has no visible content or actions until its first status update.
     ...preferences, partition: 'dot-controls', preload: path.join(__dirname, 'controls.cjs'),
     backgroundThrottling: false
   } })
   controls = view
   if (inBoard) view.setBackgroundColor('#00000000')
   const wc = view.webContents
-  view.setVisible(false)
   panel.contentView.addChildView(view, 0)
   function lostControls() {
     if (quitting || controls !== view) return
@@ -384,6 +383,12 @@ function ensureControls() {
     rebuiltControls = true
     render()
   }
+  // A slow launch alone is not failure. Only recover a hung initial
+  // navigation while the strip is needed. Never replace an active button.
+  wc.once('unresponsive', () => {
+    if (!view.ready && controls === view && !retire && !controlsParked &&
+        !interruptions.size && !panel.isDestroyed() && panel.isVisible()) lostControls()
+  })
   wc.once('render-process-gone', lostControls)
   wc.once('destroyed', lostControls)
   wc.on('will-navigate', e => e.preventDefault())
@@ -418,7 +423,7 @@ function layout() {
   const top = inBoard && page.painted ? Math.min(preferred, Math.max(26, height - 32)) : preferred
   if (controls) {
     const needed = !controlsParked && (!page.painted || top > 0)
-    controls.setVisible(needed && !!controls.ready)
+    controls.setVisible(needed)
     if (needed && controls.ready) startNoticeTimer()
     if (needed) {
       clearTimeout(retire)

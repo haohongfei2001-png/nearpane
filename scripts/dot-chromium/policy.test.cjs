@@ -251,7 +251,7 @@ function shellFixture(flushStore, voice = false, board = false, name = 'nearpane
         isDestroyed: () => false, close: () => calls.push('controls closed')
       })
     }
-    setVisible() {}
+    setVisible(value) { this.visible = value }
     setBorderRadius() {}
     setBackgroundColor() {}
     setBounds() {}
@@ -803,6 +803,53 @@ test('an idle strip that never loads has a bounded lifetime', () => {
   const { run } = powerFixture(false)
   run("notify('附件已保存'); message = ''; render(); retire(); retire()")
   assert.equal(run('controls'), undefined)
+})
+
+test('a slow local notice loads behind the visible editor without displacing it or timing out', () => {
+  const { run, calls, timers } = powerFixture(false)
+  const view = run(`let frame
+    root.setBounds = b => { frame = b }
+    notify('附件已保存')
+    controls`)
+  assert.equal(view.visible, true)
+  assert.equal(run('frame.y'), 0)
+  assert.equal(timers.size, 0, 'no timeout may kill a merely slow control or expire its notice')
+  run('render(); layout()')
+  assert.equal(run('controls'), view)
+  view.webContents.emit('dom-ready')
+  assert.equal(run('frame.y'), 0)
+  assert.equal(run('notify.timer'), undefined)
+  view.webContents.emit('did-finish-load')
+  assert.equal(run('frame.y'), 36)
+  assert.equal(run('controls.ready'), true)
+  const expire = run('notify.timer')
+  assert.ok(timers.has(expire))
+  view.webContents.emit('unresponsive')
+  assert.equal(run('controls'), view)
+  assert.equal(run('notify.timer'), expire)
+  assert.deepEqual(calls, [])
+})
+
+test('an unresponsive cold strip recovers once without affecting a draft, a retired view cannot retry', () => {
+  const { run, calls } = powerFixture(false)
+  const first = run("notify('附件已保存'); controls")
+  first.webContents.emit('unresponsive')
+  const next = run('controls')
+  assert.ok(next && next !== first)
+  first.webContents.emit('dom-ready')
+  first.webContents.emit('did-finish-load')
+  assert.equal(run('controls'), next)
+  assert.equal(run('notify.timer'), undefined)
+  next.webContents.emit('unresponsive')
+  assert.equal(run('controls'), undefined)
+  assert.equal(run('controlsParked && root === pageStub && reloads === 0'), true)
+  assert.deepEqual(calls, ['controls closed', 'controls closed'])
+  const retired = run("concealed(true); panelShown(); controls")
+  run("message = ''; render()")
+  assert.equal(retired.visible, false)
+  retired.webContents.emit('unresponsive')
+  assert.equal(run('controls'), retired)
+  assert.equal(run('rebuiltControls'), false)
 })
 
 test('a cold status view cannot consume an attachment notice before first presentation', () => {
