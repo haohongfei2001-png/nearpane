@@ -92,7 +92,9 @@ jobs:
           if-no-files-found: error
       - name: Probe real Apple Music pause, resume and exit when available
         if: ${{ !cancelled() && hashFiles('build/unified-workbench-evidence/runner-receipt.json') != '' }}
-        run: python3 -B scripts/acceptance/unified-workbench/native_player.py
+        run: |
+          python3 -B scripts/acceptance/unified-workbench/test_native_player.py
+          python3 -B scripts/acceptance/unified-workbench/native_player.py
       - name: Preserve real-player diagnostics
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: ${{ !cancelled() && hashFiles('build/unified-workbench-evidence/real-player/runner-player-receipt.json') != '' }}

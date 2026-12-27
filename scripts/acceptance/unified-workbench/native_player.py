@@ -21,8 +21,37 @@ import shutil
 
 
 def music_pids() -> set[int]:
-    process = subprocess.run(["/usr/bin/pgrep", "-x", "Music"], capture_output=True, text=True)
-    return {int(value) for value in process.stdout.split() if value.isdigit()}
+    process = subprocess.run(["/usr/bin/pgrep", "-u", str(os.getuid()), "-x", "Music"],
+                             capture_output=True, text=True, timeout=3)
+    rows = process.stdout.split()
+    if process.returncode == 1 and not rows:
+        return set()
+    if process.returncode != 0 or not rows or not all(row.isdecimal() and int(row) > 1 for row in rows):
+        raise RuntimeError(f"Unable to verify Music processes (pgrep {process.returncode})")
+    return {int(row) for row in rows}
+
+
+def finish_player(result: dict, owned: set[int]) -> None:
+    # Observe before cleanup. Losing the original PID is insufficient if a
+    # second Music appeared. Never signal that replacement or infer its cause.
+    result["musicExited"] = None
+    if len(owned) != 1:
+        return
+    live = music_pids()
+    result.update(musicExited=not live, originalMusicStillRunning=bool(owned & live),
+                  otherMusicObserved=bool(live - owned))
+    if live and result["status"] == "PASS":
+        result.update(status="FAIL", reason="Music still present after the native exit check")
+    if not owned & live:
+        return
+    try:
+        os.kill(next(iter(owned)), signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    deadline = time.monotonic() + 5
+    while owned & music_pids() and time.monotonic() < deadline:
+        time.sleep(0.2)
+    result["originalMusicGoneAfterCleanup"] = not bool(owned & music_pids())
 
 
 def main() -> int:
@@ -137,19 +166,12 @@ end run
     except Exception as error:
         result["reason"] = str(error)
     finally:
-        # Music was absent before this probe; clean up only the process IDs
-        # observed immediately after our own local-file launch.
-        cleanup = []
-        for pid in owned & music_pids():
-            try:
-                os.kill(pid, signal.SIGTERM)
-                cleanup.append(pid)
-            except ProcessLookupError:
-                pass
-        deadline = time.monotonic() + 5
-        while owned & music_pids() and time.monotonic() < deadline:
-            time.sleep(0.2)
-        result["musicExited"] = not bool(owned & music_pids())
+        try:
+            finish_player(result, owned)
+        except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
+            result["musicExitObservationError"] = str(error)
+            if result["status"] == "PASS":
+                result["status"] = "BLOCKED"
         if session is not None and (session / "native-player").is_dir():
             for path in (session / "native-player").glob("*.json"):
                 if path.name != "input.json":

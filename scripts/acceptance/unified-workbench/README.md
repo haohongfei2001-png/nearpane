@@ -56,6 +56,12 @@ the real adapter's command readbacks. It checks a 15-second non-hovered pause,
 the paused clock, normal resumption and the actual player's exit. No extra
 standalone lyric panel or management window is created.
 
+The runner records `musicExited` before cleanup. A missing observation is
+`null`. An original or different Music process still present prevents a PASS.
+Cleanup can only target the single original PID. Its outcome is separate.
+This point-in-time check cannot establish why a different process appeared
+or verify a later user-initiated relaunch.
+
 This probe may be BLOCKED by the runner's Music welcome flow or macOS Automation
 permission. Its separate receipt never converts that into a UI-gate failure or
 a false playback PASS. It does not exercise commercial streaming catalogs, QQ
