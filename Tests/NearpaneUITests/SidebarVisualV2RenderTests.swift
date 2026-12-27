@@ -1689,31 +1689,16 @@ struct SidebarVisualV2RenderTests {
                     let edited = text + "\n在原位修订。"
                     editor.insertText(edited, replacementRange: NSRange(location: 0, length: editor.string.utf16.count))
                     try await performVoiceEdit("保存修改", in: panel)
-                    // Publishing the edit can precede SwiftUI remounting the
-                    // native text. Within the same budget require both the
-                    // stored value and a visible, reusable row, including on cancel.
-                    func displayedRevision() async throws -> TranscriptLine.TextView {
-                        let end = ContinuousClock.now.advanced(by: .seconds(2))
-                        repeat {
-                            hosting.layoutSubtreeIfNeeded()
-                            if !module.isEditingOnBoard, module.transcript == edited,
-                               let line = nativeViews(in: hosting).compactMap({ $0 as? TranscriptLine.TextView })
-                                .first(where: { $0.window === panel && $0.string == edited &&
-                                    !$0.isHiddenOrHasHiddenAncestor && !$0.visibleRect.isEmpty }) {
-                                return line
-                            }
-                            try await Task.sleep(for: .milliseconds(20))
-                        } while ContinuousClock.now < end
-                        #expect(!module.isEditingOnBoard && module.transcript == edited)
-                        Issue.record("The committed voice text did not return to the visible board")
-                        throw CocoaError(.coderValueNotFound)
-                    }
-                    let revised = try await displayedRevision()
+                    // The model may finish before SwiftUI replaces the editor.
+                    // Within the same two seconds require the saved text on screen.
+                    let revised = try await savedVoiceText(edited, module: module, in: hosting)
+                    #expect(!module.isEditingOnBoard && module.transcript == edited)
                     #expect(revised.accessibilityPerformPress())
                     let cancellingEditor = try await voiceEditor(in: hosting)
                     cancellingEditor.insertText("取消这次修改", replacementRange: NSRange(location: 0, length: cancellingEditor.string.utf16.count))
                     try await performVoiceEdit("取消修改", in: panel)
-                    _ = try await displayedRevision()
+                    _ = try await savedVoiceText(edited, module: module, in: hosting)
+                    #expect(!module.isEditingOnBoard && module.transcript == edited)
                     expectedCopy = edited
                     #expect(Set(NSApp.windows.filter(\.isVisible).map(\.windowNumber)) == windows)
                     #expect(module.capture == .speaking)
@@ -1723,6 +1708,23 @@ struct SidebarVisualV2RenderTests {
         }
         module.stop()
         await module.waitForTransition()
+    }
+
+    private func savedVoiceText(_ text: String, module: VoiceModule, in hosting: NSView) async throws -> TranscriptLine.TextView {
+        let end = ContinuousClock.now.advanced(by: .seconds(2))
+        var matched: TranscriptLine.TextView?
+        repeat {
+            hosting.layoutSubtreeIfNeeded()
+            if !module.isEditingOnBoard && module.transcript == text {
+                matched = nativeViews(in: hosting).compactMap { $0 as? TranscriptLine.TextView }.first {
+                    $0.window === hosting.window && !$0.isHiddenOrHasHiddenAncestor &&
+                        !$0.visibleRect.isEmpty && $0.string == text
+                }
+                if matched != nil { break }
+            }
+            try await Task.sleep(for: .milliseconds(20))
+        } while ContinuousClock.now < end
+        return try #require(matched, "Saved text must return in a visible transcript after saving or cancelling.")
     }
 
     private func voiceEditor(in hosting: NSView) async throws -> NSTextView {
