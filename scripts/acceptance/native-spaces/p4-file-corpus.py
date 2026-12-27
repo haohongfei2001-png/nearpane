@@ -48,10 +48,22 @@ def contains_fact(text, candidate):
     text, candidate = fact_text(text), fact_text(candidate)
     # Avoid accepting A172 inside AA172/A1720 or 3025.5 inside 13025.5.
     # Preserve decimal dots and commas rather than normalizing them away.
-    left = ""
-    if candidate and candidate[0].isascii() and candidate[0].isalnum():
-        left = r"(?<![a-z0-9.,])" if candidate[0].isdigit() else r"(?<![a-z0-9])"
-    right = r"(?![a-z0-9])" if candidate and candidate[-1].isascii() and candidate[-1].isalnum() else ""
+    digits = "0-9零〇一二两三四五六七八九十百千万亿兆壹贰叁肆伍陆柒捌玖拾佰仟萬億"
+    numeral = lambda c: bool(re.fullmatch("[" + digits + "]", c))
+    left = right = ""
+    if candidate:
+        if numeral(candidate[0]):
+            left = "(?<![" + digits + "a-z.,])"
+        elif candidate[0].isascii() and candidate[0].isalnum():
+            left = r"(?<![a-z0-9])"
+        if numeral(candidate[-1]):
+            right = "(?![" + digits + "a-z])"
+        elif candidate[-1].isascii() and candidate[-1].isalnum():
+            right = r"(?![a-z0-9])"
+        elif candidate[-1] in "元角分" and numeral(candidate[0]):
+            # A further amount component changes the amount, even when the
+            # preceding part was an exact match.
+            right = "(?![" + digits + "]+[元角分])"
     return bool(re.search(left + re.escape(candidate) + right, text))
 
 
@@ -65,7 +77,15 @@ def professional_score(item, actual):
              for name, alternatives in item["facts"].items()}
     # Record punctuation as its own sequence, not as a claim that it is correctly
     # placed. The strict edit rate also includes punctuation and numeric rendering.
-    punctuation = lambda value: "".join(c for c in value if unicodedata.category(c).startswith("P"))
+    def punctuation(value):
+        # Written decimal/thousands separators belong to number rendering,
+        # not sentence punctuation. Do not penalize accepted Arabic notation
+        # when scoring the sequence of sentence punctuation.
+        return "".join(c for i,c in enumerate(value)
+                       if unicodedata.category(c).startswith("P")
+                       and not (c in ".,"
+                                and 0 < i < len(value)-1
+                                and value[i-1].isdigit() and value[i+1].isdigit()))
     return {"contentCER": distance / len(wanted) if wanted else None,
             "strictCER": strict / len(raw_wanted) if raw_wanted else None,
             "characterEdits": distance, "facts": facts, "allFactsMatch": all(facts.values()),

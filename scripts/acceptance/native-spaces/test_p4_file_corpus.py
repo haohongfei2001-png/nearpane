@@ -34,6 +34,7 @@ class ProfessionalQualityEvidence(unittest.TestCase):
         self.assertTrue(evidence["allFactsMatch"])
         self.assertGreater(evidence["contentCER"],0)
         self.assertGreater(evidence["strictCER"],0)
+        self.assertTrue(evidence["punctuationSequenceMatches"])
 
     def test_similar_but_wrong_identifiers_and_amounts_fail(self):
         item=corpus.PROFESSIONAL[0]
@@ -42,6 +43,9 @@ class ProfessionalQualityEvidence(unittest.TestCase):
         self.assertEqual(evidence["facts"], {"编号":False,"金额":False})
         self.assertFalse(corpus.contains_fact("编号 A1720","A172"))
         self.assertFalse(corpus.contains_fact("金额 13,025.50元","3,025.50元"))
+        self.assertFalse(corpus.contains_fact("金额一万三千零二十五元五角","三千零二十五元五角"))
+        self.assertFalse(corpus.contains_fact("编号A一七二零","A一七二"))
+        self.assertFalse(corpus.contains_fact("金额3025.50元5角","3025.50元"))
 
     def test_term_similarity_does_not_pass_and_punctuation_is_separate(self):
         item=corpus.PROFESSIONAL[1]
