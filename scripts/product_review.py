@@ -213,6 +213,21 @@ def nonempty(value):
     return isinstance(value, str) and value.strip().lower() not in ("", "pass", "ok", "todo", "n/a")
 
 
+def validate_design_comparison(item, package):
+    # Reject explicit non-results, not observations such as “未改变对齐”.
+    # A prior build or revision can legitimately share the marketing version.
+    for field in ("baseline", "designReference", "conditions", "observed"):
+        value = item[field].strip()
+        if re.fullmatch(r"(?:(?:尚?未|待)(?:验[证收]?|核[实验]|实测|对照|比较)|"
+                        r"not[ _-](?:run|tested|verified|compared))[。.!！]?", value, re.I):
+            raise ValueError("Unverified design_integration: " + field)
+    baseline = item["baseline"].strip().lower()
+    version = re.escape(package["app"]["version"])
+    if (re.fullmatch(r"(?:nearpane-v|v)?" + version, baseline) or
+            re.fullmatch(r"[0-9a-f]{7,40}", baseline) and package["sourceRevision"].startswith(baseline)):
+        raise ValueError("Candidate cannot be its own design_integration baseline")
+
+
 def evidence_check(key):
     check = SCENARIO_CHECKS.get(key) or CHECK_BY_ISSUE.get(key)
     if not check:
@@ -327,8 +342,16 @@ def observations(root, paths, package, digests, *, partial=()):
                     continue
                 if path in paths[name]:
                     claims.add(name)
-        if strict and data.get("status") in ("FAIL", "FAILED", "BLOCKED", "NOT_RUN", "INCOMPLETE"):
-            raise ValueError("Failed acceptance evidence: " + path)
+        if strict:
+            # Native receipts use an array of checks. Raw measurements can
+            # support a named result, but cannot stand in for a passing report.
+            if isinstance(checks, list) and any(isinstance(row, dict) and row.get("passed") is False for row in checks):
+                raise ValueError("Failed native check: " + path)
+            status = data.get("status", "PASS")
+            measured = status == "MEASURED" and not claims and "productCases" not in data
+            limited = status == "PARTIAL" and any(checks[name] == "PARTIAL" for name in claims)
+            if status != "PASS" and not measured and not limited:
+                raise ValueError("Failed acceptance evidence: " + path)
         if not claims and "productCases" not in data:
             continue
         cases = data.get("productCases", {})
@@ -355,6 +378,8 @@ def observations(root, paths, package, digests, *, partial=()):
                     not nonempty(item.get("baseline")) or item["baseline"].strip() == data["sourceRevision"]
                     or not nonempty(item.get("conditions"))):
                 raise ValueError("Missing distinct version comparison: " + key)
+            if key == "design_integration" and strict:
+                validate_design_comparison(item, package)
             if key in MODES and (item.get("installMode") != MODES[key] or
                                  item.get("candidateRole") != "exiting"):
                 raise ValueError("Wrong update mode or direction: " + key)
@@ -433,10 +458,13 @@ def git(*args):
     return subprocess.check_output(["git", "-c", "core.quotePath=false", *args], text=True, errors="replace")
 
 
+DEFINITIONS = ("PRODUCT_CONSTITUTION.md", "PRODUCT_DEFINITION.md", "docs/governance/README.md")
+
+
 def changes(base, target=None):
     """Use line ranges from Git, including deletions. Inspect both sides with comment context."""
     scope = ("Sources", "Engine", "Products", "Resources", "Package.swift", "Dependencies", "services",
-             "Tests", "scripts", ".github/workflows")
+             "Tests", "scripts", ".github/workflows", *DEFINITIONS, ":(top,glob)design/*.md")
     revisions = [base, target] if target else [base]
     diff = git("diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "-U0",
                *revisions, "--", *scope)
@@ -486,6 +514,9 @@ def triage(base, target=None, *, touched=None):
         touched = changes(base, target)
     tests_added = False
     for name, sides in touched.items():
+        if name in DEFINITIONS or (Path(name).parent == Path("design") and name.endswith(".md")):
+            risks["产品或设计定义变化，核对所有者原意，分歧写回问题中心并主动说明"].append(name)
+            continue
         test = TEST.search(name)
         if name.startswith(".github/workflows/"):
             risks["工作流变更，核对触发条件、权限和验收范围"].append(name)
@@ -534,7 +565,7 @@ def triage(base, target=None, *, touched=None):
                                 risks[label].append(location)
     for label, hits in risks.items():
         print("REVIEW", label, len(hits), *hits[:3])
-    if any(not TEST.search(n) for n in touched) and not tests_added:
+    if any(not n.endswith(".md") and not TEST.search(n) for n in touched) and not tests_added:
         print("REVIEW 未见新增测试或断言，核对既有覆盖或补回归")
     return risks
 
