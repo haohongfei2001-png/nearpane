@@ -562,15 +562,13 @@ public final class OfficialModuleStore {
             throw OfficialModuleError.unsafePath
         }
         guard info.st_mode & S_IFMT == S_IFDIR else { throw OfficialModuleError.unsafePath }
-        if lstat(url.appendingPathComponent(item.bundleName).path, &info) == 0 {
-            guard info.st_mode & S_IFMT == S_IFDIR else { throw OfficialModuleError.unsafePath }
-            return true
-        }
-        guard errno == ENOENT else { throw OfficialModuleError.unsafePath }
+        // A recognized bundle does not establish ownership of its siblings.
+        // Both a swap and a removal discard the complete previous container.
         for name in try FileManager.default.contentsOfDirectory(atPath: url.path) {
-            guard name == "install-receipt.json" || name == ".DS_Store",
+            guard name == item.bundleName || name == "install-receipt.json" || name == ".DS_Store",
                   lstat(url.appendingPathComponent(name).path, &info) == 0,
-                  info.st_mode & S_IFMT == S_IFREG else { throw OfficialModuleError.unsafePath }
+                  info.st_mode & S_IFMT == (name == item.bundleName ? S_IFDIR : S_IFREG)
+            else { throw OfficialModuleError.unsafePath }
         }
         return true
     }

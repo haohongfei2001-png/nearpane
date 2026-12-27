@@ -1043,6 +1043,42 @@ struct OfficialModulesTests {
         #expect(try Data(contentsOf: folder ? saved.appendingPathComponent("notes.txt") : saved) == bytes)
     }
 
+    @Test(arguments: ["remove", "reinstall", "startup"], [false, true])
+    func anInstalledBundleDoesNotAuthorizeDeletingUnrelatedSiblings(_ action: String, folder: Bool) async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let item = fixture.music, store = fixture.store()
+        await store.prepare()
+        try #require(await store.permitsStart(item.id))
+        let location = fixture.container(item)
+        let parent = folder ? location.appendingPathComponent("personal") : location
+        if folder { try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: false) }
+        let file = parent.appendingPathComponent("notes.txt")
+        let bytes = Data("保留同级资料".utf8)
+        try bytes.write(to: file)
+
+        switch action {
+        case "remove":
+            await #expect(throws: OfficialModuleError.unsafePath) { try await store.remove(item.id) }
+            #expect(store.pendingCleanup.contains(item.id))
+            #expect(await !store.permitsStart(item.id))
+        case "reinstall":
+            await #expect(throws: OfficialModuleError.unsafePath) { try await store.install(item.id) }
+            #expect(await store.permitsStart(item.id))
+        default:
+            // A mismatched receipt triggers a real bundled refresh at startup.
+            var stale = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: fixture.receipt(item))) as? [String: Any])
+            stale["archiveSHA256"] = String(repeating: "0", count: 64)
+            try JSONSerialization.data(withJSONObject: stale).write(to: fixture.receipt(item), options: .atomic)
+            let restarted = fixture.store()
+            await restarted.prepare()
+            #expect(restarted.state(item.id) == .failed(OfficialModuleError.unsafePath.localizedDescription))
+        }
+        #expect(try Data(contentsOf: file) == bytes)
+        #expect(try Data(contentsOf: fixture.payload(item)) == fixture.archiveBytes)
+        #expect(try fixture.stagingDirectories().isEmpty)
+    }
+
     @Test(arguments: ["bundle-only", "receipt-only", "empty"])
     func partialInstallationCanStillBeRepairedAndRemoved(_ remains: String) async throws {
         let fixture = try ModuleInstallFixture()
@@ -1070,7 +1106,7 @@ struct OfficialModulesTests {
         defer { fixture.remove() }
         let store = fixture.store()
         await store.prepare()
-        let stale = fixture.container(fixture.music).appendingPathComponent("old-install-marker")
+        let stale = fixture.container(fixture.music).appendingPathComponent(".DS_Store")
         try Data("belongs to previous container".utf8).write(to: stale)
 
         try await store.install(BuiltinCatalog.lyrics)
