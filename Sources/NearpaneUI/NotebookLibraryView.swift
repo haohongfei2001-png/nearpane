@@ -64,6 +64,21 @@ struct NotebookLibraryView: View {
 
     private typealias TaskFilter = NotebookTaskSearch.Filter
 
+    init(notebook: SidebarNotebook, kind: NotebookLibraryKind, navigation: SettingsNavigation? = nil) {
+        self.notebook = notebook
+        self.kind = kind
+        self.navigation = navigation
+        // Mount the intended list on the first layout. Replacing All with
+        // Completed in onAppear can reset a scroll already applied by SwiftUI.
+        // A retained view still reads the latest bookmark when it reappears.
+        if kind == .tasks, let saved = navigation?.notebookBookmark(for: .tasksArchive) {
+            _taskFilter = ViewState(initialValue: TaskFilter(rawValue: saved.taskFilter) ?? .all)
+            _query = ViewState(initialValue: saved.query)
+            _restoredTaskScrollID = ViewState(initialValue: saved.taskScrollID)
+            _taskViewport = ViewState(initialValue: saved.taskViewport)
+        }
+    }
+
     private var searchRequest: NotebookTextSearch.Request {
         .init(query: NotebookTextSearch.normalizedQuery(query), revision: notebook.textRevision)
     }

@@ -676,6 +676,15 @@ struct TaskPresentationContinuityTests {
                 abs(scroll.contentView.bounds.minY - beforeY) <= rowPitch + 1 &&
                 !self.visibleTaskIDs(in: host, scroll: scroll).isDisjoint(with: beforeVisible)
         }
+        // The restored filter must own the first mounted editors. A transient
+        // All list can otherwise reset the position during a later layout.
+        for _ in 0..<5 {
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(20))
+            let current = try #require(outerScroll(in: host))
+            #expect(abs(current.contentView.bounds.minY - beforeY) <= 2)
+            #expect(self.taskIDs(in: host).isSubset(of: completedIDs))
+        }
         let restored = try #require(outerScroll(in: host))
         let afterY = restored.contentView.bounds.minY
         #expect(!taskIDs(in: host).isEmpty && taskIDs(in: host).isSubset(of: completedIDs))
