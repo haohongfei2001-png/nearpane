@@ -1,13 +1,29 @@
 import Foundation
 import CryptoKit
-import Testing
 @testable import SaytileKit
+#if P4_LOCAL_RUNNER
+@testable import NearpaneVoice
+@main private struct FileRunner {
+    @MainActor static func main() async {
+        do { try await LocalFileProcess.run() }
+        catch { exit(1) }
+    }
+}
+#else
+import Testing
 
 struct LocalFileProcessTests {
     @MainActor @Test(.enabled(if:ProcessInfo.processInfo.environment["NEARPANE_P4_FILE_CASE"] != nil))
     func coldFileJournalAndIndependentReopen() async throws {
+        try await LocalFileProcess.run()
+    }
+}
+#endif
+private struct LocalFileProcess {
+    @MainActor static func run() async throws {
         let env=ProcessInfo.processInfo.environment
-        let caseDir=URL(fileURLWithPath:try #require(env["NEARPANE_P4_FILE_CASE"]))
+        guard let path=env["NEARPANE_P4_FILE_CASE"] else { throw CocoaError(.fileReadNoPermission) }
+        let caseDir=URL(fileURLWithPath:path)
         let root=caseDir.deletingLastPathComponent()
         guard root.deletingLastPathComponent().path=="/private/tmp",root.lastPathComponent.hasPrefix("nearpane-p4-corpus."),
               caseDir.lastPathComponent.range(of:"^case-[0-5]$",options:.regularExpression) != nil,
@@ -28,8 +44,30 @@ struct LocalFileProcessTests {
             let capability=await AppleSpeechService.availability()
             let audio=AudioController(store:store,startupRecoveryReady:false)
             result["appleDefaultInstalled"]=capability.installed
-            result["route"]=capability.installed ? "Saytile default local SpeechTranscriber":"Saytile recordOnly file ingress"
+            #if P4_LOCAL_RUNNER
+            // The CLI is bundled with the pinned workers and model manifests.
+            // Keep settings isolated. Only read existing local model weights.
+            let request=env["NEARPANE_P4_MODEL"] ?? ""
+            let suite="nearpane.file-corpus." + UUID().uuidString
+            guard let prefs=UserDefaults(suiteName:suite),
+                  let support=FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask).first,
+                  request=="auto" || LocalASRID.consumer.contains(where: { $0.rawValue == request })
+            else { throw CocoaError(.fileReadNoPermission) }
+            defer { prefs.removePersistentDomain(forName:suite) }
+            let models=VoiceLocalModels(root:support.appending(path:"Nearpane Models/LocalModels"), previous:nil,
+                helpers:Bundle.main.bundleURL.appending(path:"Contents/Helpers"), preference:prefs)
+            models.requested=LocalASRID(rawValue:request)
+            try await models.apply(to:audio)
+            guard let selected=models.current, request=="auto" || request==selected.rawValue else {
+                throw CocoaError(.fileReadNoSuchFile)
+            }
+            result["route"]=selected.rawValue
+            _=try await audio.replayLocalFixture(input)
+            await models.release()
+            #else
+            result["route"]=capability.installed ? "apple":"recordOnly"
             _=try await audio.replayLocalFixture(input,recordOnly:!capability.installed)
+            #endif
             await audio.shutdown()
         }
         let rows=try await store.listRecordings()
@@ -37,7 +75,8 @@ struct LocalFileProcessTests {
         for row in rows {
             let proof=await NearpaneVoiceReadback.read(row.id,store:store)
             let final=try await store.latestFinalRevision(recordingID:row.id)
-            var entry:[String:Any]=["id":row.id.uuidString,"state":proof.state.rawValue,"frames":proof.frames]
+            var entry:[String:Any]=["id":row.id.uuidString,"state":proof.state.rawValue,"frames":proof.frames,
+                                    "recognitionState":row.recognitionState.rawValue]
             entry["audioSHA256"]=proof.audioSHA256
             entry["finalSHA256"]=proof.finalSHA256
             entry["preferredFinalID"]=proof.state == .final ? final?.id.uuidString : nil

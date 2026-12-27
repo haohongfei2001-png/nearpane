@@ -1,5 +1,10 @@
 #!/bin/bash
-# After scripts/dev test. File input only. Use the installed Qwen model without downloading weights.
+# After scripts/dev test. File input only. Use installed models without downloading weights.
+# --professional auto|apple|qwen-small|sherpa RESULT.json runs six cold files with independent reopen.
+if [[ $# != 0 ]]; then
+    [[ $# == 3 && "$1" == --professional && "$2" =~ ^(auto|apple|qwen-small|sherpa)$ ]] || exit 2
+    export NEARPANE_OFFLINE=1
+fi
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 root="$PWD"
@@ -27,9 +32,30 @@ else
  audio_map="$b/CAudio.build/module.modulemap"
  grep -E '/(NearpaneVoice|NearpaneCore|WindowGeometryCore|CAudio|SaytileKit|SaytileVoiceUI)\.build/' "$b/NearpaneHost.product/Objects.LinkFileList" > "$d/objects"
 fi
-swiftc -swift-version 6 -parse-as-library -target arm64-apple-macosx26.0 -I "$modules" -Xcc "-fmodule-map-file=$audio_map" -I "$src/../CSQLite" "$root/scripts/acceptance/voice-file-readback.swift" -Xlinker -filelist -Xlinker "$d/objects" -lc++ -lsqlite3 -o "$bin"
+source_args=("$root/scripts/acceptance/voice-file-readback.swift")
+if [[ $# == 3 ]]; then
+ source_args=(-D P4_LOCAL_RUNNER "$root/Tests/NearpaneVoiceTests/LocalFileProcessTests.swift")
+fi
+swiftc -swift-version 6 -parse-as-library -target arm64-apple-macosx26.0 -I "$modules" -Xcc "-fmodule-map-file=$audio_map" -I "$src/../CSQLite" "${source_args[@]}" -Xlinker -filelist -Xlinker "$d/objects" -lc++ -lsqlite3 -o "$bin"
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --deep --strict "$app"
+if [[ $# == 3 ]]; then
+ PYTHONPATH="$root/scripts/acceptance/native-spaces" python3 -B - "$bin" "$2" "$3" <<'PYRUN'
+from importlib import import_module
+from pathlib import Path
+import sys
+status=import_module("p4-file-corpus").run(Path(sys.argv[3]).resolve(), professional=True,
+                                           runner=Path(sys.argv[1]), model=sys.argv[2])
+print(status)
+if status["journalReopen"]!="PASS" or status["onsetPCM"]!="PASS" or status["wholePCMByteIdenticalCases"]!=6:
+    sys.exit(1)
+if status["distinctColdProcesses"]!=12 or status["actualASRScored"]!=6:
+    sys.exit(2)
+if status["professionalFacts"]["allFactsMatchedCases"]!=6:
+    sys.exit(1)
+PYRUN
+ exit
+fi
 cd "$d/files"
 i=0
 for phrase in '今天测试语音' '窗外正在下雨' '蓝色雨伞放在门口' '周五下班前去取照片，下次去海边，记得带上那台旧相机，再多带一卷胶片。'; do

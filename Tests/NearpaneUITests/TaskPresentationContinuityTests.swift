@@ -537,6 +537,66 @@ struct TaskPresentationContinuityTests {
         }
     }
 
+    @Test func leavingBeforeTaskSearchCompletesDoesNotRestoreAnUnrelatedListRow() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        // Every result also belongs to the initial list. A stale bookmark is
+        // still a valid ID and can incorrectly win over the new first match.
+        let rows = (1...60).map { SidebarNotebook.Record(body: "待核对 \($0)", kind: .task) }
+        try #require(notebook.edit { $0.records = rows })
+        let first = try #require(notebook.currentTasks.first)
+        let navigation = SettingsNavigation()
+        navigation.page = .tasksArchive
+        func library() -> AnyView {
+            AnyView(NotebookLibraryView(notebook: notebook, kind: .tasks, navigation: navigation)
+                .frame(width: 800, height: 520).environment(\.accessibilityEnabled, true))
+        }
+        let host = NSHostingView(rootView: library())
+        host.sizingOptions = []
+        host.frame = CGRect(x: 0, y: 0, width: 800, height: 520)
+        let window = makeWindow(size: host.frame.size, title: "中断待办搜索")
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        try await until(host, "initial list mounted") { self.taskEditor(first.id, in: host) != nil }
+        let list = try #require(outerScroll(in: host))
+        try await scrollDown(list, in: window)
+        try await until(host, "outside first page") {
+            let visible = self.visibleTaskIDs(in: host, scroll: list)
+            return list.contentView.bounds.minY > 300 && !visible.isEmpty && !visible.contains(first.id)
+        }
+        let savedY = list.contentView.bounds.minY
+        let search = try #require(presentedViews(in: host).compactMap { $0 as? NSTextField }
+            .first { $0.accessibilityIdentifier() == "tasks-search" })
+        try #require(window.makeFirstResponder(search))
+        let input = try #require(search.currentEditor() as? NSTextView)
+        input.insertText("核对", replacementRange: NSRange(location: 0, length: 0))
+        navigation.showModuleContent(BuiltinCatalog.memo)
+        host.rootView = AnyView(Color.clear.frame(width: 800, height: 520))
+        try await until(host, "leave with a pending query") {
+            self.taskIDs(in: host).isEmpty && navigation.notebookBookmark(for: .tasksArchive)?.query == "核对"
+        }
+        let bookmark = try #require(navigation.notebookBookmark(for: .tasksArchive))
+        #expect(bookmark.taskScrollID == nil)
+        #expect(bookmark.unfilteredTaskID != nil)
+        navigation.showModuleContent(BuiltinCatalog.tasks)
+        host.rootView = library()
+        try await until(host, "the interrupted search opens at its first hit") {
+            guard let current = self.outerScroll(in: host) else { return false }
+            return self.node("tasks-search-next", in: host) != nil &&
+                self.visibleTaskIDs(in: host, scroll: current).contains(first.id)
+        }
+        let clear = try #require(node("tasks-search-clear", in: host))
+        try #require(press(clear))
+        try await until(host, "clearing the search restores the original list offset") {
+            guard let current = self.outerScroll(in: host) else { return false }
+            return abs(current.contentView.bounds.minY - savedY) <= 2
+        }
+        #expect(await notebook.finishSaving())
+    }
+
     @Test func taskSearchKeepsSeparateListAndResultsPositionsAcrossNavigation() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

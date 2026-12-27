@@ -109,14 +109,17 @@ final class VoiceRecognitionProfile {
         return config
     }
 
-    static func retryConfiguration(_ selected: RecognitionConfiguration, for id: UUID,
-                                   in store: SaytileStore) async throws -> RecognitionConfiguration {
-        guard selected.cloudEnabled else { return selected }
-        if try await store.permitsAutomaticCloudRecovery(recordingID: id, configuration: selected) { return selected }
-        // Consent to new recordings does not grant access to previously saved audio.
-        var local = selected
-        local.cloudEnabled = false
-        return local
+    /// A grant for new speech cannot make an older local recording depend on
+    /// the Keychain. Consult credentials only for an authorized destination.
+    func retryConfiguration(for id: UUID, in store: SaytileStore) async throws -> RecognitionConfiguration {
+        guard let grant, enabled else { return RecognitionConfiguration() }
+        var selected = try grant.configuration()
+        let allowed = try await store.permitsAutomaticCloudRecovery(recordingID: id, configuration: selected)
+        guard allowed, enabled, self.grant?.expert == grant.expert, self.grant?.fusion == grant.fusion else {
+            selected.cloudEnabled = false
+            return selected
+        }
+        return try configurationForInput()
     }
 
     func enable(language: LanguagePreference, workspace: String, region: String, expertKey: String,

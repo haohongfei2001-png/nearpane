@@ -252,6 +252,7 @@ function shellFixture(flushStore, voice = false, board = false, name = 'nearpane
       })
     }
     setVisible() {}
+    setBorderRadius() {}
     setBackgroundColor() {}
     setBounds() {}
   }
@@ -357,6 +358,106 @@ test('stopped navigation retires only its slow notice without replacing the pain
   fail(-105)
   wc.emit('did-stop-loading')
   assert.ok(page.stalled && page.draftAtRisk && page.painted)
+})
+
+test('same-document entry and an unresolvable route protect the live document after a failed load', async () => {
+  for (const route of ['/dots/thread-1?token=temporary', '/settings']) {
+    const { context, dialog } = shellFixture(async () => {})
+    const run = code => require('node:vm').runInContext(code, context)
+    run(`panel.isVisible = () => true
+      panel.contentView.addChildView = () => {}
+      render = () => {}
+      createPage()`)
+    const page = run('root'), wc = page.webContents
+    const visits = [], prompts = []
+    let url = 'https://chatgpt.com/'
+    wc.getURL = () => url
+    wc.focus = () => {}
+    wc.loadURL = async value => { visits.push(value) }
+    wc.navigationHistory = {canGoBack: () => true, goBack: () => visits.push('back')}
+    wc.emit('did-navigate', {}, url)
+    wc.emit('dom-ready')
+    const visit = path => wc.emit('did-navigate-in-page', {}, url = 'https://chatgpt.com' + path, true)
+    visit(route)
+    wc.emit('did-start-navigation', {isMainFrame:true})
+    wc.emit('did-fail-load', {}, -105, '', '', true)
+    dialog.showMessageBox = async (_, options) => { prompts.push(options); return {response:1} }
+    for (const action of ['recoverPage()', 'recoverPage(true)', 'recoverPage(false, true)']) await run(action)
+    assert.deepEqual(visits, [], route)
+    assert.equal(prompts.length, 3)
+    assert.ok(prompts.every(p => p.defaultId === 1 && p.cancelId === 1))
+    assert.ok(page.painted && page.stalled && !page.paintingError)
+    let confirm
+    dialog.showMessageBox = () => new Promise(resolve => { confirm = resolve })
+    const stale = run('recoverPage()')
+    visit('/dots/other')
+    visit(route)
+    confirm({response:0})
+    await stale
+    assert.deepEqual(visits, [])
+    wc.emit('unresponsive')
+    const retry = run('recoverPage()')
+    confirm({response:0})
+    await retry
+    assert.deepEqual(visits, [route === '/settings' ? 'https://chatgpt.com/dots' : 'https://chatgpt.com/dots/thread-1'])
+  }
+})
+
+test('entering Dot in place shows a pending stop notice and rebases the revoke action on each chat', () => {
+  const { context } = shellFixture(async () => {})
+  const run = code => require('node:vm').runInContext(code, context)
+  run(`panel.isVisible = () => true
+    panel.setTitle = () => {}
+    panel.getContentSize = () => [240, 144]
+    panel.contentView.addChildView = () => {}
+    voiceRestartNotice = true
+    createPage()`)
+  const wc = run('root.webContents')
+  let url = 'https://chatgpt.com/'
+  wc.getURL = () => url
+  wc.focus = () => {}
+  wc.emit('did-navigate', {}, url)
+  wc.emit('dom-ready')
+  assert.equal(run('message'), '')
+  const visit = id => wc.emit('did-navigate-in-page', {}, url = 'https://chatgpt.com/dots/' + id, true)
+  visit('first')
+  assert.match(run('message'), /已停止收音/)
+  assert.equal(run('voiceRestartNotice'), false)
+  const revision = run("message = ''; micAllowed = true; render(); actionRevision")
+  assert.equal(run('render(); actionRevision'), revision)
+  visit('second')
+  assert.equal(run('message'), '')
+  assert.ok(run('actionRevision') > revision)
+})
+
+test('a provisional failure keeps consent opaque and the live document can still dismiss it', async () => {
+  const { context } = shellFixture(async () => {}, false, true)
+  const run = code => require('node:vm').runInContext(code, context)
+  run(`panel.isVisible = () => true
+    panel.contentView.addChildView = () => {}
+    render = () => syncBackdrop(root)
+    createPage()`)
+  const page = run('root'), wc = page.webContents
+  let consent
+  wc.getURL = () => 'https://chatgpt.com/dots'
+  wc.focus = () => {}
+  wc.insertCSS = async () => 'test'
+  wc.removeInsertedCSS = async () => {}
+  wc.executeJavaScriptInIsolatedWorld = (_, [script]) => script.code.startsWith('new Promise') ?
+    new Promise(resolve => { consent = resolve }) : Promise.resolve(false)
+  wc.emit('did-navigate', {}, wc.getURL())
+  wc.emit('dom-ready')
+  consent(true)
+  await turn()
+  assert.equal(run('panel.shadow'), true)
+  wc.emit('did-start-navigation', {isMainFrame:true})
+  wc.emit('did-fail-load', {}, -105, '', '', true)
+  assert.equal(run('panel.shadow'), true)
+  assert.ok(page.painted && page.onboarding)
+  consent(false)
+  await turn()
+  assert.equal(run('panel.shadow'), false)
+  assert.ok(page.painted && !page.onboarding)
 })
 
 test('same-page navigation retires downloads across Dot IDs but not message anchors', () => {

@@ -147,6 +147,14 @@ enum UnifiedWorkbenchAcceptance {
             try check("native-window-visible", window.isVisible && window.contentView != nil,
                       detail: "The actual retained Nearpane management NSWindow is ordered on the cloud desktop.", required: true)
             try check("single-main-window-initial", singleMainWindow(), detail: "Exactly one standard management window.", required: true)
+            // The compact layout is visited after the main-window journeys.
+            // Exercise the fresh default, then keep these generated assets
+            // current for this isolated run. Expiry has its own timed checks.
+            try check("tray-fresh-duration", modules.tray.screenshotDisplaySeconds == 120,
+                      detail: "The fresh tray defaults to two minutes.", required: true)
+            modules.tray.setScreenshotDisplaySeconds(600)
+            try check("tray-layout-input", modules.tray.screenshotDisplaySeconds == 600,
+                      detail: "Only this disposable profile keeps the five generated pictures for ten minutes.", required: true)
 
             navigation.showModules()
             // Preserve the actual UI before probing any accessibility bridge.

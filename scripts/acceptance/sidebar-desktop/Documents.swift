@@ -208,6 +208,12 @@ final class Documents: NSObject, NSApplicationDelegate {
         window.isReleasedWhenClosed = false
         window.title = titles[index % titles.count]
         window.tabbingMode = .disallowed
+        // Stage Manager can park an inactive fixture in its thumbnail strip.
+        // Only the disposable local gallery may join the current app set.
+        // Ordinary-window studies and CI keep their native document behavior.
+        if #available(macOS 15.0, *), localGallery {
+            window.collectionBehavior = [.canJoinAllApplications]
+        }
         window.isMovable = false
         let scroll = NSScrollView(frame: .zero)
         scroll.hasVerticalScroller = true; scroll.autohidesScrollers = true; scroll.borderType = .noBorder
@@ -281,8 +287,9 @@ final class Documents: NSObject, NSApplicationDelegate {
 }
 
 guard CommandLine.arguments.count == 2 else { exit(2) }
+let localGallery = ProcessInfo.processInfo.environment["NEARPANE_LOCAL_GALLERY"] == "1"
 let app = NSApplication.shared
-app.setActivationPolicy(.regular)
+app.setActivationPolicy(localGallery ? .accessory : .regular)
 let delegate = Documents(directory: URL(fileURLWithPath: CommandLine.arguments[1]))
 app.delegate = delegate
 app.run()

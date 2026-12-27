@@ -2,6 +2,8 @@
 """Run actual Saytile file ingestion in six cold processes and reopen each journal in another process.
 
 --professional uses three richer synthetic utterances in clean and noisy conditions.
+This direct SwiftPM check uses Apple Speech. After scripts/dev test, compare other
+installed engines with scripts/acceptance/voice-file-readback.sh --professional auto RESULT.json.
 No physical audio device, network model, account, or real user recording is used.
 """
 from array import array
@@ -170,35 +172,51 @@ def whole_pcm(source, saved):
                 identical=len(source)==len(saved) and length>0 and not any(difference))
 
 
-def subprocess_case(folder,phase):
-    env={**os.environ,"NEARPANE_OFFLINE":"1","NEARPANE_P4_FILE_PHASE":phase,"NEARPANE_P4_FILE_CASE":str(folder)}
-    p=subprocess.run(["bash","scripts/test.sh","--skip-build","--filter","coldFileJournalAndIndependentReopen"],cwd=ROOT,
+def subprocess_case(folder,phase,runner,model):
+    env={**os.environ,"NEARPANE_OFFLINE":"1","NEARPANE_P4_FILE_PHASE":phase,
+         "NEARPANE_P4_FILE_CASE":str(folder),"NEARPANE_P4_MODEL":model}
+    command=[str(runner)] if runner else ["bash","scripts/test.sh","--skip-build","--filter","coldFileJournalAndIndependentReopen"]
+    p=subprocess.run(command,cwd=ROOT,
                      env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=110)
     path=folder/(phase+".json")
     if p.returncode or not path.is_file():raise ValueError("isolated "+phase+" process returned "+str(p.returncode))
     return json.loads(path.read_bytes())
 
 
-def run(output, professional=False):
+def verify_source(digest, write, reopen, model):
+    if write["sourceSHA256"] != digest or reopen["sourceSHA256"] != digest:
+        raise ValueError("source changed between generation, record and reopen")
+    route=write["route"]
+    if route=="recordOnly" and model=="apple" and not write["appleDefaultInstalled"]:
+        return
+    if route not in ("apple", "qwen-small", "sherpa") or model not in ("auto", route):
+        raise ValueError("requested local model did not handle this case")
+
+
+def run(output, professional=False, runner=None, model="apple"):
     os.umask(0o077)
     out={"case":("six fresh file cases with three professional utterances and independent reopen" if professional else
                  "six fresh Saytile file processes, six independent store reopen processes, three unprimed Mandarin phrases"),
          "corpus":"professional-v1" if professional else "short-mandarin-v1",
-         "physicalAudioDevices":0,"paidAPICalls":0,"modelInstallRequests":0,"installedHost":"NOT_RUN","cases":[]}
+         "requestedModel":model,"physicalAudioDevices":0,"paidAPICalls":0,"modelInstallRequests":0,"installedHost":"NOT_RUN","cases":[]}
     if professional:
         out["scoring"] = "professional-facts-v2"
     output.parent.mkdir(parents=True,exist_ok=True)
     with output.open("x") as fp: json.dump(out,fp)
     def persist():
-        tmp=output.with_suffix(".next");tmp.write_text(json.dumps(out,ensure_ascii=False,indent=2)+"\n");os.replace(tmp,output)
-    build_env={**os.environ,"NEARPANE_OFFLINE":"1"}
-    build_env.pop("NEARPANE_P4_FILE_CASE",None);build_env.pop("NEARPANE_P4_FILE_PHASE",None)
-    # Rebuild this checkout's pinned domain and tests before asking SwiftPM to launch fresh processes with --skip-build.
-    build=subprocess.run(["bash","scripts/test.sh","--filter","coldFileJournalAndIndependentReopen"],cwd=ROOT,env=build_env,
-                         stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=360)
-    out["buildExit"]=build.returncode
-    if build.returncode:
-        out["status"]={"journalReopen":"BLOCKED","onsetPCM":"NOT_RUN","actualASRScored":0};persist();return
+        with tempfile.NamedTemporaryFile("w", dir=output.parent, delete=False) as tmp:
+            json.dump(out, tmp, ensure_ascii=False, indent=2)
+            tmp.write("\n")
+        os.replace(tmp.name, output)
+    if runner is None:
+        build_env={**os.environ,"NEARPANE_OFFLINE":"1"}
+        build_env.pop("NEARPANE_P4_FILE_CASE",None);build_env.pop("NEARPANE_P4_FILE_PHASE",None)
+        # Rebuild this checkout's pinned domain and tests before asking SwiftPM to launch fresh processes with --skip-build.
+        build=subprocess.run(["bash","scripts/test.sh","--filter","coldFileJournalAndIndependentReopen"],cwd=ROOT,env=build_env,
+                             stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=360)
+        out["buildExit"]=build.returncode
+        if build.returncode:
+            out["status"]={"journalReopen":"BLOCKED","onsetPCM":"NOT_RUN","actualASRScored":0};persist();return
     with tempfile.TemporaryDirectory(prefix="nearpane-p4-corpus.",dir="/private/tmp") as tmp:
         root=Path(tmp).resolve()
         for n,item in enumerate(selected_cases(professional)):
@@ -210,8 +228,9 @@ def run(output, professional=False):
                 clean=pcm(source);onset=first_voicing(clean)
                 if item["condition"]=="noise10dB":row["noise"]=add_noise(source,n+1)
                 original=pcm(source)
-                write=subprocess_case(folder,"record")
-                reopen=subprocess_case(folder,"reopen")
+                write=subprocess_case(folder,"record",runner,model)
+                reopen=subprocess_case(folder,"reopen",runner,model)
+                verify_source(row.get("noise", row["cleanSource"])["sha256"],write,reopen,model)
                 row.update(recordPID=write["actualProcessID"],reopenPID=reopen["actualProcessID"],sourceSHA256=write["sourceSHA256"],
                            route=write["route"],appleDefaultInstalled=write["appleDefaultInstalled"])
                 if row["recordPID"]==row["reopenPID"] or write["recordings"]!=reopen["recordings"] or len(write["recordings"])!=1:
@@ -225,7 +244,7 @@ def run(output, professional=False):
                     aggregate.update(path.read_bytes()); saved.extend(pcm(path))
                 if len(saved)!=rec["frames"] or aggregate.hexdigest()!=rec.get("audioSHA256"):raise ValueError("reopened WAV bytes or frames mismatch")
                 row.update(journal="PASS",recordingID=rec["id"],journalSHA256=rec["audioSHA256"],state=rec["state"],frames=rec["frames"],
-                           onset=alignment(original,saved,onset),pcm=whole_pcm(original,saved))
+                           recognitionState=rec["recognitionState"],onset=alignment(original,saved,onset),pcm=whole_pcm(original,saved))
                 if rec["state"]=="final" and rec.get("preferredFinalID") and rec.get("finalSHA256"):
                     actual=rec["textForFixtureScoring"]
                     if hashlib.sha256(actual.encode()).hexdigest()!=rec["finalSHA256"]:raise ValueError("final hash differs from reopened preferred text")
@@ -237,7 +256,8 @@ def run(output, professional=False):
                     else:
                         row["finalComparison"]=cold.compare(item["phrase"],actual)
                         row["utteranceAccuracy"]="PASS" if cold.normalized(actual)==cold.normalized(item["phrase"]) else "FAIL"
-                elif not row["appleDefaultInstalled"]:row["utteranceAccuracy"]="BLOCKED_DEFAULT_MODEL_NOT_INSTALLED"
+                elif row["route"]=="recordOnly":row["utteranceAccuracy"]="BLOCKED_DEFAULT_MODEL_NOT_INSTALLED"
+                elif rec["recognitionState"]=="failed":row["utteranceAccuracy"]="RECOGNITION_FAILED"
                 else:row["utteranceAccuracy"]="UNKNOWN_NO_PREFERRED_FINAL"
             except (ValueError,KeyError,OSError,subprocess.SubprocessError) as exc:
                 row["reason"]=str(exc)[:160]
@@ -248,6 +268,7 @@ def run(output, professional=False):
                    "onsetPCM":"FAIL" if "FAIL" in onsets else "PASS" if all(s=="PASS" for s in onsets) else "UNKNOWN",
                    "distinctColdProcesses":len({p for p in all_processes if p}),
                    "wholePCMByteIdenticalCases":sum(x.get("pcm",{}).get("identical",False) for x in out["cases"]),
+                   "failedRecognitions":sum(x["utteranceAccuracy"]=="RECOGNITION_FAILED" for x in out["cases"]),
                    "actualASRScored":sum(x["utteranceAccuracy"] in ("PASS","FAIL") for x in out["cases"])}
     if professional:
         scored=[x["professionalComparison"] for x in out["cases"] if "professionalComparison" in x]
@@ -259,6 +280,7 @@ def run(output, professional=False):
             "punctuationSequenceMatchCases":sum(x["punctuationSequenceMatches"] for x in scored),
         }
     persist()
+    return out["status"]
 
 
 if __name__=="__main__":

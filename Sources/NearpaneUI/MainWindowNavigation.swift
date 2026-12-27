@@ -125,6 +125,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         var handledLinkRevision: UInt64?
         var searchMatchIndex = 0
         var taskFilter = "all"
+        var pendingTaskStep: Int?
         var taskScrollID: UUID?
         var unfilteredTaskID: UUID?
         struct Viewport: Equatable {

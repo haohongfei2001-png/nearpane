@@ -135,10 +135,10 @@ private final class DomainInput: VoiceInput {
     var isArchiveRetryInProgress: Bool { audio.reprocessingID != nil }
     func retry(_ id: UUID) async throws {
         let generation = captureGeneration
-        let selected = try profile?.configurationForInput() ?? RecognitionConfiguration()
-        await configure(selected)
-        let expected = try await VoiceRecognitionProfile.retryConfiguration(selected, for: id, in: recordings)
-        // Old audio may remain local even when new recordings can use the API.
+        let expected = try await profile?.retryConfiguration(for: id, in: recordings) ?? RecognitionConfiguration()
+        // A local retry restricts this ticket only. Replacing the input route
+        // would also cancel unrelated recognition and change future speech.
+        if expected.cloudEnabled { await configure(expected) }
         try await checkReadiness(expected, generation: generation)
         audio.completeStartupRecovery()
         await audio.retry(recordingID: id, expectedConfiguration: expected)

@@ -184,7 +184,7 @@ function concealed(hiding = false) {
   releaseControls()
   const previous = root
   returnConversation = previous.resumeURL || home
-  voiceRestartNotice = !!previous.draftAtRisk
+  voiceRestartNotice = mayHaveDraft(previous)
   root = undefined
   previous.clearDelay()
   panel.contentView.removeChildView(previous)
@@ -467,7 +467,7 @@ function render() {
   const loading = !page.painted && !page.paintingError
   if (!controlsParked && (loading || label)) ensureControls()
   // A queued action only belongs to the document and notice that offered it.
-  const identity = label ? JSON.stringify([page.webContents.id, notice, label, action]) : undefined
+  const identity = label ? JSON.stringify([page.webContents.id, notice, label, action, editRevision]) : undefined
   if (identity !== actionIdentity) {
     actionIdentity = identity
     actionRevision++
@@ -509,6 +509,11 @@ function loadHome(destination = home) {
   root.resumeURL = conversationReturnURL(destination, home)
   root.webContents.loadURL(destination).catch(() => {})
 }
+// A safe URL determines where retry can go, not whether the current
+// document can contain edits. Keep the same rule for failure and recovery.
+function mayHaveDraft(page) {
+  return !!page.draftAtRisk || (page.painted && !page.login && !page.paintingError)
+}
 let recovering = false
 async function recoverPage(returnHome = false, back = false) {
   if (!root || popup || recovering || quitting || interruptions.size || !panel.isVisible()) return
@@ -516,9 +521,7 @@ async function recoverPage(returnHome = false, back = false) {
   const route = page.resumeURL
   const destination = returnHome ? home : route || home
   if (back && !page.webContents.navigationHistory?.canGoBack()) return
-  // A route is an allowed reload destination, not evidence about unsent
-  // edits. The visible document can contain a draft even with no safe URL.
-  if (page.draftAtRisk || (page.painted && !page.login && !page.paintingError)) {
+  if (mayHaveDraft(page)) {
     const revision = actionRevision, document = editRevision
     const permission = voiceEpoch, allowed = micAllowed
     recovering = true
@@ -711,6 +714,18 @@ function createPage(options = {}, child = false) {
     if (!inBoard || child || wc.isDestroyed()) return
     void syncStyle(wc.getURL(), { newDocument, suspended: !!(page.login || page.onboarding) })
   }
+  // An editable conversation can appear through pushState or dismissal
+  // of consent, without another dom-ready. Preserve its risk until a new
+  // document commits, even if an intervening route has no safe return URL.
+  function presentDocument() {
+    const chat = !child && page.painted && !page.login && !page.onboarding && !!page.resumeURL
+    if (chat) page.draftAtRisk = true
+    if (page !== active()) return
+    if (chat && voiceRestartNotice) {
+      voiceRestartNotice = false
+      notify('已停止收音。原页未发送的内容可能未保留。')
+    } else render()
+  }
   // Consent can appear asynchronously on the regular board URL. Only a
   // layout bit crosses this isolated world. Never read messages or choose consent.
   let documentID = 0
@@ -726,11 +741,12 @@ function createPage(options = {}, child = false) {
       if (id !== documentID || wc.isDestroyed() || typeof next !== 'boolean' || next === previous) return
       page.onboarding = next
       updateStyle()
-      if (page === active()) render()
+      presentDocument()
     }
   }
   function started() {
-    ++documentID
+    // Keep observing the old document until it is actually replaced.
+    // A provisional request can fail or be cancelled without a new DOM.
     editRevision++
     page.navigating = true
     if (page === root) voiceEpoch++
@@ -752,7 +768,10 @@ function createPage(options = {}, child = false) {
   }
   function committed(url, sameDocument = false) {
     if (sameDocument) editRevision++
-    if (page === root && !sameDocument) revokeVoice()
+    else {
+      ++documentID
+      if (page === root) revokeVoice()
+    }
     if (child && url === 'about:blank') {
       page.painted = false
       page.login = null
@@ -780,21 +799,22 @@ function createPage(options = {}, child = false) {
       if (page === popup) resumeOpener(false)
       page.paintingError = false
     }
-    if (page === active()) render()
+    if (sameDocument) presentDocument()
+    else if (page === active()) render()
   }
   function failed(lost = false) {
-    ++documentID
-    page.onboarding = false
     page.navigating = false
     clearDelay()
     // A failed provisional navigation may leave the previous interactive
     // document intact. Keep it visible and require confirmation before
     // another attempt. Only a destroyed renderer proves the old DOM is gone.
-    if (!lost && page.draftAtRisk && page.painted) {
+    if (!lost && !child && page.painted && mayHaveDraft(page)) {
       page.stalled = '未能载入，请等待或重试。'
       if (page === active()) render()
       return
     }
+    ++documentID
+    page.onboarding = false
     if (lost) page.draftAtRisk = false
     page.downloads = {}
     if (page === popup) resumeOpener(false)
@@ -813,15 +833,8 @@ function createPage(options = {}, child = false) {
     if (page.paintingError || quitting || wc.isDestroyed()) return
     page.painted = true
     page.navigating = false
-    if (!child && !page.login && !page.onboarding && conversationReturnURL(wc.getURL(), home))
-      page.draftAtRisk = true
-    if (page === active()) {
-      if (!child && voiceRestartNotice && page.draftAtRisk && !page.login && !page.onboarding) {
-        voiceRestartNotice = false
-        notify('已停止收音。原页未发送的内容可能未保留。')
-      } else render()
-      focusPage()
-    }
+    presentDocument()
+    if (page === active()) focusPage()
   }
   wc.on('dom-ready', () => {
     if (page.paintingError || (child && !trusted(wc.getURL()))) return

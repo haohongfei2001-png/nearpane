@@ -145,8 +145,11 @@ def run(repo: Path, output: Path, candidate: Path, args: argparse.Namespace) -> 
                             str(Path(__file__).with_name("Documents.swift")), "-o", str(executable)],
                            stdout=log, stderr=subprocess.STDOUT, check=True, timeout=90)
         subprocess.run(["/usr/bin/codesign", "--force", "--deep", "--sign", "-", str(documents)], check=True, capture_output=True)
+        local_gallery = not args.workspace_study and os.environ.get("GITHUB_ACTIONS") != "true"
+        receipt["documentMode"] = "local-gallery" if local_gallery else "regular"
         with (output / "documents.log").open("w") as log:
-            fixture = subprocess.Popen([str(executable), str(document_directory)], stdout=log, stderr=subprocess.STDOUT)
+            fixture = subprocess.Popen([str(executable), str(document_directory)], stdout=log, stderr=subprocess.STDOUT,
+                                       env=dict(os.environ, NEARPANE_LOCAL_GALLERY="1" if local_gallery else "0"))
         ready = False
         for _ in range(150):
             try:

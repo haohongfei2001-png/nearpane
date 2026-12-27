@@ -107,13 +107,23 @@ private final class MemoryVoiceKeys: VoiceCredentialAccess {
         let record = try await store.createRecording()
         let config = try profile.enable(language: .chineseEnglishMixed, workspace: "", region: "",
                                         expertKey: "test-1", fusionKey: "test-2", consent: true)
-        #expect(try await !VoiceRecognitionProfile.retryConfiguration(config, for: record.id, in: store).cloudEnabled)
+        keys.unavailable = true
+        var local = config
+        local.cloudEnabled = false
+        #expect(try await profile.retryConfiguration(for: record.id, in: store) == local)
+        #expect(keys.presenceChecks == 0)
         try await store.authorizeCloudRecovery(recordingID: record.id, configuration: config)
-        #expect(try await VoiceRecognitionProfile.retryConfiguration(config, for: record.id, in: store) == config)
+        await #expect(throws: (any Error).self) { try await profile.retryConfiguration(for: record.id, in: store) }
+        #expect(keys.presenceChecks > 0)
+        keys.unavailable = false
+        #expect(try await profile.retryConfiguration(for: record.id, in: store) == config)
         try profile.disable()
-        let updated = try profile.enable(language: .chineseEnglishMixed, workspace: "", region: "",
-                                         expertKey: "test-3", fusionKey: "test-4", consent: true)
-        #expect(try await !VoiceRecognitionProfile.retryConfiguration(updated, for: record.id, in: store).cloudEnabled)
+        _ = try profile.enable(language: .chineseEnglishMixed, workspace: "", region: "",
+                               expertKey: "test-3", fusionKey: "test-4", consent: true)
+        keys.unavailable = true
+        let previousChecks = keys.presenceChecks
+        #expect(try await !profile.retryConfiguration(for: record.id, in: store).cloudEnabled)
+        #expect(keys.presenceChecks == previousChecks)
         try await store.close()
     }
 

@@ -74,6 +74,7 @@ struct NotebookLibraryView: View {
         if kind == .tasks, let saved = navigation?.notebookBookmark(for: .tasksArchive) {
             _taskFilter = ViewState(initialValue: TaskFilter(rawValue: saved.taskFilter) ?? .all)
             _query = ViewState(initialValue: saved.query)
+            _pendingTaskStep = ViewState(initialValue: saved.pendingTaskStep)
             _restoredTaskScrollID = ViewState(initialValue: saved.taskScrollID)
             _taskViewport = ViewState(initialValue: saved.taskViewport)
         }
@@ -799,6 +800,7 @@ struct NotebookLibraryView: View {
             taskFilter = TaskFilter(rawValue: bookmark.taskFilter) ?? .all
             taskScrollID = bookmark.taskScrollID
             if kind == .tasks {
+                pendingTaskStep = bookmark.pendingTaskStep
                 restoredTaskScrollID = bookmark.taskScrollID
                 taskViewport = bookmark.taskViewport
                 unfilteredViewport = bookmark.unfilteredViewport
@@ -818,11 +820,16 @@ struct NotebookLibraryView: View {
         openingSearch = false
         pendingFindTerm = nil
         guard kind != .vocabulary else { return }
+        // A pending query or Return belongs to the next results, not the
+        // still-mounted rows. Those rows may have the same IDs as the hits.
+        let savePosition = pendingTaskStep == nil
         navigation?.rememberNotebookBookmark(.init(query: query, selectedDate: selectedDate,
             targetBlockID: targetBlockID, handledLinkRevision: handledLinkRevision,
             searchMatchIndex: selectedMatchIndex, taskFilter: taskFilter.rawValue,
-            taskScrollID: restoredTaskScrollID ?? taskScrollID, unfilteredTaskID: unfilteredTask,
-            taskViewport: taskViewport, unfilteredViewport: unfilteredViewport), for: archivePage)
+            pendingTaskStep: pendingTaskStep,
+            taskScrollID: savePosition ? (restoredTaskScrollID ?? taskScrollID) : nil,
+            unfilteredTaskID: unfilteredTask, taskViewport: savePosition ? taskViewport : nil,
+            unfilteredViewport: unfilteredViewport), for: archivePage)
     }
 
     private func applyNavigation() {

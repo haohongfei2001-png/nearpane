@@ -54,7 +54,8 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     @Published fileprivate var report: PersonalArchive.Report?
     @Published private(set) var diskUsage: ProfileFootprint?
     @Published private(set) var recoveryPreview: PersonalArchive.Preview?
-    @Published private(set) var recoveredWriting: URL?
+    @Published private var writingCopy: PersonalArchive.Transfer?
+    var recoveredWriting: URL? { writingCopy?.folder }
     @Published private(set) var writingPlan: RecoveredWriting.Plan?
     @Published private var committingWriting = false
     @Published private(set) var inspectingCopy = false
@@ -244,7 +245,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         report = nil
         recoveryPreview = nil
         writingPlan = nil
-        recoveredWriting = nil
+        writingCopy = nil
         committingWriting = false
         inspectingCopy = false
         diskUsage = nil
@@ -371,7 +372,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         busy = true
         isTransferring = transferring
         if !measuring {
-            if !keepResult { result = nil; recoveredWriting = nil }
+            if !keepResult { result = nil; writingCopy = nil }
             message(progress)
         }
         let generation = epoch
@@ -561,13 +562,13 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     }
 
     func reviewRecoveredWriting() {
-        guard !busy, let folder = recoveredWriting, result == folder, let archive, let modules = writingModules else { return }
+        guard !busy, let copy = writingCopy, result == copy.folder, let archive, let modules = writingModules else { return }
         inspectingCopy = true
         run("正在核对取回的笔记和待办…", transferring: false, keepResult: true, work: {
-            let source = try archive.verifiedWriting(in: folder) { try RecoveredWriting(directory: $0) }
+            let source = try archive.verifiedWriting(in: copy) { try RecoveredWriting(directory: $0) }
             return try await modules.reviewWriting(source)
         }) { plan in
-            self.result = folder
+            self.result = copy.folder
             self.writingPlan = plan
             self.message("")
         }
@@ -576,20 +577,20 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     func dismissWriting() { writingPlan = nil }
 
     func confirmWriting(scope: RecoveredWriting.Plan.Scope = .all) {
-        guard !busy, let plan = writingPlan?.selecting(scope), plan.canAdd, let folder = recoveredWriting,
-              result == folder, let archive, let modules = writingModules, mayWrite() else { return }
+        guard !busy, let plan = writingPlan?.selecting(scope), plan.canAdd, let copy = writingCopy,
+              result == copy.folder, let archive, let modules = writingModules, mayWrite() else { return }
         writingPlan = nil
         // The selected data is already in memory. Once admitted, saving must
         // drain completely, just like keyboard input and pending text exports.
         committingWriting = true
         run("正在加入笔记和待办…", transferring: true, keepResult: true, work: {
             // The review sheet may have stayed open while the copy moved.
-            try archive.verifiedWriting(in: folder) { _ in () }
+            try archive.verifiedWriting(in: copy) { _ in () }
             try await modules.addWriting(plan)
         }) { _ in
-            self.result = folder
+            self.result = copy.folder
             // A user who brought back only one collection may still need the other.
-            self.recoveredWriting = scope == .all ? nil : folder
+            if scope == .all { self.writingCopy = nil }
             self.diskUsage = nil
             self.report = nil
             self.message("已加入 \(plan.notes) 段笔记和 \(plan.tasks) 项待办。原副本已保留。")
@@ -604,7 +605,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         run("正在校验并取回副本…", transferring: true, writingFallback: !preview.writingOnly, work: {
             try archive.recoverResult(preview)
         }) { final in
-            self.recoveredWriting = final.notices.health == .ready ? final.folder : nil
+            self.writingCopy = final.notices.health == .ready ? final : nil
             let speech = preview.report.count(.speech) > 0
             self.finishTransfer(final, speech ? "已取回独立副本。转写与所选原音在 VoiceExport 中，未导入当前资料库。" : "已取回独立副本。当前应用中的内容未改变。")
         }

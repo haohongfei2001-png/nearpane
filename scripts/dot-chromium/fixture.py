@@ -227,6 +227,30 @@ async function requestSystemAudio() { return true }
         // retire an idle loading strip before it ever paints. Request a real
         // notice after the popup closes, within the same host deadline.
         await check(() => root?.painted && !root.navigating && !popup, 'persistence page not ready', 10000)
+        if (process.env.DOT_FIXTURE === 'draft') {
+          // After the cold restart probe, enter Dot without another DOM-ready.
+          const wc = root.webContents, base = require('./policy.cjs').base
+          await check(() => wc.executeJavaScript('window.qaStored === true'), 'missing restart marker')
+          await wc.loadURL(base + '/capability')
+          if (panel.isVisible() || wc.getURL() !== base + '/capability') throw Error('not isolated')
+          await wc.executeJavaScript(`(() => {
+            history.pushState(null, '', '/dots/thread-1?transient=1')
+            document.body.innerHTML = '<textarea>未发送</textarea><input type=file>'
+            document.querySelector('textarea').setSelectionRange(1, 3)
+            const data = new DataTransfer()
+            data.items.add(new File(['附件内容'], 'draft.txt'))
+            document.querySelector('input').files = data.files
+          })()`)
+          await check(() => root.resumeURL === base + '/dots/thread-1', 'same-document entry not seen')
+          wc.emit('did-fail-load', {}, -105, '', base + '/dots/failure', true)
+          if (!root.painted || !root.stalled || !await wc.executeJavaScript(`(async () => {
+            const box = document.querySelector('textarea')
+            return box?.value === '未发送' && box.selectionStart === 1 && box.selectionEnd === 3 &&
+              await document.querySelector('input').files[0].text() === '附件内容'
+          })()`)) throw Error('same-document failure hid the editor or dropped unsent data')
+          wc.emit('responsive')
+          console.log('PASS same-document entry, synthetic failure, unsent text, selection and attachment')
+        }
         notify('附件已保存')
         await check(() => ui(`document.getElementById('note').textContent === '附件已保存' &&
           !document.querySelector('aside').hidden && !document.getElementById('return').hidden &&
@@ -1310,7 +1334,7 @@ if __name__ == '__main__':
                     LAUNCH
                 } else {
                     localStorage.removeItem('MARKER')
-                    fetch('/stored')
+                    fetch('/stored').then(() => { window.qaStored = true })
                 }
                 </script>""".replace('MARKER',tag).replace('LAUNCH',
                     "const w=window.open('about:blank');setTimeout(()=>w.location.replace('/jump'), 140)" if return_test else "window.open('/jump')")
@@ -1465,7 +1489,8 @@ if __name__ == '__main__':
     for attempt in range(2):
         outcome.clear()
         status_ready.clear()
-        with subprocess.Popen([exe, str(server.server_port)], stdin=subprocess.PIPE) as child:
+        env = dict(os.environ, DOT_FIXTURE='draft' if attempt else 'persistence')
+        with subprocess.Popen([exe, str(server.server_port)], stdin=subprocess.PIPE, env=env) as child:
             try:
                 # A warm website may finish before the independent strip.
                 # Do not send quit until both report in the same 10 s budget.

@@ -94,8 +94,11 @@ struct PersonalArchive: Sendable {
     // No directory enumeration or copying of old revisions into the target.
     private static let writingInputs = ["sidebar-notebook.json", "sidebar-notebook.v1-backup.json",
                                         "sidebar-notebook.journal-v1.jsonl", "sidebar-notebook.journal-v2.jsonl"]
-    private static func isWritingInput(_ path: String) -> Bool {
-        writingInputs.contains { path == "Nearpane/" + $0 }
+    private static func writingHashes(in files: [String: String]) -> [String: String] {
+        writingInputs.reduce(into: [:]) { result, name in
+            let path = "Nearpane/" + name
+            result[path] = files[path]
+        }
     }
 
     // Root is the active profile's Nearpane directory, never guessed from HOME.
@@ -380,6 +383,7 @@ struct PersonalArchive: Sendable {
     struct Transfer: Sendable {
         let folder: URL
         let notices: Notices
+        fileprivate let writingHashes: [String: String]
     }
 
     func backup(to destination: URL, voiceBytes: Int64,
@@ -448,7 +452,7 @@ struct PersonalArchive: Sendable {
         // An explicit partial recovery has its own complete set of expected
         // files. Never infer it from what's left in a damaged directory.
         let limited = writingOnly || manifest.writingOnly == true
-        let files = limited ? manifest.files.filter { Self.isWritingInput($0.key) } : manifest.files
+        let files = limited ? Self.writingHashes(in: manifest.files) : manifest.files
         if manifest.writingOnly == true && (manifest.version != 1 ||
             !manifest.files.keys.allSatisfy({ $0.hasPrefix("Nearpane/sidebar-notebook.") })) { throw Failure.invalid }
         if limited && files["Nearpane/sidebar-notebook.json"] == nil { throw Failure.invalid }
@@ -510,17 +514,24 @@ struct PersonalArchive: Sendable {
 
     // A recovered folder is user-owned and may have changed since the
     // transfer. Only a complete, still verified writing set may enter the editor.
-    func verifiedWriting<T>(in copy: URL, read: (URL) throws -> T) throws -> T {
+    func verifiedWriting<T>(in transfer: Transfer, read: (URL) throws -> T) throws -> T {
+        let copy = transfer.folder
         let index = try Self.readIndex(copy)
+        // A second valid copy can replace this directory while the review is
+        // open. Verify the writing set originally recovered, not just the new
+        // folder's internal consistency. Unrelated media never enter this check.
+        guard Self.writingHashes(in: index.files) == transfer.writingHashes else {
+            throw Failure.writingChanged
+        }
         let recovered = Self(root: copy.appendingPathComponent("Nearpane"))
         let files = try recovered.report(writingOnly: true).items
-        let expected = index.files.keys.filter(Self.isWritingInput)
-        guard expected.contains("Nearpane/sidebar-notebook.json"), Set(files.map(\.path)) == Set(expected)
+        let expected = transfer.writingHashes
+        guard expected["Nearpane/sidebar-notebook.json"] != nil, Set(files.map(\.path)) == Set(expected.keys)
         else { throw Failure.invalid }
         for entry in files {
             let input = copy.appendingPathComponent(entry.path)
             let opened = try Self.digest(input, entry: entry)
-            guard opened.item == entry, opened.hash == index.files[entry.path] else { throw Failure.writingChanged }
+            guard opened.item == entry, opened.hash == expected[entry.path] else { throw Failure.writingChanged }
         }
         let value = try read(recovered.root)
         guard try recovered.report(writingOnly: true).items == files,
@@ -722,7 +733,8 @@ struct PersonalArchive: Sendable {
         let name = (expected == nil ? backupName : recoveryName) + date + "-" + id.prefix(8)
         let final = target.appendingPathComponent(name, isDirectory: true)
         try fm.moveItem(at: stage, to: final)
-        return Transfer(folder: final, notices: Notices(health: health, omittedCaptures: omitted))
+        return Transfer(folder: final, notices: Notices(health: health, omittedCaptures: omitted),
+                        writingHashes: Self.writingHashes(in: digests))
     }
 
     /// Each profile can opt in independently. Only files carrying our exact
@@ -761,10 +773,11 @@ struct PersonalArchive: Sendable {
         guard bytes.count == info.st_size,
               file.lastPathComponent.hasSuffix(Self.hashText(bytes) + ".txt"),
               let current = try Self.metadata(file) else { return false }
-        return current.st_ino == info.st_ino && current.st_dev == info.st_dev
-            && current.st_size == info.st_size && current.st_nlink == 1
-            && current.st_mtimespec.tv_sec == info.st_mtimespec.tv_sec
-            && current.st_mtimespec.tv_nsec == info.st_mtimespec.tv_nsec
+        // A sync client may restore mtime after an in-place edit. Use the same
+        // change stamp as backup validation before reusing or expiring a copy.
+        let name = file.lastPathComponent
+        return current.st_nlink == 1
+            && Item(group: .notes, path: name, info: current) == Item(group: .notes, path: name, info: info)
     }
     private func deleteSnapshot(_ file: URL, inspected: ((URL, Int) -> Void)? = nil) throws {
         guard try matchesSnapshot(file, inspected: inspected) else { return }

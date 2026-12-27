@@ -36,18 +36,18 @@ struct ArchiveScopeTests {
         let raw = try JSONEncoder().encode(entry)
         try raw.write(to: journal)
         let archive = PersonalArchive(root: live)
-        let copy: URL
+        let transfer: PersonalArchive.Transfer
         if recovering {
             let full = try archive.backup(to: base)
-            copy = try archive.recover(archive.preview(full, to: base, writingOnly: true))
+            transfer = try archive.recoverResult(archive.preview(full, to: base, writingOnly: true))
         } else {
-            copy = try archive.backup(to: base, writingOnly: true)
+            transfer = try archive.backupResult(to: base, writingOnly: true)
         }
-        let directory = copy.appendingPathComponent("Nearpane")
+        let directory = transfer.folder.appendingPathComponent("Nearpane")
         #expect(try fm.contentsOfDirectory(atPath: directory.path) == ["sidebar-notebook.json"])
         let exported = try Data(contentsOf: directory.appendingPathComponent("sidebar-notebook.json"))
         #expect(!String(decoding: exported, as: UTF8.self).contains("private-"))
-        let writing = try archive.verifiedWriting(in: copy) { try RecoveredWriting(directory: $0) }
+        let writing = try archive.verifiedWriting(in: transfer) { try RecoveredWriting(directory: $0) }
         #expect(writing.source.words.isEmpty && writing.source.calculation.isEmpty)
         #expect(writing.source.writingSession == nil)
         let recipient = SidebarNotebook(directory: base.appendingPathComponent("new/Nearpane"))
@@ -168,7 +168,8 @@ struct ArchiveScopeTests {
     }
 
 #if DEBUG
-    @MainActor @Test func refreshedStatisticsRetainTheCopyAndRecheckItBeforeAdding() async throws {
+    @MainActor @Test(arguments: ["missing", "beforeReview", "beforeConfirm"])
+    func refreshedStatisticsRetainTheCopyAndRecheckItBeforeAdding(_ swap: String) async throws {
         let fm = FileManager.default, base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? fm.removeItem(at: base) }
         let old = base.appendingPathComponent("old/Nearpane")
@@ -201,13 +202,32 @@ struct ArchiveScopeTests {
         try await drain()
         #expect(panel.canBackupWritingOnly && panel.recoveredWriting == copy)
         try fm.removeItem(at: link)
+        func replaceCopy() throws {
+            try fm.moveItem(at: copy, to: base.appendingPathComponent("moved"))
+            guard swap != "missing" else { return }
+            // Another complete, internally valid transfer now occupies the
+            // same path. Neither the new bytes nor the stale plan may enter.
+            try #require(book.updateContinuousText("别的副本") && book.retrySave())
+            let archive = PersonalArchive(root: old)
+            let replacement = try archive.recover(archive.backup(to: base), to: base)
+            try fm.moveItem(at: replacement, to: copy)
+        }
+        if swap == "beforeReview" { try replaceCopy() }
         panel.reviewRecoveredWriting()
         try await drain()
-        try #require(panel.writingPlan?.canAdd == true)
-        try fm.moveItem(at: copy, to: base.appendingPathComponent("moved"))
-        panel.confirmWriting()
-        try await drain()
+        if swap == "beforeReview" {
+            #expect(panel.writingPlan == nil)
+        } else {
+            try #require(panel.writingPlan?.canAdd == true)
+            try replaceCopy()
+            panel.confirmWriting()
+            try await drain()
+        }
+        if swap != "missing" {
+            #expect(panel.transferMessage == PersonalArchive.Failure.writingChanged.localizedDescription)
+        }
         #expect(modules.notebook.continuousText == "本机")
+        #expect(SidebarNotebook(directory: live).continuousText == "本机")
         panel.recover()
         try await drain()
         panel.confirmRecovery()

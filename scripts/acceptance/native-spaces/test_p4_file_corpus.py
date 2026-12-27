@@ -28,6 +28,24 @@ class DigitalOnsetEvidence(unittest.TestCase):
         self.assertEqual(proof["first320SamplesMaxDelta"],1)
 
 class ProfessionalQualityEvidence(unittest.TestCase):
+    def test_same_source_and_selected_engine_are_required(self):
+        write={"sourceSHA256":"generated","route":"qwen-small","appleDefaultInstalled":True}
+        reopen={"sourceSHA256":"generated"}
+        for model in ("auto","qwen-small"):
+            corpus.verify_source("generated",write,reopen,model)
+        for model in ("sherpa","apple"):
+            with self.assertRaises(ValueError):
+                corpus.verify_source("generated",write,reopen,model)
+        for phase in (write,reopen):
+            phase["sourceSHA256"]="replaced"
+            with self.assertRaises(ValueError):
+                corpus.verify_source("generated",write,reopen,"auto")
+            phase["sourceSHA256"]="generated"
+        write.update(route="recordOnly",appleDefaultInstalled=False)
+        corpus.verify_source("generated",write,reopen,"apple")
+        with self.assertRaises(ValueError):
+            corpus.verify_source("generated",write,reopen,"qwen-small")
+
     def test_numeric_rendering_and_case_can_match_without_hiding_cer(self):
         item=corpus.PROFESSIONAL[0]
         evidence=corpus.professional_score(item,"请核对编号 a172，金额 3,025.50 元。")

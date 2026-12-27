@@ -472,6 +472,41 @@ struct PersonalArchiveTests {
         }
     }
 
+    @Test(arguments: [0, 8])
+    func inPlaceHistoryEditWithRestoredModificationTimeIsNeverRetiredOrReused(days: Int) throws {
+        try fixture { _, archive in
+            try put("persisted", "sidebar-notebook.json", in: archive.root)
+            try archive.setHistory(true)
+            let day = Date(timeIntervalSince1970: 1_767_225_600)
+            try archive.checkpoint(now: day) { _ in "旧稿" }
+            let fm = FileManager.default
+            let prior = try #require(fm.contentsOfDirectory(at: archive.history, includingPropertiesForKeys: nil)
+                .first { $0.pathExtension == "txt" })
+            try fm.setAttributes([.modificationDate: day], ofItemAtPath: prior.path)
+            let edited = Data("新稿".utf8)
+            var changed = false
+            try archive.checkpoint(now: day.addingTimeInterval(Double(days) * 86400), inspected: { url, _ in
+                guard url == prior, !changed else { return }
+                // A sync provider can update the existing inode after the read
+                // and restore its mtime. Both versions have the same byte count.
+                do {
+                    let handle = try FileHandle(forWritingTo: prior)
+                    try handle.write(contentsOf: edited)
+                    try handle.close()
+                    try fm.setAttributes([.modificationDate: day], ofItemAtPath: prior.path)
+                    changed = true
+                } catch { Issue.record("Could not edit synthetic snapshot: \(error)") }
+            }) { _ in "新副本" }
+            #expect(changed)
+            #expect((try? Data(contentsOf: prior)) == edited)
+            let outputs = try fm.contentsOfDirectory(at: archive.history, includingPropertiesForKeys: nil)
+                .filter { $0.pathExtension == "txt" }
+            #expect(try outputs.contains { try Data(contentsOf: $0) == Data("新副本".utf8) })
+            try PersonalArchive(root: archive.root).clearHistory()
+            #expect((try? Data(contentsOf: prior)) == edited)
+        }
+    }
+
     @Test func privateHistoryDefaultsOffKeepsThreeDaysSkipsDuplicatesAndCleansOnlyGeneratedCopies() throws {
         try fixture { _, archive in
             try put("persisted", "sidebar-notebook.json", in: archive.root)

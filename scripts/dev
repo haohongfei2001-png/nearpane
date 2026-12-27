@@ -30,7 +30,7 @@ FILTERS = {
               "WorkspacePanelTests/upperMiddleAndLowerColumnButtonsDirectlyChooseTheirDomainsOnEveryEdge|"
               "CompactRailPlacementTests|BoardDragGestureTests|DomainButtonBoardTests|Fullscreen.*Tests|PanelResizeGripTests|FullscreenRailAnchoringTests"),
     "visual": ("PreferenceAccessibilityTests|WorkbenchVisualPolicyTests|SettingsPlacementPersistenceTests|"
-               "SettingsPreferencePersistenceTests|PaneAppearanceTests|SidebarVisual.*Tests|SettingsExperienceTests|DomainButtonBoardTests|PanelGlassSettingsTests|SurfaceGlassTests|RefinedPlacementTests|MainWindowNavigationTests"),
+               "SettingsPreferencePersistenceTests|PaneAppearanceTests|SidebarVisual.*Tests|SettingsExperienceTests|TaskPresentationContinuityTests|DomainButtonBoardTests|PanelGlassSettingsTests|SurfaceGlassTests|RefinedPlacementTests|MainWindowNavigationTests"),
     "screenshot": ("TrayCaptureSessionTests|WindowCaptureBackendTests|CaptureConsentTests|TrayThumbnailTests|"
                    "LocalScreenshotDraftTests|Screenshot.*Tests|FilteredScreenshotCaptureTests|DomainButtonBoardTests|TrayLayoutTests|TrayWarehouseTests"),
     "music": "NearpaneLyricsTests|HostLyricsPresentationTests|FullscreenLyricMountTests",
