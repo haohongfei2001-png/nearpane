@@ -48,6 +48,25 @@ public struct RecoveredWriting: Sendable {
     public struct Plan: Sendable {
         let before, after: SidebarNotebook.Contents
         public let notes, tasks, duplicates, conflicts: Int
+        public let previousText: String
+        public enum Scope: Sendable, Hashable { case all, notes, tasks }
+
+        /// Restrict the already-reviewed delta, keeping live sessions, dates
+        /// and unrelated collections exactly as they were at review time.
+        public func selecting(_ scope: Scope) -> Self {
+            guard scope != .all else { return self }
+            var selected = before
+            if scope == .notes {
+                selected.days = after.days
+                selected.undatedBlocks = after.undatedBlocks
+            } else {
+                selected.taskRecords = after.taskRecords
+            }
+            return Self(before: before, after: selected,
+                        notes: scope == .notes ? notes : 0, tasks: scope == .tasks ? tasks : 0,
+                        duplicates: duplicates, conflicts: conflicts, previousText: previousText)
+        }
+
         public var canAdd: Bool { notes + tasks > 0 }
         public var summary: String {
             var text = "可加入 \(notes) 段笔记、\(tasks) 项待办"
@@ -64,6 +83,7 @@ public struct RecoveredWriting: Sendable {
         let local = Dictionary(uniqueKeysWithValues: current.records.map { ($0.id, $0) })
         var duplicates = 0, conflicts = 0, tasks = 0
         var keep = Set<UUID>()
+        var previous: [String] = []
         // Joined blocks can represent a single sentence across midnight. A
         // conflict anywhere in that chain must not splice two authors' text.
         var run: [SidebarNotebook.Record] = []
@@ -77,7 +97,12 @@ public struct RecoveredWriting: Sendable {
             let splitsJoinedText = insertingDate && !current.undatedBlocks.isEmpty &&
                 (run.first?.dateOrigin == .unknownLegacyDate || current.days.first?.blocks.first?.joinsPrevious == true)
             if matches == run.count { duplicates += matches }
-            else if splitsJoinedText || run.contains(where: { local[$0.id] != nil }) { conflicts += run.count }
+            else if splitsJoinedText || run.contains(where: { local[$0.id] != nil }) {
+                conflicts += run.count
+                if let snapshot = NotebookExport.noteSnapshot(run) {
+                    previous.append(snapshot.plainText)
+                }
+            }
             else { keep.formUnion(run.map(\.id)) }
         }
         for entry in source.records where entry.kind == .note {
@@ -87,7 +112,11 @@ public struct RecoveredWriting: Sendable {
         finishRun()
         for task in source.taskRecords where !task.body.isEmpty {
             if let other = local[task.id] {
-                if other == task { duplicates += 1 } else { conflicts += 1 }
+                if other == task { duplicates += 1 }
+                else {
+                    conflicts += 1
+                    previous.append(NotebookRecoveryText.taskText(task))
+                }
             } else {
                 merged.taskRecords.append(task)
                 tasks += 1
@@ -118,7 +147,8 @@ public struct RecoveredWriting: Sendable {
         }
         try merged.validate()
         return Plan(before: current, after: merged, notes: keep.count, tasks: tasks,
-                    duplicates: duplicates, conflicts: conflicts)
+                    duplicates: duplicates, conflicts: conflicts,
+                    previousText: previous.joined(separator: "\n\n"))
     }
 }
 

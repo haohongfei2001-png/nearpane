@@ -222,7 +222,7 @@ struct ArchiveTransferIntegrityTests {
 #endif
 
 #if DEBUG
-    @MainActor @Test(arguments: ["confirm", "tamper", "cancel", "leave", "lateEdit", "quit"])
+    @MainActor @Test(arguments: ["confirm", "notes", "tasks", "tamper", "cancel", "leave", "lateEdit", "quit"])
     func addingRecoveredWritingRequiresSeparateReview(_ action: String) async throws {
         let fm = FileManager.default
         let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -277,7 +277,7 @@ struct ArchiveTransferIntegrityTests {
         case "quit": quitting.withLock { $0 = true }
         default: break
         }
-        panel.confirmWriting()
+        panel.confirmWriting(scope: action == "notes" ? .notes : (action == "tasks" ? .tasks : .all))
         panel.confirmWriting()
         if action == "confirm" {
             #expect(panel.transferWait?.contains("正在保存") == true)
@@ -287,7 +287,15 @@ struct ArchiveTransferIntegrityTests {
         try await drain()
         #expect(panel.transferWait == nil)
         let reopened = SidebarNotebook(directory: root)
-        if action == "confirm" {
+        if action == "notes" || action == "tasks" {
+            #expect(reopened.continuousText == (action == "notes" ? "旧笔记\n本机笔记" : "本机笔记"))
+            #expect(reopened.record(id)?.body == (action == "tasks" ? "旧待办" : nil))
+            #expect(panel.recoveredWriting == copy)
+            panel.reviewRecoveredWriting()
+            try await drain()
+            #expect(panel.writingPlan?.notes == (action == "notes" ? 0 : 1))
+            #expect(panel.writingPlan?.tasks == (action == "tasks" ? 0 : 1))
+        } else if action == "confirm" {
             #expect(reopened.continuousText == "旧笔记\n本机笔记")
             #expect(reopened.record(id)?.body == "旧待办")
             try #require(reopened.updateRecord(id, body: "续写"))

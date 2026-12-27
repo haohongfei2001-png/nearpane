@@ -575,8 +575,8 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
 
     func dismissWriting() { writingPlan = nil }
 
-    func confirmWriting() {
-        guard !busy, let plan = writingPlan, plan.canAdd, let folder = recoveredWriting,
+    func confirmWriting(scope: RecoveredWriting.Plan.Scope = .all) {
+        guard !busy, let plan = writingPlan?.selecting(scope), plan.canAdd, let folder = recoveredWriting,
               result == folder, let archive, let modules = writingModules, mayWrite() else { return }
         writingPlan = nil
         // The selected data is already in memory. Once admitted, saving must
@@ -588,7 +588,8 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
             try await modules.addWriting(plan)
         }) { _ in
             self.result = folder
-            self.recoveredWriting = nil
+            // A user who brought back only one collection may still need the other.
+            self.recoveredWriting = scope == .all ? nil : folder
             self.diskUsage = nil
             self.report = nil
             self.message("已加入 \(plan.notes) 段笔记和 \(plan.tasks) 项待办。原副本已保留。")
@@ -620,15 +621,32 @@ private struct DataStorageView: View {
     @ObservedObject var model: NearpaneDataPanel
     @StorageState private var showingDisk = false
     @StorageState private var confirmingClear = false
+    @StorageState private var restoreScope = RecoveredWriting.Plan.Scope.all
 
     @ViewBuilder var body: some View {
         if let plan = model.writingPlan {
             VStack(alignment: .leading, spacing: 14) {
-                Text("加入当前笔记和待办").font(.headline)
+                Text("核对取回的记录").font(.headline)
                 Text(plan.summary)
-                Text("只加入当前资料里没有的记录，包括过去删除的内容。已有记录保持原样。截图、语音、设置和账号不会导入。")
+                if plan.notes > 0 && plan.tasks > 0 {
+                    Picker("加入范围", selection: $restoreScope) {
+                        Text("全部").tag(RecoveredWriting.Plan.Scope.all)
+                        Text("仅笔记").tag(RecoveredWriting.Plan.Scope.notes)
+                        Text("仅待办").tag(RecoveredWriting.Plan.Scope.tasks)
+                    }.pickerStyle(.segmented).accessibilityIdentifier("storage-writing-scope")
+                }
+                if !plan.previousText.isEmpty {
+                    DisclosureGroup("查看冲突原文") {
+                        ScrollView {
+                            Text(verbatim: plan.previousText)
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }.frame(maxHeight: 150)
+                    }
+                }
+                Text("只加入当前缺少的记录，包括过去删除的内容。已有记录保持原样。")
                     .foregroundStyle(.secondary)
-                if plan.notes > 0 {
+                if plan.notes > 0 && (plan.tasks == 0 || restoreScope != .tasks) {
                     Text("取回的笔记排在当前正文之前，保留日期。加入后将重新开始记录正文的撤销历史。")
                         .foregroundStyle(.secondary)
                 }
@@ -636,12 +654,15 @@ private struct DataStorageView: View {
                     Button("返回") { model.dismissWriting() }
                     Spacer()
                     if plan.canAdd {
-                        Button("确认加入") { model.confirmWriting() }
+                        Button("确认加入") {
+                            model.confirmWriting(scope: plan.notes > 0 && plan.tasks > 0 ? restoreScope : .all)
+                        }
                             .buttonStyle(.borderedProminent)
                             .accessibilityIdentifier("storage-confirm-writing")
                     }
                 }
             }
+            .onAppear { restoreScope = .all }
             .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 26).padding(.bottom, 22)
         } else if let preview = model.recoveryPreview {
             VStack(alignment: .leading, spacing: 16) {
