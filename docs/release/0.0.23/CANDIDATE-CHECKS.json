@@ -355,5 +355,47 @@
       "playerResumeAndAutoReturn": true,
       "ordinaryPlayerExitWithdrawsCard": true
     }
+  },
+  "supplementalChecks": {
+    "releaseScriptTests": {
+      "test-update-transition": 10,
+      "test-update-appcast": 9,
+      "test-public-release": 40,
+      "test-public-install-smoke": 13,
+      "test-product-review": 26,
+      "test-private-upgrade": 4
+    },
+    "storage": "在独立的 100 MiB 磁盘镜像解压签名 ZIP，确认空间不足错误。换到可用空间充分的空目录，重新解压并逐文件核对，签名、Gatekeeper、公证票据通过。未覆盖系统盘写满时运行中的资料保存或 Sparkle 全流程。",
+    "website": "四种宽度检查实际下载清单的本地预览。使用测试日期，未发布。",
+    "cold": {
+      "run": 52272393305,
+      "os": "Version 27.0.1 (Build 26A434)",
+      "driver": "5d14bf2e3889f27d85252659d50bdbf80ec2617d",
+      "sha256": "51e6311b88f4b9b7d6ae87eed7df0aa4ca6a05f55620ba40763508d59eb25e02",
+      "result": "PASS_SCOPED_COLD",
+      "checks": {
+        "exactDeveloperIDStapled147": "PASS",
+        "firstLaunchToPersistedAXEdit": "PASS",
+        "firstOpenToEnabledNavigationUpperBound": "PASS",
+        "noPriorProductState": "PASS",
+        "normalExit": "PASS",
+        "persistedEditOnReopen": "PASS",
+        "realNotebookEditBeforeUpdate": "PASS",
+        "usableWindowServerSession": "PASS"
+      },
+      "firstOpenToEnabledNavigationMs": 3266.0,
+      "firstOpenToPersistedEditSeconds": 7.797,
+      "scope": "单次首次启动。计时含 LaunchServices、进程查询和辅助功能遍历。写入耗时还包括签名和资料校验。未改动系统权限。"
+    },
+    "nativeRegression": {
+      "firstRun": 66,
+      "secondRun": 273,
+      "secondInitiallySkipped": 17,
+      "rerunWithHistoricalModules": 16,
+      "rerunWithDevelopmentApp": 1,
+      "remainingSkippedInTheseRuns": 0,
+      "independentTestNames": 308,
+      "scope": "两次筛选存在重叠。补验使用 132 至 145 间九个正式版的 12 个原始模块包和单独的开发应用。覆盖语音冲突与撤销、保存受阻退出、笔记、更新及模块离线恢复。开发应用测试仅验证隔离环境中的模块签名，不替代正式包桌面实测。"
+    }
   }
 }

@@ -157,3 +157,64 @@ for (const change of [
   {acceptanceScope:{...signed145.acceptanceScope, fullProductAcceptance:"PASS"}}
 ]) assert.equal(qualifiedRelease({...signed145, ...change}),null);
 console.log("PASS: 145 exact signed download, scoped results and explicit limitations");
+
+const signed147 = {
+  "schemaVersion": 1,
+  "product": "Nearpane",
+  "version": "0.0.23",
+  "build": 147,
+  "status": "READY_FOR_PUBLIC_READBACK",
+  "publishedAt": "2026-12-28T08:00:00Z",
+  "sourceCommit": "f4367346a46922f7f3a110ff86d48797f13732e1",
+  "minimumMacOS": "26.0",
+  "architecture": "arm64",
+  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.23",
+  "download": {
+    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.23/Nearpane-0.0.23-147-arm64.dmg",
+    "bytes": 210947254,
+    "sha256": "7260b521b5bf866f185e280b52c0009ff771a19f64bfa021a7dea4c718490135"
+  },
+  "verification": {
+    "signed": true,
+    "notarized": true,
+    "gatekeeper": true,
+    "cleanInstall": true,
+    "automaticUpdate": true,
+    "updateDataPreservation": true,
+    "realMusicPlayback": true,
+    "realScreenshotAttachment": false,
+    "updateFailureRecovery": true,
+    "combinedInstallRestart": true,
+    "outgoingUpdate": true
+  },
+  "compatibility": {
+    "players": [
+      "Apple Music"
+    ],
+    "browsers": [
+      "Google Chrome 158.0.8127.108",
+      "Microsoft Edge 158.0.4370.45"
+    ],
+    "aiDestinations": [
+      "ChatGPT（chatgpt.com）"
+    ]
+  },
+  "acceptanceScope": {
+    "result": "GO_UPDATE_QUALIFIED",
+    "fullProductAcceptance": "INCOMPLETE",
+    "limitation": "未完整验证 dot 账号和网页附件、权限撤销与重新授权、真实麦克风、全部语音冲突恢复、满盘、跨屏与台前调度转场、M1 8 GB 和长时稳定性。专业语音转写可能出现数字或术语错误。"
+  }
+};
+assert(qualifiedRelease(signed147));
+for (const key of Object.keys(signed147.verification)) {
+  assert.equal(qualifiedRelease({...signed147, verification:{...signed147.verification, [key]:!signed147.verification[key]}}),null);
+}
+for (const change of [
+  {sourceCommit:"a".repeat(40)}, {version:"0.0.24"}, {build:146}, {minimumMacOS:"25.0"},
+  {download:{...signed147.download, sha256:"b".repeat(64)}},
+  {download:{...signed147.download, bytes:signed147.download.bytes-1}},
+  {download:{...signed147.download, url:signed143.download.url}},
+  {acceptanceScope:{...signed147.acceptanceScope, limitation:" "}},
+  {acceptanceScope:{...signed147.acceptanceScope, fullProductAcceptance:"PASS"}}
+]) assert.equal(qualifiedRelease({...signed147, ...change}),null);
+console.log("PASS: 147 exact signed download, scoped results and explicit limitations");
