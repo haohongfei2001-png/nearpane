@@ -297,6 +297,58 @@ class Lifecycle(u.Upgrade):
         self.check_note("persistedEditOnReopen")
         self.receipt["status"] = "PASS_SCOPED_COLD"
 
+    def check_modules(self):
+        self.cold_check()
+        self.receipt["status"] = "IN_PROGRESS"
+        self.launch("module-check", require_window=False)
+        self.run("open_modules", ["/usr/bin/open", self.app])
+        until(lambda: self.node("main-nav-modules") or self.node("main-go-back"), 10, "Main window absent")
+        if not self.node("main-nav-modules"):
+            self.press("main-go-back")
+        self.press("main-nav-modules")
+        screen = install.RIFTLET
+        switch = "module-enabled-" + screen
+        path = self.generation / "Nearpane/Modules/Installed" / screen
+        def enabled(value):
+            n = self.node(switch)
+            return n and n.get("value") in (value, str(value))
+        until(lambda: enabled(1), 12, "Expected active screenshot switch")
+        self.press(switch)
+        until(lambda: enabled(0), 12, "Screenshot module did not disable")
+        require(path.is_dir(), "Disabling removed the module")
+        self.passed("disabledPreservesPackage")
+        anchor = until(lambda: self.node("module-actions-"+screen), 10, "Missing screenshot menu")
+        code, _ = self.control("click", identifier="module-actions-"+screen)
+        require(code == 0, "Unreachable module menu")
+        time.sleep(.5)
+        code, data = self.control("ownedMenuChoice",anchor=anchor["frame"],title="卸载模块")
+        self.write("menu-action.json", data)
+        require(code == 0, "Missing uninstall action")
+        def confirmation():
+            buttons=[n for n in self.tree() if n.get("role")=="AXButton" and "frame" in n and
+                n.get("AXEnabled",True) and "卸载模块" in (n.get("AXTitle"),n.get("AXDescription"))]
+            return len(buttons)==1
+        until(confirmation,10,"Confirmation not visible")
+        code, _ = self.control("click", identifier="卸载模块")
+        require(code == 0, "Uninstall not confirmed")
+        restore = "module-download-" + screen
+        until(lambda: not path.exists() and self.node(restore), 20, "Module did not uninstall")
+        self.passed("uninstalledOnlyScreenshotPackage")
+        self.press(restore)
+        until(lambda: self.node(switch) and (path/"install-receipt.json").is_file(),45,"Module not reinstalled")
+        if enabled(0):
+            self.press(switch)
+        until(lambda: enabled(1), 15, "Screenshot not re-enabled")
+        restored = self.profile()
+        self.verify_installed_signatures(restored)
+        require(restored["active"] == self.baseline_profile["active"], "Profile changed")
+        self.passed("restoredSignedCatalogAndSwitch", receipt=restored["installedReceiptSHA256"][screen])
+        self.baseline_profile = restored
+        self.terminate("after-restore")
+        self.launch("post-restore", require_window=False)
+        self.check_note("moduleRoundTripNotePreserved")
+        self.receipt["status"] = "PASS_SCOPED_MODULES"
+
     def run_suite(self):
         self.prepare()
         self.start()
@@ -317,7 +369,9 @@ def main():
             install.BUILD == "147" and install.VERSION=="0.0.23","Unexpected verifier")
     case = Lifecycle()
     try:
-        if os.environ.get("SIGNED_SUITE")=="signed-cold":
+        if os.environ.get("SIGNED_SUITE")=="signed-modules":
+            case.check_modules()
+        elif os.environ.get("SIGNED_SUITE")=="signed-cold":
             case.cold_check()
         elif os.environ.get("SIGNED_SUITE")=="signed-undo":
             import signed_undo
