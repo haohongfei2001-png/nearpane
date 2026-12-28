@@ -2,17 +2,17 @@
 
 ## 1. 当前未关闭的 Stable 问题
 
-**当前正式版**　[0.0.22（145）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.22) 于 2026-12-27 发布。验收限安装和升级，未完成完整产品验收。[验收范围](docs/release/0.0.22/UPDATE-RELEASE.json) · [成品与更新源](docs/release/0.0.22/PUBLICATION.json) · [使用说明](docs/release/0.0.22/INSTALL.md) · [隐私说明](docs/release/0.0.22/PRIVACY.md)
+**当前正式版**　[0.0.23（147）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.23) 于 2026-12-28 发布。验收限安装和升级，未完成完整产品验收。[验收范围](docs/release/0.0.23/UPDATE-RELEASE.json) · [成品与更新源](docs/release/0.0.23/PUBLICATION.json) · [使用说明](docs/release/0.0.23/INSTALL.md) · [隐私说明](docs/release/0.0.23/PRIVACY.md)
 
-**范围**　按实际候选和上一正式版验证。编号中的版本仅表示首次登记。142、144 和 146 是隔离测试构建，不是正式版。发行状态以 [Releases](https://github.com/haohongfei2001-png/nearpane/releases) 和对应成品回执为准。
+**范围**　按实际候选和上一正式版验证。编号中的版本仅表示首次登记。142、144、146 和 148 是隔离测试构建，不是正式版。发行状态以 [Releases](https://github.com/haohongfei2001-png/nearpane/releases) 和对应成品回执为准。
 
 **使用**　先看[待修缺陷](#待修缺陷)和[待核风险](#待核风险)。[已修待验](#已修待验)缺少目标环境验证，[候选回归](#候选回归)已有分项结果，两者都按候选复核。相同场景合测，按原编号分别判断。严重等级与进展分开，任何章节调整都不能代替[发行审查](REVIEW_CENTER.md#如何处理结果)。
 
 **维护**　同一根因更新原行，仅留当前影响、下一步和来源。实测关闭后把版本、成品、环境与结论归入[历史](ISSUE_HISTORY.md)或对应发行记录。已成为[每版常设场景](REVIEW_CENTER.md#每版必验的设计与交互)的回归不重复抄写。未测、跳过与未复现均不算通过。
 
-### 0.0.23 发行候选 · dev/stable-023
+### 0.0.23 正式版 · 147
 
-[147 签名包分项记录](docs/release/0.0.23/CANDIDATE-CHECKS.json)包括首装、重装、双副本、故障恢复、草稿、冲突笔记及六次更新。测试后继 148 不公开。实测仅覆盖记录中的场景。
+[147 签名包分项记录](docs/release/0.0.23/CANDIDATE-CHECKS.json)包括首装、重装、双副本、故障恢复、草稿、冲突笔记及六次更新。[发行时复验](docs/release/0.0.23/UPDATE-RELEASE.json)补充了 143 跨版升级及截图板停用、卸载、重装和重开。测试后继 148 不公开。实测仅覆盖记录中的场景。
 
 本版在 `dev/stable-023` 统一集成，已接入 [#126](https://github.com/haohongfei2001-png/nearpane/pull/126)、[#127](https://github.com/haohongfei2001-png/nearpane/pull/127)、[#128](https://github.com/haohongfei2001-png/nearpane/pull/128)、[#130](https://github.com/haohongfei2001-png/nearpane/pull/130) 和 [#131](https://github.com/haohongfei2001-png/nearpane/pull/131)。OCR 按本版 P1 验收。已继承 [22 正式源码](https://github.com/haohongfei2001-png/nearpane/tree/nearpane-v0.0.22)（c4e072a1）和[发行回执](docs/release/0.0.22/PUBLICATION.json)（bf180726）。145 的限定发行授权仅对 22 生效。账号、权限、跨屏与资料恢复等仍按场景验证。架构边界见[宪章](PRODUCT_CONSTITUTION.md#2-模块与资料归属)。
 
@@ -33,7 +33,7 @@
 | NP-023-STAGE-CLEARANCE | P1 | 已修待验 | cd48978c 的 Mac 内屏两组共六次观察均无两键空位，原实现会隐藏整栏。按所有者裁决，仅在原边连最小按钮板也放不下时悬浮在台前调度缩略图上方。恢复空位立即重新避让，保留用户选择。c4f09c93 在本机原生界面左右两侧通过。拥挤的右侧实测三组都能展开。隔离实窗展开、收起、再展开均排在重叠的两个系统窗口上方，两个按钮位都命中，前台应用与键盘焦点未变。空位恢复已用注入几何核对，仍需自然腾空、拖开与跨应用切换回读。 | [原边浮窗](design/ADAPTIVE-WORKBENCH-013.md#原生全屏与台前调度) [原生窗口](Tests/NearpaneUITests/NativeStagePanelPlacementTests.swift) [只读采样](Tests/NearpaneUITests/StageManagerReadOnlyTests.swift) |
 | NP-023-OCR-COLD | P1 | 待核 | 原 Vision 冷进程曾耗时 214 秒，改为按需读取原图。VisionKit 仅 NSCocoaErrorDomain 4099 换实例重读一次。5af94408 本机整版有一次取消后再复制，等满 12 秒未取得预期文字，原因未定。同一测试包独立 0.48 秒、整版重跑 0.43 秒通过。改核对真实启动、取消、最终反馈、正文和外部复制优先，保留时限。保留[三语空文本](https://github.com/haohongfei2001-png/nearpane/actions/runs/52107371544)和[准确模式出错、快速模式错读](https://github.com/haohongfei2001-png/nearpane/actions/runs/52108366154)两项云机反例，[89d77e67 的 macOS 27 云机](https://github.com/haohongfei2001-png/nearpane/actions/runs/52224729876)两张合成原图及详情复制也返回空文本。本机 e093ac02 三项通过，仍需全新系统、真实失联及冷启动复验。 相同输入在 74b74686 实体 macOS 27.0 与[云端 26 原生任务](https://github.com/haohongfei2001-png/nearpane/actions/runs/52228221912/job/161516355045)通过。[云端 27 对照](https://github.com/haohongfei2001-png/nearpane/actions/runs/52227390135)的 Live Text 无字且 Vision 准确模式返回 CRImageReaderError 9，不用快速错读替代。 | [样本](Tests/NearpaneTrayTests/ScreenshotTextRecognitionTests.swift) [仓库实测](Tests/NearpaneTrayTests/ScreenshotArchiveScrollTests.swift) [识别](Sources/NearpaneTray/ScreenshotTextRecognition.swift) |
 | NP-020-ISOLATION | P1 | 待核 | 分别模拟浏览器、播放器、索引、模型、后台服务故障和撤权。健康模块可写可退，恢复不重启已关闭项。 | [L223][风险] |
-| NP-020-UPDATE-ROLLOUT | P1 | 待核 | 以实际正式包升级到候选，再用候选退出升到私有后继。覆盖跨版、满盘、中断、取消、失败重试及资料与授权回读。 145 修订。加入正式 143 签名基线和关闭且未固定的新增空间管理项校验，拒绝覆盖旧偏好。147 修订。升级演练默认从 22 版正式 145 包开始，公开资产、归档与主程序摘要已核对。保留显式跨版入口。已验证 145 → 147 和 147 → 私有 148 的立即、退出、取消与服务故障重试。另在独立磁盘镜像复现解压时空间不足，正常空间重试通过。实际运行中满盘及权限延续仍待验。 | [L261][系统] |
+| NP-020-UPDATE-ROLLOUT | P1 | 待核 | 以实际正式包升级到候选，再用候选退出升到私有后继。覆盖跨版、满盘、中断、取消、失败重试及资料与授权回读。 145 修订。加入正式 143 签名基线和关闭且未固定的新增空间管理项校验，拒绝覆盖旧偏好。147 修订。升级演练默认从 22 版正式 145 包开始，公开资产、归档与主程序摘要已核对。保留显式跨版入口。已验证 143 → 147 立即安装，以及 145 → 147 和 147 → 私有 148 的立即、退出、取消与服务故障重试。另在独立磁盘镜像复现解压时空间不足，正常空间重试通过。实际运行中满盘及权限延续仍待验。 | [L261][系统] |
 | NP-020-INCIDENT | P1 | 待核 | 用隔离源模拟启动事故，区分分批、手动、直下与已暂存包。验证停推、告知和更高版本修复。本机回环演练已验签读取 145、空源与私有 147，停推后直链和已开始下载仍有效。实际客户端缓存与告知待验。 | [L219][风险] |
 | NP-AVOIDANCE-CROSS-DISPLAY-001 | P1 | 待核 | 单屏临时桌面通过应用窗口总览和调度中心后正常退出，两窗保留当前位置，未回写旧布局。macOS 27.0.1 开启与关闭台前调度均通过，26.7.3 仅完成关闭场景，开启场景三次未分到执行机。[c4daf8db 单屏对照](https://github.com/haohongfei2001-png/nearpane/actions/runs/52107411431)已逐图核对主窗开关、两个前台应用和两种面板策略的八组展开画面，均未挡住台前调度缩略图，前台未变。真实混合缩放、跨屏及拔插另验。 | [L416][回归] [27.0.1](https://github.com/haohongfei2001-png/nearpane/actions/runs/51963456072) [26.7.3](https://github.com/haohongfei2001-png/nearpane/actions/runs/51961084355) |
 | NP-020-RESTORE | P1 | 待核 | 临时资料已验取回到独立副本、已有笔记不被覆盖、截图索引含已提交的 WAL 数据。同一路径换入另一份自洽的有效副本也可能误加旧稿。取回时绑定文字和日志摘要，Mac 已验复核前和确认前两次替换均被拒，当前资料不变。仍需在两台 Mac 间核对目标冲突预览、继续编辑和恢复范围。 | [L220][风险] |

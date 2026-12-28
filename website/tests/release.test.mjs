@@ -164,7 +164,7 @@ const signed147 = {
   "version": "0.0.23",
   "build": 147,
   "status": "READY_FOR_PUBLIC_READBACK",
-  "publishedAt": "2026-12-28T08:00:00Z",
+  "publishedAt": "2026-12-28T10:53:37Z",
   "sourceCommit": "f4367346a46922f7f3a110ff86d48797f13732e1",
   "minimumMacOS": "26.0",
   "architecture": "arm64",

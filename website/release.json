@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
   "product": "Nearpane",
-  "version": "0.0.22",
-  "build": 145,
+  "version": "0.0.23",
+  "build": 147,
   "status": "GO",
-  "publishedAt": "2026-12-27T08:46:37Z",
-  "sourceCommit": "c4e072a1e3e29460c840c0157d0ecb43e63fedf4",
+  "publishedAt": "2026-12-28T10:53:37Z",
+  "sourceCommit": "f4367346a46922f7f3a110ff86d48797f13732e1",
   "minimumMacOS": "26.0",
   "architecture": "arm64",
-  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.22",
+  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.23",
   "download": {
-    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.22/Nearpane-0.0.22-145-arm64.dmg",
-    "bytes": 209772585,
-    "sha256": "1d3c6798034690065a941be17630b673e4d3cff9595601e77c5f00eb78975f6c"
+    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.23/Nearpane-0.0.23-147-arm64.dmg",
+    "bytes": 210947254,
+    "sha256": "7260b521b5bf866f185e280b52c0009ff771a19f64bfa021a7dea4c718490135"
   },
   "verification": {
     "signed": true,
@@ -42,6 +42,6 @@
   "acceptanceScope": {
     "result": "GO_UPDATE_QUALIFIED",
     "fullProductAcceptance": "INCOMPLETE",
-    "limitation": "Installation, restart, data readback and private Sparkle updates in both directions verified. Remaining scope includes login continuity, permissions, attachments, microphone, player exit, display transitions and rollback."
+    "limitation": "未完整验证 dot 账号和网页附件、权限撤销与重新授权、真实麦克风、全部语音冲突恢复、满盘、跨屏与台前调度转场、M1 8 GB 和长时稳定性。专业语音转写可能出现数字或术语错误。"
   }
 }

@@ -1,0 +1,221 @@
+{
+  "format": 1,
+  "version": "0.0.23",
+  "build": 147,
+  "sourceRevision": "f4367346a46922f7f3a110ff86d48797f13732e1",
+  "executableSHA256": "c622fd91a59608b53370b7394976c0f3690e0e011e6418c946c3034354e5d35f",
+  "signing": "DEVELOPER_ID",
+  "notarization": "ACCEPTED_APP_MODULE_AND_DMG",
+  "gatekeeper": "PASS",
+  "scope": "按所有者本次授权，在已验证的安装、升级及恢复范围正式发行，自动检查分阶段推送。需要用户配合的项目跳过并保留未验记录。",
+  "decision": "GO_UPDATE_QUALIFIED",
+  "fullProductAcceptance": "INCOMPLETE",
+  "fullGate": {
+    "result": "HOLD",
+    "firstIncomplete": "first_launch_no_unrelated_permissions",
+    "inputSHA256": "a4ac04519b4f1acba1a1caf517a2bce921439f26b6514f6e4ff816fd4fc00e5b",
+    "scope": "按当前回执核验。未覆盖的类别不推定通过。"
+  },
+  "candidateChecksSHA256": "c62646862ca8f81964dd7605fe96217abc9eaad62b2dbae781bdc76cad22bf9d",
+  "candidateRecord": "CANDIDATE-CHECKS.json 记录发行前草稿状态及最初未分配到云端 Mac 的任务。下列结果只补充实际完成的复验。",
+  "artifacts": {
+    "Nearpane-0.0.23-147-arm64.dmg": {
+      "byteCount": 210947254,
+      "sha256": "7260b521b5bf866f185e280b52c0009ff771a19f64bfa021a7dea4c718490135"
+    },
+    "Nearpane-0.0.23-147-arm64.zip": {
+      "byteCount": 189694149,
+      "sha256": "877ccd8581ffbe1488ff7a8aabb956add12956199b94370eb3538070196aa823"
+    },
+    "Nearpane-0.0.23-147-lyrics.zip": {
+      "byteCount": 66063,
+      "sha256": "4bbc0be235fbb32b19d5379b935cdf0f955a1d10223f622c071583a0aa826fa3"
+    },
+    "Nearpane-0.0.23-147-riftlet.zip": {
+      "byteCount": 284767,
+      "sha256": "f8137bcfc2dd1c668bdae2c6916e1a230d2157cdfd95f180acdfaf6c037ce54a"
+    }
+  },
+  "installation": {
+    "sha256": "faee72b46c0790b0492b28928b3d26b5f0ed98d458cbd6bbee01e53d5a642291",
+    "run": "52242903596",
+    "os": "Version 26.7.3 (Build 25G342)",
+    "result": "PASS_CLEAN_INSTALL_START_RESTART",
+    "installationMethod": "Finder to empty task-owned Applications"
+  },
+  "combinedInstallRestart": "PASS",
+  "updates": [
+    {
+      "sha256": "93b90e1122bf79f521acde8eee69bb7f8b81eeb763150ed3a9e244d9eaa9090a",
+      "run": "52241747256",
+      "os": "Version 27.0.1 (Build 26A434)",
+      "result": "PASS_REAL_SPARKLE_PRIVATE_145_TO_147_IMMEDIATE",
+      "installMode": "immediate",
+      "fromBuild": 145,
+      "toBuild": 147,
+      "notebookAndRecoveryDigestsPreserved": true,
+      "profileGenerationPreserved": true,
+      "moduleChoicesPreserved": true
+    },
+    {
+      "sha256": "cbb20ce9b1cc7667abb0bdd1af984f882863a258bfd4d3d8fa86145eda15422c",
+      "run": "52241742247",
+      "os": "Version 27.0.1 (Build 26A434)",
+      "result": "PASS_REAL_SPARKLE_PRIVATE_145_TO_147",
+      "installMode": "on-quit",
+      "fromBuild": 145,
+      "toBuild": 147,
+      "notebookAndRecoveryDigestsPreserved": true,
+      "profileGenerationPreserved": true,
+      "moduleChoicesPreserved": true
+    },
+    {
+      "sha256": "85d1033a2aebc2c94fe272c8dcf1d185770f333cda19ce8f7bfe74c6702410f9",
+      "run": "52243872734",
+      "os": "Version 26.7.3 (Build 25G342)",
+      "result": "PASS_REAL_SPARKLE_PRIVATE_145_TO_147_IMMEDIATE_AFTER_CANCEL_AND_HTTP503",
+      "installMode": "recovery",
+      "fromBuild": 145,
+      "toBuild": 147,
+      "notebookAndRecoveryDigestsPreserved": true,
+      "profileGenerationPreserved": true,
+      "moduleChoicesPreserved": true
+    },
+    {
+      "sha256": "fce7f6f6d4678e25881f8890444a47b2cf3ec43688036010dcacfbf398b94532",
+      "run": "52244874164",
+      "os": "Version 27.0.1 (Build 26A434)",
+      "result": "PASS_REAL_SPARKLE_PRIVATE_147_TO_148_IMMEDIATE",
+      "installMode": "immediate",
+      "fromBuild": 147,
+      "toBuild": 148,
+      "notebookAndRecoveryDigestsPreserved": true,
+      "profileGenerationPreserved": true,
+      "moduleChoicesPreserved": true
+    },
+    {
+      "sha256": "11d404cc7c3a0d13350b877393efeacfba919b6b1549affb50cd0742e27dfbf7",
+      "run": "52244869059",
+      "os": "Version 27.0.1 (Build 26A434)",
+      "result": "PASS_REAL_SPARKLE_PRIVATE_147_TO_148",
+      "installMode": "on-quit",
+      "fromBuild": 147,
+      "toBuild": 148,
+      "notebookAndRecoveryDigestsPreserved": true,
+      "profileGenerationPreserved": true,
+      "moduleChoicesPreserved": true
+    },
+    {
+      "sha256": "2efbd34c2e99b1afdf2d61f2969a51758151a53ed671f072544c02f563768767",
+      "run": "52244879341",
+      "os": "Version 27.0.1 (Build 26A434)",
+      "result": "PASS_REAL_SPARKLE_PRIVATE_147_TO_148_IMMEDIATE_AFTER_CANCEL_AND_HTTP503",
+      "installMode": "recovery",
+      "fromBuild": 147,
+      "toBuild": 148,
+      "notebookAndRecoveryDigestsPreserved": true,
+      "profileGenerationPreserved": true,
+      "moduleChoicesPreserved": true
+    }
+  ],
+  "crossVersion": {
+    "run": 52274828406,
+    "result": "PASS_REAL_SPARKLE_PRIVATE_143_TO_147_IMMEDIATE",
+    "sha256": "7ae64fa0701f128b0befd04cdf402d7c8f5ef0a4a671518b94d941404c557693",
+    "baselineSHA256": "e203d4567fa60b995e755904d22983aa5cf3ac2d8381384eb2a3c37c89880781",
+    "targetSHA256": "877ccd8581ffbe1488ff7a8aabb956add12956199b94370eb3538070196aa823",
+    "checks": {
+      "GatekeeperEnabledOnRunner": "PASS",
+      "actualSparkleDownloadAndPreparedInstallation": "PASS",
+      "bothExactSignedNotarizedAppIdentities": "PASS",
+      "loopbackHTTPSAndSystemTrust": "PASS",
+      "noPriorProductState": "PASS",
+      "oldCleanExitAfterInstallNow": "PASS",
+      "realNotebookEditBeforeUpdate": "PASS",
+      "samePathExactNotarized147Replacement": "PASS",
+      "sparkleAutomaticRelaunchWithoutOpen": "PASS",
+      "updatedNormalExitAndWriterRelease": "PASS",
+      "updatedNormalOpenProfileAndNotebookReadback": "PASS",
+      "usableWindowServerSession": "PASS"
+    },
+    "attempt": 2
+  },
+  "extraChecks": {
+    "releaseScriptTests": {
+      "candidate-signing": 9,
+      "private-notary": 11,
+      "update-runtime": 11
+    },
+    "developmentModuleTests": [
+      "protectedConfigurationCannotAuthorizeRemovingAnInstalledModule",
+      "firstSwitchAfterOfflineRecoveryAcceptsOnePressAndKeepsTheRestoredModule"
+    ],
+    "dictionaryContent": "PASS_OFFSCREEN_CONTENT",
+    "syntheticMandarin": {
+      "count": 3,
+      "result": "PASS",
+      "exact": 3
+    },
+    "professionalSyntheticAudio": {
+      "journalReopen": "PASS",
+      "onsetPCM": "PASS",
+      "distinctColdProcesses": 12,
+      "wholePCMByteIdenticalCases": 6,
+      "failedRecognitions": 0,
+      "actualASRScored": 6,
+      "professionalFacts": {
+        "scoredCases": 6,
+        "allFactsMatchedCases": 2,
+        "matchedFacts": 8,
+        "totalFactsScored": 16,
+        "punctuationSequenceMatchCases": 2
+      }
+    },
+    "professionalReceiptSHA256": "7374e682278bc253e83b0735417457c1b22d540e2600df7f704cb97328f995cd",
+    "scope": "本机隔离原生测试与合成语音文件，未打开麦克风。6 段原音及重开读取一致。专业转写仅 8/16 个关键信息正确，保留该问题。"
+  },
+  "signedModuleChecks": [
+    {
+      "run": 52279447865,
+      "os": "Version 27.0.1 (Build 26A434)",
+      "driver": "134f53aad9fa915b30f257a7ecff771c22f31ec3",
+      "sha256": "ffb40c90df18da2190409efd82d1f9251f0fe12f29b863be8a4d74158dbb50d4",
+      "result": "PASS_SCOPED_MODULES",
+      "checks": {
+        "disabledPreservesPackage": "PASS",
+        "exactDeveloperIDStapled147": "PASS",
+        "firstLaunchToPersistedAXEdit": "PASS",
+        "firstOpenToEnabledNavigationUpperBound": "PASS",
+        "moduleRoundTripNotePreserved": "PASS",
+        "noPriorProductState": "PASS",
+        "normalExit": "PASS",
+        "persistedEditOnReopen": "PASS",
+        "realNotebookEditBeforeUpdate": "PASS",
+        "restoredSignedCatalogAndSwitch": "PASS",
+        "uninstalledOnlyScreenshotPackage": "PASS",
+        "usableWindowServerSession": "PASS"
+      },
+      "firstOpenToEnabledNavigationMs": 3136.5,
+      "firstOpenToPersistedEditSeconds": 8.152,
+      "scope": "单次首次启动。计时含 LaunchServices、进程查询和辅助功能遍历。写入耗时还包括签名和资料校验。未改动系统权限。"
+    }
+  ],
+  "limitations": [
+    "未完整验证 dot 账号和网页附件、权限撤销与重新授权、真实麦克风、全部语音冲突恢复、满盘、跨屏与台前调度转场、M1 8 GB 和长时稳定性。专业语音转写可能出现数字或术语错误。",
+    "首次打开期间的无关系统提示及受限登录项未完整验收。模拟解压空间不足与正常空间重试不证明运行中满盘恢复。尚未验证所有回退和真实客户端停推状态。",
+    "旧版需自行检查 dot 登录状态，语音记录中的金额、编号和术语请对照原音。测试后继 148 仅用于隔离验证。"
+  ],
+  "firstWindowObservation": {
+    "count": 85,
+    "driver": "f8f76b0150af2a8790fe7a63a7110b777397450eeeb83a4d4236249d36affdfd",
+    "maxGapMs": 594.8,
+    "owners": [
+      "Window Server",
+      "com.holdsnow.nearpane.alpha"
+    ],
+    "sha256": "34750dd19832ccf3c7a6b9230b18352842e9be5d00076d195f344f0147cc0692",
+    "run": 52279447865,
+    "scope": "macOS 27 首次启动到正常退出的 85 个样本中，只观察到宿主和窗口服务新增窗口。最大采样间隔 594.8 毫秒。保留其他系统与权限组合的未验状态。"
+  },
+  "signedModuleRetest": "第一次尝试未分配到云端 Mac。重试 52274056186 时点击点仍在视口外。修正测试端滚动后，52279447865 在相同签名包上通过停用、卸载、重新安装、签名核对、重新启用、退出及笔记回读。"
+}

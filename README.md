@@ -4,11 +4,11 @@ Nearpane 是 macOS 桌面伴随式工作台。侧栏提供截图、音乐、连�
 
 ## 使用与发行
 
-当前正式版为 [0.0.22（145）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.22)，适用于 Apple 芯片 Mac 和 macOS 26 或更高版本。可在应用内检查更新或从[官网](https://nearpane.com/)下载。
+当前正式版为 [0.0.23（147）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.23)，适用于 Apple 芯片 Mac 和 macOS 26 或更高版本。可在应用内检查更新或从[官网](https://nearpane.com/)下载。
 
-本次发行验收限于签名、安装、重启、升级与失败恢复。[安装与升级](docs/release/0.0.22/INSTALL.md) · [验收范围](docs/release/0.0.22/UPDATE-RELEASE.json) · [成品与更新源](docs/release/0.0.22/PUBLICATION.json) · [发行源码](https://github.com/haohongfei2001-png/nearpane/commit/c4e072a1e3e29460c840c0157d0ecb43e63fedf4)
+本次按已核验的安装和升级范围分阶段推送，完整产品验收尚未完成。[安装与升级](docs/release/0.0.23/INSTALL.md) · [验收范围](docs/release/0.0.23/UPDATE-RELEASE.json) · [成品与更新源](docs/release/0.0.23/PUBLICATION.json) · [发行源码](https://github.com/haohongfei2001-png/nearpane/commit/f4367346a46922f7f3a110ff86d48797f13732e1)
 
-上一正式版为 [0.0.21（143）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.21)。回退前请先备份资料。
+上一正式版为 [0.0.22（145）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.22)。回退前请先备份资料。
 
 ## 开发导航
 
@@ -18,7 +18,7 @@ Nearpane 是 macOS 桌面伴随式工作台。侧栏提供截图、音乐、连�
 
 使用 macOS 台前调度时，侧栏优先避开缩略图。原边连两键高的按钮板都放不下时，侧栏会临时悬浮在缩略图上方。可沿原边拖开，空位恢复后自动避让。
 
-**0.0.23 开发版的仓库操作**　在记事本仓库的正文里右键选择「插入文本文件…」，选一个不超过 2 MB 的 UTF-8 纯文本文件。文字会插在光标处或选区末尾，可一次撤销。待办仓库的「导出待办」会保存全部已建立的待办，包含已完成项。完整日期和结构仍通过备份保存。
+**0.0.23 仓库操作**　在记事本仓库的正文里右键选择「插入文本文件…」，选一个不超过 2 MB 的 UTF-8 纯文本文件。文字会插在光标处或选区末尾，可一次撤销。待办仓库的「导出待办」会保存全部已建立的待办，包含已完成项。完整日期和结构仍通过备份保存。
 
 清除待办搜索可回到搜索前读到的位置。主窗口歌词可跨行拖选复制。未选中文字时，单击带时间的歌词可在支持定位的播放器中跳到该句。
 
