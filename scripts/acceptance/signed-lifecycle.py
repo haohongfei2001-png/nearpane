@@ -259,7 +259,11 @@ def main():
             install.BUILD == "147" and install.VERSION=="0.0.23","Unexpected verifier")
     case = Lifecycle()
     try:
-        if os.environ.get("OBSERVE_DOWNGRADE")=="yes":
+        if os.environ.get("SIGNED_SUITE")=="signed-draft":
+            import signed_draft
+            case.receipt.update(draftDriver=install.digest(Path(signed_draft.__file__)))
+            signed_draft.run(case,u)
+        elif os.environ.get("OBSERVE_DOWNGRADE")=="yes":
             import signed_writing
             case.receipt.update(writingDriver=install.digest(Path(signed_writing.__file__)))
             signed_writing.run(case,u)
