@@ -1,0 +1,286 @@
+{
+  "version": "0.0.23",
+  "build": 147,
+  "sourceRevision": "f4367346a46922f7f3a110ff86d48797f13732e1",
+  "executableSHA256": "c622fd91a59608b53370b7394976c0f3690e0e011e6418c946c3034354e5d35f",
+  "fullProductAcceptance": "INCOMPLETE",
+  "notarization": {
+    "app": "f40724c5-d280-4ced-9012-65ee19e8ae6d",
+    "lyrics": "3ff74bc4-fa5c-424e-b718-70c945274e1f",
+    "installer": "87e19666-03c1-4d9d-88dd-ca1a42af0dfb"
+  },
+  "artifacts": {
+    "Nearpane-0.0.23-147-arm64.dmg": {
+      "byteCount": 210947254,
+      "sha256": "7260b521b5bf866f185e280b52c0009ff771a19f64bfa021a7dea4c718490135"
+    },
+    "Nearpane-0.0.23-147-arm64.zip": {
+      "byteCount": 189694149,
+      "sha256": "877ccd8581ffbe1488ff7a8aabb956add12956199b94370eb3538070196aa823"
+    },
+    "Nearpane-0.0.23-147-lyrics.zip": {
+      "byteCount": 66063,
+      "sha256": "4bbc0be235fbb32b19d5379b935cdf0f955a1d10223f622c071583a0aa826fa3"
+    },
+    "Nearpane-0.0.23-147-riftlet.zip": {
+      "byteCount": 284767,
+      "sha256": "f8137bcfc2dd1c668bdae2c6916e1a230d2157cdfd95f180acdfaf6c037ce54a"
+    }
+  },
+  "installationAndUpdates": [
+    {
+      "sha256": "faee72b46c0790b0492b28928b3d26b5f0ed98d458cbd6bbee01e53d5a642291",
+      "run": "52242903596",
+      "os": "Version 26.7.3 (Build 25G342)",
+      "result": "PASS_CLEAN_INSTALL_START_RESTART",
+      "installationMethod": "Finder to empty task-owned Applications"
+    },
+    {
+      "sha256": "93b90e1122bf79f521acde8eee69bb7f8b81eeb763150ed3a9e244d9eaa9090a",
+      "run": "52241747256",
+      "os": "Version 27.0.1 (Build 26A434)",
+      "result": "PASS_REAL_SPARKLE_PRIVATE_145_TO_147_IMMEDIATE",
+      "installMode": "immediate",
+      "fromBuild": 145,
+      "toBuild": 147,
+      "notebookAndRecoveryDigestsPreserved": true,
+      "profileGenerationPreserved": true,
+      "moduleChoicesPreserved": true
+    },
+    {
+      "sha256": "cbb20ce9b1cc7667abb0bdd1af984f882863a258bfd4d3d8fa86145eda15422c",
+      "run": "52241742247",
+      "os": "Version 27.0.1 (Build 26A434)",
+      "result": "PASS_REAL_SPARKLE_PRIVATE_145_TO_147",
+      "installMode": "on-quit",
+      "fromBuild": 145,
+      "toBuild": 147,
+      "notebookAndRecoveryDigestsPreserved": true,
+      "profileGenerationPreserved": true,
+      "moduleChoicesPreserved": true
+    },
+    {
+      "sha256": "85d1033a2aebc2c94fe272c8dcf1d185770f333cda19ce8f7bfe74c6702410f9",
+      "run": "52243872734",
+      "os": "Version 26.7.3 (Build 25G342)",
+      "result": "PASS_REAL_SPARKLE_PRIVATE_145_TO_147_IMMEDIATE_AFTER_CANCEL_AND_HTTP503",
+      "installMode": "recovery",
+      "fromBuild": 145,
+      "toBuild": 147,
+      "notebookAndRecoveryDigestsPreserved": true,
+      "profileGenerationPreserved": true,
+      "moduleChoicesPreserved": true
+    },
+    {
+      "sha256": "fce7f6f6d4678e25881f8890444a47b2cf3ec43688036010dcacfbf398b94532",
+      "run": "52244874164",
+      "os": "Version 27.0.1 (Build 26A434)",
+      "result": "PASS_REAL_SPARKLE_PRIVATE_147_TO_148_IMMEDIATE",
+      "installMode": "immediate",
+      "fromBuild": 147,
+      "toBuild": 148,
+      "notebookAndRecoveryDigestsPreserved": true,
+      "profileGenerationPreserved": true,
+      "moduleChoicesPreserved": true
+    },
+    {
+      "sha256": "11d404cc7c3a0d13350b877393efeacfba919b6b1549affb50cd0742e27dfbf7",
+      "run": "52244869059",
+      "os": "Version 27.0.1 (Build 26A434)",
+      "result": "PASS_REAL_SPARKLE_PRIVATE_147_TO_148",
+      "installMode": "on-quit",
+      "fromBuild": 147,
+      "toBuild": 148,
+      "notebookAndRecoveryDigestsPreserved": true,
+      "profileGenerationPreserved": true,
+      "moduleChoicesPreserved": true
+    },
+    {
+      "sha256": "2efbd34c2e99b1afdf2d61f2969a51758151a53ed671f072544c02f563768767",
+      "run": "52244879341",
+      "os": "Version 27.0.1 (Build 26A434)",
+      "result": "PASS_REAL_SPARKLE_PRIVATE_147_TO_148_IMMEDIATE_AFTER_CANCEL_AND_HTTP503",
+      "installMode": "recovery",
+      "fromBuild": 147,
+      "toBuild": 148,
+      "notebookAndRecoveryDigestsPreserved": true,
+      "profileGenerationPreserved": true,
+      "moduleChoicesPreserved": true
+    }
+  ],
+  "additionalObservations": [
+    {
+      "run": 52255782463,
+      "os": "Version 27.0.1 (Build 26A434)",
+      "result": "PASS_SCOPED_LIFECYCLE",
+      "sha256": "0a62075b7f51823153946a33a35cc68fa460fdd3ff3f57dbedfafa9ef6e82e35",
+      "checks": {
+        "busyRecoverySameProcess": "PASS",
+        "corruptRecoverySameProcess": "PASS",
+        "deniedRecoverySameProcess": "PASS",
+        "exactDeveloperIDStapled147": "PASS",
+        "firstLaunchToPersistedAXEdit": "PASS",
+        "interruptedRecoverySameProcess": "PASS",
+        "loginItemRoundTripOrVisibleRefusal": "PASS",
+        "noPriorProductState": "PASS",
+        "normalExit": "PASS",
+        "permissionsReadOnlyRoundTrip": "PASS",
+        "realNotebookEditBeforeUpdate": "PASS",
+        "reinstallPreservesGenerationNotebookModules": "PASS",
+        "secondCopyRefusedAndOwnerStillUsable": "PASS",
+        "usableWindowServerSession": "PASS"
+      }
+    },
+    {
+      "run": 52252991646,
+      "os": "Version 26.7.3 (Build 25G342)",
+      "result": "PASS_SCOPED_DRAFT_SEARCH",
+      "sha256": "6ba000ebc3ac7fbb5b3ad31472c821d5a11e79331380a3154d8ae6ab69562a22",
+      "checks": {
+        "exactDeveloperIDStapled147": "PASS",
+        "exactLimitDurable": "PASS",
+        "firstLaunchToPersistedAXEdit": "PASS",
+        "noPriorProductState": "PASS",
+        "normalExit": "PASS",
+        "oversizedUnicodeCopyExact": "PASS",
+        "realNotebookEditBeforeUpdate": "PASS",
+        "refusal1": "PASS",
+        "refusal2": "PASS",
+        "restartShortDraftNoSubmission": "PASS",
+        "searchFocus1": "PASS",
+        "searchFocus2": "PASS",
+        "searchPreservesDocument": "PASS",
+        "usableWindowServerSession": "PASS"
+      }
+    },
+    {
+      "run": 52260086491,
+      "os": "Version 27.0.1 (Build 26A434)",
+      "result": "PASS_SCOPED_WRITING",
+      "sha256": "a89c9eedef6bef5567ab441992705ab06f0322ae9747e0f41b464d35feb4c140",
+      "checks": {
+        "acknowledgementRestoresCompatibleSnapshot": "PASS",
+        "coldReadPreservesTaskAcrossCRLFAppend": "PASS",
+        "coldRetrySafe": "PASS",
+        "exactDeveloperIDStapled147": "PASS",
+        "exitRefusedAndUnchangedForeignTaskQuarantined": "PASS",
+        "exitRetryKeepsBothSources": "PASS",
+        "firstLaunchToPersistedAXEdit": "PASS",
+        "noPriorProductState": "PASS",
+        "normalExit": "PASS",
+        "protectedOn140": "PASS",
+        "protectedOn141": "PASS",
+        "realNotebookEditBeforeUpdate": "PASS",
+        "usableWindowServerSession": "PASS",
+        "verifiedPrior140": "PASS",
+        "verifiedPrior141": "PASS"
+      }
+    },
+    {
+      "run": 52260246928,
+      "os": "Version 26.7.3 (Build 25G342)",
+      "result": "FAIL",
+      "sha256": "c6b571e5a11f30ca74b74afb0b9981330a01dc9cfff6771d87c8f2de89f2b1b5",
+      "checks": {
+        "exactDeveloperIDStapled147": "PASS",
+        "noPriorProductState": "PASS",
+        "signedHostAndBundledMusicModule": "PASS",
+        "usableWindowServerSession": "PASS"
+      },
+      "musicChecks": {
+        "hostObservedBothTracks": true,
+        "realPlayerTrackTransition": true,
+        "hostPauseAndAutoHide": true,
+        "playerResumeAndAutoReturn": true,
+        "fullLyrics": true,
+        "hostNextAndPrevious": true
+      },
+      "musicReceiptSHA256": "234970eb361067df95ac1a70736de8b9e6e9514b483adaba40b9f34c8331f72c",
+      "musicOutcome": "BLOCKED",
+      "reason": "Player exit or card withdrawal not independently confirmed"
+    }
+  ],
+  "limitations": "未完整验证 dot 账号和网页附件、权限撤销与重新授权、真实麦克风、全部语音冲突恢复、满盘、跨屏与台前调度转场、M1 8 GB 和长时稳定性。专业语音转写可能出现数字或术语错误。",
+  "websitePreview": {
+    "browser": "Chrome/159.0.8154.113",
+    "scope": "private preview only, unpublished",
+    "checks": [
+      {
+        "viewport": "desktop-1152",
+        "size": [
+          1152,
+          900
+        ],
+        "musicImmediatelyAfterHero": true,
+        "heroWindowPreviewCount": 4,
+        "heroSpaceCount": 4,
+        "realImagesLoaded": true,
+        "modeSwitchPassed": true,
+        "releaseState": "READY_FOR_PUBLIC_READBACK",
+        "downloadLinksMatchManifest": true,
+        "allHelpPagesLoadWithoutOverflow": true
+      },
+      {
+        "viewport": "desktop-1440",
+        "size": [
+          1440,
+          900
+        ],
+        "musicImmediatelyAfterHero": true,
+        "heroWindowPreviewCount": 4,
+        "heroSpaceCount": 4,
+        "realImagesLoaded": true,
+        "modeSwitchPassed": true,
+        "releaseState": "READY_FOR_PUBLIC_READBACK",
+        "downloadLinksMatchManifest": true,
+        "allHelpPagesLoadWithoutOverflow": true
+      },
+      {
+        "viewport": "desktop-1536",
+        "size": [
+          1536,
+          960
+        ],
+        "musicImmediatelyAfterHero": true,
+        "heroWindowPreviewCount": 4,
+        "heroSpaceCount": 4,
+        "realImagesLoaded": true,
+        "modeSwitchPassed": true,
+        "releaseState": "READY_FOR_PUBLIC_READBACK",
+        "downloadLinksMatchManifest": true,
+        "allHelpPagesLoadWithoutOverflow": true
+      },
+      {
+        "viewport": "mobile",
+        "size": [
+          390,
+          844
+        ],
+        "musicImmediatelyAfterHero": true,
+        "heroWindowPreviewCount": 4,
+        "heroSpaceCount": 4,
+        "realImagesLoaded": true,
+        "modeSwitchPassed": true,
+        "releaseState": "READY_FOR_PUBLIC_READBACK",
+        "downloadLinksMatchManifest": true,
+        "allHelpPagesLoadWithoutOverflow": true
+      },
+      {
+        "releaseState": "HOLD",
+        "fixtureManifest": true,
+        "currentReleaseDownloadsDisabled": true,
+        "historicalDownloadsRetained": 10
+      }
+    ]
+  },
+  "distribution": "DRAFT",
+  "offlineHoldRehearsal": {
+    "scope": "offline_feed_comparison",
+    "action": "hold",
+    "rollout": "hold",
+    "checkedUpgradeModes": [],
+    "currentSHA256": "79c65c27795cc65963db1fcebb17a8def28a0a4ae4f9a25d62afe88c1349fd50",
+    "nextSHA256": "7dd3587433a9246b8e270ec0b4cf3e9cbbea7a3a085e1850364f977d4af61159",
+    "readback": "NOT_CHECKED"
+  }
+}
