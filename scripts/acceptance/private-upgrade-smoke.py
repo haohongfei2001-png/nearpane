@@ -501,7 +501,7 @@ class Upgrade(install.Smoke):
         if BASE_BUILD=="147":
             old=self.api("/releases/500457390")
             require(TARGET_BUILD=="148" and TARGET_VERSION=="0.0.23" and
-                    os.environ.get("GITHUB_REF")=="refs/heads/qa/023-successor-148" and
+                    os.environ.get("GITHUB_REF")=="refs/heads/qa/023-stage-147" and
                     old["id"]==500457390 and old["draft"] is True and old["prerelease"] is True and
                     old["published_at"] is None and old["target_commitish"]==BASE_SOURCE and
                     old["tag_name"]=="nearpane-engineering-0.0.23-147-f436734", "Expected the unchanged private 147 candidate")
@@ -892,12 +892,32 @@ class Upgrade(install.Smoke):
             if self.args.install_mode == "recovery":
                 self.verify_download_recovery(server)
                 old = self.active_identity
+            witness=Path("build/p0-stage")
+            def observe_peer(phase):
+                if not witness.is_dir():return
+                obs=json.loads((witness/"peer.json").read_bytes())
+                require(time.time()-obs["time"]<3,"Stale pre-exit observation")
+                result=subprocess.check_output(["./Read147",str(obs["pid"]),"windows"],text=True)
+                obs.update(ax=result,confirmed=obs["mini"] and not obs["controlMini"] and "147 Document minimized=1" in result and "147 Control minimized=0" in result)
+                (witness/(phase+".json")).write_text(json.dumps(obs))
+                print(phase,obs,flush=True)
+            require(BASE_BUILD=="147" and self.args.install_mode=="on-quit" and witness.is_dir(),"Missing Stage 147 runner")
+            until(lambda:self.notebook_files_if_saved(),12,"Note missing")
+            observe_peer("ordinary-before")
+            self.terminate("ordinary-exit")
+            observe_peer("ordinary-stopped")
+            require(self.launch("ordinary-restore",require_window=False)==self.baseline_profile,"Profile mismatch")
+            old=self.active_identity
+            require(MARKER in self.notebook().get("value",""),"Ordinary exit lost note")
+            observe_peer("ordinary-reopened")
+            self.receipt["checks"]["ordinaryExitReadbackBeforeUpgrade"]="PASS"
             self.stage_update(server)
             self.receipt["notebookFilesBeforeQuit"]=until(lambda:self.notebook_files_if_saved(),10,
                 "Accepted edit did not reach persistent notebook data before quit")
             self.save()
             # No manual replacement, force quit or relaunch while waiting for
             # Sparkle to perform the real in-place replacement.
+            observe_peer("exit-before")
             immediate_started=None
             before=None
             if self.args.install_mode in ("immediate", "recovery"):
@@ -924,6 +944,7 @@ class Upgrade(install.Smoke):
                 self.receipt["checks"][f"samePathExactNotarized{TARGET_BUILD}Replacement"]="PASS"
                 self.receipt["notebookFilesAfterReplacementOrRelaunch"]=self.notebook_files()
                 self.receipt["notebookFileObservationBoundary"]="The automatic relaunch may already be running during the post-replacement read. Verify accepted text and profile readback; do not claim an unobserved writer-free interval or byte invariance across the new launch."
+            observe_peer("after-replacement")
             self.updated=True
             install.VERSION,install.BUILD=TARGET_VERSION,TARGET_BUILD
             self.args.expected_source=self.target_source
@@ -936,6 +957,7 @@ class Upgrade(install.Smoke):
             self.notebook()
             require(MARKER in self.node("notebook-editor-document").get("value",""),"Updated app did not reopen the existing synthetic note")
             self.receipt["checks"]["updatedNormalOpenProfileAndNotebookReadback"]="PASS"
+            observe_peer("updated-active")
             self.terminate("updated-normal-exit")
             self.receipt["checks"]["updatedNormalExitAndWriterRelease"]="PASS"
             self.receipt["status"]=f"PASS_REAL_SPARKLE_PRIVATE_{BASE_BUILD}_TO_{TARGET_BUILD}" + ("_IMMEDIATE" if immediate_started is not None else "")
