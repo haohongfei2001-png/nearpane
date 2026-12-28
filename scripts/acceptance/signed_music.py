@@ -86,8 +86,10 @@ def run(case,u):
     player.write_text(script)
     case.receipt.update(auditObserver=revision,observerSHA=u.digest(player))
     case.save()
+    exit_only=os.environ.get("SIGNED_SUITE")=="signed-player-exit"
     ocr=case.work/"ocr"
-    subprocess.run([sys.executable,qa/"audit/prepare_lyric_ocr.py","--binary",ocr,"--output",
+    if not exit_only:
+        subprocess.run([sys.executable,qa/"audit/prepare_lyric_ocr.py","--binary",ocr,"--output",
                     case.output.resolve()/"ocr"],check=True,timeout=180)
     case.baseline_profile=case.launch("music-host",require_window=True)
     case.verify_installed_signatures(case.baseline_profile)
@@ -95,13 +97,19 @@ def run(case,u):
     out=case.output.resolve()/"music"
     env=dict(os.environ,NP_TEST_LYRIC_RANGE="1",NP_TEST_LYRIC_EDGE="1",NP_LYRIC_OCR_BINARY=str(ocr))
     subprocess.run([sys.executable,player,case.app,out,"--expected-source",case.args.expected_source,
-                    "--version","0.0.23","--build","147","--lyrics"],env=env,check=True,timeout=470)
+                    "--version","0.0.23","--build","147",*([] if exit_only else ["--lyrics"])],env=env,check=True,timeout=470)
     receipt=out/"receipt.json"
     evidence=json.loads(receipt.read_bytes())
     u.require(evidence["status"]=="COMPLETED" and evidence["host"]["pid"]==case.active_identity["pid"]
               and evidence["host"]["executableSHA256"]==case.receipt["executableSHA256"] and
               evidence["checks"].get("ordinaryPlayerExitWithdrawsCard") and all(evidence["checks"].values()),
               "Music observations not bound to candidate")
+    if exit_only:
+        u.require(all(evidence["checks"].get(k) for k in ("hostObservedBothTracks","realPlayerTrackTransition","hostPauseAndAutoHide","playerResumeAndAutoReturn","ordinaryPlayerExitWithdrawsCard")), "Missing player checks")
+        case.passed("signedNativePlayerTransportAndExitOnly",results=evidence["checks"],receiptSHA=u.digest(receipt))
+        case.terminate("music-host-exit")
+        case.receipt["status"]="PASS_SCOPED_PLAYER_EXIT"
+        return
     subprocess.run([sys.executable,"-I",patch.parent/"verify-lyric-selection.py",receipt],check=True)
     case.passed("signedNativePlayerTransportSelectionAndExit",results=evidence["checks"],receiptSHA=u.digest(receipt))
     case.terminate("music-host-exit")

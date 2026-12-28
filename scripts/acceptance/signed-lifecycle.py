@@ -285,7 +285,7 @@ def main():
             import signed_undo
             case.receipt.update(undoDriver=install.digest(Path(signed_undo.__file__)))
             signed_undo.run(case,u)
-        elif os.environ.get("SIGNED_SUITE")=="signed-music":
+        elif os.environ.get("SIGNED_SUITE") in ("signed-music","signed-player-exit"):
             import signed_music
             case.receipt.update(musicDriver=install.digest(Path(signed_music.__file__)))
             signed_music.run(case,u)
