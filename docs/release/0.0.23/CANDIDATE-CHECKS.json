@@ -341,5 +341,19 @@
       "usableWindowServerSession": "PASS"
     },
     "observed": "恢复副本受阻时删除跨日接缝前一字再撤销。普通重试、重开及以待恢复快照和原始日志模拟中断后冷重开均保留了两天的文字、日期和记录标识。首次验证脚本按文本比较 UUID，误判了大小写差异。"
+  },
+  "playerExit": {
+    "run": 52266356207,
+    "os": "Version 27.0.1 (Build 26A434)",
+    "sha256": "1b97518987f38ef20a842395e764069f20cb31f18a9d7bab807ddbda09d6fc79",
+    "musicReceiptSHA256": "8cbf917f5fbd215d63806e95756f8e357ca189d4e940c3fda959f2b7040293aa",
+    "observed": "Apple Music 首次通知提示的“暂不”由系统呈现为静态文字。在隔离 Mac 上命中并关闭提示后，正常退出播放器。连续四次检查原进程消失、没有替代进程、音乐卡收起，宿主仍可访问。",
+    "checks": {
+      "hostObservedBothTracks": true,
+      "realPlayerTrackTransition": true,
+      "hostPauseAndAutoHide": true,
+      "playerResumeAndAutoReturn": true,
+      "ordinaryPlayerExitWithdrawsCard": true
+    }
   }
 }
