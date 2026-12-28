@@ -4,12 +4,12 @@ extension SaytileStore {
     /// Keep the revision visible at edit entry, even if the warehouse commits
     /// before the first keystroke. Use the existing actor and draft schema.
     public func saveBoardDraft(recordingID: UUID, text: String, basedOn base: UUID?,
-                               retrying: Bool = false, previousText: String? = nil) throws {
+                               checkingCurrent: Bool = false, previousText: String? = nil) throws {
         try db.transaction {
             guard try recording(id: recordingID) != nil else { throw StoreError.missingRecording }
-            // Recovery can run after another editor committed a draft on the same revision.
+            // Another editor may have written on the same revision since the last key.
             // Compare inside the upsert transaction, including canonically equivalent edits.
-            if retrying, let current = try archiveDraft(recordingID: recordingID) {
+            if checkingCurrent, let current = try archiveDraft(recordingID: recordingID) {
                 guard current.base == base,
                       current.text.utf16.elementsEqual(text.utf16) ||
                       previousText?.utf16.elementsEqual(current.text.utf16) == true else {
@@ -20,8 +20,8 @@ extension SaytileStore {
         }
     }
 
-    /// Cancelling a rejected edit must not clear a replacement from another window.
-    public func discardFailedBoardDraft(recordingID: UUID, previousText: String?, base: UUID?) throws -> String? {
+    /// Cancel only the draft actually seen or written by this editor.
+    public func discardMatchingBoardDraft(recordingID: UUID, previousText: String?, base: UUID?) throws -> String? {
         try db.transaction {
             guard let draft = try archiveDraft(recordingID: recordingID) else { return nil }
             guard draft.base == base, previousText?.utf16.elementsEqual(draft.text.utf16) == true

@@ -1138,6 +1138,44 @@ extension VoiceArchiveTests {
         await module.waitForTransition()
     }
 
+    @Test(arguments: ["first-key", "next-key", "cancel", "cancel-unedited", "own"])
+    func ordinaryBoardEditingProtectsReplacedDrafts(action: String) async throws {
+        let dir = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try SaytileStore(directory: dir)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, notify in ScriptedInput(notify) })
+        try module.start()
+        await module.waitForTransition()
+        let id = try await store.createRecording().id
+        try await store.finishRecording(id: id)
+        let initial = try await store.saveEdit(recordingID: id, text: "原文")
+        try await store.saveBoardDraft(recordingID: id, text: "打开时的草稿", basedOn: initial.id)
+        let edit = try #require(await module.boardEdit(id))
+        if action != "first-key" && action != "cancel-unedited" {
+            module.stageDraft(id, text: "本地一", base: edit.base)
+            #expect(await module.finishDraftSaving())
+            #expect(try await store.loadDraft(recordingID: id) == "本地一")
+        }
+        if action != "own" {
+            try await store.saveBoardDraft(recordingID: id, text: "另一窗口", basedOn: initial.id)
+        }
+        if action == "first-key" || action == "next-key" || action == "own" {
+            module.stageDraft(id, text: "本地二", base: edit.base)
+            let flushed = await module.finishDraftSaving()
+            #expect(flushed == (action == "own"))
+            if !flushed { #expect(module.pendingDraftCopy == "本地二") }
+            #expect(try await store.loadDraft(recordingID: id) == (action == "own" ? "本地二" : "另一窗口"))
+        }
+        #expect(await module.discardDraft(id, base: edit.base))
+        #expect(await module.finishDraftSaving())
+        module.stop()
+        await module.waitForTransition()
+        let reopened = try SaytileStore(directory: dir)
+        #expect(try await reopened.loadDraft(recordingID: id) == (action == "own" ? nil : "另一窗口"))
+        #expect(try await reopened.recording(id: id)?.text == "原文")
+        try await reopened.close()
+    }
+
     @Test(arguments: ["save", "retry", "discard"])
     func failedAutosaveCannotRetireAnIndependentDraft(action: String) async throws {
         let dir = VoiceTests().directory()

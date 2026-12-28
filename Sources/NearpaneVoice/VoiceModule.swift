@@ -259,10 +259,13 @@ public final class VoiceModule: HostModule {
     // settlement, so a later edit can clear only its own recording's failure.
     private var failedDrafts: [UUID: String] = [:]
     // An identical starting revision does not identify the writer of a draft.
-    @ObservationIgnored private var writtenDrafts: [UUID: (text: String, base: UUID?)] = [:]
+    @ObservationIgnored private var writtenDrafts: [UUID: (text: String, opening: BoardEditBase)] = [:]
     // A nil preferred revision is itself a meaningful starting version.
     struct BoardEditBase: Sendable {
         let revision: UUID?
+        // Each editor may replace only what it opened or subsequently wrote.
+        let session = UUID()
+        var draftAtOpen: String? = nil
     }
     struct BoardEditConflict: Identifiable {
         let id = UUID()
@@ -1262,7 +1265,7 @@ public final class VoiceModule: HostModule {
                 guard let row = try await store.recording(id: id) else { return nil }
                 let draft = try await store.archiveDraft(recordingID: id)
                 guard active, generation == epoch, !Task.isCancelled else { return nil }
-                let base = failedDraftBases[id] ?? draft.map { BoardEditBase(revision: $0.base) }
+                let base = failedDraftBases[id] ?? draft.map { BoardEditBase(revision: $0.base, draftAtOpen: $0.text) }
                     ?? BoardEditBase(revision: row.preferredRevisionID)
                 return (failedDrafts[id] ?? draft?.text ?? row.text, base)
             }
@@ -1276,26 +1279,26 @@ public final class VoiceModule: HostModule {
     }
 
     private func persistBoardDraft(_ id: UUID, text: String, base: BoardEditBase?, store: SaytileStore) async throws {
-        var opening = base ?? failedDraftBases[id]
+        var opening = base ?? failedDraftBases[id] ?? writtenDrafts[id]?.opening
         do {
             // Draft-only callers may have no explicit editor snapshot. Resolve
             // their base before the write so an aborted INSERT cannot lose it.
             if opening == nil {
                 if let draft = try await store.archiveDraft(recordingID: id) {
-                    opening = BoardEditBase(revision: draft.base)
+                    opening = BoardEditBase(revision: draft.base, draftAtOpen: draft.text)
                 } else if let row = try await store.recording(id: id) {
                     opening = BoardEditBase(revision: row.preferredRevisionID)
                 }
             }
             guard let opening else { throw StoreError.missingRecording }
             let prior = writtenDrafts[id]
+            let expected = prior?.opening.session == opening.session ? prior?.text : opening.draftAtOpen
             try await store.saveBoardDraft(recordingID: id, text: text, basedOn: opening.revision,
-                retrying: failedDrafts[id] != nil,
-                previousText: prior?.base == opening.revision ? prior?.text : nil)
+                checkingCurrent: true, previousText: expected)
             settleDraft(id)
             // Admitted saves still run after stop(). Retire ownership only after
             // the existing drain barrier has finished all queued edits.
-            writtenDrafts[id] = (text, opening.revision)
+            writtenDrafts[id] = (text, opening)
             refreshDraftSearch()
         } catch {
             failedDrafts[id] = text
@@ -1316,8 +1319,9 @@ public final class VoiceModule: HostModule {
         }
     }
 
-    func discardDraft(_ id: UUID, reviewed: BoardEditConflict? = nil) async -> Bool {
+    func discardDraft(_ id: UUID, base: BoardEditBase? = nil, reviewed: BoardEditConflict? = nil) async -> Bool {
         let epoch = generation
+        let starting = base ?? boardEditBases[id]
         if let reviewed, boardEditConflicts[id]?.id != reviewed.id { return false }
         guard let change = queueEdit(failure: "无法取消修改草稿。", recording: id, { [self] store in
             var remaining: String?
@@ -1331,12 +1335,13 @@ public final class VoiceModule: HostModule {
                     }
                     throw StoreError.archiveEditingConflict(saved)
                 }
-            } else if failedDrafts[id] != nil {
-                let previous = writtenDrafts[id]
-                remaining = try await store.discardFailedBoardDraft(recordingID: id,
-                    previousText: previous?.text, base: previous?.base)
             } else {
-                try await store.clearDraft(recordingID: id)
+                let opening = starting ?? failedDraftBases[id]
+                let previous = writtenDrafts[id]
+                let useWrite = opening == nil || previous?.opening.session == opening?.session
+                remaining = try await store.discardMatchingBoardDraft(recordingID: id,
+                    previousText: useWrite ? previous?.text : opening?.draftAtOpen,
+                    base: useWrite ? previous?.opening.revision : opening?.revision)
             }
             settleDraft(id)
             boardEditBases[id] = nil
@@ -1362,7 +1367,8 @@ public final class VoiceModule: HostModule {
             // A broken autosave path must not block an explicit revision.
             // Retire only the exact older draft from the same failed session.
             let prior = writtenDrafts[id]
-            let ownsDraft = prior?.base == draft?.base &&
+            let ownsDraft = (starting == nil || prior?.opening.session == starting?.session) &&
+                prior?.opening.revision == draft?.base &&
                 prior.map { saved in draft?.text.utf16.elementsEqual(saved.text.utf16) == true } == true
             let replacesDraft = ownsDraft && (starting == nil || failedDrafts[id] != nil)
             let submittedDraft = replacesDraft ? (prior?.text ?? text) : text

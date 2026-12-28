@@ -277,7 +277,7 @@ public struct VoiceSurface: View {
         reviewing = nil
         settling = true
         Task {
-            if await module.discardDraft(id, reviewed: reviewed) {
+            if await module.discardDraft(id, base: editBase, reviewed: reviewed) {
                 editing = nil
             }
             settling = false
