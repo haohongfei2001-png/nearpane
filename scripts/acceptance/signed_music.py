@@ -29,6 +29,22 @@ EXIT_CHECK = '''
             raise RuntimeError("Playback title not visible before quit")
         if [row["pid"] for row in ctl("apps",MUSIC)] != [music_start]:
             raise RuntimeError("Cannot attest player identity before exit")
+        # Music's notification offer exposes Not Now as AXStaticText on macOS 26.
+        for caption in ("Not Now","暂不","以后再说"):
+            if node(music_start,"text",caption).get("role") not in ("AXButton","AXStaticText"):
+                continue
+            if len(ctl("apps",MUSIC))!=1 or ctl("apps",MUSIC)[0]["pid"]!=music_start:
+                raise RuntimeError("Player identity changed before deferring notifications")
+            script('tell application id "com.apple.Music" to activate')
+            time.sleep(.4)
+            dump(music_start,"notification-offer")
+            clicked=press(music_start,"text",caption,mouse_required=True)
+            time.sleep(.5)
+            emit("defer-notifications",posted=clicked,remaining=bool(node(music_start,"text",caption)))
+            dump(music_start,"notification-result")
+            break
+        if not node(host,"id","nearpane-lyrics-card") or not node(host,"id","nearpane-domain-com.holdsnow.nearpane.memo"):
+            raise RuntimeError("Cannot read host before quit")
         rc,_,_=script('tell application id "com.apple.Music" to quit')
         if rc:raise RuntimeError("Music rejected quit")
         settled=0
@@ -36,11 +52,15 @@ EXIT_CHECK = '''
             running=command(["/bin/ps","-p",str(music_start),"-o","comm="]).returncode==0
             readable=node(host,"id","nearpane-domain-com.holdsnow.nearpane.memo")
             absent=not node(host,"id","nearpane-lyrics-card")
-            if not running and readable and absent and not ctl("apps",MUSIC):
+            processes=ctl("apps",MUSIC)
+            if _ in (0,4,15,44):
+                emit("exit-probe",pidRunning=running,hostReadable=bool(readable),cardAbsent=absent,players=processes)
+            if not running and readable and absent and processes==[]:
                 settled+=1
                 if settled==4:break
             else:settled=0
             time.sleep(.25)
+        if settled<4 and running:dump(music_start,"exit-blocker")
         if settled<4:raise RuntimeError("Player exit or card withdrawal not independently confirmed")
         report["checks"]["ordinaryPlayerExitWithdrawsCard"]=True
         emit("ordinary-player-exit-card-withdrawn",observations=settled)
