@@ -716,7 +716,10 @@ jobs:
           NP_LYRIC_OCR_BINARY: ${{ runner.temp }}/nearpane-lyric-ocr
         run: |
           export APP="$RUNNER_TEMP/reader/Nearpane.app"
-          open "$APP"
+          # Enrol only this verified DEBUG bundle for the signed fixture archives.
+          # Launch Services does not inherit variables from the earlier native job.
+          APP=$(cd "$APP" && pwd -P)
+          open --env "NEARPANE_DEVELOPMENT_APP=$APP" "$APP"
           OUT="$PWD/evidence/startup/setup" bash qa/audit/ui.sh > evidence/setup.log
           VERSION=$(/usr/bin/plutil -extract CFBundleShortVersionString raw -o - Resources/Info.plist)
           BUILD=$(/usr/bin/plutil -extract CFBundleVersion raw -o - Resources/Info.plist)

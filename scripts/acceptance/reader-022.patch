@@ -1,7 +1,38 @@
 --- a/audit/music_use.py
 +++ b/audit/music_use.py
-@@ -285,28 +285,26 @@
-                 press(host,"id","nearpane-domain-"+LYRIC)
+@@ -237,7 +237,7 @@
+                     if ctl("within",host,card_id,"lyric-playback-toggle").get("frame"):
+                         emit("transport-controls-ready",expectedTitle=title,attempt=attempt)
+                         return True
+-                    if hover("nearpane-domain-"+LYRIC):hover(card_id)
++                    if hover("nearpane-domain-com.holdsnow.nearpane.memo"):hover(card_id)
+                 time.sleep(.2)
+             ready=bool(ctl("within",host,card_id,"lyric-playback-toggle").get("frame")) if confirmed else False
+             emit("transport-controls-readiness",expectedTitle=title,ready=ready)
+@@ -256,6 +256,11 @@
+             command(["open",app]);time.sleep(.5)
+             if node(host,"id","product-permission-guidance-close"):
+                 press(host,"id","product-permission-guidance-close");time.sleep(.3)
++            if node(host,"id","main-go-back"):
++                press(host,"id","main-go-back")
++            for _ in range(20):
++                if node(host,"id","main-nav-modules"):break
++                time.sleep(.1)
+             press(host,"id","main-nav-modules")
+             module=node(host,"id","module-enabled-"+LYRIC)
+             if module.get("value") in ("0","false"):press(host,"id","module-enabled-"+LYRIC)
+@@ -279,34 +284,37 @@
+         if a["state"]!="playing":
+             script('tell application id "com.apple.Music" to play');time.sleep(.5);a=read("started-A")
+         if a.get("state")!="playing":raise RuntimeError("First track was identified but the player did not enter playing state.")
++        # A Music notification offer can appear after the automation prompt.
+         if access.get("ax"):
+-            if not node(host,"id","nearpane-lyrics-card"):
+-                if not node(host,"id","nearpane-domain-"+LYRIC):press(host,"id","nearpane-domain-more")
+-                press(host,"id","nearpane-domain-"+LYRIC)
++            dialog_actions(music_start)
++            dump(music_start,"player-after-welcome")
++            dump(host,"host-after-play")
          reveal_transport(titles[0])
          observed_a=view("nearpane-playing-A",titles[0])
 -        controls=[]
@@ -26,7 +57,11 @@
 -                ctrl.update(playerFallbackExit=rc,playerFallbackConfirmed=state.get("state")==expected and ready(state,titles[0]),playerError=err[:280])
 -            controls.append(ctrl);view("nearpane-"+expected+"-A",titles[0])
 -        report["transport"]=controls
-+        dispatched = reveal_transport(titles[0]) and press(host,"id","lyric-playback-toggle",mouse_required=True)
++        if not reveal_transport(titles[0]):
++            raise RuntimeError("Automatic music card or playback control unavailable before pause")
++        dispatched = press(host,"id","lyric-playback-toggle",mouse_required=True)
++        if not dispatched:
++            raise RuntimeError("No verified physical pause click on the candidate")
 +        paused = returned = False
 +        for _ in range(32):
 +            state = read("after-host-pause")
@@ -49,7 +84,7 @@
          r=command(["open","-a","Music",files[1]]);time.sleep(1.5);b=read("after-open-B")
          observed_b=view("nearpane-B",titles[1])
          for attempt in range(1,7):
-@@ -324,7 +322,7 @@
+@@ -324,7 +332,7 @@
          report["checks"]={
              "hostObservedBothTracks":report["nearpaneObservedAandB"],
              "realPlayerTrackTransition":report["playerTrackTransition"],
@@ -106,7 +141,71 @@
          button=wait(current_button)
          require(button and button.get("role")=="AXButton","The current-line button was not found.")
          name="回到当前句" if node(host,"text","回到当前句") else "Current line"
-@@ -388,9 +401,9 @@
+@@ -291,11 +304,21 @@
+                     "unchanged":clip=="np-lyric-copy-control","length":len(clip),
+                     "music":read("after-lyric-multiline-copy")}
+                 emit("lyrics-copy-result",**result["copyAcrossRows"])
+-                fresh=ctl("rowhit",*a[1],"PATROL LINE %02d"%a[0])
+-                if cue_hit(fresh, "PATROL LINE %02d"%a[0]):
+-                    ctl("click",*a[1])
+-                    time.sleep(.5)
+-                    emit("lyrics-copy-clear",hit=fresh,music=read("after-deselect"))
++                def collapse_range(label):
++                    # A click on a time-coded word can also seek. Clear only
++                    # a real native range, then check player and selection.
++                    selected=node(host,"id","lyrics-full-text").get("selectionRange")
++                    require(selected and len(selected)==2,"No native range readback")
++                    if selected[1]:
++                        require(ctl("keyboard",host,"left").get("posted"),"Range collapse was not dispatched")
++                    def collapsed():
++                        value=node(host,"id","lyrics-full-text").get("selectionRange")
++                        return value if value and value[1]==0 else None
++                    after=wait(collapsed,2)
++                    song=read("after-collapse-"+label)
++                    emit("lyrics-copy-clear",trial=label,before=selected,after=after,music=song)
++                    require(after and paused_at(song,result["lineSeek"]["targetSeconds"]),"Selection or playback moved during setup")
++                collapse_range("after-seek")
+                 if __import__("os").environ.get("NP_TEST_LYRIC_RANGE")=="1":
+                     def verified_point(cue,offset):
+                         name="PATROL LINE %02d"%cue[0]
+@@ -308,8 +331,7 @@
+                         return pt
+                     def copy_range(label,first,last):
+                         # Explicitly clear any selection outside the drag start and verify both glyphs again.
+-                        ctl("click",*verified_point(first,0))
+-                        time.sleep(.35)
++                        collapse_range(label)
+                         rev=first[0]>last[0]
+                         start=verified_point(first,48 if rev else -48)
+                         stop=verified_point(last,-48 if rev else 48)
+@@ -328,13 +350,13 @@
+                     for label,first,last in [("single-a",a,a),("single-b",b,b),("forward",a,b),("backward",b,a),("forward-repeat",a,b),("last-line-reselect",b,b)]:
+                         try:copy_range(label,first,last)
+                         except Exception as exc:emit("range-partial",trial=label,why=str(exc)[:150])
+-                    ctl("click",*verified_point(b,0))
+-                    time.sleep(.5)
+-                    command(["/usr/sbin/screencapture","-x",out/"after-final-click.png"])
++                    collapse_range("after-reselect")
++                    command(["/usr/sbin/screencapture","-x",out/"after-final-collapse.png"])
+                     if __import__("os").environ.get("NP_TEST_LYRIC_EDGE")=="1":
+                         directions=("up",) if __import__("os").environ.get("NP_LYRIC_EDGE_UP_ONLY")=="1" else ("down","up")
+                         for direction in directions:
+                             try:
++                                collapse_range("before-return-"+direction)
+                                 require(click_control("lyrics-current-line"),"Return button unavailable")
+                                 time.sleep(.45)
+                                 prefix="lyrics-edge-"+direction
+@@ -345,8 +367,7 @@
+                                 words=json.loads((out/(prefix+"-before-screen-text.json")).read_text())
+                                 word=next(wd for wd in words if wd["text"].strip().upper()==f"PATROL LINE {cue:02d}" and x+.15*w<wd["cx"]*display["width"]<x+.70*w)
+                                 center=[round(word["cx"]*display["width"]),round(word["cy"]*display["height"])]
+-                                require(ctl("click",*verified_point((cue,center),0)).get("posted"),"Cannot collapse the previous selection")
+-                                time.sleep(.45)
++                                collapse_range("before-drag-"+direction)
+                                 current=node(host,"id","lyrics-full-text")
+                                 selection=current.get("selectionRange")
+                                 emit("edge-begin-selection",direction=direction,range=selection)
+@@ -388,9 +409,9 @@
          # One distinct full-window case: close the real sidebar content, then
          # allow the real player to advance beyond the initial reader viewport.
          # Music.play is an independent stimulus, never credited as host control.
@@ -118,7 +217,7 @@
          domain="nearpane-domain-com.holdsnow.nearpane.lyrictile"
          def sidebar_state():
              button=node(host,"id",domain)
-@@ -432,21 +445,8 @@
+@@ -432,21 +453,8 @@
              full["returnMouseClick"]=click_control("lyrics-current-line")
              time.sleep(.4)
              before=sidebar_state();full["sidebarBefore"]=before
@@ -142,7 +241,7 @@
              full["initialRows"]=evidence("lyrics-full-window-before-play")
              initial_numbers=cue_numbers(full["initialRows"])
              require(45 in initial_numbers,"The full-window reader did not return to the paused starting line.")
-@@ -470,8 +470,8 @@
+@@ -470,8 +478,8 @@
              full["sidebarDuringPlayback"]=sidebar_state()
              full["musicAfterLiveCapture"]=read("full-window-playing-after-capture")
              full["checks"]={
@@ -153,7 +252,7 @@
                  "liveViewportAdvanced":bool(live_numbers) and min(live_numbers)>max(initial_numbers),
                  "currentPlayingLineVisible":bool(live_numbers)
                      and any(abs(n-int(float(live["seconds"])))<=1 for n in live_numbers),
-@@ -479,7 +479,7 @@
+@@ -479,7 +487,7 @@
                      and full["musicAfterLiveCapture"].get("title")==title,
              }
              full["status"]="OBSERVED" if all(full["checks"].values()) else "INCONCLUSIVE"
@@ -162,7 +261,7 @@
          finally:
              script('tell application id "com.apple.Music" to pause')
              full["musicAfterCleanup"]=read("full-window-paused-cleanup")
-@@ -492,7 +492,7 @@
+@@ -492,7 +500,7 @@
              full["checks"]["cleanupReturnedPaused"]=(cleanup.get("exit")==0
                  and cleanup.get("state")=="paused" and cleanup.get("title")==title)
              full["status"]="OBSERVED" if all(full["checks"].values()) else "INCONCLUSIVE"
@@ -171,7 +270,7 @@
          result["status"]="OBSERVED" if all(result["checks"].values()) else "INCONCLUSIVE"
      except (OSError,TypeError,KeyError,RuntimeError,ValueError,TimeoutError,subprocess.SubprocessError) as e:
          result["reason"]=str(e)
-@@ -527,7 +527,7 @@
+@@ -527,7 +535,7 @@
              if card.get("frame"):
                  x,y,w,h=card["frame"];ctl("hover",round(x+w/2),round(y+h/2));time.sleep(.3)
              result["buttons"]=[]
@@ -180,15 +279,13 @@
                  exists=ctl("inside",host,"nearpane-lyrics-card","id",control)
                  dispatched=bool(exists and exists.get("role")=="AXButton" and press(host,"id",control))
                  item={"control":control,"target":wanted,"dispatched":dispatched}
---- a/audit/lyric_lines.swift
-+++ b/audit/lyric_lines.swift
-@@ -2,7 +2,8 @@
- import Vision
- let url = URL(fileURLWithPath: CommandLine.arguments[1])
- let req = VNRecognizeTextRequest()
--req.recognitionLevel = .accurate
-+req.recognitionLevel = .fast
-+req.usesCPUOnly = true
- req.usesLanguageCorrection = false
- req.recognitionLanguages = ["en-US"]
- do {
+--- a/audit/file_ax.m
++++ b/audit/file_ax.m
+@@ -198,6 +198,7 @@
+         else if([action isEqual:@"copy"]){code=8;flags=kCGEventFlagMaskCommand;}
+         else if([action isEqual:@"return"])code=36;
+         else if([action isEqual:@"escape"])code=53;
++        else if([action isEqual:@"left"])code=123;
+         else if([action isEqual:@"text"] && argc==5)code=0;
+         else if([action isEqual:@"pastepath"] && argc==5) {
+             NSString *path=@(argv[4]);

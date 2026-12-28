@@ -16,7 +16,9 @@ def verify(receipt):
         require(len(hits) == 1, f"Expected one {name} {fields}, got {len(hits)}")
         return hits[0]
 
-    reader = receipt["fullLyrics"]
+    reader = receipt.get("fullLyrics")
+    require(isinstance(reader, dict), "No native reader observation: " + str(receipt.get("reason") or "missing fullLyrics"))
+    require(isinstance(reader.get("checks"), dict), "No native reader checks: " + str(reader.get("reason") or "incomplete run"))
     require(reader["checks"].get("nativeLyricLineSeek") and reader["checks"].get("seekPreservesPause")
             and reader["checks"].get("pausedCurrentLineAfterScrollReturn"), "Seek or return was not verified")
     song = reader["musicAfter"]
