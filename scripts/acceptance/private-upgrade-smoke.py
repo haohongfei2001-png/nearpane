@@ -885,6 +885,9 @@ class Upgrade(install.Smoke):
                   HERE/"stable-maturity/native-control.m","-o",self.controller],timeout=60)
         feed,archive=self.prepare_assets()
         with PrivateHTTPS(self,feed,archive) as server:
+            # First observe an ordinary exit without a staged update. The first
+            # launch may auto-download and install 148 before our second launch.
+            server.set_transfer_mode("unavailable")
             self.baseline_profile=self.launch("first-launch",require_window=True)
             require(self.runtime_app==self.app,"Predecessor is translocated, cannot qualify in-place update")
             old=self.active_identity
@@ -906,6 +909,8 @@ class Upgrade(install.Smoke):
             observe_peer("ordinary-before")
             self.terminate("ordinary-exit")
             observe_peer("ordinary-stopped")
+            require(not any(r.get("complete") and r.get("sha256")==self.args.zip_sha256 for r in server.requests()), "Unexpected update before ordinary exit")
+            server.set_transfer_mode("normal")
             require(self.launch("ordinary-restore",require_window=False)==self.baseline_profile,"Profile mismatch")
             old=self.active_identity
             require(MARKER in self.notebook().get("value",""),"Ordinary exit lost note")
