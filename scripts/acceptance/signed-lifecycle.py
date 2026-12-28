@@ -281,7 +281,11 @@ def main():
             install.BUILD == "147" and install.VERSION=="0.0.23","Unexpected verifier")
     case = Lifecycle()
     try:
-        if os.environ.get("SIGNED_SUITE")=="signed-music":
+        if os.environ.get("SIGNED_SUITE")=="signed-undo":
+            import signed_undo
+            case.receipt.update(undoDriver=install.digest(Path(signed_undo.__file__)))
+            signed_undo.run(case,u)
+        elif os.environ.get("SIGNED_SUITE")=="signed-music":
             import signed_music
             case.receipt.update(musicDriver=install.digest(Path(signed_music.__file__)))
             signed_music.run(case,u)
