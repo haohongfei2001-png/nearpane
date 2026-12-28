@@ -1,6 +1,6 @@
 # Nearpane 开发入口
 
-0.0.23 在 [dev/stable-023](https://github.com/haohongfei2001-png/nearpane/tree/dev/stable-023) 统一集成。请从该分支读取现行规范。
+0.0.24 在 [dev/stable-024](https://github.com/haohongfei2001-png/nearpane/tree/dev/stable-024) 统一集成。请从该分支读取现行规范。
 
 从本轮目标和[现有问题](ISSUE_CENTER.md)开始，先核对 GitHub 目标分支、实际提交、在途 PR 与 CI。续做时只复查变化和缺口。产品意图以所有者最新明确裁决和[产品宪章](PRODUCT_CONSTITUTION.md)为准，按[主题索引](docs/governance/README.md)查相关设计。旧测试、旧版授权和聊天进度不改变现行规则。[历次裁决](https://github.com/haohongfei2001-png/nearpane/blob/a47a8ac66d42d3daa91dc54a1f43279b77a2e339/AGENTS.md)供追溯。
 

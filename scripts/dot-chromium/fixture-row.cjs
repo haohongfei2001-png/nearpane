@@ -251,11 +251,17 @@
         list.append(item)
         field.firstElementChild.textContent = ''
       }
-      field.firstElementChild.textContent = '新问题'
+      field.firstElementChild.textContent = '相同开头'.repeat(45) + '甲'
     `)
     await ready("hit(send)", 'draft before route change')
     clickAt(...await inspect("const b=send.getBoundingClientRect();return [Math.round(b.x+b.width/2),Math.round(b.y+b.height/2)]"))
     await ready("pane.dataset.npDot==='read' && !!pane.style.getPropertyValue('--np-tail')", 'title before route change')
+    await inspect("list.lastElementChild.textContent='相同开头'.repeat(45) + '乙'")
+    await ready("pane.dataset.npDot==='empty' && hit(field) && !pane.style.getPropertyValue('--np-tail')", 'in-place question replacement clears the old heading')
+    await inspect("field.firstElementChild.textContent='重问'")
+    await ready("hit(send)", 'send after in-place replacement')
+    clickAt(...await inspect("const b=send.getBoundingClientRect();return [Math.round(b.x+b.width/2),Math.round(b.y+b.height/2)]"))
+    await ready("pane.dataset.npDot==='read'", 'replacement does not disable later questions')
     await inspect("history.replaceState(null,'','/dots/slow?id=other')")
     await ready("pane.dataset.npDot==='empty' && !pane.style.getPropertyValue('--np-tail')", 'different conversation')
     await inspect("history.replaceState(null,'','/dots/slow')")

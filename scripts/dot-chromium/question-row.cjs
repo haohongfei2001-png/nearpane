@@ -222,10 +222,10 @@ exports.mount = function mountQuestionRow(enabled) {
     paste.hidden = mode !== 'empty' || !pasteReady
     more.setAttribute('aria-expanded', String(tools))
     more.title = tools ? '收起操作' : '更多操作'
-    if (subject.textContent !== (prompt || '')) {
-      subject.textContent = prompt || ''
-      title.title = prompt || ''
-      title.setAttribute('aria-label', (prompt || '') + '，再问')
+    const label = heading(prompt || '')
+    if (subject.textContent !== label) {
+      subject.textContent = title.title = label
+      title.setAttribute('aria-label', label + '，再问')
     }
   }
   function edit(event) {
@@ -317,7 +317,7 @@ exports.mount = function mountQuestionRow(enabled) {
         const row = body.closest(roles) || body
         if (marked(row, failed)) return clearIntent()
         if (marked(row, sending)) continue
-        prompt = heading(pending.text)
+        prompt = pending.text
         clearIntent()
         anchor = normalize(row.textContent) === normalize(body.textContent) ? row : body
         pinned = true
@@ -333,10 +333,12 @@ exports.mount = function mountQuestionRow(enabled) {
     if (!anchor) return
     if (!list?.contains(anchor)) {
       const id = anchor.closest('[data-message-id]')?.dataset.messageId
-      const next = id && list?.querySelector(`[data-message-id="${CSS.escape(id)}"]`)
-      anchor = next && heading(normalize(next.textContent)) === prompt ? next : undefined
+      anchor = id && list?.querySelector(`[data-message-id="${CSS.escape(id)}"]`)
     }
-    if (!anchor || anchor.closest(notUser) || marked(anchor.closest(roles) || anchor, failed)) {
+    // The provider can reuse an existing node for a different question.
+    // Compare the complete text, including the part beyond the displayed title.
+    if (!anchor || normalize(anchor.textContent) !== prompt ||
+        anchor.closest(notUser) || marked(anchor.closest(roles) || anchor, failed)) {
       prompt = anchor = undefined
       unpin()
       pane.style.removeProperty('--np-tail')
