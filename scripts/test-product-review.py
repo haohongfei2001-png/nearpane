@@ -166,7 +166,8 @@ class ProductReviewTests(unittest.TestCase):
             self.assertNotIn("NP-BETA", result)
             group, = [line for line in lines if review.UPDATE in line]
             self.assertIn("P1/待核/NP-020-INCIDENT", group)
-            self.assertEqual("P0/已修待验/NP-020-PREFLIGHT" in group, full)
+            self.assertIn("P0/已修待验/NP-020-PREFLIGHT", group)
+            self.assertIn("REVIEW P0 未关闭 1 已修待验 1", result)
             self.assertEqual("P1/回归/NP-020-UPDATE-ROLLOUT" in group, full)
 
     def test_pr_target_beats_prefix_and_overlap_alone_is_not_a_release_assignment(self):

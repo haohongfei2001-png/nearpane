@@ -499,6 +499,8 @@ def daily_review(work, full=False):
         return
     states = Counter(state for _, state, _, _ in work.values())
     print("REVIEW 当前 Stable", len(work), *(f"{s} {states[s]}" for s in ("待修", "待核", "已修待验", "回归", "暂缓")))
+    urgent = Counter(state for level, state, _, _ in work.values() if level == "P0")
+    print("REVIEW P0 未关闭", sum(urgent.values()), *(f"{s} {urgent[s]}" for s in states if urgent[s]))
     checks = defaultdict(list)
     for key, (level, state, body, line) in sorted(work.items(), key=lambda item: item[1][0]):
         if state == "待修" or "设计分歧" in body or state == "暂缓":
@@ -510,9 +512,9 @@ def daily_review(work, full=False):
             print("REVIEW", "缺少验收绑定", level, key, f"ISSUE_CENTER.md:{line}", "ISSUES_BY_CHECK")
         elif state != "暂缓":
             checks[check].append((key, level, state))
-    print("REVIEW 同场可合测，逐项判定" + ("" if full else " · 仅展开待核，--all 展开全部"))
+    print("REVIEW 同场可合测，逐项判定" + ("" if full else " · 展开待核及 P0，--all 展开全部"))
     for check, rows in checks.items():
-        ids = [f"{level}/{state}/{key}" for key, level, state in rows if full or state == "待核"]
+        ids = [f"{level}/{state}/{key}" for key, level, state in rows if full or level == "P0" or state == "待核"]
         if ids:
             print("REVIEW", check or "无绑定，分别安排", *ids)
 
