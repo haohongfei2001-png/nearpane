@@ -1125,11 +1125,11 @@ enum UnifiedWorkbenchAcceptance {
     // Exact-ID and geometry queries need the same roles, parents, ownership
     // and enabled states, but must not fetch every editor's title and value.
     private static func accessibilityNodes(in window: NSWindow, includeHitTests: Bool = false,
-                                           includeText: Bool = true) -> [AccessibilityNode] {
+                                           includeText: Bool = true, probeCenters: Bool = false) -> [AccessibilityNode] {
         var queue: [(AnyObject, Int?, String)] = [(window, nil, "window")]
         if let view = window.contentView {
             queue.append((view, nil, "contentView"))
-            if includeHitTests {
+            if includeHitTests || probeCenters {
                 // Read-only native hit testing can expose SwiftUI scroll contents
                 // omitted from a container's children array. EdgePanel's content
                 // view is an AppKit wrapper: its inner AXGroup hosting view must
@@ -1172,6 +1172,10 @@ enum UnifiedWorkbenchAcceptance {
                             queue.append((hit as AnyObject, nil, "nativeControlCenterHitTest"))
                         }
                     }
+                    // Module cards expose virtual siblings through the parent of
+                    // a measured AppKit control. Probe those centers first for
+                    // exact IDs. A miss still requires the original dense grid.
+                    guard includeHitTests else { continue }
                     for y in stride(from: bounds.minY + spacing / 2, to: bounds.maxY, by: spacing) {
                         for x in stride(from: bounds.minX + spacing / 2, to: bounds.maxX, by: spacing) {
                             let point = window.convertPoint(toScreen: root.convert(NSPoint(x: x, y: y), to: nil))
@@ -1478,7 +1482,8 @@ enum UnifiedWorkbenchAcceptance {
         // already exists in the window tree. Virtual rows still need hit tests.
         for hitTests in [false, true] {
             if !hitTests && !titles.isEmpty { continue }
-            let rows = accessibilityNodes(in: window, includeHitTests: hitTests, includeText: !titles.isEmpty)
+            let rows = accessibilityNodes(in: window, includeHitTests: hitTests, includeText: !titles.isEmpty,
+                probeCenters: !hitTests && identifier.hasPrefix("module-"))
             let matches = matchingControlNodes(identifier, named: titles, roles: roles, rows: rows, in: window)
             if !hitTests && matches.count != 1 { continue }
             for match in matches {
@@ -1697,7 +1702,8 @@ enum UnifiedWorkbenchAcceptance {
             // exact ID. Resolve virtual rows and label aliases via hit testing.
             // Named controls always require the complete scan. Don't build
             // an unused semantic tree before it.
-            rows = accessibilityNodes(in: window, includeHitTests: !titles.isEmpty)
+            rows = accessibilityNodes(in: window, includeHitTests: !titles.isEmpty,
+                probeCenters: titles.isEmpty && identifier.hasPrefix("module-"))
             var matches = matchingControlNodes(identifier, named: titles, roles: roles, rows: rows, in: window)
             if titles.isEmpty, matches.count != 1 || rows[matches[0].index].identifier != identifier ||
                 accessibilityFrame(rows[matches[0].index].object).map({ window.frame.contains($0) }) != true {

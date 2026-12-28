@@ -814,8 +814,11 @@ enum SettingsModuleLifecycleAcceptance {
     }
 
     private static func confirmationWindow(main: NSWindow) -> NSWindow? {
-        NSApp.windows.first { candidate in
-            guard candidate.isVisible, candidate === main || candidate.sheetParent === main || candidate === main.attachedSheet else { return false }
+        // During uninstall, inspect the owned sheet before the entire module
+        // grid. Keep the main-window check for unexpected inline confirmations.
+        let sheets = NSApp.windows.filter { $0.isVisible && ($0.sheetParent === main || $0 === main.attachedSheet) }
+        return (sheets + [main]).first { candidate in
+            guard candidate.isVisible else { return false }
             let rows = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: candidate)
             return rows.contains { row in
                 ["label", "title", "value"].contains { (row[$0] as? String) == "只移除模块程序，不删除本机已保存的用户资料。" }
