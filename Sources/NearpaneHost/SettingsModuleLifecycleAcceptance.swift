@@ -545,13 +545,14 @@ enum SettingsModuleLifecycleAcceptance {
         guard let content = window.contentView else { throw Failure("Missing module window content") }
         func locate() -> NSRect? {
             content.layoutSubtreeIfNeeded()
-            guard let control = UnifiedWorkbenchAcceptance.nativeControlFrame(id, in: window, roles: roles) else { return nil }
-            // A visible title no longer implies that the card's menu is visible.
-            guard id.hasPrefix("module-open-") else { return control }
-            let cardID = "module-card-" + id.dropFirst("module-open-".count)
-            let cards = UnifiedWorkbenchAcceptance.nativeSemanticFrames(in: window)
-                .filter { $0.identifier == cardID }.compactMap { $0.frame }
-            return cards.first { $0.contains(control) && $0.height < content.bounds.height } ?? control
+            // Show the whole card for a menu action. Query its group directly,
+            // then verify both real controls and the menu in nativeModuleRow.
+            if id.hasPrefix("module-open-") {
+                let cardID = "module-card-" + id.dropFirst("module-open-".count)
+                if let card = UnifiedWorkbenchAcceptance.nativeControlFrame(cardID, in: window, roles: ["AXGroup"]),
+                   card.height < content.bounds.height { return card }
+            }
+            return UnifiedWorkbenchAcceptance.nativeControlFrame(id, in: window, roles: roles)
         }
         var pending = [content]
         var candidates: [NSScrollView] = []
@@ -624,12 +625,19 @@ enum SettingsModuleLifecycleAcceptance {
     private static func nativeModuleRow(_ id: String, in window: NSWindow) -> ModuleRow? {
         guard window.isVisible, let content = window.contentView else { return nil }
         let identifiers = ["module-open-" + id, "module-enabled-" + id]
-        let roles: Set<String> = ["AXButton", "AXCheckBox", "AXSwitch"]
-        let controls = identifiers.map { UnifiedWorkbenchAcceptance.nativeControlObservations($0, named: [], roles: roles, in: window) }
-        guard controls.allSatisfy({ $0.count == 1 && $0[0]["visible"] as? Bool == true }),
-              let opener = UnifiedWorkbenchAcceptance.nativeControlFrame(identifiers[0], in: window, roles: roles),
-              let toggle = UnifiedWorkbenchAcceptance.nativeControlFrame(identifiers[1], in: window, roles: roles) else { return nil }
+        // One complete hit-test pass establishes uniqueness and card membership
+        // for both controls. Recheck the live, enabled targets before clicking.
         let nodes = UnifiedWorkbenchAcceptance.nativeSemanticFrames(in: window)
+        func visibleFrame(_ identifier: String, roles: Set<String>) -> NSRect? {
+            let matches = nodes.filter { $0.identifier == identifier }
+            guard matches.count == 1, let node = matches.first, roles.contains(node.role),
+                  let frame = node.frame, window.frame.contains(frame),
+                  let live = UnifiedWorkbenchAcceptance.nativeControlFrame(identifier, in: window, roles: roles),
+                  frame == live else { return nil }
+            return frame
+        }
+        guard let opener = visibleFrame(identifiers[0], roles: ["AXButton"]),
+              let toggle = visibleFrame(identifiers[1], roles: ["AXCheckBox", "AXSwitch"]) else { return nil }
         let cards = nodes.filter { $0.identifier == "module-card-" + id }.compactMap { $0.frame }
         let otherOpeners = nodes.compactMap { node -> NSRect? in
             node.identifier.hasPrefix("module-open-") && node.identifier != identifiers[0] ? node.frame : nil
