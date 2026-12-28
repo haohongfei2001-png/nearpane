@@ -21,7 +21,7 @@ struct ModuleCardArtwork: View {
             switch id {
             case BuiltinCatalog.screenshots: Self.photographs(context)
             case BuiltinCatalog.memo: Self.handwriting(context, dark: dark)
-            case BuiltinCatalog.voice: Self.wave(context, dark: dark)
+            case BuiltinCatalog.voice: Self.transcription(context, dark: dark)
             case BuiltinCatalog.tasks: Self.list(context, dark: dark)
             case BuiltinCatalog.lyrics: Self.record(context)
             case BuiltinCatalog.clock: Self.clock(context, dark: dark)
@@ -112,15 +112,74 @@ struct ModuleCardArtwork: View {
         pencil.fill(Path(CGRect(x: 43, y: -5, width: 4, height: 10)), with: .color(color(0x8e6640)))
     }
 
-    private static func wave(_ g: GraphicsContext, dark: Bool) {
-        let samples: [CGFloat] = [3,5,3,8,16,9,5,12,25,17,8,23,44,28,55,38,15,10,20,8,5,10,24,15,37,46,25,13,8,15,31,21,9,17,7,5,10,5,3]
-        var path = Path()
-        for (i, h) in samples.enumerated() {
-            path.addRoundedRect(in: .init(x: 3.4 + CGFloat(i)*5, y: 32 - h/2, width: 3.2, height: h),
-                                cornerSize: CGSize(width: 1.6, height: 1.6))
+    private static func transcription(_ g: GraphicsContext, dark: Bool) {
+        let tones = dark ? [0x58decc, 0x72c8ff, 0x9592ff, 0xbb96ff]
+                         : [0x1ca997, 0x32bdda, 0x3c71dd, 0x9467d8]
+        let silk = wash(tones, from: .init(x: 40, y: 32), to: .init(x: 137, y: 32))
+
+        // The sound tapers into the middle line of type.
+        func band(_ peak: CGFloat, _ dip: CGFloat, _ thickness: CGFloat, _ opacity: Double) {
+            var p = Path()
+            p.move(to: .init(x: 47, y: 32))
+            p.addCurve(to: .init(x: 76, y: peak), control1: .init(x: 57, y: 32), control2: .init(x: 60, y: peak))
+            p.addCurve(to: .init(x: 109, y: dip), control1: .init(x: 90, y: peak), control2: .init(x: 96, y: dip))
+            p.addCurve(to: .init(x: 137, y: 32), control1: .init(x: 121, y: dip), control2: .init(x: 122, y: 32))
+            p.addCurve(to: .init(x: 105, y: dip + thickness), control1: .init(x: 119, y: 32),
+                       control2: .init(x: 118, y: dip + thickness))
+            p.addCurve(to: .init(x: 81, y: peak + thickness), control1: .init(x: 92, y: dip + thickness),
+                       control2: .init(x: 95, y: peak + thickness))
+            p.addCurve(to: .init(x: 47, y: 32), control1: .init(x: 64, y: peak + thickness), control2: .init(x: 59, y: 32))
+            var layer = g
+            layer.opacity = opacity
+            layer.fill(p, with: silk)
+            layer.stroke(p, with: silk, lineWidth: 0.85)
         }
-        let tones = dark ? [0x96dedb, 0x74acff, 0xba9eff] : [0x5abeb9, 0x3978d5, 0x9470d6]
-        g.fill(path, with: wash(tones, from: .zero, to: .init(x: 200, y: 0)))
+        band(58, 23, -10, 0.53)
+        band(17, 45, 11, 0.41)
+        band(41, 16, 9, 0.64)
+        band(7, 37, 12, 0.89)
+
+        let ink = color(dark ? 0xc6c9ed : 0x6466a0)
+        for (i, width) in [CGFloat(46), 53, 28].enumerated() {
+            let y = CGFloat(17 + i * 15)
+            stroke(g, [.init(x: 139, y: y), .init(x: 139 + width, y: y)], ink.opacity(i == 2 ? 0.85 : 0.49), 4.3)
+        }
+        stroke(g, [.init(x: 175, y: 41), .init(x: 175, y: 53)], color(0xf29940), 2.7)
+        microphone(g)
+    }
+
+    private static func microphone(_ g: GraphicsContext) {
+        var mic = g
+        mic.translateBy(x: 30, y: 32)
+        let shadow = Path(ellipseIn: .init(x: -19, y: 24, width: 38, height: 5))
+        mic.fill(shadow, with: .color(.black.opacity(0.12)))
+        let alloy = wash([0x415272, 0x96abc7, 0xe0eaf7, 0x7487aa, 0x344461],
+                         from: .init(x: -5, y: 0), to: .init(x: 5, y: 0))
+        mic.fill(Path(CGRect(x: -4, y: 13, width: 8, height: 12)), with: alloy)
+        mic.fill(Path(roundedRect: .init(x: -14, y: 23, width: 28, height: 4), cornerRadius: 2),
+                 with: wash([0xc4d8ef, 0x42506b], from: .init(x: 0, y: 23), to: .init(x: 0, y: 27)))
+
+        var arc = Path()
+        arc.move(to: .init(x: -18, y: -5))
+        arc.addLine(to: .init(x: -18, y: -2))
+        arc.addCurve(to: .init(x: 18, y: -2), control1: .init(x: -18, y: 24), control2: .init(x: 18, y: 24))
+        arc.addLine(to: .init(x: 18, y: -5))
+        let rim = wash([0x657996, 0xe0edf9, 0x6b7993], from: .init(x: -18, y: 0), to: .init(x: 18, y: 4))
+        mic.stroke(arc, with: .color(color(0x344565)), style: StrokeStyle(lineWidth: 4.4, lineCap: .round))
+        mic.stroke(arc, with: rim, style: StrokeStyle(lineWidth: 2.8, lineCap: .round))
+
+        let body = Path(roundedRect: .init(x: -13, y: -28, width: 26, height: 40), cornerRadius: 13)
+        mic.fill(body, with: wash([0x557197, 0xc8e1f5, 0xf7fbff, 0xb1cce8, 0x7890b8],
+                                  from: .init(x: -13, y: 0), to: .init(x: 13, y: 0)))
+        mic.stroke(body, with: .color(.white.opacity(0.8)), lineWidth: 0.8)
+        let screen = Path(roundedRect: .init(x: -11.5, y: -26.5, width: 23, height: 27), cornerRadius: 11.5)
+        mic.fill(screen, with: wash([0x526587, 0x233558, 0x182542], from: .init(x: -8, y: -23), to: .init(x: 7, y: -4)))
+        for (i, height) in [CGFloat(5), 10, 16, 8, 5].enumerated() {
+            let x = CGFloat(i - 2) * 3.5
+            stroke(mic, [.init(x: x, y: -13 - height/2), .init(x: x, y: -13 + height/2)],
+                   color(i < 3 ? 0x8cf7e7 : 0xa1c6ff), 1.9)
+        }
+        mic.fill(disk(0, 5, 2), with: .color(color(0x315490)))
     }
 
     private static func list(_ g: GraphicsContext, dark: Bool) {

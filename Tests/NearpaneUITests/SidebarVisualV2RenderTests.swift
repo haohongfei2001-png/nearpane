@@ -215,16 +215,24 @@ struct SidebarVisualV2RenderTests {
             let image = try bitmap(view, name: "module-art-" + id + (dark ? "-dark" : "-light"))
             var ink = 0
             var edge = 0
+            var hasWritingCaret = false
             for y in stride(from: 0, to: 64, by: 3) {
                 for x in stride(from: 0, to: 200, by: 3) {
                     let pixel = try color(image, at: CGPoint(x: Double(x) + 0.5, y: Double(y) + 0.5), logicalSize: size)
                     let rgb = [pixel.redComponent, pixel.greenComponent, pixel.blueComponent]
                     guard rgb.contains(where: { dark ? $0 > 0.18 : $0 < 0.82 }) else { continue }
                     ink += 1
+                    // The warm insertion point distinguishes dictation from playback.
+                    if x > 100 && pixel.redComponent - pixel.blueComponent > 0.24 {
+                        hasWritingCaret = true
+                    }
                     if y == 0 || y == 63 || x == 0 || x == 198 { edge += 1 }
                 }
             }
             #expect(ink > 20, "Missing illustration for \(id)")
+            if id == BuiltinCatalog.voice {
+                #expect(hasWritingCaret, "Missing the transcription cursor in the voice illustration")
+            }
             #expect(edge == 0, "Clipped illustration for \(id)")
         }
     }
