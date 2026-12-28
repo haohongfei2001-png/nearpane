@@ -266,7 +266,13 @@ class Smoke:
             info = plistlib.loads((enclosed / "Contents/Info.plist").read_bytes())
             validate_app_identity(info, self.args.expected_source)
             self.app.parent.mkdir(mode=0o700)
-            self.run("copy_to_task_owned_Applications", ["/usr/bin/ditto", enclosed, self.app], timeout=60)
+            # A raw filesystem copy from a quarantined mount may be launched
+            # translocated. Model the user-facing Finder transfer instead.
+            helper = Path(__file__).with_name("public-000-finder.swift")
+            self.run("finder_copy_to_task_owned_Applications",
+                     ["/usr/bin/swift", helper, enclosed, self.app.parent], timeout=100)
+            self.receipt["installationMethod"] = "Finder to empty task-owned Applications"
+            self.receipt["finderHelperSHA256"] = digest(helper)
             require(digest(self.app / "Contents/MacOS/NearpaneHost") == digest(enclosed / "Contents/MacOS/NearpaneHost"),
                     "Installed executable changed")
         finally:
