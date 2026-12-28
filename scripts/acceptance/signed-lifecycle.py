@@ -289,7 +289,28 @@ class Lifecycle(u.Upgrade):
                 time.sleep(0.04)
             raise RuntimeError("No visible enabled navigation control")
         self.normal_open = measured_open
-        self.start()
+        probe = self.work / "first-windows"
+        source = HERE / "signed-first-windows.swift"
+        log = self.output / "first-windows.jsonl"
+        self.run("build-first", ["xcrun","swiftc",source,"-o",probe], timeout=90)
+        with log.open("xb") as output:
+            child = subprocess.Popen([probe], stdout=output)
+            try:
+                until(lambda: log.stat().st_size > 0, 12, "No desktop baseline")
+                self.start()
+                require(child.poll() is None, "Window probe stopped early")
+            finally:
+                if child.poll() is None:
+                    child.terminate()
+                child.wait(timeout=8)
+        rows = [json.loads(line) for line in log.read_text().splitlines()]
+        require(len(rows)>5 and all(x["count"]>0 for x in rows), "Unavailable window stream")
+        additions = [w for r in rows[1:] for w in r["new"]]
+        require(any(w["pid"] == sample["pid"] for w in additions), "Missing host in stream")
+        self.receipt["launchWindows"] = dict(driver=install.digest(source),sha256=install.digest(log),
+            count=len(rows),maxGapMs=round(max(b["time"]-a["time"] for a,b in zip(rows,rows[1:]))*1000,1),
+            owners=sorted({w["bundle"] or w["owner"] for w in additions}))
+        self.save()
         self.normal_open = opened
         require(sample["pid"] == self.receipt["runtimeCopies"][0]["pid"], "Unverified sample PID")
         self.passed("firstOpenToEnabledNavigationUpperBound", **sample)
