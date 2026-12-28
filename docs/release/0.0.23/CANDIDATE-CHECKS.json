@@ -484,6 +484,52 @@
       "firstIncomplete": "first_launch_no_unrelated_permissions",
       "inputSHA256": "a4ac04519b4f1acba1a1caf517a2bce921439f26b6514f6e4ff816fd4fc00e5b",
       "scope": "按当前回执核验。未覆盖的类别不推定通过。"
-    }
+    },
+    "runnerUnavailable": [
+      {
+        "run": 52272849472,
+        "job": 161653863113,
+        "scenario": "modules-26",
+        "runner": [
+          "macos-26"
+        ],
+        "result": "NOT_RUN",
+        "executedSteps": 0,
+        "reason": "GitHub hosted runner unavailable"
+      },
+      {
+        "run": 52274056186,
+        "job": 161657828926,
+        "scenario": "modules-27",
+        "runner": [
+          "xcode-27"
+        ],
+        "result": "NOT_RUN",
+        "executedSteps": 0,
+        "reason": "GitHub hosted runner unavailable"
+      },
+      {
+        "run": 52274828406,
+        "job": 161660408821,
+        "scenario": "143-to-147",
+        "runner": [
+          "xcode-27"
+        ],
+        "result": "NOT_RUN",
+        "executedSteps": 0,
+        "reason": "GitHub hosted runner unavailable"
+      },
+      {
+        "run": 52275472845,
+        "job": 161662523459,
+        "scenario": "first-window-observation-and-modules-26",
+        "runner": [
+          "macos-26"
+        ],
+        "result": "NOT_RUN",
+        "executedSteps": 0,
+        "reason": "GitHub hosted runner unavailable"
+      }
+    ]
   }
 }
