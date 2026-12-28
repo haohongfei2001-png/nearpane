@@ -292,5 +292,54 @@
       "Nearpane-0.0.23-147-arm64.dmg": "7260b521b5bf866f185e280b52c0009ff771a19f64bfa021a7dea4c718490135",
       "Nearpane-0.0.23-147-arm64.zip": "877ccd8581ffbe1488ff7a8aabb956add12956199b94370eb3538070196aa823"
     }
+  },
+  "stageManager": {
+    "run": 52262541254,
+    "status": "PASS_REAL_SPARKLE_PRIVATE_147_TO_148",
+    "sha256": "78d20d6b228723a7838f88aac9d983a6be2e3729f19a4ebb489676a6f5f3a8d0",
+    "preservedMinimizedDocumentAndVisibleControl": {
+      "on-min": "65c9686cdf5e50d5dacc05cb105b2a6f0a6449a985fa614c4b834ad81dd4e9ff",
+      "ordinary-before": "8846c6e727ca247765bd75b6376f2fbb6e61105e1514d88bcefd87dd25a80639",
+      "ordinary-stopped": "37056da21d7483c0d4adf6f628496a5df9ab961ae987594a9403d7ef73de9f3f",
+      "ordinary-reopened": "d30d8e49ff909b0eb3070e20cba61399123984a2e5710c5b4ddf8e3e27fe95bd",
+      "exit-before": "83d291c76162fa0c05d7bda9bfa355d974c57b75e6e1f56bca8efb0cc9f83425",
+      "after-replacement": "c37dcf491228271dfe4192f0ca1808a22b0dc3424f95bf5777810212b3da0ff2",
+      "updated-active": "e1012fea0d41e10467d007903b5fc415b89f5b2bbea80e82f88495dd527a6b32",
+      "upgrade-complete": "135be584a5d5cd834bce53839c34ba2c8c6fb36ef4e4aa513866d156825547b0"
+    },
+    "checks": {
+      "GatekeeperEnabledOnRunner": "PASS",
+      "actualSparkleDownloadAndPreparedInstallation": "PASS",
+      "bothExactSignedNotarizedAppIdentities": "PASS",
+      "loopbackHTTPSAndSystemTrust": "PASS",
+      "noPriorProductState": "PASS",
+      "oldNormalExitAndWriterRelease": "PASS",
+      "ordinaryExitReadbackBeforeUpgrade": "PASS",
+      "realNotebookEditBeforeUpdate": "PASS",
+      "samePathExactNotarized148ReplacementAndDataPreserved": "PASS",
+      "updatedNormalExitAndWriterRelease": "PASS",
+      "updatedNormalOpenProfileAndNotebookReadback": "PASS",
+      "usableWindowServerSession": "PASS"
+    },
+    "scope": "Third-party document state during ordinary exit, reopening and a private on-quit update only. No claim about physical display transitions."
+  },
+  "joinedDayUndo": {
+    "run": 52265133422,
+    "sha256": "8237cb91c9197970fc96fbf67d4d24de235b391fcf394b30e371fd89c33b4af6",
+    "result": "PASS_SCOPED_UNDO",
+    "checks": {
+      "coldReopenPreservesUndoneTextAndDays": "PASS",
+      "exactDeveloperIDStapled147": "PASS",
+      "firstLaunchToPersistedAXEdit": "PASS",
+      "interruptedUndoReopensWithoutReplay": "PASS",
+      "joinedDayDeletionPersisted": "PASS",
+      "noPriorProductState": "PASS",
+      "normalExit": "PASS",
+      "realNotebookEditBeforeUpdate": "PASS",
+      "undoRetainedInEditorWithBlockedMirror": "PASS",
+      "undoRetryPreservesBothDays": "PASS",
+      "usableWindowServerSession": "PASS"
+    },
+    "observed": "恢复副本受阻时删除跨日接缝前一字再撤销。普通重试、重开及以待恢复快照和原始日志模拟中断后冷重开均保留了两天的文字、日期和记录标识。首次验证脚本按文本比较 UUID，误判了大小写差异。"
   }
 }
