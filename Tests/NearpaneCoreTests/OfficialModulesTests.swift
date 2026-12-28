@@ -24,6 +24,13 @@ struct DevelopmentModuleTests {
             sha256: "ad9c91544626999addd616f1969487b5f2c1144cb4228f26045914a379eaac0a")
     }
 
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_SIGNED_LYRICS_145"] != nil &&
+                       ProcessInfo.processInfo.environment["NEARPANE_DEVELOPMENT_APP"] != nil))
+    func signed145MusicRemovalRemainsEffectiveAfterRestart() async throws {
+        try await verifyInterruptedMusicRemoval(build: 145, bytes: 66056,
+            sha256: "61f0e0fb3d5b0f594671553bbe9341e42530e2e935107eb0a0869de017b131ff")
+    }
+
     private func verifyInterruptedMusicRemoval(build: Int, bytes: Int, sha256: String) async throws {
         let env = ProcessInfo.processInfo.environment
         let zip = URL(fileURLWithPath: try #require(env["NEARPANE_SIGNED_LYRICS_\(build)"]))
@@ -1327,6 +1334,16 @@ struct SignedRiftletUpgradeTests {
         try await verifyOfflineUpgrade(from: 143, interruptRemoval: true)
     }
 
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_SIGNED_RIFTLET_145"] != nil))
+    func signed145CanStartOfflineAndAChangedResourceCannot() async throws {
+        try await verifyOfflineUpgrade(from: 145)
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_SIGNED_RIFTLET_145"] != nil))
+    func signed145PartialRemovalSurvivesASecondFailureAndOfflineRestart() async throws {
+        try await verifyOfflineUpgrade(from: 145, interruptRemoval: true)
+    }
+
     private func verifyOfflineUpgrade(from previousBuild: Int, interruptRemoval: Bool = false,
                                       hostBuild: Int = PublicReleasePreset.build) async throws {
         let version = ModuleInstallFixture.publishedVersion(previousBuild)
@@ -1411,7 +1428,7 @@ struct SignedRiftletUpgradeTests {
 }
 
 private struct ModuleInstallFixture: Sendable {
-    static let recentArchiveSizes: [Int: Int64] = [123: 284_777, 127: 284_774, 129: 284_769, 130: 284_765, 131: 284_765, 132: 284_766, 133: 284_775, 134: 284_770, 136: 284_772, 139: 284_773, 140: 284_769, 141: 284_775, 143: 284_773]
+    static let recentArchiveSizes: [Int: Int64] = [123: 284_777, 127: 284_774, 129: 284_769, 130: 284_765, 131: 284_765, 132: 284_766, 133: 284_775, 134: 284_770, 136: 284_772, 139: 284_773, 140: 284_769, 141: 284_775, 143: 284_773, 145: 284_771]
     static let publishedBuilds = [101, 103, 105, 107, 113, 115, 116, 118, 120] + recentArchiveSizes.keys.sorted()
     static let published101SHA = "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81"
     static let published103SHA = "9c975413786db66ebba675ee88539d817adf2e185e388995aa19d7701c76d464"
@@ -1438,6 +1455,7 @@ private struct ModuleInstallFixture: Sendable {
         case 140: "d646bab0c6ff980e404920460b4038eff90bbdd648e154a2d08f937e54864be8"
         case 141: "e63eba51f948a73df7af9ea57317dbb2e1f8af90d022885fca8dda519322dd4f"
         case 143: "865bb7753075a7b8239b837b28acd9db2521b6f36904c3040d897aa5347572db"
+        case 145: "f7d0622d0b341983d0930287529d43fb3dc2fcfe21b77c0dfc4e816f0859ed07"
         case 136: "335945430b768a7eaa5ec367c40d944e55407db9589ec850ad62baae5630ae5b"
         case 134: "98124a697da4c1c2e450fe5e11f7407acb9d4cfb33afc0022b4f93c1b6fcf142"
         default: preconditionFailure("Unknown release archive")
@@ -1461,6 +1479,7 @@ private struct ModuleInstallFixture: Sendable {
         case 140: "0.0.19"
         case 141: "0.0.20"
         case 143: "0.0.21"
+        case 145: "0.0.22"
         case 136: "0.0.15"
         case 134: "0.0.14"
         default: preconditionFailure("Unknown release version")

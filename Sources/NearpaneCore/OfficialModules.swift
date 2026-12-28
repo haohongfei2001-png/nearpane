@@ -476,6 +476,8 @@ public final class OfficialModuleStore {
             (141, "0.0.20", 284_775, "e63eba51f948a73df7af9ea57317dbb2e1f8af90d022885fca8dda519322dd4f"),
             // Public 143 receipt. Its adapter resources match 141 byte-for-byte.
             (143, "0.0.21", 284_773, "865bb7753075a7b8239b837b28acd9db2521b6f36904c3040d897aa5347572db"),
+            // 0.0.22/PUBLICATION.json. All 14 resource files match the 147 adapter.
+            (145, "0.0.22", 284_771, "f7d0622d0b341983d0930287529d43fb3dc2fcfe21b77c0dfc4e816f0859ed07"),
         ]
         guard let pin = reviewed.first(where: {
             $0.build < hostBuild && $0.sha256 == receipt.archiveSHA256 && $0.version == receipt.version
