@@ -37,6 +37,10 @@ FEED_PATH = "/updates/nearpane/appcast.xml"
 # Public Release asset IDs, never engineering draft assets. The 139 ZIP
 # matches all three signed 136→139 runs linked from docs/release/0.0.18/VERIFIED.md.
 BASELINES = {
+    # Only for the sealed 147 → 148 QA handoff. Never treat this as a public release.
+    "147": ("0.0.23", "f4367346a46922f7f3a110ff86d48797f13732e1", 956725632, 189694149,
+            "877ccd8581ffbe1488ff7a8aabb956add12956199b94370eb3538070196aa823",
+            "c622fd91a59608b53370b7394976c0f3690e0e011e6418c946c3034354e5d35f"),
     "136": ("0.0.15", "d80275188a53067c27cdc23252908cd3d6a4cab9", 896151061, 26970736,
             "009daa09859ecd0a15dcf77dd9ffecba84decb5e54a4504a2fc38d610ed742a7",
             "f0e88b80ec15010c1f107c860127a3005b22dcd6a51a034297b838b1267ac106"),
@@ -494,9 +498,20 @@ class Upgrade(install.Smoke):
         require(gate.returncode==0 and "assessments enabled" in (gate.stdout+gate.stderr).decode(errors="replace"),
                 "Gatekeeper is not enabled; no setting will be changed")
         self.receipt["checks"]["GatekeeperEnabledOnRunner"]="PASS"
-        old=self.api("/releases/tags/"+BASE_TAG)
-        require(old["tag_name"]==BASE_TAG and old["draft"] is False and old["prerelease"] is False and old["published_at"] and old["target_commitish"]==BASE_SOURCE,
-                "Published predecessor changed")
+        if BASE_BUILD=="147":
+            old=self.api("/releases/500457390")
+            require(TARGET_BUILD=="148" and TARGET_VERSION=="0.0.23" and
+                    os.environ.get("GITHUB_REF")=="refs/heads/qa/023-successor-148" and
+                    old["id"]==500457390 and old["draft"] is True and old["prerelease"] is True and
+                    old["published_at"] is None and old["target_commitish"]==BASE_SOURCE and
+                    old["tag_name"]=="nearpane-engineering-0.0.23-147-f436734", "Expected the unchanged private 147 candidate")
+            self.receipt.update(candidateRole="exiting",candidateSource=BASE_SOURCE,
+                                candidateExecutableSHA256=BASE_EXE,
+                                scope="Signed 147 exiting for a private 148 update via an isolated loopback feed")
+        else:
+            old=self.api("/releases/tags/"+BASE_TAG)
+            require(old["tag_name"]==BASE_TAG and old["draft"] is False and old["prerelease"] is False and old["published_at"] and old["target_commitish"]==BASE_SOURCE,
+                    "Published predecessor changed")
         baseline=self.asset(old,BASE_ASSET,BASE_NAME,BASE_SHA,BASE_BYTES)
         draft=self.api("/releases/"+str(self.args.release_id))
         require(draft["draft"] is True and draft["prerelease"] is True and draft["published_at"] is None and
@@ -709,7 +724,7 @@ class Upgrade(install.Smoke):
     def verify_download_recovery(self, server):
         # This intentionally exercises the unmodified public predecessor's
         # update client. It is not a claim about a future candidate-to-next update.
-        self.receipt["recoveryScope"] = f"public {BASE_BUILD} download cancellation, HTTP503 and retry toward {TARGET_BUILD}"
+        self.receipt["recoveryScope"] = f"signed {BASE_BUILD} download cancellation, HTTP503 and retry toward {TARGET_BUILD}"
         self.settings()
         automatic = self.node("np.update.automatic-download")
         require(automatic is not None and automatic.get("value") in (0, 1),
