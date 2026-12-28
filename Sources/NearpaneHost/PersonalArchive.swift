@@ -779,8 +779,10 @@ struct PersonalArchive: Sendable {
         return current.st_nlink == 1
             && Item(group: .notes, path: name, info: current) == Item(group: .notes, path: name, info: info)
     }
-    private func deleteSnapshot(_ file: URL, inspected: ((URL, Int) -> Void)? = nil) throws {
+    private func deleteSnapshot(_ file: URL, automatic: Bool, inspected: ((URL, Int) -> Void)? = nil) throws {
         guard try matchesSnapshot(file, inspected: inspected) else { return }
+        // Hashing can outlive an opt-out. An explicit clear is still allowed while paused.
+        guard !automatic || historyEnabled else { return }
         if unlink(file.path) != 0 { throw CocoaError(.fileWriteNoPermission) }
     }
 
@@ -820,7 +822,7 @@ struct PersonalArchive: Sendable {
 
     func clearHistory() throws {
         guard hasHistoryFolder else { throw Failure.unsafe }
-        for file in try snapshots() { try deleteSnapshot(file) }
+        for file in try snapshots() { try deleteSnapshot(file, automatic: false) }
     }
 
     // The optional observation reports only bytes actually read by the
@@ -836,7 +838,8 @@ struct PersonalArchive: Sendable {
             try Task.checkCancellation()
             if file.lastPathComponent < "Nearpane-" + oldest {
                 // Expiration always validates the exact file before removing it.
-                try deleteSnapshot(file, inspected: inspected)
+                try deleteSnapshot(file, automatic: true, inspected: inspected)
+                guard historyEnabled else { return }
             } else if file.lastPathComponent.hasPrefix("Nearpane-" + day + "-") {
                 today.append(file)
             } else {
@@ -857,6 +860,7 @@ struct PersonalArchive: Sendable {
             if let info = try Self.metadata(root.appendingPathComponent(name)),
                info.st_mode & S_IFMT != S_IFREG || info.st_size > 64 * 1024 * 1024 { throw Failure.invalid }
         }
+        guard historyEnabled else { return }
         let data = Data(try read(root).utf8)
         guard !data.isEmpty else { return }
         guard data.count <= 16 * 1024 * 1024 else { throw CocoaError(.fileWriteOutOfSpace) }
@@ -881,7 +885,7 @@ struct PersonalArchive: Sendable {
         try fm.moveItem(at: temp, to: url)
         for old in retained.dropLast(2) {
             try Task.checkCancellation()
-            try deleteSnapshot(old, inspected: inspected)
+            try deleteSnapshot(old, automatic: true, inspected: inspected)
         }
     }
 }

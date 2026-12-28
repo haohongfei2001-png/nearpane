@@ -40,7 +40,7 @@ struct ScreenshotTextRecognition: Sendable {
         }
     }
 
-    // The system analysis service can invalidate its connection between two
+    // The system analysis service can interrupt or invalidate a connection between two
     // requests. Repeat only that read, once, with a fresh analyzer. Decoding
     // and the caller's clipboard transaction each still happen just once.
     func analyzeText(_ read: () async throws -> String) async -> Result {
@@ -49,7 +49,7 @@ struct ScreenshotTextRecognition: Sendable {
             let text: String
             do {
                 text = try await read()
-            } catch let error as CocoaError where error.code == .xpcConnectionInvalid {
+            } catch let error as CocoaError where error.code == .xpcConnectionInvalid || error.code == .xpcConnectionInterrupted {
                 try Task.checkCancellation()
                 text = try await read()
             }

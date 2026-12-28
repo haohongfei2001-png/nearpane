@@ -507,6 +507,24 @@ struct PersonalArchiveTests {
         }
     }
 
+    @Test func pausingHistoryDuringVerificationPreservesExistingCopies() throws {
+        try fixture { _, archive in
+            try put("persisted", "sidebar-notebook.json", in: archive.root)
+            try archive.setHistory(true)
+            let now = Date(timeIntervalSince1970: 1_767_225_600)
+            try archive.checkpoint(now: now.addingTimeInterval(-8 * 86400)) { _ in "保留的副本" }
+            let file = try #require(FileManager.default.contentsOfDirectory(at: archive.history,
+                includingPropertiesForKeys: nil).first { $0.pathExtension == "txt" })
+            try archive.checkpoint(now: now, inspected: { _, _ in
+                do { try archive.setHistory(false) } catch { Issue.record("Cannot pause history") }
+            }) { _ in Issue.record("Paused history must stop reading"); return "" }
+            #expect(!archive.historyEnabled)
+            #expect((try? Data(contentsOf: file)) == Data("保留的副本".utf8))
+            try archive.clearHistory()
+            #expect(!FileManager.default.fileExists(atPath: file.path))
+        }
+    }
+
     @Test func privateHistoryDefaultsOffKeepsThreeDaysSkipsDuplicatesAndCleansOnlyGeneratedCopies() throws {
         try fixture { _, archive in
             try put("persisted", "sidebar-notebook.json", in: archive.root)

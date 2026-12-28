@@ -1138,6 +1138,42 @@ extension VoiceArchiveTests {
         await module.waitForTransition()
     }
 
+    @Test(arguments: ["save", "retry", "discard"])
+    func failedAutosaveCannotRetireAnIndependentDraft(action: String) async throws {
+        let dir = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try SaytileStore(directory: dir)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, notify in ScriptedInput(notify) })
+        try module.start()
+        await module.waitForTransition()
+        let id = try await store.createRecording().id
+        try await store.finishRecording(id: id)
+        let edit = try #require(await module.boardEdit(id))
+        let db = try StoreDatabase(url: dir.appendingPathComponent("Saytile.sqlite"))
+        try db.execute("CREATE TRIGGER deny_draft BEFORE INSERT ON editing_drafts BEGIN SELECT RAISE(ABORT, 'fixture'); END")
+        module.stageDraft(id, text: "本地修改", base: edit.base)
+        #expect(await module.finishDraftSaving() == false)
+        try db.execute("DROP TRIGGER deny_draft")
+        try db.close()
+        try await store.saveBoardDraft(recordingID: id, text: "另一份修改", basedOn: edit.base.revision)
+        if action == "retry" {
+            #expect(await module.finishDraftSaving() == false)
+            #expect(module.pendingDraftCopy == "本地修改")
+        }
+        if action == "discard" {
+            #expect(await module.discardDraft(id))
+        } else {
+            #expect(await module.saveEdit(id, text: "本地修改", base: edit.base))
+        }
+        #expect(await module.finishDraftSaving())
+        module.stop()
+        await module.waitForTransition()
+        let reopened = try SaytileStore(directory: dir)
+        if action != "discard" { #expect(try await reopened.recording(id: id)?.text == "本地修改") }
+        #expect(try await reopened.loadDraft(recordingID: id) == "另一份修改")
+        try await reopened.close()
+    }
+
     @Test func revisionFailuresBelongToTheRecordingAndClearIndependently() async throws {
         let dir = VoiceTests().directory()
         defer { try? FileManager.default.removeItem(at: dir) }

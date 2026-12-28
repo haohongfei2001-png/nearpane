@@ -52,7 +52,26 @@ import UniformTypeIdentifiers
         #expect(await task.value == .cancelled)
     }
 
-    @Test func onlyAnInvalidSystemConnectionGetsOneFreshRead() async {
+    @Test func interruptedAnalysisGetsOneFreshReadWithoutPublishingAnOldResult() async {
+        let worker = ScreenshotTextRecognition.shared
+        var calls = 0
+        let result = await worker.analyzeText {
+            calls += 1
+            if calls == 1 { throw CocoaError(.xpcConnectionInterrupted) }
+            return "中文 123"
+        }
+        #expect(result == .text("中文 123"))
+        #expect(calls == 2)
+        calls = 0
+        let repeated = await worker.analyzeText {
+            calls += 1
+            throw CocoaError(.xpcConnectionInterrupted)
+        }
+        #expect(repeated == .unavailable)
+        #expect(calls == 2)
+    }
+
+    @Test func onlyConnectionFailuresGetOneFreshRead() async {
         let worker = ScreenshotTextRecognition.shared
         var attempts = 0
         let recovered = await worker.analyzeText {

@@ -10,28 +10,24 @@
 
 **维护**　同一根因更新原行，仅留当前影响、下一步和来源。实测关闭后把版本、成品、环境与结论归入[历史](ISSUE_HISTORY.md)或对应发行记录。已成为[每版常设场景](REVIEW_CENTER.md#每版必验的设计与交互)的回归不重复抄写。未测、跳过与未复现均不算通过。
 
-### 0.0.23 正式版 · 147
+### 0.0.24 开发版 · 149
 
-[147 签名包分项记录](docs/release/0.0.23/CANDIDATE-CHECKS.json)包括首装、重装、双副本、故障恢复、草稿、冲突笔记及六次更新。[发行时复验](docs/release/0.0.23/UPDATE-RELEASE.json)补充了 143 跨版升级及截图板停用、卸载、重装和重开。测试后继 148 不公开。实测仅覆盖记录中的场景。
-
-本版在 `dev/stable-023` 统一集成，已接入 [#126](https://github.com/haohongfei2001-png/nearpane/pull/126)、[#127](https://github.com/haohongfei2001-png/nearpane/pull/127)、[#128](https://github.com/haohongfei2001-png/nearpane/pull/128)、[#130](https://github.com/haohongfei2001-png/nearpane/pull/130) 和 [#131](https://github.com/haohongfei2001-png/nearpane/pull/131)。OCR 按本版 P1 验收。已继承 [22 正式源码](https://github.com/haohongfei2001-png/nearpane/tree/nearpane-v0.0.22)（c4e072a1）和[发行回执](docs/release/0.0.22/PUBLICATION.json)（bf180726）。145 的限定发行授权仅对 22 生效。账号、权限、跨屏与资料恢复等仍按场景验证。架构边界见[宪章](PRODUCT_CONSTITUTION.md#2-模块与资料归属)。
-
-[23 版早期实测](https://github.com/haohongfei2001-png/nearpane/blob/0000218d5517a3ededbd810ff02cc7c136cefeca/ISSUE_CENTER.md#L27-L34) · [22 版分项结果](https://github.com/haohongfei2001-png/nearpane/blob/0000218d5517a3ededbd810ff02cc7c136cefeca/ISSUE_CENTER.md#L36-L48) · [转入常设场景的原记录](https://github.com/haohongfei2001-png/nearpane/blob/0000218d5517a3ededbd810ff02cc7c136cefeca/ISSUE_CENTER.md#L115-L122)。语音仅按授权使用静音、模拟及文件。真实多屏、账号、曲库等只认对应条件的证据。
+从 [23 版正式发行与验收记录](https://github.com/haohongfei2001-png/nearpane/blob/695729bbe53a98da3ef8b462bb583a82edffcf49/ISSUE_CENTER.md#L13-L19) 接续，统一集成在 `dev/stable-024`。148 仅用于上版隔离升级测试。日常用 `scripts/dev review` 按验收场景查看所有 P0 和待核项，优先处理资料保护、退出与账号。完整编号用 `--all` 查看。分项通过只记在对应行，未验条件继续保留。
 
 ### 待修缺陷
 
 | 编号 | 等级 | 状态 | 影响与下一步 | 依据 |
 |---|---|---|---|---|
-| NP-023-VOICE-PROFESSIONAL | P2 | 待修 | 四轮六段专业合成文件，每轮使用 12 个进程录入和重开。每轮六段开头和完整 PCM 全部一致，三段短句准确。Apple 路径专业样本仅 8/16 个关键事实正确，2/6 段全部关键事实正确。清晰样本已错录编号和金额，加噪后术语及中英混合也会错。12 月 27 日在 7cf13a68 和 04d4d780 复验，独立对同一 PCM 运行系统渐进和整段转录也错识编号与金额。同批文件经本机自动选路至 Qwen，重开后六段原音一致，关键事实 13/16、整段全对 3/6，编号与噪声下的英文术语仍错。高负载另有两段超时，已保留原音，未定稿单列。两条路径差异不能归功于重试修复。保留盲样复测，不自动改写编号，不推断实麦效果。 60a7cea5 新盲样含 B486、763 元 2 角、傅里叶变换、Python 和 CSV。清晰与加噪各三段，两路输入哈希相同、各 12 进程重开后原音逐字节相同。本机自动选 Qwen 11/16，整段全对 2/6。系统原生入口 Apple 8/16，整段全对 0/6。另一次独立程序指定 Apple 在录入阶段失败，未计分。 | [文件回放](scripts/acceptance/native-spaces/p4-file-corpus.py) [评分测试](scripts/acceptance/native-spaces/test_p4_file_corpus.py) |
+| NP-023-VOICE-PROFESSIONAL | P2 | 待修 | 清晰语音仍会错录金额和编号，加噪后专业术语和中英混排也会出错。147 的六段合成原音均可完整重开，Apple 仅 8/16 个事实正确，全对 2/6。此前另一批盲样 Qwen 11/16，Apple 8/16。分模型、无噪与有噪分别复验，保留超时、未定稿及实麦缺口，禁止按样本改写。 | [23 版记录与依据](https://github.com/haohongfei2001-png/nearpane/blob/695729bbe53a98da3ef8b462bb583a82edffcf49/ISSUE_CENTER.md#L25) |
 
 ### 待核风险
 
 | 编号 | 等级 | 状态 | 影响与下一步 | 依据 |
 |---|---|---|---|---|
-| NP-023-MUSIC-EXIT | P2 | 待核 | 2026-12-27 按所有者要求从 22 顺延。隔离 Mac 上 Apple Music 的首次通知提示未关闭，退出请求返回约 27 秒后原进程仍在，未见换进程重拉。音乐卡已收起，Nearpane 正常退出。修正验收脚本把未启动、进程替代、探测失败或清理后消失计为正常退出的问题。147 通过播放、暂停、切歌、歌词定位与跨行选择，首次提示下尚未同时证实音乐卡收起和进程退出。[实测](https://github.com/haohongfei2001-png/nearpane/actions/runs/52260246928)。[147 在 macOS 27 复测](https://github.com/haohongfei2001-png/nearpane/actions/runs/52266356207)，点击首次提示中以静态文字呈现的“暂不”后，正常退出。连续四次确认进程消失、无重拉、宿主可用且卡片收起。保留提示未关闭时的反例，退出后重新播放仍待核。不要在日用环境反复触发提示。 | [145 隔离记录](https://github.com/haohongfei2001-png/nearpane/actions/runs/52081417155) |
-| NP-021-DOT | P0 | 待核 | 022 的 145 实测中，重开正式组件后要求重新登录，Apple 表单透出宿主和桌面。签名验收已隔离资料目录、会话和单实例锁，为登录与同意页增加不透明背景，Mac 隔离冷重开只验证了持久分区标记保留、临时分区清空和重复进程被拒，真实会话失效原因待查。143 登录后头像遮挡输入。此前 022 签名组件沿用原会话，七档可输入和滚动，236 × 134 时消息净高仅 50 pt。0.0.23 开发线合入 [Dot 专项](https://github.com/haohongfei2001-png/nearpane/commit/b2a95100d1b09615156cf5139b34b0ec269069de)，改为个人菜单省略号、底部单行输入，保留 14 px 字号。Mac Electron 45.8.2 隔离页九档验证，236 × 134 时输入区 48 → 34 px、消息净高 50 → 72 px，236 × 153 时净高 69 → 91 px。含中文输入、超高附件、空对话、末行和 58 pt 提示条。高负载时曾遇到提示条超时，已修未就绪空占位和销毁重入，原时限复测通过，保留冷启动延迟观察。提示条和取消加载见 NP-022-DOT-NOTICE-CLIP、NP-022-DOT-ABORT-LOADING。023 后续改为[顶行输入与题目切换](scripts/dot-chromium/question-row.cjs)，同尺寸消息净高 72 → 100 px。Mac [隔离页](scripts/dot-chromium/fixture-row.cjs)验证首击模拟粘贴、连点不误发、原词单次回环、发送后阅读、追问、停止及附件。补测同词历史、输入框与消息重建、发送中和延迟失败。真实网页结构、输入法选词、发收、附件和收音待验。 | [布局](scripts/dot-chromium/policy.cjs) [隔离回归](scripts/dot-chromium/fixture.py) [此前紧凑模式][紧凑022] [L178][双板] |
+| NP-023-MUSIC-EXIT | P2 | 待核 | Apple Music 首次通知提示未关闭时，退出后原进程曾持续至少 27 秒。147 在 macOS 27 关闭提示后连续四次退出通过，播放器未重拉。复核未处理提示、退出后重新播放与音乐卡返回，不重复打扰日用播放器。 | [23 版记录与依据](https://github.com/haohongfei2001-png/nearpane/blob/695729bbe53a98da3ef8b462bb583a82edffcf49/ISSUE_CENTER.md#L31) |
+| NP-021-DOT | P0 | 待核 | 145 重开后曾要求重新登录，147 仅隔离会话通过。真实网页升级后原账号续聊、中文选词和发送仍须实测。页面原地替换问题时，旧标题曾遮住输入框。149 按完整正文重新核对，文字变化立即回到编辑状态。 | [23 版记录与依据](https://github.com/haohongfei2001-png/nearpane/blob/695729bbe53a98da3ef8b462bb583a82edffcf49/ISSUE_CENTER.md#L32) |
 | NP-023-STAGE-CLEARANCE | P1 | 已修待验 | cd48978c 的 Mac 内屏两组共六次观察均无两键空位，原实现会隐藏整栏。按所有者裁决，仅在原边连最小按钮板也放不下时悬浮在台前调度缩略图上方。恢复空位立即重新避让，保留用户选择。c4f09c93 在本机原生界面左右两侧通过。拥挤的右侧实测三组都能展开。隔离实窗展开、收起、再展开均排在重叠的两个系统窗口上方，两个按钮位都命中，前台应用与键盘焦点未变。空位恢复已用注入几何核对，仍需自然腾空、拖开与跨应用切换回读。 | [原边浮窗](design/ADAPTIVE-WORKBENCH-013.md#原生全屏与台前调度) [原生窗口](Tests/NearpaneUITests/NativeStagePanelPlacementTests.swift) [只读采样](Tests/NearpaneUITests/StageManagerReadOnlyTests.swift) |
-| NP-023-OCR-COLD | P1 | 待核 | 原 Vision 冷进程曾耗时 214 秒，改为按需读取原图。VisionKit 仅 NSCocoaErrorDomain 4099 换实例重读一次。5af94408 本机整版有一次取消后再复制，等满 12 秒未取得预期文字，原因未定。同一测试包独立 0.48 秒、整版重跑 0.43 秒通过。改核对真实启动、取消、最终反馈、正文和外部复制优先，保留时限。保留[三语空文本](https://github.com/haohongfei2001-png/nearpane/actions/runs/52107371544)和[准确模式出错、快速模式错读](https://github.com/haohongfei2001-png/nearpane/actions/runs/52108366154)两项云机反例，[89d77e67 的 macOS 27 云机](https://github.com/haohongfei2001-png/nearpane/actions/runs/52224729876)两张合成原图及详情复制也返回空文本。本机 e093ac02 三项通过，仍需全新系统、真实失联及冷启动复验。 相同输入在 74b74686 实体 macOS 27.0 与[云端 26 原生任务](https://github.com/haohongfei2001-png/nearpane/actions/runs/52228221912/job/161516355045)通过。[云端 27 对照](https://github.com/haohongfei2001-png/nearpane/actions/runs/52227390135)的 Live Text 无字且 Vision 准确模式返回 CRImageReaderError 9，不用快速错读替代。 | [样本](Tests/NearpaneTrayTests/ScreenshotTextRecognitionTests.swift) [仓库实测](Tests/NearpaneTrayTests/ScreenshotArchiveScrollTests.swift) [识别](Sources/NearpaneTray/ScreenshotTextRecognition.swift) |
+| NP-023-OCR-COLD | P1 | 待核 | 新系统曾返回空文本，取消后再复制曾超时，实体机重测通过。保留云端 macOS 27 三语空结果与识别错误反例。核对冷启动、真实服务中断、取消后再复制及外部剪贴板优先，禁止用低精度错读替代空结果。 | [23 版记录与依据](https://github.com/haohongfei2001-png/nearpane/blob/695729bbe53a98da3ef8b462bb583a82edffcf49/ISSUE_CENTER.md#L34) |
 | NP-020-ISOLATION | P1 | 待核 | 分别模拟浏览器、播放器、索引、模型、后台服务故障和撤权。健康模块可写可退，恢复不重启已关闭项。 | [L223][风险] |
 | NP-020-UPDATE-ROLLOUT | P1 | 待核 | 以实际正式包升级到候选，再用候选退出升到私有后继。覆盖跨版、满盘、中断、取消、失败重试及资料与授权回读。 145 修订。加入正式 143 签名基线和关闭且未固定的新增空间管理项校验，拒绝覆盖旧偏好。147 修订。升级演练默认从 22 版正式 145 包开始，公开资产、归档与主程序摘要已核对。保留显式跨版入口。已验证 143 → 147 立即安装，以及 145 → 147 和 147 → 私有 148 的立即、退出、取消与服务故障重试。另在独立磁盘镜像复现解压时空间不足，正常空间重试通过。实际运行中满盘及权限延续仍待验。 | [L261][系统] |
 | NP-020-INCIDENT | P1 | 待核 | 用隔离源模拟启动事故，区分分批、手动、直下与已暂存包。验证停推、告知和更高版本修复。本机回环演练已验签读取 145、空源与私有 147，停推后直链和已开始下载仍有效。实际客户端缓存与告知待验。 | [L219][风险] |
@@ -41,8 +37,8 @@
 | NP-010-NOTE-BODY-VISIBILITY-001 | P1 | 待核 | 主窗口往返时同步采样窗口层级、编辑焦点和可见正文，排除帧间空白。 | [L421][回归] |
 | NP-SCREENSHOT-NATIVE-EXPERIENCE-001 | P1 | 待核 | d98abf58 窗口截图和连续 6 轮区域截图通过。整屏仍有未确认归属的光标层，单显示器整屏无法稳定定位选择器，两个场景均发出 0 个事件。保留整屏、混合缩放、跨屏拖动、帧间停顿和系统级鼠标操作验收。 | [L417][回归] [实测][二轮022] [复测](https://github.com/haohongfei2001-png/nearpane/actions/runs/51956906968) |
 | NP-TRAY-DRAG-CRASH-001 | P1 | 待核 | c4daf8db 的三图拖出、按住时刷新、拒收、取消和延后删除通过。5af94408 有一次侧栏按住后刷新再拖出，接收端报告 notPerformed。空闲时同包再测原件哈希一致，未观察到崩溃，首次原因待核。保留高频连拍、外部打断及延迟回调复验，旧堆损坏另待核。 | [L420][回归] [独立接收](Tests/NearpaneTrayTests/ArchiveNativeTransferTests.swift) |
-| NP-020-DOT-UNSENT | P1 | 待核 | 分开核验保留登录、原页面、文字和附件。网页获麦权限后收起会关页，必须停止采集，风险提示不能证明保稿。 022 此前 Mac 隔离页验证带附件草稿在模拟失败、休眠、收起中保留，撤权或收起关页仍可能丢稿，重开明确提示。新增反例，离线模拟从普通页不刷新进入 Dot，下一次导航在提交前失败，旧页被隐藏，点重开未询问即重载。改为按当前文档保留草稿风险，编辑后旧确认失效。Mac 隔离页复测同页切入、后退和回首页，失败后文字、选区与附件内容保留。真实网页撤权和关页仍待验。 | [L224][风险] [L26][复用022] [保护条件](https://github.com/haohongfei2001-png/nearpane/blob/42f478e1ab56f156e27de458861e3c3bf92457be/scripts/dot-chromium/main.cjs#L472-L501) [转场与失败](https://github.com/haohongfei2001-png/nearpane/blob/42f478e1ab56f156e27de458861e3c3bf92457be/scripts/dot-chromium/main.cjs#L698-L750) |
-| NP-020-DOT-VOICE | P1 | 待核 | 022 仅允许可见且已就绪的 Dot 对话主框架申请音频，登录和加载时拒绝。Mac Electron 45.8.2 隔离测试（假设备、禁实际麦克风）完成 WebRTC 回环有解码包及录制字节、撤销/收起/模拟锁屏终止页面与恢复原安全链接。拒绝后续权限仍不能结束已存活的轨道，保留关闭授权页面的安全边界。真实服务收音、自然结束与打断待实测。 | [L288][主窗] |
+| NP-020-DOT-UNSENT | P1 | 待核 | 隔离页已验同页跳转、加载失败、睡眠和收起时的文字、选区及附件。麦克风撤权和收起时须结束授权页面，真实网页可能丢失未发草稿。单独核对登录、原页面、文字和附件。 | [23 版记录与依据](https://github.com/haohongfei2001-png/nearpane/blob/695729bbe53a98da3ef8b462bb583a82edffcf49/ISSUE_CENTER.md#L44) |
+| NP-020-DOT-VOICE | P1 | 待核 | 隔离设备已验可见主框架收音、撤权、收起及模拟锁屏时结束授权页面，保留回到原会话的安全链接。真实收音、自然结束与打断待实测。 | [23 版记录与依据](https://github.com/haohongfei2001-png/nearpane/blob/695729bbe53a98da3ef8b462bb583a82edffcf49/ISSUE_CENTER.md#L45) |
 | NP-020-DOT-LOGIN | P1 | 待核 | 实测 Apple 登录、必要确认、取消重试、通行密钥、重开及跨版续聊，主动退出后不自动登录。 | [L289][主窗] |
 | NP-020-DOT-FILES | P1 | 待核 | 本地草稿与网页分测。真实上传、下载、取消、失败重试和落盘核验，未选择附件不误传。 022 并发成功不覆盖中断，随后独立重试可显示成功。 | [L290][主窗] [L26][复用022] |
 | NP-011-LYRICS-TITLE-001 | P1 | 待核 | 中英文真实曲库按语种统计正确、错配和未匹配数量，接续 NP-015-LYRICS-COVERAGE-001。 | [L418][回归] |
@@ -51,6 +47,9 @@
 | NP-011-LYRICS-RANGE-001 | P1 | 待核 | 022 公证包 8e356ea0 在 46–47 行连续拖选两次出现选区可见但复制未更新。左方向键清空、核对松手的对照通过正反拖选、重复复制和越界滚动。023 接入原生跨行选择与逐句定位，按字形修复末字右半边漏点。Mac 原生文本视图内，模拟单击和向左移动清空选区后，正反拖选三次均更新独立剪贴板，全文一致。 12 月 28 日 [147 工程包](https://github.com/haohongfei2001-png/nearpane/actions/runs/52228221912) 的音乐读测首次未指定已核验的开发模块。原包重测时，[用点击清选区](https://github.com/haohongfei2001-png/nearpane/actions/runs/52236367237)使暂停位置从 46 秒移到 47 秒。[完整复测](https://github.com/haohongfei2001-png/nearpane/actions/runs/52237774676)由原生方向键收起选区，12 次回读均为 46 秒且无残留选区。真实 Apple Music 播放本地生成的音频，正反、重选与双向越界复制通过，保留发行签名包验证。 | [原生回归](Tests/NearpaneLyricsTests/LyricReaderInteractionTests.swift) [022 修复](https://github.com/haohongfei2001-png/nearpane/commit/113cccaf) [鼠标](https://github.com/haohongfei2001-png/nearpane/actions/runs/52052655148) [对照](https://github.com/haohongfei2001-png/nearpane/actions/runs/52055677471) |
 | NP-020-SOAK | P1 | 待核 | 同配置对照上版与候选，覆盖 M1 8 GB 与新机、空闲 8 小时、连续 72 小时和睡眠唤醒。联测 NP-STABLE-BACKGROUND-COST-001。 022 空托盘或全部过期时撤销分钟轮询，有图时按期限调度，时钟变更、唤醒、激活重新核对。 | [L226][风险] [L29][复用022] |
 | NP-020-SERVICE-LOSS | P1 | 待核 | 不同网络下模拟外部服务中断、变更和恢复。保留本地能力，可取消有界重试，不重传、不反复弹窗。 | [L227][风险] |
+| NP-020-FOOTPRINT | P2 | 待核 | 区分资料、资源与缓存占用，核对实际差值，不按年龄清除原件、草稿或登录。 | [L228][风险] |
+| NP-020-DOT-SIZE | P2 | 待核 | 同架构对照下载、安装和 Chromium 常驻开销，减包后复验身份、登录、附件与语音。022 避免重复 view 尺寸更新；三次 Mac 隔离场景收起 7 s 的 Electron 工作集之和约 153–362 MiB，四进程、保留原页面；非独占内存、非同负载正式服务对比，不能据此宣称性能提升。 | [L291][主窗] |
+| NP-020-OPERATIONS | P2 | 待核 | 补英文、可访问性及长期指标，统计继续按构建和用户意愿控制。 | [L263][系统] |
 
 ### 已修待验
 
@@ -236,14 +235,6 @@
 | NP-021-SETTINGS | P2 | 回归 | 核对设置分组、语音备份路径、日期和空值，切页重开保留偏好。 | [L186][双板] |
 | NP-020-ORDER | P2 | 回归 | 仅可排按钮参与排序。少于两个时隐藏排序，跨版保留顺序。 | [L247][减法] |
 | NP-020-FEEDBACK-AREAS | P2 | 回归 | 新反馈分类不出现退役入口，历史草稿保持原始字段。 | [L334][资料] |
-
-### 已授权暂缓
-
-| 编号 | 等级 | 状态 | 影响与下一步 | 依据 |
-|---|---|---|---|---|
-| NP-020-FOOTPRINT | P2 | 暂缓 | 转 0.0.23 跟进。区分资料、资源与缓存占用，核对实际差值，不按年龄清除原件、草稿或登录。 | [L228][风险] |
-| NP-020-DOT-SIZE | P2 | 暂缓 | 转 0.0.23 跟进。同架构对照下载、安装和 Chromium 常驻开销，减包后复验身份、登录、附件与语音。022 避免重复 view 尺寸更新；三次 Mac 隔离场景收起 7 s 的 Electron 工作集之和约 153–362 MiB，四进程、保留原页面；非独占内存、非同负载正式服务对比，不能据此宣称性能提升。 | [L291][主窗] |
-| NP-020-OPERATIONS | P2 | 暂缓 | 转 0.0.23 跟进。补英文、可访问性及长期指标，统计继续按构建和用户意愿控制。 | [L263][系统] |
 
 ## 2. Beta R4 独立待办
 
