@@ -338,8 +338,30 @@ class Lifecycle(u.Upgrade):
         until(lambda: enabled(0), 12, "Screenshot module did not disable")
         require(path.is_dir(), "Disabling removed the module")
         self.passed("disabledPreservesPackage")
-        anchor = until(lambda: self.node("module-actions-"+screen), 10, "Missing screenshot menu")
-        code, _ = self.control("click", identifier="module-actions-"+screen)
+        menu = "module-actions-" + screen
+        until(lambda: self.node(menu), 10, "Missing screenshot menu")
+        for step in range(6):
+            rows = self.tree()
+            anchor = self.node(menu, rows)
+            viewport = self.node("module-management", rows)
+            require(anchor and viewport, "Lost the module pane")
+            _, top, _, height = viewport["frame"]
+            _, y, _, h = anchor["frame"]
+            if top <= y and y+h <= top+height:
+                break
+            pixels = max(-300, min(300, int(top+height/2-y-h/2)))
+            code, _ = self.control("scroll", identifier="module-management", pixels=pixels)
+            if code:
+                code, _ = self.control("action", identifier="module-management",
+                                       actionName="AXScrollDownByPage" if pixels < 0 else "AXScrollUpByPage")
+            require(code == 0, "Could not scroll module pane")
+            time.sleep(.55)
+        else:
+            raise RuntimeError("Screenshot actions outside scroll viewport")
+        code, point = self.control("point", identifier=menu)
+        self.write("module-hit.json", dict(target=point, viewport=viewport["frame"]))
+        require(code == 0 and point["hitsTarget"], "Screenshot menu covered after scroll")
+        code, _ = self.control("click", identifier=menu)
         require(code == 0, "Unreachable module menu")
         time.sleep(.5)
         code, data = self.control("ownedMenuChoice",anchor=anchor["frame"],title="卸载模块")
