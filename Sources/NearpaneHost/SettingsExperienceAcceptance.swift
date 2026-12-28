@@ -397,9 +397,10 @@ enum SettingsExperienceAcceptance {
                   && navigation.selectedPageIdentifier == page && navigation.moduleID == module,
                   "Closing and reopening preserves the selected screenshot settings page and the same window controller.")
             try await picture("17-reopened-screenshot-settings")
-            let noDeveloperNavigation = !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("settings-nav-diagnostics", in: window)
-                && !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("main-module-nav-" + BuiltinCatalog.desktop, in: window)
-                && UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("main-module-nav-" + BuiltinCatalog.voice, in: window)
+            let navigationIDs = UnifiedWorkbenchAcceptance.nativeIdentifierSnapshot(in: window).ids
+            let noDeveloperNavigation = !navigationIDs.contains("settings-nav-diagnostics")
+                && !navigationIDs.contains("main-module-nav-" + BuiltinCatalog.desktop)
+                && navigationIDs.contains("main-module-nav-" + BuiltinCatalog.voice)
             check("consumer-navigation", noDeveloperNavigation, "Stable settings include voice preferences and keep diagnostics and Spaces hidden.")
             guard let bookmark else { throw Failure("Missing native screenshot bookmark.") }
             let lifecycle = try await SettingsModuleLifecycleAcceptance.run(session: session, host: host,

@@ -295,8 +295,11 @@ enum SettingsModuleLifecycleAcceptance {
             try await action("settings-nav-" + remaining, "disabled-warehouse-recovers-" + id) {
                 navigation.selectedSectionIdentifier == "library" && navigation.selectedPageIdentifier != page
             }
+            let disabledIDs = UnifiedWorkbenchAcceptance.nativeIdentifierSnapshot(in: window).ids
+            // SwiftUI's search field still requires the real native placeholder probe.
+            let contentExposed = searchPlaceholders[content] != nil ? has(content) : disabledIDs.contains(content)
             try require("disabled-warehouse-entry-and-page-closed-" + id,
-                !has("settings-nav-" + page) && navigation.selectedPageIdentifier != page && !has(content))
+                !disabledIDs.contains("settings-nav-" + page) && navigation.selectedPageIdentifier != page && !contentExposed)
             try await image("lifecycle-" + page + "-disabled")
             try await openModules("enable-" + id)
             try await action("module-history-" + id, "native-open-disabled-history-" + id) {
@@ -305,12 +308,12 @@ enum SettingsModuleLifecycleAcceptance {
             guard let history = window.attachedSheet else { throw Failure("No history sheet for " + id) }
             let readable = await waitUntil { historyContainsFixture(id, in: history) }
             try await image("lifecycle-" + page + "-read-only", target: history)
-            let historyNodes = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: history)
-            try JSONSerialization.data(withJSONObject: historyNodes, options: [.prettyPrinted, .sortedKeys])
+            let historySnapshot = UnifiedWorkbenchAcceptance.nativeIdentifierSnapshot(in: history, includeDiagnostics: true)
+            try JSONSerialization.data(withJSONObject: historySnapshot.diagnostics, options: [.prettyPrinted, .sortedKeys])
                 .write(to: output.appendingPathComponent("lifecycle-" + page + "-read-only-accessibility.json"), options: .atomic)
             try require("disabled-history-has-real-content-" + id, readable && !enabled(id)
-                && !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("screenshot-library-delete", in: history)
-                && !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("tasks-add", in: history))
+                && !historySnapshot.ids.contains("screenshot-library-delete")
+                && !historySnapshot.ids.contains("tasks-add"))
             let closed = try await UnifiedWorkbenchAcceptance.press("module-history-close", in: history, diagnostics: output)
             let dismissed = await waitUntil { window.attachedSheet == nil }
             try require("history-dismissed-without-reactivation-" + id, closed && dismissed && !enabled(id),
@@ -478,7 +481,9 @@ enum SettingsModuleLifecycleAcceptance {
         try await action("settings-nav-memoArchive", "uninstalled-warehouse-recovers") {
             navigation.selectedSectionIdentifier == "library" && navigation.selectedPageIdentifier != "screenshotArchive"
         }
-        try require("uninstalled-warehouse-entry-closed", !has("settings-nav-screenshotArchive") && !has("screenshot-library-copy"))
+        let remainingIDs = UnifiedWorkbenchAcceptance.nativeIdentifierSnapshot(in: window).ids
+        try require("uninstalled-warehouse-entry-closed",
+            !remainingIDs.contains("settings-nav-screenshotArchive") && !remainingIDs.contains("screenshot-library-copy"))
         try await image("lifecycle-uninstalled-library")
         finished = true
         return Report(checks: checks, pictures: pictures)
@@ -535,8 +540,8 @@ enum SettingsModuleLifecycleAcceptance {
         let button = "module-download-" + id
         try await revealControl(button, in: window)
         return await waitUntil {
-            UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier(button, in: window) &&
-            !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("module-actions-" + id, in: window)
+            let ids = UnifiedWorkbenchAcceptance.nativeIdentifierSnapshot(in: window).ids
+            return ids.contains(button) && !ids.contains("module-actions-" + id)
         }
     }
 

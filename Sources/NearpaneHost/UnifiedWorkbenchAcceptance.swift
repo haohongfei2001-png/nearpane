@@ -1122,7 +1122,10 @@ enum UnifiedWorkbenchAcceptance {
     /// view children. Public BOOL selectors need a BOOL-returning function bridge,
     /// not NSObject.perform's object-returning convention. A successful dispatch
     /// must still produce the expected product state before an input check passes.
-    private static func accessibilityNodes(in window: NSWindow, includeHitTests: Bool = false) -> [AccessibilityNode] {
+    // Exact-ID and geometry queries need the same roles, parents, ownership
+    // and enabled states, but must not fetch every editor's title and value.
+    private static func accessibilityNodes(in window: NSWindow, includeHitTests: Bool = false,
+                                           includeText: Bool = true) -> [AccessibilityNode] {
         var queue: [(AnyObject, Int?, String)] = [(window, nil, "window")]
         if let view = window.contentView {
             queue.append((view, nil, "contentView"))
@@ -1196,11 +1199,11 @@ enum UnifiedWorkbenchAcceptance {
             let identifier = node?.accessibilityIdentifier()
                 ?? objectValue(object, "accessibilityIdentifier") as? String
                 ?? legacyValue(object, "AXIdentifier") as? String ?? ""
-            let label = accessibilityText(object, selector: "accessibilityLabel", legacy: "AXDescription")
-            let title = accessibilityText(object, selector: "accessibilityTitle", legacy: "AXTitle")
-            let value = accessibilityText(object, selector: "accessibilityValue", legacy: "AXValue")
-            let titleElement = node?.accessibilityTitleUIElement()
-                ?? objectValue(object, "accessibilityTitleUIElement") ?? legacyValue(object, "AXTitleUIElement")
+            let label = includeText ? accessibilityText(object, selector: "accessibilityLabel", legacy: "AXDescription") : ""
+            let title = includeText ? accessibilityText(object, selector: "accessibilityTitle", legacy: "AXTitle") : ""
+            let value = includeText ? accessibilityText(object, selector: "accessibilityValue", legacy: "AXValue") : ""
+            let titleElement = includeText ? (node?.accessibilityTitleUIElement()
+                ?? objectValue(object, "accessibilityTitleUIElement") ?? legacyValue(object, "AXTitleUIElement")) : nil
             let titleElementText = titleElement.map { element in
                 [accessibilityText(element as AnyObject, selector: "accessibilityLabel", legacy: "AXDescription"),
                  accessibilityText(element as AnyObject, selector: "accessibilityTitle", legacy: "AXTitle"),
@@ -1314,8 +1317,20 @@ enum UnifiedWorkbenchAcceptance {
     static func containsAccessibilityIdentifier(_ identifier: String, in window: NSWindow) -> Bool {
         // An exact positive in the window tree is sufficient for an existence
         // query. Absence still requires probing every virtual scroll child.
-        if accessibilityNodes(in: window).contains(where: { $0.identifier == identifier }) { return true }
-        return accessibilityNodes(in: window, includeHitTests: true).contains { $0.identifier == identifier }
+        if accessibilityNodes(in: window, includeText: false).contains(where: { $0.identifier == identifier }) { return true }
+        return accessibilityNodes(in: window, includeHitTests: true, includeText: false).contains { $0.identifier == identifier }
+    }
+
+    // One synchronous observation for related presence/absence assertions.
+    // Keep both discovery routes: the hit grid can expose virtual controls
+    // but also change traversal order before the node cap. Never use the
+    // 300-row diagnostic excerpt to assert that a control is absent.
+    static func nativeIdentifierSnapshot(in window: NSWindow, includeDiagnostics: Bool = false)
+        -> (ids: Set<String>, diagnostics: [[String: Any]]) {
+        let semantic = accessibilityNodes(in: window, includeText: false)
+        let complete = accessibilityNodes(in: window, includeHitTests: true, includeText: includeDiagnostics)
+        let ids = Set(semantic.map(\.identifier)).union(complete.map(\.identifier))
+        return (ids, includeDiagnostics ? diagnosticRows(complete) : [])
     }
 
     /// Form's in-process tree can put a title in a section but its AppKit control
@@ -1397,7 +1412,7 @@ enum UnifiedWorkbenchAcceptance {
     static func hasVisibleSettingsControl(_ identifier: String, named titles: [String],
                                           roles: Set<String>, in window: NSWindow) -> Bool {
         guard window.isVisible else { return false }
-        let rows = accessibilityNodes(in: window)
+        let rows = accessibilityNodes(in: window, includeText: false)
         let direct = matchingControlNodes(identifier, named: [], roles: roles, rows: rows, in: window)
         if direct.count == 1, let match = direct.first,
            let frame = accessibilityFrame(rows[match.index].object),
@@ -1428,7 +1443,11 @@ enum UnifiedWorkbenchAcceptance {
     }
 
     static func nativeAccessibilityDiagnostics(in window: NSWindow, includeHitTests: Bool = true) -> [[String: Any]] {
-        accessibilityNodes(in: window, includeHitTests: includeHitTests).prefix(300).enumerated().map { index, row in
+        diagnosticRows(accessibilityNodes(in: window, includeHitTests: includeHitTests))
+    }
+
+    private static func diagnosticRows(_ rows: [AccessibilityNode]) -> [[String: Any]] {
+        rows.prefix(300).enumerated().map { index, row in
             ["node": index, "parent": row.parent ?? -1, "relation": row.relation,
              "identifier": row.identifier, "role": row.role, "label": row.label,
              "title": row.title, "value": row.value, "titleElementText": row.titleElementText,
@@ -1443,7 +1462,7 @@ enum UnifiedWorkbenchAcceptance {
     /// The caller must still prove visibility with the actual WindowServer image.
     static func nativeSemanticFrames(in window: NSWindow) -> [(identifier: String, role: String, frame: NSRect?)] {
         guard window.isVisible else { return [] }
-        return accessibilityNodes(in: window, includeHitTests: true).compactMap { row in
+        return accessibilityNodes(in: window, includeHitTests: true, includeText: false).compactMap { row in
             guard !row.identifier.isEmpty else { return nil }
             if let view = row.object as? NSView, view.isHiddenOrHasHiddenAncestor { return nil }
             return (row.identifier, row.role, accessibilityFrame(row.object))
@@ -1459,7 +1478,7 @@ enum UnifiedWorkbenchAcceptance {
         // already exists in the window tree. Virtual rows still need hit tests.
         for hitTests in [false, true] {
             if !hitTests && !titles.isEmpty { continue }
-            let rows = accessibilityNodes(in: window, includeHitTests: hitTests)
+            let rows = accessibilityNodes(in: window, includeHitTests: hitTests, includeText: !titles.isEmpty)
             let matches = matchingControlNodes(identifier, named: titles, roles: roles, rows: rows, in: window)
             if !hitTests && matches.count != 1 { continue }
             for match in matches {
@@ -1554,11 +1573,11 @@ enum UnifiedWorkbenchAcceptance {
     }
 
     private static func accessibilityText(_ object: AnyObject, selector: String, legacy: String) -> String {
-        for raw in [objectValue(object, selector), legacyValue(object, legacy)] {
+        func read(_ raw: Any?) -> String? {
             let text = raw as? String ?? (raw as? NSAttributedString)?.string ?? (raw as? NSNumber)?.stringValue ?? ""
-            if !text.isEmpty { return String(text.prefix(200)) }
+            return text.isEmpty ? nil : String(text.prefix(200))
         }
-        return ""
+        return read(objectValue(object, selector)) ?? read(legacyValue(object, legacy)) ?? ""
     }
 
     private static func legacyValue(_ value: AnyObject, _ attribute: String) -> Any? {
@@ -1676,9 +1695,11 @@ enum UnifiedWorkbenchAcceptance {
             window.contentView?.layoutSubtreeIfNeeded()
             // Reuse the semantic tree when the unique, visible target has an
             // exact ID. Resolve virtual rows and label aliases via hit testing.
-            rows = accessibilityNodes(in: window)
+            // Named controls always require the complete scan. Don't build
+            // an unused semantic tree before it.
+            rows = accessibilityNodes(in: window, includeHitTests: !titles.isEmpty)
             var matches = matchingControlNodes(identifier, named: titles, roles: roles, rows: rows, in: window)
-            if matches.count != 1 || !titles.isEmpty || rows[matches[0].index].identifier != identifier ||
+            if titles.isEmpty, matches.count != 1 || rows[matches[0].index].identifier != identifier ||
                 accessibilityFrame(rows[matches[0].index].object).map({ window.frame.contains($0) }) != true {
                 rows = accessibilityNodes(in: window, includeHitTests: true)
                 matches = matchingControlNodes(identifier, named: titles, roles: roles, rows: rows, in: window)
