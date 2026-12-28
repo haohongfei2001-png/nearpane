@@ -261,6 +261,42 @@ class Lifecycle(u.Upgrade):
         self.terminate("settings-exit")
         self.passed("permissionsReadOnlyRoundTrip")
 
+    def cold_check(self):
+        """One upper bound on first usable controls, including LaunchServices and AX traversal."""
+        self.prepare()
+        opened = self.normal_open
+        sample = {}
+        def measured_open(label):
+            started = time.monotonic()
+            launch = opened(label)
+            deadline = started + 45
+            request = self.work / "cold-tree.json"
+            while time.monotonic() < deadline:
+                candidates = [p for p in self.observe("cold-poll")["productProcesses"]
+                              if p["bundleID"] == install.HOST and Path(p["bundlePath"]).resolve() == self.app]
+                require(len(candidates) <= 1, "Multiple launch targets")
+                if candidates:
+                    pid = candidates[0]["pid"]
+                    request.write_text(json.dumps(dict(operation="tree",pid=pid,bundlePath=str(self.app))))
+                    proc = subprocess.run([self.controller, request], capture_output=True, timeout=12)
+                    rows = json.loads(proc.stdout) if proc.returncode == 0 else []
+                    controls = [row["id"] for row in rows if row.get("id", "").startswith(
+                        ("main-nav-", "settings-nav-")) and row.get("AXEnabled",True) and "frame" in row]
+                    if controls:
+                        sample.update(pid=pid, controls=sorted(set(controls)),
+                                      elapsedMs=round((time.monotonic()-started)*1000, 1))
+                        return launch
+                time.sleep(0.04)
+            raise RuntimeError("No visible enabled navigation control")
+        self.normal_open = measured_open
+        self.start()
+        self.normal_open = opened
+        require(sample["pid"] == self.receipt["runtimeCopies"][0]["pid"], "Unverified sample PID")
+        self.passed("firstOpenToEnabledNavigationUpperBound", **sample)
+        self.launch("reopen", require_window=False)
+        self.check_note("persistedEditOnReopen")
+        self.receipt["status"] = "PASS_SCOPED_COLD"
+
     def run_suite(self):
         self.prepare()
         self.start()
@@ -281,7 +317,9 @@ def main():
             install.BUILD == "147" and install.VERSION=="0.0.23","Unexpected verifier")
     case = Lifecycle()
     try:
-        if os.environ.get("SIGNED_SUITE")=="signed-undo":
+        if os.environ.get("SIGNED_SUITE")=="signed-cold":
+            case.cold_check()
+        elif os.environ.get("SIGNED_SUITE")=="signed-undo":
             import signed_undo
             case.receipt.update(undoDriver=install.digest(Path(signed_undo.__file__)))
             signed_undo.run(case,u)
