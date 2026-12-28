@@ -396,6 +396,94 @@
       "remainingSkippedInTheseRuns": 0,
       "independentTestNames": 308,
       "scope": "两次筛选存在重叠。补验使用 132 至 145 间九个正式版的 12 个原始模块包和单独的开发应用。覆盖语音冲突与撤销、保存受阻退出、笔记、更新及模块离线恢复。开发应用测试仅验证隔离环境中的模块签名，不替代正式包桌面实测。"
+    },
+    "updateHoldExercise": {
+      "scope": "仅本机回环 HTTP 演练。逐次验签读取 145 分阶段源、空停推源和 147 私有测试源。停推仅撤下新请求可发现的更新，未中止已开始的下载，也未阻断直链。未模拟实际客户端缓存或生产停推。",
+      "priorSHA256": "79c65c27795cc65963db1fcebb17a8def28a0a4ae4f9a25d62afe88c1349fd50",
+      "holdSHA256": "7dd3587433a9246b8e270ec0b4cf3e9cbbea7a3a085e1850364f977d4af61159",
+      "privateRecoverySHA256": "5b9b2ff84033fc3d485c338768fafcc38733b7b39702d464f1270590e3aee7c3",
+      "downloadSHA256": "877ccd8581ffbe1488ff7a8aabb956add12956199b94370eb3538070196aa823",
+      "productionChanged": false
+    },
+    "checkedReports": {
+      "clean_install": {
+        "format": 1,
+        "scope": "从已公证 DMG 经 Finder 安装，首次启动后退出、重开，资料与预装模块可读。另测正常首次启动至可操作导航。受限登录项仍列为待验，不签收 NP-020-START。",
+        "sourceRevision": "f4367346a46922f7f3a110ff86d48797f13732e1",
+        "executableSHA256": "c622fd91a59608b53370b7394976c0f3690e0e011e6418c946c3034354e5d35f",
+        "checks": {
+          "clean_install": "PASS"
+        },
+        "raw": [
+          {
+            "run": 52242903596,
+            "sha256": "faee72b46c0790b0492b28928b3d26b5f0ed98d458cbd6bbee01e53d5a642291"
+          },
+          {
+            "run": 52272393305,
+            "sha256": "51e6311b88f4b9b7d6ae87eed7df0aa4ca6a05f55620ba40763508d59eb25e02"
+          }
+        ],
+        "productCases": {}
+      },
+      "application_automatic_update": {
+        "format": 1,
+        "scope": "仅六次签名本地更新源实测。覆盖两代升级、三种安装与恢复路径、退出重开和笔记回读。未签收真实满盘及全部事故响应。",
+        "sourceRevision": "f4367346a46922f7f3a110ff86d48797f13732e1",
+        "executableSHA256": "c622fd91a59608b53370b7394976c0f3690e0e011e6418c946c3034354e5d35f",
+        "checks": {
+          "application_automatic_update": "PASS"
+        },
+        "raw": [
+          {
+            "run": 52241747256,
+            "sha256": "93b90e1122bf79f521acde8eee69bb7f8b81eeb763150ed3a9e244d9eaa9090a"
+          },
+          {
+            "run": 52241742247,
+            "sha256": "cbb20ce9b1cc7667abb0bdd1af984f882863a258bfd4d3d8fa86145eda15422c"
+          },
+          {
+            "run": 52243872734,
+            "sha256": "85d1033a2aebc2c94fe272c8dcf1d185770f333cda19ce8f7bfe74c6702410f9"
+          },
+          {
+            "run": 52244874164,
+            "sha256": "fce7f6f6d4678e25881f8890444a47b2cf3ec43688036010dcacfbf398b94532"
+          },
+          {
+            "run": 52244869059,
+            "sha256": "11d404cc7c3a0d13350b877393efeacfba919b6b1549affb50cd0742e27dfbf7"
+          },
+          {
+            "run": 52244879341,
+            "sha256": "2efbd34c2e99b1afdf2d61f2969a51758151a53ed671f072544c02f563768767"
+          }
+        ],
+        "productCases": {}
+      },
+      "real_music_playback": {
+        "format": 1,
+        "scope": "签名 147 及其预装音乐板观察到 Apple Music 实际播放并切换两首测试曲。独立保留进度拖动、封面和全部歌词交互的整项验收。",
+        "sourceRevision": "f4367346a46922f7f3a110ff86d48797f13732e1",
+        "executableSHA256": "c622fd91a59608b53370b7394976c0f3690e0e011e6418c946c3034354e5d35f",
+        "checks": {
+          "real_music_playback": "PASS"
+        },
+        "raw": [
+          {
+            "run": 52266356207,
+            "sha256": "1b97518987f38ef20a842395e764069f20cb31f18a9d7bab807ddbda09d6fc79"
+          }
+        ],
+        "productCases": {}
+      }
+    },
+    "prepublicationCheck": {
+      "result": "HOLD",
+      "firstIncomplete": "first_launch_no_unrelated_permissions",
+      "inputSHA256": "a4ac04519b4f1acba1a1caf517a2bce921439f26b6514f6e4ff816fd4fc00e5b",
+      "scope": "按当前回执核验。未覆盖的类别不推定通过。"
     }
   }
 }
