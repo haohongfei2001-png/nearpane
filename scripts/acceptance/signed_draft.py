@@ -64,8 +64,18 @@ def run(case, u):
     long_text="中文🌱\n"*13000+"尾行"
     edit(long_text)
     until(lambda:"复制全文" in case.visible_text(case.tree()),8,"Missing copy action")
-    action("press",identifier="复制全文")
-    data=subprocess.check_output(["/usr/bin/pbpaste"],env={"LANG":"en_US.UTF-8","LC_ALL":"en_US.UTF-8"})
+    def copy_visible():
+        err, point=case.control("point",identifier="复制全文")
+        return not err and point.get("hitsTarget")
+    if not copy_visible():
+        action("scroll",identifier="nearpane-main-window",pixels=-1280)
+        until(copy_visible,10,"Copy button is outside the visible form")
+    subprocess.run(["/usr/bin/pbcopy"],input=b"unreplaced-sentinel",check=True)
+    action("click",identifier="复制全文")
+    def copied():
+        data=subprocess.check_output(["/usr/bin/pbpaste"],env={"LANG":"en_US.UTF-8","LC_ALL":"en_US.UTF-8"})
+        return data if data==long_text.encode() else None
+    data=until(copied,10,"Native click did not copy complete UTF-8 text")
     require(data==long_text.encode() and saved()==HEADER+full,"Copy or saved bytes changed")
     case.passed("oversizedUnicodeCopyExact",size=len(data),digest=hashlib.sha256(data).hexdigest())
     short="已缩短的本地测试 🌿"
