@@ -29,7 +29,7 @@ export function Questions() {
     <details><summary>现在可以下载吗？<ChevronDown size={18} /></summary>
       <p data-download-faq="">请在<a href="release-notes.html">发行说明</a>查看当前版本、安装包和兼容范围。</p></details>
     <details><summary>页面里的空间切换和语音输入已经开放了吗？<ChevronDown size={18} /></summary>
-      <p>语音板已内置，需在模块里开启。空间调度仍在开发。网页使用示例窗口和预设文字。演示不会操作你的桌面，也不会打开麦克风。</p></details>
+      <p>全新安装会显示语音板，点击收音键才开始录音。窗口避让和分屏可在「空间管理」中开启。演示中的空间调度仍在开发。网页使用示例窗口和预设文字。演示不会操作你的桌面，也不会打开麦克风。</p></details>
     <details><summary>全屏工作时，侧栏会挡住窗口吗？<ChevronDown size={18} /></summary>
       <p>原生全屏窗口保持原有大小。开启全屏工具后，屏幕边缘会保留一列按钮。可以沿边拖动按钮板，或在设置里关闭全屏工具。<a href="help.html#fullscreen">查看全屏设置</a></p></details>
     <details><summary>侧栏里看不到的截图和文件，去哪里找？<ChevronDown size={18} /></summary>

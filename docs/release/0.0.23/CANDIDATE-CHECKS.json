@@ -282,5 +282,15 @@
     "currentSHA256": "79c65c27795cc65963db1fcebb17a8def28a0a4ae4f9a25d62afe88c1349fd50",
     "nextSHA256": "7dd3587433a9246b8e270ec0b4cf3e9cbbea7a3a085e1850364f977d4af61159",
     "readback": "NOT_CHECKED"
+  },
+  "draftReadback": {
+    "scope": "Authenticated download and comparison of two unpublished GitHub drafts. No public availability claim.",
+    "sha256": {
+      "Nearpane-0.0.23-147-lyrics.zip": "4bbc0be235fbb32b19d5379b935cdf0f955a1d10223f622c071583a0aa826fa3",
+      "Nearpane-0.0.23-147-riftlet.zip": "f8137bcfc2dd1c668bdae2c6916e1a230d2157cdfd95f180acdfaf6c037ce54a",
+      "published-modules-pin.json": "8ff36d10039fd67bac6565592b28ffb336e3d6a8bb7b5ba2b7c96a2f4b4375aa",
+      "Nearpane-0.0.23-147-arm64.dmg": "7260b521b5bf866f185e280b52c0009ff771a19f64bfa021a7dea4c718490135",
+      "Nearpane-0.0.23-147-arm64.zip": "877ccd8581ffbe1488ff7a8aabb956add12956199b94370eb3538070196aa823"
+    }
   }
 }

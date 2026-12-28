@@ -97,6 +97,9 @@ async function assertRelease(page, expected) {
       assert.equal(moduleLabel, 'Nearpane 模块与获取方式');
       assert.match(moduleOverview, /音乐板.*预装.*默认启用/);
       assert.match(moduleOverview, /截图板 Riftlet.*随应用预装/);
+      const faq = await page.$eval('.questions', el => el.textContent);
+      assert.match(faq, /全新安装会显示语音板，点击收音键才开始录音/);
+      assert.doesNotMatch(faq, /语音板已内置，需在模块里开启/);
       assert.match(moduleOverview, /dot.*内置入口.*按需开启/);
       assert.doesNotMatch(moduleOverview, /文件板.*内置.*默认关闭/);
       assert.match(moduleOverview, /记事本.*内置.*默认启用/);
