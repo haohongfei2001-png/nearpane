@@ -38,6 +38,29 @@ class SignedUpgradeCandidateAdmission(unittest.TestCase):
         self.assertEqual(upgrade.FEED_NAME, f"private-upgrade-{upgrade.BASE_BUILD}-to-{smoke.BUILD}-appcast.xml")
 
     def test_predecessor_matches_public_distribution_record(self):
+        folder = Path(__file__).resolve().parents[1] / "docs/release" / upgrade.BASE_VERSION
+        package = json.loads((folder / "UPDATE-RELEASE.json").read_bytes())
+        publication = json.loads((folder / "PUBLICATION.json").read_bytes())
+        self.assertEqual((package["sourceRevision"], str(package["build"]), package["version"],
+                          package["executableSHA256"]),
+                         (upgrade.BASE_SOURCE, upgrade.BASE_BUILD, upgrade.BASE_VERSION, upgrade.BASE_EXE))
+        self.assertLess(package["build"], int(smoke.BUILD))
+        self.assertEqual((package["signing"], package["notarization"], package["gatekeeper"]),
+                         ("DEVELOPER_ID", "ACCEPTED_APP_MODULE_AND_DMG", "PASS"))
+        host = publication["publicDownloads"]["host"]
+        self.assertEqual(host["url"], f"https://github.com/{smoke.REPOSITORY}/releases/tag/{upgrade.BASE_TAG}")
+        self.assertEqual(host["assets"][upgrade.BASE_NAME], upgrade.BASE_ASSET)
+        asset = publication["publicHostReadback"]
+        self.assertEqual(asset["url"], f"https://github.com/{smoke.REPOSITORY}/releases/download/{upgrade.BASE_TAG}/{upgrade.BASE_NAME}")
+        self.assertEqual((asset["assetID"], asset["byteCount"], asset["sha256"], asset["anonymousReadback"]),
+                         (upgrade.BASE_ASSET, upgrade.BASE_BYTES, upgrade.BASE_SHA, "PASS"))
+        self.assertEqual(publication["feedURL"], f"https://{upgrade.HOSTNAME}{upgrade.FEED_PATH}")
+        self.assertEqual(publication["feedSHA256"], "79c65c27795cc65963db1fcebb17a8def28a0a4ae4f9a25d62afe88c1349fd50")
+        self.assertEqual(publication["signatureVerification"], "PASS")
+
+    def test_historical_136_public_distribution_record(self):
+        self.addCleanup(upgrade.select_baseline, upgrade.BASE_BUILD)
+        upgrade.select_baseline("136")
         record = Path(__file__).resolve().parents[1] / "docs/release" / upgrade.BASE_VERSION / "UPDATE-RELEASE.json"
         published = json.loads(record.read_bytes())
         self.assertEqual((published["sourceRevision"], str(published["build"]), published["version"]),

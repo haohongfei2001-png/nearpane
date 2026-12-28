@@ -138,7 +138,9 @@ class RolloutTests(unittest.TestCase):
         candidate = importlib.util.module_from_spec(private)
         private.loader.exec_module(candidate)
         runner = candidate.smoke
-        self.assertEqual(runner.BASE_BUILD, '136')
+        self.assertEqual(runner.BASE_BUILD, '145')
+        self.assertEqual(runner.FEED_NAME, f'private-upgrade-145-to-{release.BUILD}-appcast.xml')
+        self.assertEqual(runner.MARKER, f'NP_PRIVATE_SIGNED_UPGRADE_145_TO_{release.BUILD}')
         runner.select_baseline('139')
         pin = json.loads((Path(__file__).resolve().parents[1] / 'docs/release/0.0.18/published-modules-pin.json').read_bytes())
         self.assertEqual((int(runner.BASE_BUILD), runner.BASE_SOURCE, runner.BASE_EXE),
