@@ -369,7 +369,7 @@ def main():
             install.BUILD == "147" and install.VERSION=="0.0.23","Unexpected verifier")
     case = Lifecycle()
     try:
-        if os.environ.get("SIGNED_SUITE")=="signed-modules":
+        if os.environ.get("SIGNED_SUITE") in ("signed-modules", "signed-modules-27"):
             case.check_modules()
         elif os.environ.get("SIGNED_SUITE")=="signed-cold":
             case.cold_check()
