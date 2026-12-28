@@ -1,5 +1,7 @@
 """Unmodified, pinned 147 on a fresh hosted Mac. No daily product, TCC or updater overrides."""
 import argparse
+import fcntl
+import plistlib
 import importlib.util
 import json
 import os
@@ -148,14 +150,33 @@ class Lifecycle(u.Upgrade):
                 "First profile changed")
         original = self.active_identity
         self.run("launch_other", ["/usr/bin/open", "-n", other])
-        self.active_identity = self.observe_pid(other)
-        require(original["pid"] != self.active_identity["pid"], "Not a separate application")
-        buttons = self.modal("busy", "Nearpane 资料正在使用", "退出")
-        require(self.writer_held() and "重试" in buttons and "另存文字副本…" not in buttons, "Wrong busy choices")
-        self.observe_clean_exit("duplicate-exit", lambda _: self.click_modal("退出"))
-        self.active_identity = original
-        require(self.observe_pid(self.app) == original and self.writer_held(), "Original process or writer changed")
+        with (other/"Contents/Info.plist").open("rb") as f:
+            require(plistlib.load(f).get("LSMultipleInstancesProhibited") is True,"No single instance contract")
+        for sample in range(12):
+            observed=self.observe("collision-"+str(sample))
+            require([r["pid"] for r in observed["productProcesses"] if r["bundleID"]==install.HOST]
+                    ==[original["pid"]] and self.writer_held(),"Unexpected host or unlocked profile")
+            time.sleep(.25)
+        require(self.observe_pid(self.app) == original, "Original process changed")
         self.check_note("secondCopyRefusedAndOwnerStillUsable")
+
+    def busy(self):
+        # LaunchServices rejects duplicates before they can display the lease error.
+        # Hold the existing synthetic writer lease separately with the host stopped.
+        require(not self.writer_held() and not self.observe("busy-before")["productProcesses"], "Live writer")
+        lock=self.root/"writer.lock"
+        require(lock.resolve()==lock and lock.is_file() and lock.stat().st_nlink==1,"Unexpected writer lock")
+        with lock.open("rb") as held:
+            fcntl.flock(held,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            self.runtime_app=None
+            self.normal_open("busy")
+            self.active_identity=self.observe_pid(self.app)
+            buttons=self.modal("busy","Nearpane 资料正在使用","重试")
+            require("退出" in buttons and "另存文字副本…" not in buttons and
+                    self.notebook_files()==self.notes and self.writer_held(),"Incorrect occupied profile handling")
+        self.click_modal("重试")
+        self.observe_launch("busy-retry",require_window=False,launch_started=time.time())
+        self.check_note("busyRecoverySameProcess")
 
     def reinstall(self):
         require(not self.writer_held(), "Writer remains live")
@@ -213,7 +234,7 @@ class Lifecycle(u.Upgrade):
         if not self.node("settings-login-item"):
             self.press("settings-nav-general")
         login = "settings-login-item"
-        first = until(lambda:self.node(login), 10, "Login switch unreadable")
+        first = until(lambda:(s if (s:=self.node(login)) and s.get("AXEnabled") else None), 10, "Login switch unreadable")
         require(first.get("value") == 0, "Initial login status was not off")
         self.press(login)
         def stable():
@@ -247,6 +268,7 @@ class Lifecycle(u.Upgrade):
         # suite, without further input to a potentially unverified window.
         self.reinstall()
         self.duplicate()
+        self.busy()
         for fault in ("corrupt","denied","interrupted"):
             self.fault(fault)
         self.preferences()
