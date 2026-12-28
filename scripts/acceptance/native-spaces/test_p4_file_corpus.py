@@ -1,7 +1,12 @@
 from array import array
 import importlib
+import json
+from pathlib import Path
 import random
+import subprocess
+import tempfile
 import unittest
+from unittest.mock import patch
 
 corpus=importlib.import_module("p4-file-corpus")
 
@@ -28,6 +33,33 @@ class DigitalOnsetEvidence(unittest.TestCase):
         self.assertEqual(proof["first320SamplesMaxDelta"],1)
 
 class ProfessionalQualityEvidence(unittest.TestCase):
+    def test_failed_record_reports_only_observed_model_facts_and_never_scores(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(corpus.subprocess, "run",
+                return_value=subprocess.CompletedProcess([], 1)):
+            folder = Path(tmp)
+            path = folder / "record.json"
+            for stage in ("resolve", "selection", "replay"):
+                with self.subTest(stage=stage):
+                    path.write_text(json.dumps(dict(failureStage=stage, route="qwen-small",
+                        appleDefaultSupported=True, appleDefaultInstalled=False, error="private text")))
+                    with self.assertRaises(ValueError) as failure:
+                        corpus.subprocess_case(folder, "record", folder / "fixture", "apple")
+                    self.assertEqual(str(failure.exception), "isolated record process returned 1 at " + stage
+                        + " selected=qwen-small appleDefaultSupported=True appleDefaultInstalled=False")
+
+    def test_missing_or_untrusted_failure_fields_do_not_imply_an_uninstalled_model(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(corpus.subprocess, "run",
+                return_value=subprocess.CompletedProcess([], 1)):
+            folder = Path(tmp)
+            for data in (None, {}, {"failureStage": "secret"}, {"failureStage": "selection",
+                         "route": "private", "appleDefaultSupported": "secret", "appleDefaultInstalled": 0}):
+                if data is not None:
+                    (folder / "record.json").write_text(json.dumps(data))
+                with self.assertRaises(ValueError) as failure:
+                    corpus.subprocess_case(folder, "record", folder / "fixture", "apple")
+                expected = "isolated record process returned 1"
+                self.assertEqual(str(failure.exception), expected + (" at selection" if data and data.get("route") else ""))
+
     def test_same_source_and_selected_engine_are_required(self):
         write={"sourceSHA256":"generated","route":"qwen-small","appleDefaultInstalled":True}
         reopen={"sourceSHA256":"generated"}

@@ -57,12 +57,28 @@ private struct LocalFileProcess {
             let models=VoiceLocalModels(root:support.appending(path:"Nearpane Models/LocalModels"), previous:nil,
                 helpers:Bundle.main.bundleURL.appending(path:"Contents/Helpers"), preference:prefs)
             models.requested=LocalASRID(rawValue:request)
-            try await models.apply(to:audio)
-            guard let selected=models.current, request=="auto" || request==selected.rawValue else {
-                throw CocoaError(.fileReadNoSuchFile)
+            // Preserve the observed capability and actual selection on failures.
+            // Never export an error description, transcript or local file path.
+            result["appleDefaultSupported"]=capability.supported
+            var stage="resolve"
+            do {
+                try await models.apply(to:audio)
+                stage="selection"
+                result["route"]=models.current?.rawValue
+                guard let selected=models.current, request=="auto" || request==selected.rawValue else {
+                    throw CocoaError(.fileReadNoSuchFile)
+                }
+                stage="replay"
+                _=try await audio.replayLocalFixture(input)
+            } catch {
+                result["failureStage"]=stage
+                await audio.shutdown()
+                await models.release()
+                try? await store.close()
+                let data=try JSONSerialization.data(withJSONObject:result,options:[.sortedKeys])
+                try data.write(to:output,options:.withoutOverwriting)
+                throw error
             }
-            result["route"]=selected.rawValue
-            _=try await audio.replayLocalFixture(input)
             await models.release()
             #else
             result["route"]=capability.installed ? "apple":"recordOnly"

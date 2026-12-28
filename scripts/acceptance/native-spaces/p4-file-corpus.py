@@ -181,7 +181,21 @@ def subprocess_case(folder,phase,runner,model):
     p=subprocess.run(command,cwd=ROOT,
                      env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=110)
     path=folder/(phase+".json")
-    if p.returncode or not path.is_file():raise ValueError("isolated "+phase+" process returned "+str(p.returncode))
+    if p.returncode or not path.is_file():
+        reason = f"isolated {phase} process returned {p.returncode}"
+        if runner and phase == "record" and p.returncode and path.is_file() and not path.is_symlink():
+            # An incomplete record is never a successful sample. Only the
+            # runner's bounded diagnostic fields may enter the public report.
+            failure = json.loads(path.read_bytes())
+            if isinstance(failure, dict) and failure.get("failureStage") in ("resolve", "selection", "replay"):
+                reason += " at " + failure["failureStage"]
+                route = failure.get("route")
+                if route in ("apple", "qwen-small", "sherpa"):
+                    reason += f" selected={route}"
+                for key in ("appleDefaultSupported", "appleDefaultInstalled"):
+                    if isinstance(failure.get(key), bool):
+                        reason += f" {key}={failure[key]}"
+        raise ValueError(reason)
     return json.loads(path.read_bytes())
 
 
