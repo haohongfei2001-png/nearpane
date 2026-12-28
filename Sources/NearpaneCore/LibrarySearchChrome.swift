@@ -56,9 +56,12 @@ package struct WorkbenchLayout: Equatable, Sendable {
     package var navigationInset: CGFloat { 12 + 8 * vertical }
     package var sectionSpacing: CGFloat { 18 + 6 * vertical }
     package var cardSpacing: CGFloat { 10 + 4 * vertical }
-    // Keep the entire four-button gallery and automatic module reachable
-    // on a short display. Artwork takes the extra height, not the controls.
-    package var moduleArtworkHeight: CGFloat { 42 + 32 * vertical }
+    // The 920 × 660 reference uses two 218 pt cards per column. Reserve
+    // room for the fifth module without shrinking the native targets.
+    package var modulePreviewHeight: CGFloat { 62 + 49 * vertical }
+    package var modulePreviewReduction: CGFloat { 7 + 28 * vertical }
+    package var moduleTopInset: CGFloat { 12 + 9 * vertical }
+    package var moduleLead: CGFloat { 18 * vertical }
     package var cardInset: CGFloat { 14 + 3 * horizontal }
     package var readingColumn: CGFloat { 150 + 62 * horizontal }
     package var columnSpacing: CGFloat { 20 + 12 * horizontal }

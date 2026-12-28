@@ -1427,8 +1427,8 @@ enum UnifiedWorkbenchAcceptance {
         }
     }
 
-    static func nativeAccessibilityDiagnostics(in window: NSWindow) -> [[String: Any]] {
-        accessibilityNodes(in: window, includeHitTests: true).prefix(300).enumerated().map { index, row in
+    static func nativeAccessibilityDiagnostics(in window: NSWindow, includeHitTests: Bool = true) -> [[String: Any]] {
+        accessibilityNodes(in: window, includeHitTests: includeHitTests).prefix(300).enumerated().map { index, row in
             ["node": index, "parent": row.parent ?? -1, "relation": row.relation,
              "identifier": row.identifier, "role": row.role, "label": row.label,
              "title": row.title, "value": row.value, "titleElementText": row.titleElementText,
@@ -1674,8 +1674,15 @@ enum UnifiedWorkbenchAcceptance {
         var actionDuration: Double?
         for attempt in 0..<20 {
             window.contentView?.layoutSubtreeIfNeeded()
-            rows = accessibilityNodes(in: window, includeHitTests: true)
-            let matches = matchingControlNodes(identifier, named: titles, roles: roles, rows: rows, in: window)
+            // Reuse the semantic tree when the unique, visible target has an
+            // exact ID. Resolve virtual rows and label aliases via hit testing.
+            rows = accessibilityNodes(in: window)
+            var matches = matchingControlNodes(identifier, named: titles, roles: roles, rows: rows, in: window)
+            if matches.count != 1 || !titles.isEmpty || rows[matches[0].index].identifier != identifier ||
+                accessibilityFrame(rows[matches[0].index].object).map({ window.frame.contains($0) }) != true {
+                rows = accessibilityNodes(in: window, includeHitTests: true)
+                matches = matchingControlNodes(identifier, named: titles, roles: roles, rows: rows, in: window)
+            }
             if matches.count == 1, let match = matches.first,
                rows[match.index].enabled, rows[match.roleNode ?? match.index].enabled,
                let frame = accessibilityFrame(rows[match.index].object),

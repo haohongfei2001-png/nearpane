@@ -41,7 +41,9 @@ enum SettingsExperienceAcceptance {
             image["page"] = navigation.selectedPageIdentifier
             image["module"] = navigation.moduleID ?? ""
             pictures.append(image)
-            let accessibility = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
+            // A screenshot companion needs only the published tree. The
+            // control-specific checks still discover all virtual targets.
+            let accessibility = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window, includeHitTests: false)
             try JSONSerialization.data(withJSONObject: accessibility, options: [.prettyPrinted, .sortedKeys])
                 .write(to: output.appendingPathComponent(name + "-accessibility.json"), options: .atomic)
         }
@@ -155,6 +157,32 @@ enum SettingsExperienceAcceptance {
             guard modules.tray.connected else { throw Failure("Settings fixture screenshot archive did not connect.") }
             await Task.yield()
             check("single-window-initial", window.isVisible && singleWindow(), "The production retained main window is visible.")
+            // Same content, order and window as the owner's original 0.0.20
+            // four-card study, using only this isolated acceptance session.
+            let original = host.registry.preferences
+            navigation.showModules()
+            try await input("main-nav-modules", "modules-top-level", expected: {
+                navigation.selectedPageIdentifier == "modules" && navigation.backTitle == nil
+            })
+            try await picture("modules-initial", size: .init(width: 790, height: 604))
+            let shots = BuiltinCatalog.screenshots
+            let voice = BuiltinCatalog.voice
+            let next = original.drop(while: { $0.id != shots }).dropFirst().first?.id
+            guard await host.handle(.setEnabled(voice, false)) == .accepted,
+                  await host.moveModule(shots, before: BuiltinCatalog.tasks) else {
+                throw Failure("Could not set up the four-card reference.")
+            }
+            let reference = [BuiltinCatalog.memo, shots, BuiltinCatalog.tasks, BuiltinCatalog.lyrics]
+            check("modules-reference-order", host.registry.preferences.filter(\.enabled).map(\.id) == reference,
+                  "The study shows the same four modules in the same order as the original design.")
+            try await picture("modules-study-light")
+            try await picture("modules-study-dark", appearance: .darkAqua)
+            try await picture("modules-study-compact", size: .init(width: 740, height: 520))
+            guard await host.moveModule(shots, before: next),
+                  await host.handle(.setEnabled(voice, true)) == .accepted, original == host.registry.preferences else {
+                throw Failure("The reference did not restore the original module order and switches.")
+            }
+
             navigation.showGeneral()
             try await picture("01-general-light")
             visible("settings-login-item", "general-content-loaded")

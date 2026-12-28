@@ -131,7 +131,9 @@ public struct SettingsView: View {
             let page = navigation.workspacePage
             HStack(spacing: 0) {
                 sidebar.frame(width: sidebarWidth)
-                Divider().opacity(sidebarContrast == .increased || host.configuration.paneAppearance.highContrast ? 0.85 : 0.30)
+                Rectangle().fill(sidebarContrast == .increased || host.configuration.paneAppearance.highContrast
+                    ? Color.primary.opacity(0.8) : Color.white.opacity(colorScheme == .dark ? 0.14 : 0.68))
+                    .frame(width: 1)
                 ZStack(alignment: .topLeading) {
                     // Retain the original scroll view, text system and undo manager
                     // across a visit. A cold preferences launch mounts no archive.
@@ -168,19 +170,6 @@ public struct SettingsView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background {
-                    // Tint only the work area. Keep the navigation column on
-                    // the same native blur, and never double the window alpha.
-                    let depth = solid ? 1 : material.materialOpacity
-                    let dark = colorScheme == .dark
-                    let upper = dark ? Color(red: 0.25, green: 0.36, blue: 0.55) : Color(red: 0.45, green: 0.58, blue: 0.85)
-                    let lower = dark ? Color(red: 0.04, green: 0.07, blue: 0.16) : Color(red: 0.42, green: 0.52, blue: 0.78)
-                    let radius = WorkbenchVisualPolicy.panelRadius
-                    UnevenRoundedRectangle(bottomTrailingRadius: radius, topTrailingRadius: radius, style: .continuous)
-                        .fill(LinearGradient(colors: [upper.opacity(0.036 * depth), lower.opacity((dark ? 0.19 : 0.087) * depth)],
-                                             startPoint: .topLeading, endPoint: .bottomTrailing))
-                        .allowsHitTesting(false)
-                }
             }
             .environment(\.workbenchLayout, layout)
             // The window reference only needs attachment, never a hit region.
@@ -215,7 +204,23 @@ public struct SettingsView: View {
 
         .background {
             let shape = RoundedRectangle(cornerRadius: WorkbenchVisualPolicy.panelRadius, style: .continuous)
-            shape.fill(material.wash)
+            let dark = colorScheme == .dark
+            if solid || sidebarContrast == .increased || host.configuration.paneAppearance.highContrast {
+                shape.fill(material.wash)
+            } else {
+                // One continuous wash over the native window blur. Neither the
+                // sidebar nor the grid introduces another sampling surface.
+                shape.fill(LinearGradient(colors: dark
+                    ? [Color(red: 0.13, green: 0.17, blue: 0.24), Color(red: 0.09, green: 0.12, blue: 0.19)]
+                    : [Color(red: 0.98, green: 0.99, blue: 1), Color(red: 0.78, green: 0.85, blue: 0.99)],
+                    startPoint: .topLeading, endPoint: .bottomLeading))
+                    .overlay(shape.fill(RadialGradient(colors: [.blue.opacity(dark ? 0.13 : 0.12), .clear],
+                        center: UnitPoint(x: 0.51, y: -0.08), startRadius: 0, endRadius: 390)))
+                    .overlay(shape.fill(RadialGradient(colors: [Color.purple.opacity(dark ? 0.09 : 0.105), .clear],
+                        center: UnitPoint(x: 0.78, y: 0.47), startRadius: 0, endRadius: 360)))
+                    .opacity(material.materialOpacity * (dark ? 0.73 : 0.84))
+                    .allowsHitTesting(false)
+            }
         }
         .modifier(ProductPermissionGuidanceOverlay(permissions: domains?.permissions))
         .environment(\.panelGlass, glass)
@@ -282,7 +287,7 @@ public struct SettingsView: View {
                     }
                 }
                 .frame(height: 34)
-                .padding(.bottom, layout.navigationInset - 2)
+                .padding(.bottom, navigation.section == .settings ? layout.navigationInset - 2 : 2 * layout.navigationInset - 5)
                 if navigation.section == .settings {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 3) {
@@ -315,8 +320,10 @@ public struct SettingsView: View {
                                            identifier: "main-nav-settings", glyph: .settings) { navigation.select(.settings) }
                 }
             }
-            .padding(.horizontal, 12).padding(.top, 32)
+            .padding(.horizontal, navigation.section == .settings ? 12 : 14)
+            .padding(.top, navigation.section == .settings ? 32 : 20 + 1.65 * layout.navigationInset)
             .padding(.bottom, layout.navigationInset)
+            .background(Color.white.opacity(owner.solid ? 0 : (owner.colorScheme == .dark ? 0.025 : 0.27) * owner.material.materialOpacity))
         }
 
         private func sectionLabel(_ label: String) -> some View {
@@ -371,13 +378,24 @@ public struct SettingsView: View {
         @SettingsState private var hovering = false
         @Environment(\.colorScheme) private var scheme
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @Environment(\.accessibilityReduceTransparency) private var opaque
+        @Environment(\.paneAppearance) private var appearance
+
         func body(content: Content) -> some View {
             let dark = scheme == .dark
-            let amount = selected ? (dark ? 0.13 : 0.066) : (hovering ? (dark ? 0.054 : 0.032) : 0)
+            let solid = opaque || appearance.opaque
             content.background {
-                Capsule().fill(Color.primary.opacity(amount))
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.13), value: amount)
-                    .allowsHitTesting(false)
+                if selected {
+                    Capsule().fill(.white.opacity(dark ? 0.13 : (solid ? 1 : 0.58)))
+                        .overlay(Capsule().strokeBorder(.white.opacity(dark ? 0.22 : 0.86), lineWidth: 0.9))
+                        .shadow(color: .black.opacity(0.06), radius: 1, y: 1)
+                        .shadow(color: .blue.opacity(0.07), radius: 6, y: 4)
+                        .allowsHitTesting(false)
+                } else {
+                    Capsule().fill(Color.primary.opacity(hovering ? (dark ? 0.065 : 0.045) : 0))
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.13), value: hovering)
+                        .allowsHitTesting(false)
+                }
             }
             .onHover { hovering = $0 }
         }
@@ -467,12 +485,26 @@ public struct SettingsView: View {
                                   identifier: String, glyph: WorkbenchGlyph.Kind? = nil, warning: String? = nil,
                                   action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 10) {
-                WorkbenchGlyph(glyph, size: navigation.section == .settings ? 19 : 20, selected: selected, fallback: symbol)
-                    .foregroundStyle(BoardSymbolStyle(accent: selected ? host.configuration.accent.color : nil,
-                                                      fallback: Color(nsColor: SidebarTextColor.secondary)))
-                    .frame(width: 22).accessibilityHidden(true)
-                Text(title).font(.system(size: 14, weight: selected ? .medium : .regular)).lineLimit(1)
+            let settings = navigation.section == .settings
+            let active = selected && sidebarContrast != .increased && !host.configuration.paneAppearance.highContrast
+            HStack(spacing: settings ? 8 : 9) {
+                ModuleWindowGlyph(kind: glyph, size: settings ? 19 : 21, fallback: symbol)
+                    .foregroundStyle(active ? Color.white : Color(nsColor: SidebarTextColor.primary))
+                    .shadow(color: active ? .black.opacity(0.24) : .clear, radius: 1, y: 1)
+                    .frame(width: settings ? 28 : 32, height: settings ? 28 : 32)
+                    .background {
+                        if active {
+                            let tint = host.configuration.accent.color
+                            Circle().fill(LinearGradient(colors: [.cyan.opacity(0.5), tint, .indigo.opacity(0.68)],
+                                                        startPoint: .topLeading, endPoint: .bottomTrailing))
+                                .overlay(Circle().fill(RadialGradient(colors: [.white.opacity(0.66), .clear],
+                                    center: UnitPoint(x: 0.25, y: 0), startRadius: 0, endRadius: 16)))
+                                .overlay(Circle().strokeBorder(.white.opacity(0.82)))
+                                .shadow(color: tint.opacity(0.35), radius: 5, y: 2)
+                        }
+                    }
+                    .accessibilityHidden(true)
+                Text(title).font(.system(size: 14, weight: selected ? .semibold : .medium)).lineLimit(1)
                     .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
                 Spacer(minLength: 0)
                 if let warning {
@@ -480,7 +512,7 @@ public struct SettingsView: View {
                         .help(warning).accessibilityLabel("窗口避让需要处理")
                 }
             }
-            .padding(.horizontal, 12).frame(height: navigation.section == .settings ? 36 : 40)
+            .padding(.horizontal, settings ? 8 : 10).frame(height: settings ? 36 : 46)
             .modifier(NavigationRowFinish(selected: selected))
             .overlay {
                 if selected && (sidebarContrast == .increased || host.configuration.paneAppearance.highContrast) {

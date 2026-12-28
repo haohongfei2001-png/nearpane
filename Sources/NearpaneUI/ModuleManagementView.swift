@@ -78,8 +78,8 @@ struct ModuleManagementInventory {
 /// Lay out the same identified cards at every width. The last unpaired
 /// card spans the row. No phantom column, scroll offset observer or remount.
 struct ModuleCardLayout: Layout {
-    static let gap: CGFloat = 16
-    static let minimumWidth: CGFloat = 246
+    static let gap: CGFloat = 18
+    static let minimumWidth: CGFloat = 245
 
     static func frames(count: Int, width: CGFloat, height: (Int, CGFloat) -> CGFloat) -> [CGRect] {
         var frames = [CGRect]()
@@ -128,6 +128,7 @@ struct ModuleManagementView: View {
     let canOpen: (String) -> Bool
     var initialModuleID: String? = nil
     var prepareVoice: (() -> Void)? = nil
+    @Environment(\.colorScheme) private var scheme
     @ViewState private var historyIDs = Set<String>()
     @ViewState private var history: ModuleManifest?
 
@@ -158,7 +159,7 @@ struct ModuleManagementView: View {
         let historyCandidates = historyCandidates(in: page)
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: layout.sectionSpacing) {
+                VStack(alignment: .leading, spacing: page.enabled.count < 4 ? 14 : layout.sectionSpacing) {
                     if let issue = modules?.installation?.catalogIssue {
                         Label(issue, systemImage: "exclamationmark.circle").font(.callout)
                     }
@@ -169,23 +170,31 @@ struct ModuleManagementView: View {
                                 Label(host.configurationProtected ? "暂无启用的模块" : "从下方启用模块，即可在侧栏使用。", systemImage: "rectangle.righthalf.inset.filled")
                                     .font(.callout).foregroundStyle(.secondary).padding(.vertical, 6)
                             } else {
-                                VStack(alignment: .leading, spacing: 10) {
-                                    sectionHeader("已启用", count: page.enabled.count, resetOrder: page.buttons.count > 1)
+                                let dense = page.enabled.count > 4
+                                VStack(alignment: .leading, spacing: dense ? 10 : layout.navigationInset) {
                                     ModuleCardLayout {
                                         ForEach(page.enabled) { manifest in
                                             row(manifest, enabled: true,
                                                 movable: page.buttons.count > 1 && page.buttons.contains(manifest.id),
-                                                hasHistory: false,
+                                                hasHistory: false, denseGallery: dense,
                                                 spansRow: page.enabled.count % 2 == 1 && manifest.id == page.enabled.last?.id)
                                         }
                                     }
+                                    if !page.buttons.isEmpty { entries(page) }
                                 }
+                                .padding(.top, page.enabled.count == 4 ? layout.moduleLead : 0)
                             }
                         case .available:
                             inactive("可安装", page.available, candidates: historyCandidates)
                         case .disabled:
                             inactive("未启用", page.disabled, candidates: historyCandidates)
                         }
+                    }
+                    if page.buttons.count > 1 {
+                        Button("恢复默认排列") { Task { await host.restoreDefaultModuleOrder() } }
+                            .font(.system(size: 12)).buttonStyle(.plain).foregroundStyle(host.configuration.accent.color)
+                            .disabled(host.configurationProtected)
+                            .accessibilityIdentifier("module-reset-order")
                     }
                 }
                 .padding(.horizontal, layout.gutter).padding(.bottom, 24)
@@ -208,6 +217,45 @@ struct ModuleManagementView: View {
         }
     }
 
+    /// Reflect the live order. Moving a key to the menu must keep a way
+    /// to bring it back, even when the last visible key has moved.
+    private func entries(_ page: ModuleManagementInventory) -> some View {
+        let menuIDs = Set(host.registry.preferences.filter(\.inStatusMenu).map(\.id))
+        let buttons = page.enabled.filter { page.buttons.contains($0.id) }
+        let board = buttons.filter { !menuIDs.contains($0.id) }
+        let menu = buttons.filter { menuIDs.contains($0.id) }
+        let keySize: CGFloat = layout.compact || buttons.count > 6 ? 44 : 56
+        return HStack(spacing: layout.compact ? 9 : 16) {
+            ForEach(board + menu) { item in
+                let inMenu = menuIDs.contains(item.id)
+                if !board.isEmpty && item.id == menu.first?.id {
+                    Divider().frame(height: 22)
+                }
+                ModuleEntryPicker(id: item.id, title: ModulePresentation.title(item), symbol: item.symbol, inMenu: inMenu) { value in
+                    Task { await host.handle(.setInStatusMenu(item.id, value)) }
+                }
+                .frame(width: keySize, height: keySize)
+                .disabled(host.configurationProtected || switches.changing.contains(item.id))
+                .overlay(alignment: .bottomTrailing) {
+                    if inMenu {
+                        Image(systemName: "menubar.rectangle").font(.system(size: 11, weight: .medium))
+                            .padding(3).allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, layout.compact ? 14 : 20)
+        .padding(.vertical, 4)
+        .background {
+            let shape = Capsule()
+            shape.fill(.white.opacity(scheme == .dark ? 0.12 : 0.54))
+                .overlay(shape.strokeBorder(.white.opacity(scheme == .dark ? 0.20 : 0.85), lineWidth: 1))
+                .shadow(color: .black.opacity(0.055), radius: 1, y: 1)
+                .shadow(color: .blue.opacity(0.08), radius: 7, y: 5)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
     @ViewBuilder private func inactive(_ title: String, _ items: [ModuleManifest], candidates: Set<String>) -> some View {
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
@@ -220,23 +268,16 @@ struct ModuleManagementView: View {
         }
     }
 
-    private func sectionHeader(_ title: String, count: Int, resetOrder: Bool = false) -> some View {
+    private func sectionHeader(_ title: String, count: Int) -> some View {
         HStack(spacing: 7) {
             Text(title).font(.system(size: 13, weight: .medium)).accessibilityAddTraits(.isHeader)
             Text("\(count)").font(.system(size: 12, weight: .medium)).monospacedDigit()
                 .foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
             Spacer()
-            if resetOrder {
-                Button("恢复默认排列") { Task { await host.restoreDefaultModuleOrder() } }
-                    .font(.system(size: 12)).buttonStyle(.plain)
-                    .foregroundStyle(host.configuration.accent.color)
-                    .disabled(host.configurationProtected)
-                    .accessibilityIdentifier("module-reset-order")
-            }
         }
     }
 
-    private func row(_ manifest: ModuleManifest, enabled: Bool, movable: Bool, hasHistory: Bool, spansRow: Bool = false) -> some View {
+    private func row(_ manifest: ModuleManifest, enabled: Bool, movable: Bool, hasHistory: Bool, denseGallery: Bool = false, spansRow: Bool = false) -> some View {
         let preparation: (() -> Void)?
         #if canImport(NearpaneVoice)
         preparation = enabled && manifest.id == BuiltinCatalog.voice && modules?.voice.needsLocalSetup == true
@@ -248,7 +289,7 @@ struct ModuleManagementView: View {
             ModuleManagementRow(host: host, modules: modules, switches: switches, manifest: manifest,
                 enabled: enabled, movable: movable && !host.configurationProtected, open: open, canOpen: canOpen,
                 openHistory: hasHistory ? { history = manifest } : nil, prepareVoice: preparation,
-                spansRow: spansRow)
+                spansRow: spansRow, denseGallery: denseGallery)
                 .disabled(switches.removalOrigins[manifest.id] != nil)
             if switches.removalOrigins[manifest.id] == nil {
                 ModuleSwitchNotice(switches: switches, id: manifest.id, host: host, modules: modules)
@@ -266,7 +307,7 @@ struct ModuleManagementRow: View {
     let manifest: ModuleManifest
     let enabled: Bool
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.displayScale) private var displayScale
+    private let denseGallery: Bool
     private let spansRow: Bool
     private let permitsMove: Bool
     private var movable: Bool { permitsMove && orderedEnabledIDs.count > 1 }
@@ -280,13 +321,14 @@ struct ModuleManagementRow: View {
     init(host: HostSession, modules: EmbeddedModules?, switches: ModuleSwitchCoordinator,
          manifest: ModuleManifest, enabled: Bool, movable: Bool, open: @escaping (String) -> Void,
          canOpen: @escaping (String) -> Bool, openHistory: (() -> Void)?, prepareVoice: (() -> Void)? = nil,
-         spansRow: Bool = false) {
+         spansRow: Bool = false, denseGallery: Bool = false) {
         self.host = host
         self.modules = modules
         self.switches = switches
         self.manifest = manifest
         self.enabled = enabled
         self.spansRow = spansRow
+        self.denseGallery = denseGallery
         self.permitsMove = movable
         self.open = open
         self.canOpen = canOpen
@@ -363,60 +405,50 @@ struct ModuleManagementRow: View {
         return awaitingRecovery || installation.pendingCleanup.contains(manifest.id) || (layout.compact && openHistory != nil)
     }
 
+    private var badgeSize: CGFloat {
+        if !enabled || prepareVoice != nil { return 36 }
+        return layout.compact || spansRow ? 40 : 46
+    }
+    private var badgeGap: CGFloat { enabled && !layout.compact && prepareVoice == nil ? 12 : 9 }
+
     var body: some View {
         let expanded = separateActions
-        VStack(alignment: .leading, spacing: 4) {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 8) {
-                    detail
-                    if enabled && spansRow {
-                        ModuleCardArtwork(id: manifest.id)
-                            .frame(width: 92, height: 46)
-                            .padding(.trailing, 16)
-                    }
-                    if let openHistory {
-                        Button("查看历史资料", action: openHistory)
-                            .buttonStyle(.plain).font(.callout)
-                            .foregroundStyle(host.configuration.accent.color)
-                            .accessibilityIdentifier("module-history-" + manifest.id)
-                    }
-                    if !expanded {
-                        if !enabled || spansRow { moreActions }
-                        controls
-                    }
+        let paired = enabled && !spansRow
+        let inset = layout.cardInset + (enabled ? (layout.compact ? 2 : 4) : 0)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                if spansRow, let buttonNumber, movable { handle(number: buttonNumber) }
+                detail
+                if spansRow && enabled {
+                    ModuleCardArtwork(id: manifest.id, inline: true)
+                        .frame(width: layout.compact ? 154 : 182, height: layout.compact ? 44 : 56)
+                        .padding(.trailing, 8)
                 }
-                if spansRow, let prepareVoice { setupButton(prepareVoice) }
+                if let openHistory {
+                    Button("查看历史资料", action: openHistory)
+                        .buttonStyle(.plain).font(.callout)
+                        .foregroundStyle(host.configuration.accent.color)
+                        .accessibilityIdentifier("module-history-" + manifest.id)
+                }
+                if !expanded {
+                    if !paired { moreActions }
+                    controls
+                }
             }
-            if enabled && !spansRow {
-                HStack(spacing: 6) {
-                    if let prepareVoice {
-                        setupButton(prepareVoice)
-                    } else {
-                        purpose
-                            .font(.system(size: layout.compact ? 13 : 14))
-                            .foregroundStyle(.primary.opacity(0.75))
-                            .fixedSize(horizontal: false, vertical: true)
-                            .layoutPriority(1)
-                    }
-                    Spacer(minLength: 0)
-                    ModuleCardArtwork(id: manifest.id)
-                        .frame(minWidth: 44, maxWidth: 116, minHeight: 20,
-                               idealHeight: layout.moduleArtworkHeight, maxHeight: layout.moduleArtworkHeight)
-                }
-                .padding(.vertical, layout.cardSpacing - 8)
-                .frame(maxHeight: .infinity)
+            if enabled, let prepareVoice {
+                setupButton(prepareVoice).padding(.vertical, 6)
+            } else if paired {
+                ModuleCardArtwork(id: manifest.id)
+                    .padding(.horizontal, 5)
+                    .frame(height: layout.modulePreviewHeight - (denseGallery ? layout.modulePreviewReduction : 0))
             }
             if expanded {
-                controls.frame(maxWidth: .infinity, alignment: .trailing)
+                controls.frame(maxWidth: .infinity, alignment: .trailing).padding(.top, 4)
             }
-            if enabled && (!spansRow || DualSurfacePolicy.hasButton(manifest.id)
-                || host.registry.states[manifest.id] == .degraded
+            if enabled && (paired || host.registry.states[manifest.id] == .degraded
                 || (manifest.id == BuiltinCatalog.spaceManagement && modules?.boundary?.needsPermission == true)) {
                 HStack(spacing: 8) {
-                    if let buttonNumber, movable || sidebarButtonIDs.count > 1 {
-                        if movable { handle(number: buttonNumber) }
-                        else { numberLabel(buttonNumber) }
-                    }
+                    if paired, let buttonNumber, movable { handle(number: buttonNumber) }
                     if manifest.id == BuiltinCatalog.spaceManagement, let modules,
                        modules.boundary?.needsPermission == true {
                         Button("授权辅助功能…") { modules.permissions.guide(.accessibility) }
@@ -430,18 +462,19 @@ struct ModuleManagementRow: View {
                             .controlSize(.small).accessibilityIdentifier("module-retry-" + manifest.id)
                     }
                     Spacer(minLength: 0)
-                    if DualSurfacePolicy.hasButton(manifest.id) { entryLocation }
-                    if !spansRow { moreActions }
+                    if paired { moreActions }
                 }
+                .padding(.horizontal, -4)
                 .frame(minHeight: 28)
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: enabled ? .infinity : nil, alignment: .leading)
-        .padding(.horizontal, layout.cardInset + (enabled ? 3 : 0))
-        .padding(.top, enabled ? layout.cardSpacing + (spansRow ? 1 : 5) : 10)
-        .padding(.bottom, enabled ? layout.cardSpacing - 1 : 10)
-        .modifier(ModuleCardFinish(enabled: enabled, targeted: targeted, accent: host.configuration.accent.color))
+        .padding(.horizontal, inset)
+        .padding(.top, paired ? layout.moduleTopInset : 10)
+        .padding(.bottom, paired ? layout.cardSpacing - 2 : 10)
+        .modifier(ModuleCardFinish(enabled: enabled, targeted: targeted, accent: host.configuration.accent.color,
+                                   music: enabled && manifest.id == BuiltinCatalog.lyrics))
         .contentShape(Rectangle())
         .dropDestination(for: String.self) { ids, _ in
             guard movable, ids.count == 1, let id = ids.first,
@@ -462,21 +495,20 @@ struct ModuleManagementRow: View {
             .foregroundStyle(host.configuration.accent.color)
             .accessibilityIdentifier("voice-prepare-local")
             .fixedSize()
-            .padding(.leading, 47)
-    }
-
-    private func numberLabel(_ number: Int) -> some View {
-        Text(String(number)).monospacedDigit()
-            .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+            .padding(.leading, badgeSize + badgeGap)
     }
 
     private func handle(number: Int) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: "line.3.horizontal").font(.system(size: 12, weight: .medium))
-            Text(String(number)).monospacedDigit()
+        VStack(spacing: 3) {
+            ForEach(0..<3, id: \.self) { _ in
+                HStack(spacing: 3) {
+                    Circle().frame(width: 2.5, height: 2.5)
+                    Circle().frame(width: 2.5, height: 2.5)
+                }
+            }
         }
-        .font(.system(size: 12, weight: .medium)).foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
-        .frame(minWidth: 36, minHeight: 28, alignment: .leading)
+        .foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
+        .frame(width: 30, height: 28)
         .contentShape(Rectangle())
         .draggable(manifest.id) {
             Label(ModulePresentation.title(manifest), systemImage: manifest.symbol)
@@ -499,7 +531,7 @@ struct ModuleManagementRow: View {
             Toggle("启用" + ModulePresentation.title(manifest), isOn: Binding(get: {
                 host.registry.preferences.first(where: { $0.id == manifest.id })?.enabled == true
             }, set: { value in Task { await switches.setEnabled(manifest.id, value, host: host, modules: modules) } }))
-            .labelsHidden().toggleStyle(.switch).controlSize(.small)
+            .labelsHidden().toggleStyle(.switch).controlSize(.mini)
             .disabled(switches.changing.contains(manifest.id) || !switches.canSetEnabled(!enabled, host: host))
             .accessibilityIdentifier("module-enabled-" + manifest.id)
         }
@@ -534,14 +566,6 @@ struct ModuleManagementRow: View {
                 Text("只移除模块程序，不删除本机已保存的用户资料。")
             }
         }
-    }
-
-    private var entryLocation: some View {
-        ModuleEntryPicker(id: manifest.id, title: ModulePresentation.title(manifest), inMenu: inMenu) { value in
-            Task { await host.handle(.setInStatusMenu(manifest.id, value)) }
-        }
-        .frame(width: 112, height: 28)
-        .disabled(host.configurationProtected)
     }
 
     private var detail: some View {
@@ -590,26 +614,12 @@ struct ModuleManagementRow: View {
     }
 
     private var detailLabel: some View {
-        HStack(spacing: 9) {
-            Group {
-                let size: CGFloat = enabled ? 23 : 20
-                if manifest.id == BuiltinCatalog.voice,
-                   let mic = WorkbenchGlyph.template(.voice, size: size, selected: false) {
-                    Image(nsImage: mic).renderingMode(.template).resizable().frame(width: size, height: size)
-                        .accessibilityHidden(true)
-                } else {
-                    WorkbenchGlyph(.module(manifest.id), size: size, fallback: manifest.symbol)
-                }
-            }
+        HStack(spacing: badgeGap) {
+            ModuleWindowGlyph(kind: .module(manifest.id), size: enabled ? 24 : 20, fallback: manifest.symbol)
             .foregroundStyle(Color(nsColor: enabled ? SidebarTextColor.primary : SidebarTextColor.secondary))
-            .frame(width: enabled ? 38 : 36, height: enabled ? 38 : 36)
-            .background {
-                if enabled {
-                    Circle().fill(.white.opacity(scheme == .dark ? 0.06 : 0.58))
-                        .overlay(Circle().strokeBorder(.primary.opacity(0.11), lineWidth: 1 / max(1, displayScale)))
-                }
-            }
-            VStack(alignment: .leading, spacing: 5) {
+            .frame(width: badgeSize, height: badgeSize)
+            .background { if enabled { ModuleGlassDisc() } }
+            VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 8) {
                     Text(ModulePresentation.title(manifest)).font(.system(size: enabled ? 16 : 14, weight: .semibold))
                         .foregroundStyle(Color(nsColor: SidebarTextColor.primary)).lineLimit(1).fixedSize()
@@ -619,7 +629,7 @@ struct ModuleManagementRow: View {
                 }
                 if awaitingRecovery {
                     Text(inMenu ? "待恢复" : buttonNumber.map { "按钮 \($0) · 待恢复" } ?? "待恢复")
-                } else if (!enabled || spansRow) && prepareVoice == nil {
+                } else if prepareVoice == nil {
                     purpose
                 }
             }
@@ -635,10 +645,10 @@ struct ModuleManagementRow: View {
             Text(enabled ? "窗口避让与分屏" : "窗口避开侧栏，双窗自动分屏并记住比例")
                     .fixedSize(horizontal: false, vertical: true)
         case BuiltinCatalog.tasks: Text("添加和处理待办")
-        case BuiltinCatalog.memo: Text("跨日连续书写")
+        case BuiltinCatalog.memo: Text("连续记录")
         case BuiltinCatalog.screenshots: Text("截图与历史")
         case BuiltinCatalog.voice: Text("语音转文字")
-        case BuiltinCatalog.lyrics: Text("随播放显示歌词")
+        case BuiltinCatalog.lyrics: Text("随播放自动显示")
         case BuiltinCatalog.clock: Text("本地时间与额外时区")
         default: Text(manifest.summary).fixedSize(horizontal: false, vertical: true)
         }
@@ -650,6 +660,7 @@ struct ModuleManagementRow: View {
 private struct ModuleEntryPicker: NSViewRepresentable {
     let id: String
     let title: String
+    let symbol: String
     let inMenu: Bool
     let choose: (Bool) -> Void
     @Environment(\.isEnabled) private var isEnabled
@@ -661,15 +672,26 @@ private struct ModuleEntryPicker: NSViewRepresentable {
         popup.isBordered = false
         popup.controlSize = .small
         popup.font = .systemFont(ofSize: 12)
-        popup.contentTintColor = .secondaryLabelColor
-        popup.alignment = .right
         popup.addItems(withTitles: ["按钮板", "状态栏菜单"])
+        popup.alignment = .center
+        popup.imagePosition = .imageOnly
+        popup.imageScaling = .scaleNone
+        (popup.cell as? NSPopUpButtonCell)?.arrowPosition = .noArrow
+        let icon = WorkbenchGlyph.Kind.module(id).flatMap { WorkbenchGlyph.template($0, size: 24, selected: false) }
+            ?? NSImage(systemSymbolName: symbol, accessibilityDescription: title)
+        for item in popup.itemArray { item.image = icon }
+        popup.contentTintColor = .labelColor
         popup.target = context.coordinator
         popup.action = #selector(Coordinator.select(_:))
         return popup
     }
 
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSPopUpButton, context: Context) -> CGSize? {
+        proposal.replacingUnspecifiedDimensions(by: CGSize(width: 44, height: 44))
+    }
+
     func updateNSView(_ popup: NSPopUpButton, context: Context) {
+        popup.toolTip = title + "入口位置 · " + (inMenu ? "状态栏菜单" : "按钮板")
         context.coordinator.choose = choose
         popup.isEnabled = isEnabled
         let index = inMenu ? 1 : 0
@@ -714,29 +736,44 @@ private struct ModuleCardFinish: ViewModifier {
     let enabled: Bool
     let targeted: Bool
     let accent: Color
+    let music: Bool
+    @Environment(\.accessibilityReduceTransparency) private var opaque
     @ViewState private var hovered = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
 
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.displayScale) private var scale
     @Environment(\.paneAppearance) private var appearance
 
     func body(content: Content) -> some View {
         let strong = contrast == .increased || appearance.highContrast
         let dark = scheme == .dark
-        let shape = RoundedRectangle(cornerRadius: enabled ? WorkbenchVisualPolicy.panelRadius : 16,
-                                     style: .continuous)
-        let edge = Color.primary.opacity(strong ? 0.68 : (dark ? 0.13 : 0.08))
-        let fill = Color.white.opacity(enabled ? (dark ? 0.058 : 0.72) : (dark ? 0.038 : 0.44))
+        let flat = strong || opaque || appearance.opaque
+        let shape = RoundedRectangle(cornerRadius: enabled ? WorkbenchVisualPolicy.panelRadius : 16, style: .continuous)
+        let edge: Color = strong ? .primary.opacity(0.68) : .white.opacity(dark ? 0.20 : 0.80)
+        let top = dark ? 0.125 : 0.66
+        let bottom = dark ? 0.052 : 0.38
+        let surface = LinearGradient(colors: [.white.opacity(top), .white.opacity(bottom)],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing)
         content
             .background {
-                shape.fill(fill)
-                    .shadow(color: .black.opacity(enabled && !strong ? (hovered ? 0.065 : 0.026) : 0),
-                            radius: hovered ? 5 : 3, y: hovered ? 2 : 1)
-                    .overlay(shape.fill(Color.white.opacity(hovered ? (dark ? 0.044 : 0.18) : 0)))
+                shape.fill(flat ? AnyShapeStyle(Color(nsColor: .controlBackgroundColor)) : AnyShapeStyle(surface))
+                    .shadow(color: .black.opacity(flat ? 0 : (hovered ? 0.08 : 0.035)), radius: hovered ? 7 : 4, y: 2)
+                    .overlay {
+                        if music && !flat {
+                            GeometryReader { bounds in
+                                SamplePhoto.night.image.resizable().scaledToFill()
+                                    .blur(radius: 29).saturation(1.4).opacity(dark ? 0.25 : 0.27)
+                                    .frame(width: bounds.size.width, height: bounds.size.height)
+                                    .background(LinearGradient(colors: [.clear, .purple.opacity(0.09), .orange.opacity(0.09)],
+                                                               startPoint: .topLeading, endPoint: .bottomTrailing))
+                            }
+                            .clipShape(shape)
+                        }
+                    }
+                    .overlay(shape.fill(Color.white.opacity(hovered ? (dark ? 0.044 : 0.13) : 0)))
                     .overlay(shape.strokeBorder(targeted ? accent : edge,
-                                                 lineWidth: targeted ? 2 : (strong ? 1 : 1 / max(1, scale))))
+                                                 lineWidth: targeted ? 2 : (strong ? 1 : 0.9)))
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)
                     .allowsHitTesting(false)
             }
@@ -825,7 +862,7 @@ struct OfficialModuleControls: View {
                 Toggle("启用" + moduleTitle, isOn: Binding(get: {
                     host.registry.preferences.first(where: { $0.id == id })?.enabled == true
                 }, set: { value in Task { await switches.setEnabled(id, value, host: host, modules: modules) } }))
-                .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                .labelsHidden().toggleStyle(.switch).controlSize(.mini)
                 .disabled(!switches.canSetEnabled(!retained, host: host))
                 .accessibilityIdentifier("module-enabled-" + id)
             }

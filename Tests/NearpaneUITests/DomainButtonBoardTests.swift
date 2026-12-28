@@ -370,7 +370,9 @@ struct DomainButtonBoardTests {
             let popup = try #require(Self.nativeViews(view).compactMap { $0 as? NSPopUpButton }
                 .first { $0.accessibilityIdentifier() == entryID })
             #expect(popup.isEnabled && popup.accessibilityLabel() == "记事本入口位置")
-            #expect(popup.bounds.width >= 110 && popup.bounds.height >= 26)
+            #expect(popup.bounds.width >= 44 && popup.bounds.height >= 44)
+            #expect(popup.imagePosition == .imageOnly && popup.selectedItem?.image != nil)
+            #expect(popup.toolTip?.contains("记事本入口位置") == true)
             #expect(popup.itemTitles == ["按钮板", "状态栏菜单"])
             popup.selectItem(at: menu ? 1 : 0)
             try #require(popup.sendAction(popup.action, to: popup.target))

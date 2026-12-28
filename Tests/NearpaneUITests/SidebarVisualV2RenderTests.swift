@@ -204,12 +204,13 @@ struct SidebarVisualV2RenderTests {
         #expect(await modules.notebook.finishSaving())
     }
 
-    @Test(arguments: [false, true], [CGSize(width: 120, height: 64), CGSize(width: 78, height: 42)])
-    func moduleIllustrationsHaveInkAndClearEdges(dark: Bool, size: CGSize) async throws {
+    @Test(arguments: [false, true], [CGSize(width: 275, height: 111), CGSize(width: 210, height: 55)])
+    func modulePreviewsUseBundledExamplesAndFitTheirBounds(dark: Bool, size: CGSize) async throws {
+        for sample in SamplePhoto.allCases { #expect(sample.bitmap != nil) }
         let w = Int(size.width), h = Int(size.height)
         for id in [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.voice, BuiltinCatalog.screenshots,
                    BuiltinCatalog.lyrics, BuiltinCatalog.spaceManagement, BuiltinCatalog.clock] {
-            let art = ModuleCardArtwork(id: id).background(dark ? Color.black : Color.white)
+            let art = ModuleCardArtwork(id: id).padding(4).background(dark ? Color.black : Color.white)
             let (panel, view) = try await mounted(art, size: size, dark: dark)
             defer { panel.close() }
             let image = try bitmap(view, name: "module-art-" + id + "-\(w)" + (dark ? "-dark" : "-light"))
@@ -227,11 +228,12 @@ struct SidebarVisualV2RenderTests {
                 }
             }
             #expect(ink > 20 && interior > 10, "Missing illustration for \(id)")
-            #expect(edge == 0, "Clipped illustration for \(id)")
+            // Thumbnail shadows soften toward the card edge.
+            #expect(edge < w / 10, "Clipped example for \(id)")
         }
     }
 
-    @Test(arguments: [false, true], ["all", "mixed", "none", "initial"])
+    @Test(arguments: [false, true], ["all", "mixed", "none", "initial", "study"])
     func moduleManagementLayout(compact: Bool, profile: String) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -239,11 +241,13 @@ struct SidebarVisualV2RenderTests {
         let host = HostSession(store: MemoryConfigurationStore(), provider: UnavailableDesktopProvider(),
             includeSampleModules: false, coreFactories: modules.factories, publicRelease: true)
         let initial = profile == "initial"
-        let ids = initial
-            ? [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.voice, BuiltinCatalog.screenshots,
-               BuiltinCatalog.lyrics, BuiltinCatalog.spaceManagement]
+        let study = profile == "study"
+        let ids = study ? [BuiltinCatalog.memo, BuiltinCatalog.screenshots, BuiltinCatalog.tasks, BuiltinCatalog.lyrics]
+            : initial ? [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.voice, BuiltinCatalog.screenshots,
+                         BuiltinCatalog.lyrics, BuiltinCatalog.spaceManagement]
             : [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.tasks, BuiltinCatalog.memo, BuiltinCatalog.lyrics]
-        let active = initial ? PublicReleasePreset.initiallyEnabled : Set(ids.prefix(profile == "all" ? 5 : (profile == "mixed" ? 3 : 0)))
+        let active = initial ? PublicReleasePreset.initiallyEnabled
+            : Set(ids.prefix(study ? 4 : (profile == "all" ? 5 : (profile == "mixed" ? 3 : 0))))
         // Render the actual view without starting a recorder, player or tray.
         host.registry.restore(ids.map { ModulePreference(id: $0, enabled: active.contains($0)) })
         let nav = SettingsNavigation()
@@ -251,37 +255,32 @@ struct SidebarVisualV2RenderTests {
         let settings = SettingsView(host: host, inventory: SettingsScreenInventory(),
             previewExposure: SettingsPreviewExposure(), navigation: nav, domains: modules, placementChanged: {})
         let size = initial ? CGSize(width: 790, height: 604)
-            : (compact ? CGSize(width: 740, height: 520) : CGSize(width: 920, height: 660))
+            : (compact && !study ? CGSize(width: 740, height: 520) : CGSize(width: 920, height: 660))
         let (panel, view) = try await mounted(settings, size: size, dark: !compact, publishAccessibility: true)
         defer { panel.close() }
         let present = host.registry.manifests.map(\.id)
         let entries = Set(present.filter { active.contains($0) && DualSurfacePolicy.hasButton($0) })
         if initial { #expect(entries.count == 4 && !entries.contains(BuiltinCatalog.lyrics)) }
-        let identifiers = Set(present.map { "module-enabled-" + $0 })
+        let identifiers = Set(present.filter { active.contains($0) }.map { "module-enabled-" + $0 })
             .union(entries.map { "module-entry-" + $0 })
         let nodes = try await accessibility(in: panel, requiring: identifiers)
         var frames: [CGRect] = []
-        for id in present {
+        for id in present where active.contains(id) {
             let toggle = try #require(nodes.first { $0.accessibilityIdentifier() == "module-enabled-" + id })
             let rect = toggle.accessibilityFrame()
             #expect(panel.frame.contains(rect) && !rect.isEmpty)
             #expect(frames.allSatisfy { !$0.intersects(rect) })
             frames.append(rect)
             let open = nodes.first { $0.accessibilityIdentifier() == "module-open-" + id }
-            if !active.contains(id) { #expect(open == nil) }
             if let open { #expect(!rect.intersects(open.accessibilityFrame())) }
             let entry = nodes.first { $0.accessibilityIdentifier() == "module-entry-" + id }
             if entries.contains(id) {
                 let location = try #require(entry).accessibilityFrame()
                 #expect(!location.isEmpty && panel.frame.contains(location))
-                // AppKit's screen coordinates start at the lower left. A
-                // picker belongs below the title and switch, not beside them.
-                #expect(location.maxY <= rect.minY)
-                if initial || profile == "all" {
-                    // The paired cards reserve a strip for their artwork.
-                    // A trailing full-width card carries its art inline.
-                    #expect(rect.minY - location.maxY >= 32)
-                }
+                // Every location control lives in the same on-page strip
+                // beneath the gallery. It must never cover any card control.
+                #expect(location.width >= 44 && location.height >= 44)
+                #expect(rect.minY - location.maxY >= 32)
                 if let open { #expect(!location.intersects(open.accessibilityFrame())) }
                 #expect(frames.allSatisfy { !$0.intersects(location) })
                 frames.append(location)
@@ -293,6 +292,29 @@ struct SidebarVisualV2RenderTests {
         let name = initial ? (compact ? "initial-light" : "initial-dark")
             : (compact ? "compact-" : "regular-") + profile
         _ = try bitmap(view, name: "modules-" + name)
+        // The reference intentionally fills the first viewport. Verify the
+        // inactive group after scrolling the actual document all the way down.
+        let inactive = present.filter { !active.contains($0) }
+        if !inactive.isEmpty {
+            let scroll = try #require(nativeViews(in: view).compactMap { $0 as? NSScrollView }
+                .first { $0.bounds.width > size.width / 2 && !$0.isHiddenOrHasHiddenAncestor })
+            let document = try #require(scroll.documentView)
+            let bottom = max(0, document.bounds.height - scroll.documentVisibleRect.height)
+            scroll.contentView.scroll(to: CGPoint(x: 0, y: bottom))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            try await Task.sleep(for: .milliseconds(100))
+            let needed = Set(inactive.map { "module-enabled-" + $0 })
+            let after = try await accessibility(in: panel, requiring: needed)
+            var switches: [CGRect] = []
+            for id in inactive {
+                let control = try #require(after.first { $0.accessibilityIdentifier() == "module-enabled-" + id })
+                let frame = control.accessibilityFrame()
+                #expect(panel.frame.contains(frame) && !frame.isEmpty)
+                #expect(switches.allSatisfy { !$0.intersects(frame) })
+                #expect(!after.contains { $0.accessibilityIdentifier() == "module-open-" + id })
+                switches.append(frame)
+            }
+        }
     }
 
     @Test(arguments: [261.0, 460.0])
