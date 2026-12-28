@@ -1,0 +1,260 @@
+"""Unmodified, pinned 147 on a fresh hosted Mac. No daily product, TCC or updater overrides."""
+import argparse
+import importlib.util
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+import traceback
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("upgrade", HERE / "private-upgrade-smoke.py")
+u = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(u)
+install, require, until = u.install, u.require, u.until
+SOURCE = "f4367346a46922f7f3a110ff86d48797f13732e1"
+EXE = "c622fd91a59608b53370b7394976c0f3690e0e011e6418c946c3034354e5d35f"
+ZIP = "877ccd8581ffbe1488ff7a8aabb956add12956199b94370eb3538070196aa823"
+u.MARKER = "NEARPANE_147_READBACK_28361"
+
+
+class Lifecycle(u.Upgrade):
+    def __init__(self):
+        args = argparse.Namespace(expected_source=SOURCE, output=Path("build/observations"))
+        install.Smoke.__init__(self, args)
+        self.updated = False
+        self.controller = self.work / "native-control"
+        self.receipt.update(scope="signed 147 isolated observations only",
+                            driverSHA256=install.digest(Path(__file__)))
+        self.save()
+
+    def save(self):
+        self.write("signed-observations.json", self.receipt)
+
+    def passed(self, name, **details):
+        self.receipt["checks"][name] = "PASS"
+        self.receipt.setdefault("measurements", {})[name] = details
+        self.save()
+        print(name, "PASS", flush=True)
+
+    def unpack(self, app):
+        require(not app.exists() and not app.is_symlink() and self.work in app.parents,
+                "Only a fresh, task-owned application path")
+        app.parent.mkdir(exist_ok=True, mode=0o700)
+        self.run("extract_signed_zip", ["/usr/bin/ditto", "-x", "-k", self.archive, app.parent], timeout=90)
+        proof = self.verify_app(app, self.version, self.build, SOURCE)
+        require(proof["executableSHA256"] == EXE, "Unexpected executable")
+        return proof
+
+    def prepare(self):
+        self.preflight()
+        require(self.console_ready, "Requires unlocked fresh runner")
+        result = self.run("Gatekeeper", ["/usr/sbin/spctl", "--status"])
+        require(b"assessments enabled" in result.stdout + result.stderr, "Gatekeeper is not enabled")
+        draft = self.api("/releases/500457390")
+        require(draft["id"] == 500457390 and draft["draft"] is True and draft["prerelease"] is True
+                and not draft["published_at"] and draft["target_commitish"] == SOURCE
+                and draft["tag_name"] == "nearpane-engineering-0.0.23-147-f436734", "Wrong draft")
+        self.archive = self.asset(draft, 956725632, "Nearpane-0.0.23-147-arm64.zip", ZIP, 189694149)
+        os.environ.pop("GH_TOKEN", None)
+        self.proof = self.unpack(self.app)
+        self.cdhash = self.proof["cdHash"]
+        self.catalog = self.read_json(self.app / "Contents/Resources/OfficialModules.json")
+        self.receipt.update(executableSHA256=EXE, signedArchiveSHA256=ZIP, installedApp=str(self.app))
+        self.run("controller", ["xcrun", "clang", "-fobjc-arc", "-framework", "Cocoa", "-framework",
+                   "ApplicationServices", "-framework", "Carbon", HERE/"stable-maturity/native-control.m",
+                   "-o", self.controller], timeout=80)
+        self.passed("exactDeveloperIDStapled147", **self.proof)
+
+    def start(self):
+        first = time.monotonic()
+        self.baseline_profile = self.launch("initial", require_window=True)
+        self.verify_installed_signatures(self.baseline_profile)
+        self.root = Path(self.baseline_profile["root"])
+        self.generation = self.root/"generations"/self.baseline_profile["active"]
+        self.write_note()
+        until(self.notebook_files_if_saved, 14, "No persistent note")
+        self.passed("firstLaunchToPersistedAXEdit", wallSeconds=round(time.monotonic()-first, 3),
+                    includesIdentityVerificationAndAutomation=True)
+        self.terminate("first-exit")
+        self.notes = self.notebook_files()
+        self.passed("normalExit", notebook=self.notes)
+
+    def check_note(self, name):
+        require(u.MARKER in self.notebook().get("value", ""), "Synthetic note did not reopen")
+        require(self.profile() == self.baseline_profile, "Unexpected profile, module or receipt change")
+        self.terminate(name + "-quit")
+        require(self.notebook_files() == self.notes, "A normal read modified a notebook file")
+        self.passed(name, notebook=self.notes)
+
+    def observe_pid(self, app):
+        def pid():
+            state = self.observe("pending")
+            return next((p["pid"] for p in state["productProcesses"] if p["bundleID"] == install.HOST
+                         and Path(p["bundlePath"]).resolve() == app), None)
+        actual = until(pid, 15, "No process for exact copy")
+        result = json.loads(self.run("bind", [self.session, "inspect", actual], log=False).stdout)
+        target = result["target"]
+        require(result["ok"] and target["liveCDHash"] == self.cdhash and target["pid"] == actual
+                and target["bundleID"] == install.HOST and Path(target["bundlePath"]).resolve() == app,
+                "Process identity differs from hosted copy")
+        return target
+
+    def modal(self, label, title, button):
+        def find():
+            code, rows = self.control("tree", includeMenus=False)
+            if code == 0 and isinstance(rows, list):
+                self.write(label+"-modal.json", rows)
+                if title in self.visible_text(rows):
+                    return rows
+        rows = until(find, 16, "Expected startup message missing: "+label)
+        buttons = [self.action_title(r) for r in rows if r["role"]=="AXButton" and r.get("AXEnabled",True)]
+        require(buttons.count(button)==1, "Expected unique modal action")
+        require(self.observe_pid(Path(self.active_identity["bundlePath"])) == self.active_identity,
+                "Modal owner changed")
+        self.receipt.setdefault("messages", {})[label] = dict(title=title, buttons=buttons)
+        self.save()
+        return buttons
+
+    def click_modal(self, name):
+        code, result = self.control("press", identifier=name)
+        require(code == 0, "Modal action refused: "+str(result))
+
+    def duplicate(self):
+        other = self.work/"other"/"Nearpane.app"
+        require(self.unpack(other) == self.proof, "Second copy changed")
+        require(self.launch("before-collision", require_window=False) == self.baseline_profile,
+                "First profile changed")
+        original = self.active_identity
+        self.run("launch_other", ["/usr/bin/open", "-n", other])
+        self.active_identity = self.observe_pid(other)
+        require(original["pid"] != self.active_identity["pid"], "Not a separate application")
+        buttons = self.modal("busy", "Nearpane 资料正在使用", "退出")
+        require(self.writer_held() and "重试" in buttons and "另存文字副本…" not in buttons, "Wrong busy choices")
+        self.observe_clean_exit("duplicate-exit", lambda _: self.click_modal("退出"))
+        self.active_identity = original
+        require(self.observe_pid(self.app) == original and self.writer_held(), "Original process or writer changed")
+        self.check_note("secondCopyRefusedAndOwnerStillUsable")
+
+    def reinstall(self):
+        require(not self.writer_held(), "Writer remains live")
+        old = self.work/"previous"
+        old.mkdir()
+        self.app.rename(old/"Nearpane.app")
+        require(self.unpack(self.app) == self.proof, "Reinstalled application differs")
+        require(self.launch("reinstall", require_window=False) == self.baseline_profile, "Reinstall changed data")
+        self.verify_installed_signatures(self.baseline_profile)
+        self.check_note("reinstallPreservesGenerationNotebookModules")
+
+    def fault(self, label):
+        require(not self.writer_held() and not self.observe(label+"-before")["productProcesses"], "Live writer")
+        marker = self.generation / "profile.version"
+        require(marker.is_file() and marker.resolve() == marker and marker.stat().st_nlink == 1
+                and marker.read_bytes() == b"Nearpane P5.3\n", "Unexpected active generation")
+        original = marker.read_bytes()
+        mode = marker.stat().st_mode & 0o777
+        journal = self.root / ".launch-status-v1.json"
+        if label == "corrupt":
+            marker.write_bytes(b"Nearpane !\n")
+        elif label == "denied":
+            marker.chmod(0)
+        elif label == "interrupted":
+            state = self.read_json(journal)
+            require(state["phase"]=="stopped" and state["build"]==147, "No prior clean shutdown")
+            state.update(phase="host", consecutive=1)
+            journal.write_text(json.dumps(state))
+        else:
+            raise ValueError("Unknown synthetic fault")
+        self.runtime_app = None
+        self.normal_open(label)
+        self.active_identity = self.observe_pid(self.app)
+        interrupted = label == "interrupted"
+        title = "Nearpane 启动恢复" if interrupted else "暂时无法打开 Nearpane 资料"
+        choice = "正常启动" if interrupted else "重试"
+        buttons = self.modal(label, title, choice)
+        require("另存文字副本…" in buttons and self.writer_held() == interrupted, "Invalid launch recovery state")
+        require(self.notebook_files() == self.notes, "Notebook changed before explicit retry")
+        if label == "corrupt":
+            require(marker.read_bytes() == b"Nearpane !\n", "Damaged marker overwritten")
+            marker.write_bytes(original)
+        if label == "denied":
+            require(marker.stat().st_mode & 0o777 == 0, "Permissions overwritten")
+            marker.chmod(mode)
+        self.click_modal(choice)
+        self.observe_launch(label+"-retry", require_window=False, launch_started=time.time())
+        self.check_note(label+"RecoverySameProcess")
+    def preferences(self):
+        require(self.launch("settings",require_window=False) == self.baseline_profile, "Changed profile")
+        self.run("reopen", ["/usr/bin/open", self.app])
+        until(lambda:self.node("main-nav-settings") or self.node("settings-nav-general"), 10, "No main window")
+        if not self.node("settings-nav-general"):
+            self.press("main-nav-settings")
+        if not self.node("settings-login-item"):
+            self.press("settings-nav-general")
+        login = "settings-login-item"
+        first = until(lambda:self.node(login), 10, "Login switch unreadable")
+        require(first.get("value") == 0, "Initial login status was not off")
+        self.press(login)
+        def stable():
+            rows = self.tree()
+            button = self.node(login,rows)
+            if not button:return None
+            issue = "未能更改登录启动" in self.visible_text(rows)
+            approval = bool(self.node("settings-login-item-approval",rows))
+            if button.get("value") or issue:
+                return {"value":button.get("value"),"needsApproval":approval,"registrationFailed":issue}
+        observed = until(stable,12,"No login status after request")
+        self.receipt["loginItem"] = observed
+        self.save()
+        if observed["value"]:
+            self.press(login)
+            until(lambda:(self.node(login) or {}).get("value")==0,12,"Login preference failed to revert")
+        self.passed("loginItemRoundTripOrVisibleRefusal", **observed)
+        self.press("settings-nav-permissions")
+        until(lambda:self.node("settings-permission-accessibility"),10,"No permissions section")
+        rows = self.tree()
+        self.write("permissions.json",[r for r in rows if r["id"].startswith("settings-permission")])
+        self.press("settings-nav-general")
+        until(lambda: self.node(login),10,"No return to general")
+        self.terminate("settings-exit")
+        self.passed("permissionsReadOnlyRoundTrip")
+
+    def run_suite(self):
+        self.prepare()
+        self.start()
+        # Each scenario starts with a stopped signed app. Failures stop the
+        # suite, without further input to a potentially unverified window.
+        self.reinstall()
+        self.duplicate()
+        for fault in ("corrupt","denied","interrupted"):
+            self.fault(fault)
+        self.preferences()
+        self.receipt["status"]="PASS_SCOPED_LIFECYCLE"
+
+
+def main():
+    u.hosted()
+    require(os.environ.get("GITHUB_REF") == "refs/heads/qa/023-signed-lifecycle" and
+            install.BUILD == "147" and install.VERSION=="0.0.23","Unexpected verifier")
+    case = Lifecycle()
+    try:
+        case.run_suite()
+    except Exception as error:
+        case.receipt.update(status="BLOCKED" if isinstance(error,install.Blocked) else "FAIL", reason=str(error))
+        traceback.print_exc()
+        if case.active_identity:
+            try:
+                case.write("last-ax.json",case.tree())
+            except Exception:
+                pass
+        return 1
+    finally:
+        case.save()
+        print(case.receipt["status"], list(case.receipt["checks"]), flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
