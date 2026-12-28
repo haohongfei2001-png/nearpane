@@ -75,12 +75,12 @@ export default function Home() {
         <SectionLabel number="03">表达与取用</SectionLabel><div className="flow-intro"><h2 id="flow-title">一句话，一张图。<br />接着做。</h2><p>说出想法，选好素材。<br />接着完成同一份草稿。</p></div>
         <FlowDemoProvider>
         <div className="feature-row voice-row">
-          <div className="feature-copy"><span className="feature-brand">SAYTILE<span>连续语音输入 · 按需开启</span></span><h3>想到哪儿，<br />说到哪儿。</h3><p>自然开口，文字持续出现。停下来想一想，它就安静待命。再次开口，接着同一份文字。</p><div className="feature-fact"><span className="small-edge" /><span>说完一段，回听原音。<br />随时编辑，一键复制。</span></div></div>
+          <div className="feature-copy"><span className="feature-brand">SAYTILE<span>连续语音输入 · 点按收音</span></span><h3>想到哪儿，<br />说到哪儿。</h3><p>自然开口，文字持续出现。停下来想一想，它就安静待命。再次开口，接着同一份文字。</p><div className="feature-fact"><span className="small-edge" /><span>说完一段，回听原音。<br />随时编辑，一键复制。</span></div></div>
           <div className="feature-stage voice-stage"><VoiceDetail /><div className="stage-caption">网页示例使用预设文字，不会打开麦克风</div></div>
         </div>
         <div className="feature-row capture-row">
           <div className="feature-stage capture-stage"><CaptureDetail /><div className="stage-caption">网页交互示意 · 正式版点相机直接截图</div></div>
-          <div className="feature-copy"><span className="feature-brand">RIFTLET<span>截图板 · 按需下载</span></span><h3>看见，截下。<br />点一下，取用。</h3><p>点相机拍下窗口，也可以切到区域或全屏。截图先留在侧栏，向下滚动就能翻到之前的画面。用 Chrome 或 Edge 打开 ChatGPT，点一下截图，附到当前草稿。</p><div className="feature-fact"><span className="small-edge" /><span>保留原图比例。<br />何时发送，仍由你决定。</span></div></div>
+          <div className="feature-copy"><span className="feature-brand">RIFTLET<span>截图板 · 随应用预装</span></span><h3>看见，截下。<br />点一下，取用。</h3><p>点相机拍下窗口，也可以切到区域或全屏。截图先留在侧栏，向下滚动就能翻到之前的画面。用 Chrome 或 Edge 打开 ChatGPT，点一下截图，附到当前草稿。</p><div className="feature-fact"><span className="small-edge" /><span>保留原图比例。<br />何时发送，仍由你决定。</span></div></div>
         </div>
         </FlowDemoProvider>
       </div></section>

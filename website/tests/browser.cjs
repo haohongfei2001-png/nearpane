@@ -96,17 +96,22 @@ async function assertRelease(page, expected) {
       const moduleLabel = await page.$eval('#custom .module-grid[role="group"]', el => el.getAttribute('aria-label'));
       assert.equal(moduleLabel, 'Nearpane 模块与获取方式');
       assert.match(moduleOverview, /音乐板.*预装.*默认启用/);
-      assert.match(moduleOverview, /截图板 Riftlet.*按需下载/);
+      assert.match(moduleOverview, /截图板 Riftlet.*随应用预装/);
       assert.match(moduleOverview, /dot.*内置入口.*按需开启/);
       assert.doesNotMatch(moduleOverview, /文件板.*内置.*默认关闭/);
       assert.match(moduleOverview, /记事本.*内置.*默认启用/);
-      assert.match(moduleOverview, /待办板.*内置.*默认关闭/);
+      assert.match(moduleOverview, /待办板.*内置.*默认启用/);
       await assertRelease(page, manifest);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       const hero = '.hero-product-frame';
       const active = () => page.$eval('.hero-product-frame .np-space-current .np-space-background',
         el => el.getAttribute('aria-label'));
       assert.equal(await page.$$eval('.hero-product-frame .np-space-preview', all => all.length), 4);
+      // Network idle can precede ResizeObserver layout and the 160 ms fade.
+      await page.waitForFunction(() => {
+        const desktop = document.querySelector('.hero-product-frame .np-desktop');
+        return desktop && getComputedStyle(desktop).opacity === '1' && desktop.getBoundingClientRect().width > 0;
+      }, {timeout: 3000});
       assert(await page.$eval('.hero-product-frame .np-desktop', el =>
         getComputedStyle(el).opacity === '1' && el.getBoundingClientRect().width > 0));
       assert(await page.$eval('.hero-product-frame .np-rail', el => {
@@ -155,7 +160,7 @@ async function assertRelease(page, expected) {
       const heroCaption = await page.$eval('.hero-visual .product-caption span', node => node.textContent);
       assert.match(heroCaption, /空间与语音示意/);
       assert.match(heroCaption, /空间调度尚未开放/);
-      assert.match(moduleOverview, /语音板 Saytile.*内置.*默认关闭/);
+      assert.match(moduleOverview, /语音板 Saytile.*内置.*默认启用/);
       assert.doesNotMatch(moduleOverview, /优先使用运行中的 ChatGPT 桌面端/);
       assert.match(await page.$eval('#spaces', el => el.innerText), /Spaces 模块正在开发中/, 'The full Spaces section must state that the module is still in development');
       assert.equal(await page.$eval('.hero-visual .product-caption a', node => node.getAttribute('href')), '#spaces');
