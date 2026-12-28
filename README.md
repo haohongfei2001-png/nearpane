@@ -6,7 +6,7 @@ Nearpane 是 macOS 桌面伴随式工作台。侧栏提供截图、音乐、连�
 
 当前正式版为 [0.0.23（147）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.23)，适用于 Apple 芯片 Mac 和 macOS 26 或更高版本。可在应用内检查更新或从[官网](https://nearpane.com/)下载。
 
-本次按已核验的安装和升级范围分阶段推送，完整产品验收尚未完成。[安装与升级](docs/release/0.0.23/INSTALL.md) · [验收范围](docs/release/0.0.23/UPDATE-RELEASE.json) · [成品与更新源](docs/release/0.0.23/PUBLICATION.json) · [发行源码](https://github.com/haohongfei2001-png/nearpane/commit/f4367346a46922f7f3a110ff86d48797f13732e1)
+本次按已核验的安装和升级范围分阶段推送，完整产品验收尚未完成。[安装与升级](docs/release/0.0.23/INSTALL.md) · [验收范围](docs/release/0.0.23/UPDATE-RELEASE.json) · [成品与更新源](docs/release/0.0.23/PUBLICATION.json) · [上线回读](docs/verification/0.0.23/READBACK.json) · [发行源码](https://github.com/haohongfei2001-png/nearpane/commit/f4367346a46922f7f3a110ff86d48797f13732e1)
 
 上一正式版为 [0.0.22（145）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.22)。回退前请先备份资料。
 

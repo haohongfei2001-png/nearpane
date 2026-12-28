@@ -1,0 +1,180 @@
+{
+  "result": "PASS_PUBLIC_READBACK",
+  "files": {
+    "release.json": {
+      "sha256": "38b2b7d68a271ee573237e232b77cecd9864e510d3b36eafb9e14431ea9bf916",
+      "default": true
+    },
+    "updates/nearpane/appcast.xml": {
+      "sha256": "4f1d2e8969bbdfa85431aff1598fa0aa63d33fb2f87496ebb7fa9f2c6f047896",
+      "default": true
+    },
+    "index.html": {
+      "sha256": "c2edfac98bb961a657f85f33bc5fb319539c05b501573d48ed30ce2072bd631e",
+      "default": true
+    },
+    "assets/release.js": {
+      "sha256": "1e39e752e29f44df18e620f8156e9ff74270155c03c099b9b6446c36c3dc64f6",
+      "default": true
+    },
+    "release-notes.html": {
+      "sha256": "33d2f38cd322d4f10630b33ee086f83f22866adaf1a5268db5d7c7e155f9db8c",
+      "default": true
+    },
+    "help.html": {
+      "sha256": "353f088348c09fef9da84c4a04f1e92539ad7e96a51a8b18670e640923cf458b",
+      "default": true
+    },
+    "privacy.html": {
+      "sha256": "38f3add0aaccdd37ccd8231b78b099077c217c15134aeebcb7594ac54ce2f62e",
+      "default": true
+    },
+    "assets/home.js": {
+      "sha256": "339e966247dce8aeeddc3bdbc1b73f97598b3609fe56960da02aa7a33a61f998",
+      "default": true
+    }
+  },
+  "transition": {
+    "scope": "offline_feed_comparison",
+    "action": "release",
+    "rollout": "phased",
+    "checkedUpgradeModes": [
+      "immediate",
+      "on-quit",
+      "recovery"
+    ],
+    "currentSHA256": "79c65c27795cc65963db1fcebb17a8def28a0a4ae4f9a25d62afe88c1349fd50",
+    "nextSHA256": "4f1d2e8969bbdfa85431aff1598fa0aa63d33fb2f87496ebb7fa9f2c6f047896",
+    "readback": "MATCH"
+  },
+  "latest": "nearpane-v0.0.23",
+  "version": "0.0.23",
+  "build": 147,
+  "sourceRevision": "f4367346a46922f7f3a110ff86d48797f13732e1",
+  "executableSHA256": "c622fd91a59608b53370b7394976c0f3690e0e011e6418c946c3034354e5d35f",
+  "siteRevision": "8ef77cf52f1801ac4dce2fe1b0dd9769bb1909f8",
+  "scope": "公网下载、更新源及官网部署回读。保留 UPDATE-RELEASE.json 中的完整验收限制。",
+  "fullProductAcceptance": "INCOMPLETE",
+  "browserWidths": [
+    390,
+    1440
+  ],
+  "signedFeedAndZIP": "PASS",
+  "deployment": {
+    "run": 52280516834,
+    "result": "PASS"
+  },
+  "websiteRegression": {
+    "run": 52280516911,
+    "result": "PASS"
+  },
+  "review": {
+    "run": 52280516881,
+    "result": "PASS"
+  },
+  "automationCorrection": "macOS 26 和 27 上的早期脚本未先滚动列表，菜单中心纵坐标为 674，超出可见区域下边界 670。仅在测试端修正滚动并实测命中，未改动发行包。",
+  "mainTestStep": {
+    "run": 52280516849,
+    "total": 2553,
+    "passed": 2524,
+    "skipped": [
+      "interruptedRemovalOfPublishedMusicDoesNotTriggerAutomaticReinstallation()",
+      "signed140MusicRemovalRemainsEffectiveAfterRestart()",
+      "signed145MusicRemovalRemainsEffectiveAfterRestart()",
+      "isolatedDevelopmentModulesKeepTheirPublishedSeals()",
+      "signed132CanStartOfflineAndAChangedResourceCannot()",
+      "signed133CanStartOfflineAndAChangedResourceCannot()",
+      "signed134CanStartOfflineAndAChangedResourceCannot()",
+      "signed136CanStartOfflineAndAChangedResourceCannot()",
+      "signed139CanStartOfflineAndAChangedResourceCannot()",
+      "signed139PartialRemovalSurvivesASecondFailureAndOfflineRestart()",
+      "signed140CanStartOfflineAndAChangedResourceCannot()",
+      "signed140PartialRemovalSurvivesASecondFailureAndOfflineRestart()",
+      "signed141CanStartOfflineOnASynthetic142CatalogueAndAChangedResourceCannot()",
+      "signed143CanStartOfflineAndAChangedResourceCannot()",
+      "signed143PartialRemovalSurvivesASecondFailureAndOfflineRestart()",
+      "signed145CanStartOfflineAndAChangedResourceCannot()",
+      "signed145PartialRemovalSurvivesASecondFailureAndOfflineRestart()",
+      "recoveryControlsStayVisibleOnTheOwnedNativeFullscreenSpace()",
+      "realArchiveDragsToIndependentAppKitReceiver()",
+      "offscreenDictionaryTermUsesProductionContentAndReopensFixtureWord()",
+      "protectedConfigurationCannotAuthorizeRemovingAnInstalledModule()",
+      "firstSwitchAfterOfflineRecoveryAcceptsOnePressAndKeepsTheRestoredModule()",
+      "observeSignedInactiveSiblingAcrossItsOwnMinimizeAndRestore()",
+      "twoRealWindowSurfacesKeepTheirPixelsWhileCaptureIsStopped()",
+      "ordinaryPairAcrossRelaunchAndFixedCompanion()",
+      "observeActualPanelAcrossStageManagerApplications()",
+      "compareUnorderedPanelWithCurrentlyVisibleSystemGeometry()",
+      "coldFileJournalAndIndependentReopen()",
+      "recordLocalModelAvailabilityAndReplayThreeSyntheticFilesWhenInstalled()"
+    ],
+    "suites": 329,
+    "logSHA256": "e34dcb9fe24ea4c6c9ca6ef0f9fca924be163d4179b171be193cb0bef69f566a",
+    "scope": "主线原生测试步骤。跳过项另有独立验证的，以分项记录为准。待办导航另在本机复跑 13 项通过。"
+  },
+  "nativeWorkbench": {
+    "run": 52280516849,
+    "result": "PASS",
+    "checksPassed": 117,
+    "screenshots": 45,
+    "sha256": "794fb7e574d8a969bc51a6e282464b1281479a8614a423fbdacd42b065a56659",
+    "scope": "主线打包的调试应用，隔离合成内容，覆盖原生主窗与侧栏操作。与正式签名成品的测试分别记录。"
+  },
+  "supplementalRuns": [
+    {
+      "run": 52280143601,
+      "conclusion": "failure",
+      "status": "completed",
+      "executedSteps": 6,
+      "result": "BLOCKED_FIRST_OPEN",
+      "os": "Version 27.0.1 (Build 26A434)",
+      "sha256": "69d95ea982170b5e71299c6c5665fb682ccf01c35803d145d6236ce35b2f8f2b",
+      "checks": {
+        "DeveloperIDStapleGatekeeperAndInstalledSource": "PASS",
+        "GatekeeperEnabledOnRunner": "PASS",
+        "anonymousPublicAssetBytes": "PASS",
+        "noPriorProductState": "PASS",
+        "usableWindowServerSession": "PASS"
+      },
+      "installationMethod": "Finder to empty task-owned Applications",
+      "scope": "公开安装包下载、验签、Finder 安装及 Gatekeeper 通过。测试工具未确认系统弹窗身份，未发出确认操作。此轮首次启动和重开未验。"
+    },
+    {
+      "run": 52282218497,
+      "conclusion": "success",
+      "status": "completed",
+      "os": "Version 26.7.3 (Build 25G342)",
+      "sha256": "d50231385b35d4aff68c32deb15d53b926cac75134f3d91e5b144f9e321dd7c5",
+      "checks": {
+        "DeveloperIDStapleGatekeeperAndInstalledSource": "PASS",
+        "GatekeeperEnabledOnRunner": "PASS",
+        "anonymousPublicAssetBytes": "PASS",
+        "bundledScreenshotInstallation": "PASS",
+        "exactStandardAppleFirstOpenConfirmationRequest": "ACCEPTED_OBSERVE_LAUNCH_SEPARATELY",
+        "firstNormalExitAndWriterRelease": "PASS",
+        "noPriorProductState": "PASS",
+        "normalFirstLaunchAndBundledMusicInstallation": "PASS",
+        "restartNormalExitAndWriterRelease": "PASS",
+        "restartProfileAndModulePersistence": "PASS",
+        "usableWindowServerSession": "PASS"
+      },
+      "result": "PASS_CLEAN_INSTALL_START_RESTART",
+      "installationMethod": "Finder to empty task-owned Applications",
+      "scope": "匿名下载，显式设置测试隔离属性，在独立 Mac 通过 Finder 安装。未操作日用应用。"
+    },
+    {
+      "run": 52280776826,
+      "conclusion": "failure",
+      "status": "completed",
+      "executedSteps": 0,
+      "result": "NOT_RUN",
+      "reason": "macOS 26 修正滚动后复验未分配到机器。macOS 27 相同签名包已完成停用、卸载、重装和重开。"
+    },
+    {
+      "run": 52280516849,
+      "conclusion": "success",
+      "status": "completed",
+      "result": "PASS_UNIFIED_WORKBENCH"
+    }
+  ]
+}
