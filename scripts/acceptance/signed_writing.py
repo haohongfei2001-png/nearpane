@@ -109,7 +109,18 @@ def run(case, u):
     log.write_bytes(extended)
     mirror.rmdir()
     until(lambda:case.node("np.quit.window-recovery.retry"),10,"Retry not available")
-    case.observe_clean_exit("restored-exit",lambda _:case.press("np.quit.window-recovery.retry"))
+    # An AXPress RPC can lose its reply when its own host exits. Use one
+    # hit-tested mouse click and observe the kernel exit status independently.
+    def click_retry(target):
+        key="np.quit.window-recovery.retry"
+        require(case.observe_pid(case.app)==target,"Retry host changed")
+        err,hit=case.control("point",identifier=key)
+        require(err==0 and hit.get("hitsTarget") and hit["hitPID"]==target["pid"],"Retry target covered")
+        press("click",identifier=key)
+        case.receipt.setdefault("nativeActions",[]).append(
+            {"operation":"click","identifier":key,"pid":target["pid"],"point":hit})
+        case.save()
+    case.observe_clean_exit("restored-exit",click_retry)
     until(lambda:not case.observe("after-retry")["productProcesses"] and not case.writer_held(),8,"Writer still held")
     case.active_identity=None
     require(body(read())==LOCAL and primary.read_bytes()==mirror.read_bytes(), "Divergent snapshots")
