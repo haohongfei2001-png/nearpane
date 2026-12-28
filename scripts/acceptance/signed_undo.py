@@ -20,7 +20,7 @@ def run(case,u):
     for index,body in enumerate(["甲乙","丙"]):
         key=(date(2026,1,1)+timedelta(days=index)).isoformat()
         stamp=(date.fromisoformat(key)-date(2001,1,1)).days*86400+43200
-        block=dict(seed,id=str(uuid.uuid4()),body=body,createdAt=stamp,updatedAt=stamp,
+        block=dict(seed,id=str(uuid.uuid4()).upper(),body=body,createdAt=stamp,updatedAt=stamp,
                    localDayKey=key,timeZoneIdentifier="GMT",joinsPrevious=bool(index))
         doc["days"].append(dict(dateKey=key,timeZoneIdentifier="GMT",firstEntryAt=stamp,blocks=[block]))
     for p in (primary,mirror):
@@ -39,7 +39,7 @@ def run(case,u):
         until(lambda:(case.node(editor) or {}).get(name)==value,6,"Expected "+name+" "+str(value))
     def preserved():
         saved=case.read_json(primary)
-        return [(d['dateKey'],b['id'],b['body']) for d in saved['days'] for b in d['blocks']]==[(d['dateKey'],b['id'],b['body']) for d in doc['days'] for b in d['blocks']]
+        return [(d['dateKey'],uuid.UUID(b['id']),b['body']) for d in saved['days'] for b in d['blocks']]==[(d['dateKey'],uuid.UUID(b['id']),b['body']) for d in doc['days'] for b in d['blocks']]
     reopen("joined")
     mirror.rename(case.work/"before-undo-mirror.json")
     mirror.mkdir()
