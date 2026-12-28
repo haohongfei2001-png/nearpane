@@ -14,29 +14,37 @@
 
 从 [23 版正式发行与验收记录](https://github.com/haohongfei2001-png/nearpane/blob/695729bbe53a98da3ef8b462bb583a82edffcf49/ISSUE_CENTER.md#L13-L19) 接续，统一集成在 `dev/stable-024`。148 仅用于上版隔离升级测试。日常用 `scripts/dev review` 按验收场景查看所有 P0 和待核项，优先处理资料保护、退出与账号。完整编号用 `--all` 查看。分项通过只记在对应行，未验条件继续保留。
 
+2026-12-28 在 macOS 27.0 arm64 上验证 [149 源码](https://github.com/haohongfei2001-png/nearpane/commit/1c5f66daab4e82e0e6857d6d51d6866cb43f5bed)。`scripts/dev verify all --desktop --wait` 未通过。Swift 通过 2,527 项，另跳过 29 项。Chromium 策略通过 74 项，工作台通过 117 项检查并留存 45 张截图，侧栏通过 36 个场景。
+
+设置脚本三次超过 150 秒。保留失败回执，仅在独立诊断中将等待上限改为 270 秒，同一调试包全程含准备耗时 166.21 秒，148 项检查通过，留存 47 张截图。从打开到控件可用，初次约 583 毫秒，重开约 939 毫秒，均含观察开销。
+
+29 项中同一提交独立补验通过 26 项，含九个旧签名构建的 13 项离线验证、词典、三段语音回放、三项实窗与几何检查、六项模块验证、全屏退出恢复、语音冷启动写入与跨进程重开。六项模块验证初次用普通调试包缺历史模块，按 Stable 测试预设重组隔离包后通过。余下三项为独立接收端拖出、签名伴随窗口最小化与恢复、台前调度跨应用实切。
+
+[Dot 离线验收](https://github.com/haohongfei2001-png/nearpane/actions/runs/52301690369)通过。[macOS 26 初测](https://github.com/haohongfei2001-png/nearpane/actions/runs/52302994108)发现退出后旧稿未清理，修复后本机通过，[云端重验](https://github.com/haohongfei2001-png/nearpane/actions/runs/52305262643)未分配到执行机。真实账号与麦克风、系统撤权再授权、满盘、混合缩放跨屏、高刷新率、M1 与 8/72 小时长测仍保留。未签名公证发行，线上仍为 23 版。
+
 ### 待修缺陷
 
 | 编号 | 等级 | 状态 | 影响与下一步 | 依据 |
 |---|---|---|---|---|
-| NP-023-VOICE-PROFESSIONAL | P2 | 待修 | 清晰语音仍会错录金额和编号，加噪后专业术语和中英混排也会出错。147 的六段合成原音均可完整重开，Apple 仅 8/16 个事实正确，全对 2/6。此前另一批盲样 Qwen 11/16，Apple 8/16。分模型、无噪与有噪分别复验，保留超时、未定稿及实麦缺口，禁止按样本改写。 | [23 版记录与依据](https://github.com/haohongfei2001-png/nearpane/blob/695729bbe53a98da3ef8b462bb583a82edffcf49/ISSUE_CENTER.md#L25) |
+| NP-023-VOICE-PROFESSIONAL | P2 | 待修 | 专业语音会错录编号、金额及混合术语。149（6e7e3448）在 Mac 上以三段合成语音的清晰和加噪版本验证自动选择的 Qwen-small 与原生 Apple，前者关键事实 13/16、全对 3/6，后者 8/16、全对 2/6。1c5f66da 重跑原生 Apple 仍为 8/16、2/6。两路输入一致，各 12 个独立进程，开头和整段原音回读一致。独立程序未检测到 Apple 模型，指定该模型的六段未能录入，不计分。保留独立进程模型状态、盲样与实麦复验，禁止按样本改写。 | [前序记录](https://github.com/haohongfei2001-png/nearpane/blob/695729bbe53a98da3ef8b462bb583a82edffcf49/ISSUE_CENTER.md#L25) [复验](scripts/acceptance/native-spaces/p4-file-corpus.py) |
 
 ### 待核风险
 
 | 编号 | 等级 | 状态 | 影响与下一步 | 依据 |
 |---|---|---|---|---|
 | NP-023-MUSIC-EXIT | P2 | 待核 | Apple Music 首次通知提示未关闭时，退出后原进程曾持续至少 27 秒。147 在 macOS 27 关闭提示后连续四次退出通过，播放器未重拉。复核未处理提示、退出后重新播放与音乐卡返回，不重复打扰日用播放器。 | [23 版记录与依据](https://github.com/haohongfei2001-png/nearpane/blob/695729bbe53a98da3ef8b462bb583a82edffcf49/ISSUE_CENTER.md#L31) |
-| NP-021-DOT | P0 | 待核 | 145 重开后曾要求重新登录，147 仅隔离会话通过。真实网页升级后原账号续聊、中文选词和发送仍须实测。页面原地替换问题时，旧标题曾遮住输入框。149 按完整正文重新核对，文字变化立即回到编辑状态。 | [23 版记录与依据](https://github.com/haohongfei2001-png/nearpane/blob/695729bbe53a98da3ef8b462bb583a82edffcf49/ISSUE_CENTER.md#L32) |
-| NP-023-STAGE-CLEARANCE | P1 | 已修待验 | cd48978c 的 Mac 内屏两组共六次观察均无两键空位，原实现会隐藏整栏。按所有者裁决，仅在原边连最小按钮板也放不下时悬浮在台前调度缩略图上方。恢复空位立即重新避让，保留用户选择。c4f09c93 在本机原生界面左右两侧通过。拥挤的右侧实测三组都能展开。隔离实窗展开、收起、再展开均排在重叠的两个系统窗口上方，两个按钮位都命中，前台应用与键盘焦点未变。空位恢复已用注入几何核对，仍需自然腾空、拖开与跨应用切换回读。 | [原边浮窗](design/ADAPTIVE-WORKBENCH-013.md#原生全屏与台前调度) [原生窗口](Tests/NearpaneUITests/NativeStagePanelPlacementTests.swift) [只读采样](Tests/NearpaneUITests/StageManagerReadOnlyTests.swift) |
-| NP-023-OCR-COLD | P1 | 待核 | 新系统曾返回空文本，取消后再复制曾超时，实体机重测通过。保留云端 macOS 27 三语空结果与识别错误反例。核对冷启动、真实服务中断、取消后再复制及外部剪贴板优先，禁止用低精度错读替代空结果。 | [23 版记录与依据](https://github.com/haohongfei2001-png/nearpane/blob/695729bbe53a98da3ef8b462bb583a82edffcf49/ISSUE_CENTER.md#L34) |
+| NP-021-DOT | P0 | 待核 | 145 重开后曾要求重新登录。149 在页面原地替换问题时按完整正文复核，长问题仅尾字不同也清除旧标题、恢复输入。Mac 隔离页通过，会话测试第一次超时，编译结束后原时限下验证持久标记、重开与模拟撤权通过。云端离线套件在九档尺寸、重启后持久标记、模拟撤权与锁屏通过。保留真实账号升级续聊、输入法选词及发送复验。 | [前序记录](https://github.com/haohongfei2001-png/nearpane/blob/695729bbe53a98da3ef8b462bb583a82edffcf49/ISSUE_CENTER.md#L32) [复验](scripts/dot-chromium/fixture-row.cjs) |
+| NP-023-STAGE-CLEARANCE | P1 | 已修待验 | 按所有者裁决，仅在原边连最小按钮板也放不下时悬浮到台前调度缩略图上方，有空位即避让。149 本机读取现有右侧缩略图，三次观察均无 68 × 124 pt 空位，展开、收起、重开时的几何位置均符合悬浮预期。保留自然腾空、实窗层级与点击、拖开及跨应用切换复验。 | [前序记录](https://github.com/haohongfei2001-png/nearpane/blob/695729bbe53a98da3ef8b462bb583a82edffcf49/ISSUE_CENTER.md#L33) [复验](Tests/NearpaneUITests/StageManagerReadOnlyTests.swift) |
+| NP-023-OCR-COLD | P1 | 待核 | 149 在识别服务中断或失效时换实例重读一次。Mac 合成图中英混排、双行文字、取消及注入中断通过。保留旧版取消后复制超时和云端 macOS 27 返回空文本反例。新系统冷启动、真实服务失联和取消后的外部剪贴板优先仍需复核，不用低精度错读替代。 | [前序记录](https://github.com/haohongfei2001-png/nearpane/blob/695729bbe53a98da3ef8b462bb583a82edffcf49/ISSUE_CENTER.md#L34) [复验](Tests/NearpaneTrayTests/ScreenshotTextRecognitionTests.swift) |
 | NP-020-ISOLATION | P1 | 待核 | 分别模拟浏览器、播放器、索引、模型、后台服务故障和撤权。健康模块可写可退，恢复不重启已关闭项。 | [L223][风险] |
 | NP-020-UPDATE-ROLLOUT | P1 | 待核 | 以实际正式包升级到候选，再用候选退出升到私有后继。覆盖跨版、满盘、中断、取消、失败重试及资料与授权回读。 145 修订。加入正式 143 签名基线和关闭且未固定的新增空间管理项校验，拒绝覆盖旧偏好。147 修订。升级演练默认从 22 版正式 145 包开始，公开资产、归档与主程序摘要已核对。保留显式跨版入口。已验证 143 → 147 立即安装，以及 145 → 147 和 147 → 私有 148 的立即、退出、取消与服务故障重试。另在独立磁盘镜像复现解压时空间不足，正常空间重试通过。实际运行中满盘及权限延续仍待验。 | [L261][系统] |
 | NP-020-INCIDENT | P1 | 待核 | 用隔离源模拟启动事故，区分分批、手动、直下与已暂存包。验证停推、告知和更高版本修复。本机回环演练已验签读取 145、空源与私有 147，停推后直链和已开始下载仍有效。实际客户端缓存与告知待验。 | [L219][风险] |
-| NP-AVOIDANCE-CROSS-DISPLAY-001 | P1 | 待核 | 单屏临时桌面通过应用窗口总览和调度中心后正常退出，两窗保留当前位置，未回写旧布局。macOS 27.0.1 开启与关闭台前调度均通过，26.7.3 仅完成关闭场景，开启场景三次未分到执行机。[c4daf8db 单屏对照](https://github.com/haohongfei2001-png/nearpane/actions/runs/52107411431)已逐图核对主窗开关、两个前台应用和两种面板策略的八组展开画面，均未挡住台前调度缩略图，前台未变。真实混合缩放、跨屏及拔插另验。 | [L416][回归] [27.0.1](https://github.com/haohongfei2001-png/nearpane/actions/runs/51963456072) [26.7.3](https://github.com/haohongfei2001-png/nearpane/actions/runs/51961084355) |
+| NP-AVOIDANCE-CROSS-DISPLAY-001 | P1 | 待核 | 149 Mac 单屏临时实窗已验两窗均分、按先后顺序分配、改比例后延迟刷新、固定尺寸伴随窗口与关闭后不再移窗。保留混合缩放、跨屏、拔插与台前调度自然转场。 | [前序记录](https://github.com/haohongfei2001-png/nearpane/blob/695729bbe53a98da3ef8b462bb583a82edffcf49/ISSUE_CENTER.md#L38) [复验](Tests/NearpaneUITests/SpaceManagementNativeTests.swift) |
 | NP-020-RESTORE | P1 | 待核 | 临时资料已验取回到独立副本、已有笔记不被覆盖、截图索引含已提交的 WAL 数据。同一路径换入另一份自洽的有效副本也可能误加旧稿。取回时绑定文字和日志摘要，Mac 已验复核前和确认前两次替换均被拒，当前资料不变。仍需在两台 Mac 间核对目标冲突预览、继续编辑和恢复范围。 | [L220][风险] |
 | NP-020-ERASE | P1 | 待核 | 卸载、重装或启动修复曾递归删除占用旧模块路径的其他资料。复核安装容器后再清理，Mac 临时库 6 组同名文件或目录均保留，残包、仅剩收据和空壳仍可处理。即使包仍在，也要逐项核对同级内容后才可替换或删除。Mac 临时库在卸载、重装和启动更新时加入独立文件或资料夹，修复前 6 组均丢失，修复后全部逐字节保留。卸载保留清理待办，重装失败仍可启动原有有效包。自动歌词目录若被重定向至已存绑定，标记「歌词不符」曾误删已存原件。拒绝重定向写入，清理仅移除指定目录内的普通文件，Mac 临时库复核标错、启动与清缓存均保留原件和同名资料夹。分开核对停用、清空、卸载和退出账号所影响的原件、派生文件、录音、会话与缓存。 | [L225][风险] |
 | NP-010-NOTE-BODY-VISIBILITY-001 | P1 | 待核 | 主窗口往返时同步采样窗口层级、编辑焦点和可见正文，排除帧间空白。 | [L421][回归] |
 | NP-SCREENSHOT-NATIVE-EXPERIENCE-001 | P1 | 待核 | d98abf58 窗口截图和连续 6 轮区域截图通过。整屏仍有未确认归属的光标层，单显示器整屏无法稳定定位选择器，两个场景均发出 0 个事件。保留整屏、混合缩放、跨屏拖动、帧间停顿和系统级鼠标操作验收。 | [L417][回归] [实测][二轮022] [复测](https://github.com/haohongfei2001-png/nearpane/actions/runs/51956906968) |
-| NP-TRAY-DRAG-CRASH-001 | P1 | 待核 | c4daf8db 的三图拖出、按住时刷新、拒收、取消和延后删除通过。5af94408 有一次侧栏按住后刷新再拖出，接收端报告 notPerformed。空闲时同包再测原件哈希一致，未观察到崩溃，首次原因待核。保留高频连拍、外部打断及延迟回调复验，旧堆损坏另待核。 | [L420][回归] [独立接收](Tests/NearpaneTrayTests/ArchiveNativeTransferTests.swift) |
+| NP-TRAY-DRAG-CRASH-001 | P1 | 待核 | 历史曾出现按住刷新后拖出未被接收，空闲复测成功。149 初修版 macOS 26 的隔离 AppKit 接收端拖出通过，仍需在最终成品上核对高频连拍、外部打断、延迟回调与旧堆损坏。 | [前序记录](https://github.com/haohongfei2001-png/nearpane/blob/695729bbe53a98da3ef8b462bb583a82edffcf49/ISSUE_CENTER.md#L43) [复验](Tests/NearpaneTrayTests/ArchiveNativeTransferTests.swift) |
 | NP-020-DOT-UNSENT | P1 | 待核 | 隔离页已验同页跳转、加载失败、睡眠和收起时的文字、选区及附件。麦克风撤权和收起时须结束授权页面，真实网页可能丢失未发草稿。单独核对登录、原页面、文字和附件。 | [23 版记录与依据](https://github.com/haohongfei2001-png/nearpane/blob/695729bbe53a98da3ef8b462bb583a82edffcf49/ISSUE_CENTER.md#L44) |
 | NP-020-DOT-VOICE | P1 | 待核 | 隔离设备已验可见主框架收音、撤权、收起及模拟锁屏时结束授权页面，保留回到原会话的安全链接。真实收音、自然结束与打断待实测。 | [23 版记录与依据](https://github.com/haohongfei2001-png/nearpane/blob/695729bbe53a98da3ef8b462bb583a82edffcf49/ISSUE_CENTER.md#L45) |
 | NP-020-DOT-LOGIN | P1 | 待核 | 实测 Apple 登录、必要确认、取消重试、通行密钥、重开及跨版续聊，主动退出后不自动登录。 | [L289][主窗] |
@@ -64,7 +72,7 @@
 | NP-020-DOWNGRADE | P0 | 已修待验 | 手动用 140、141 打开 022 未解决的冲突副本会把隔离稿回放进正文。此类快照采用旧版可识别为不支持的格式，阻止误写。先在新版修复副本、确认提示并完成正常快照，再交给旧版。已核对读写组件往返及原件保护。签名 147 冲突副本在 140、141 上均拒绝误写，新版确认处理后恢复兼容。独立截图索引仍需另验。[成品记录](https://github.com/haohongfei2001-png/nearpane/actions/runs/52260086491)。 | [L218][风险] [修复](https://github.com/haohongfei2001-png/nearpane/commit/ce4e2ec3) |
 | NP-021-RAIL | P0 | 已修待验 | 23 版模拟收音中进入取景。竖排两键高时三个模式均可点，取景板右键仍可暂停。核对模式、退出、收音状态可辨和辅助名称，无附加标签、浮条、说明或滚动指示器。 | [旧证据](https://github.com/haohongfei2001-png/nearpane/blob/0000218d5517a3ededbd810ff02cc7c136cefeca/ISSUE_CENTER.md#L237) |
 | NP-021-VOICE | P0 | 已修待验 | macOS 27.0 不同进程的中文模型就绪状态有差异。主测试和单独编译的回放进程分别准备后通过。清晰、加噪和冷重开已验。修复授权变化后本机旧录音重试误查 API 密钥，合成静音核验新增授权和撤权均沿用原路线与语种，无密钥读取或云请求。正式宿主首次准备、真实输入及设备切换待验。 | [L176][双板] [L27][复用022] [回放](https://github.com/haohongfei2001-png/nearpane/commit/d98abf58) |
-| NP-020-VOICE-DRAFT | P0 | 已修待验 | 在 Mac 临时库拒绝草稿写入，第二段保存成功未清掉第一段失败的新稿。另存、更新重试、重开两段和核对原文通过。保留完整签名应用切换资料和退出受阻后的恢复核验。 145 修订。退出期间仓库写入可能带入第二份草稿，归档提交后再次等候草稿落盘。 | [L316][启动] [拒写用例](Tests/NearpaneUITests/QuickNotesShutdownTests.swift) |
+| NP-020-VOICE-DRAFT | P0 | 已修待验 | 自动保存失败后，同一修订下另一编辑器的草稿曾被手动保存清除，退出重试也会覆盖它。149 在事务内核对已有草稿，保存只清理本次写过的内容。Mac 临时库已验拒写后保存、退出重试、取消及重开。初修导致退出时保留已提交的旧稿，改在排队写入完成后才释放记录，原用例已通过。保留签名包切换资料及退出受阻后的恢复。 | [前序记录](https://github.com/haohongfei2001-png/nearpane/blob/695729bbe53a98da3ef8b462bb583a82edffcf49/ISSUE_CENTER.md#L68) [复验](Tests/NearpaneVoiceTests/VoiceArchiveTests.swift) |
 | NP-022-VOICE-CUT-RANGES | P1 | 已修待验 | 语音仓库多选剪切只复制第一段，却删除所有选区。Mac 隔离原生编辑器和临时库实测「甲乙丙丁戊己」选「甲」和「丁戊」后剪切，正文和数据库均剩「乙丙己」，独立剪贴板仅「甲」。撤销一次只还原「甲」，两次才完整。写入失败也未阻止删除。复制与删除须使用同一组范围，写入成功才删除。复测单选、多选、不可写、跨录音撤销及重开。 145 修订。以同一组选区生成剪贴板文字和反向替换，确认写入、编辑器及选区后才删，一次撤销恢复多段。 | [剪切](https://github.com/haohongfei2001-png/nearpane/blob/50afdb8620ad4c42c546816da36c5b124125710e/Sources/NearpaneVoice/VoiceArchiveInlineEditor.swift#L551-L562) [剪贴板](https://github.com/haohongfei2001-png/nearpane/blob/50afdb8620ad4c42c546816da36c5b124125710e/Sources/NearpaneVoice/VoiceArchiveInlineEditor.swift#L325-L333) |
 | NP-022-VOICE-EDIT-COPY | P1 | 已修待验 | 侧栏右键修改一段转写，仅选几个字再点左下复制。源码确认编辑时跳过选区，转而复制整段草稿及同段其他录音的文字，可能把未选内容带到其他应用。编辑与阅读都优先取实际选区，仅在无选区时复制完整自然段。测中文、表情、跨页及复制期间新转写到达。 145 修订。编辑和阅读时都优先取真实选区，不再回退到未选录音。 | [选择](https://github.com/haohongfei2001-png/nearpane/blob/50afdb8620ad4c42c546816da36c5b124125710e/Sources/NearpaneVoice/VoiceSurface.swift#L246-L258) [编辑](https://github.com/haohongfei2001-png/nearpane/blob/50afdb8620ad4c42c546816da36c5b124125710e/Sources/NearpaneVoice/VoiceSurface.swift#L457-L467) [整段](https://github.com/haohongfei2001-png/nearpane/blob/50afdb8620ad4c42c546816da36c5b124125710e/Sources/NearpaneVoice/VoiceModule.swift#L416-L448) |
 | NP-022-VOICE-PLAYBACK-NOTICE | P1 | 已修待验 | 语音仓库回听失败时没有提示。源码确认读取或播放失败先清空播放段号，唯一提示却要求该段正在播放。部分音频跳过的说明也会随短音结束消失。失败提示按请求归属到原段，停止、重试或换段时清理。验缺音、解码失败、短音结束和旧回调，核对用户实际看见的文字。 145 修订。提示绑定发起回听的段落与请求，音频结束后仍可读，换段或重试清理。 | [回听](https://github.com/haohongfei2001-png/nearpane/blob/50afdb8620ad4c42c546816da36c5b124125710e/Sources/NearpaneVoice/VoiceModule.swift#L878-L903) [呈现](https://github.com/haohongfei2001-png/nearpane/blob/50afdb8620ad4c42c546816da36c5b124125710e/Sources/NearpaneVoice/VoiceArchiveView.swift#L777-L779) |
@@ -204,7 +212,7 @@
 | NP-020-CLOCK-ORPHAN | P1 | 回归 | 主配置丢失或损坏时，核对独立时区的读取、保存、主动清空与重开。 | [L360][偏好] |
 | NP-021-MODULES | P1 | 回归 | 在模块页启停、安装、卸载、排序、定位和移动入口。分别从菜单与按钮板切换同一呈现位，重开无重复，保留顺序和入口归属。管理页不显示私人正文或播放、完成待办操作。 | [旧证据](https://github.com/haohongfei2001-png/nearpane/blob/0000218d5517a3ededbd810ff02cc7c136cefeca/ISSUE_CENTER.md#L161) |
 | NP-020-HISTORY | P1 | 回归 | Mac 临时目录复测默认关闭、同日去重、跨 UTC 日期留三份。停用不删已有文件，清理保留手改副本和无关文件。保留停用后重开不再生成的复核。 | [L245][减法] [清理用例](Tests/NearpaneHostTests/PersonalArchiveTests.swift) |
-| NP-020-HISTORY-OPT-OUT | P1 | 回归 | 无权访问历史目录时，暂停与关闭应可区分。核对恢复权限后仍保持用户已关闭的选择。 | [L331][资料] |
+| NP-020-HISTORY-OPT-OUT | P1 | 回归 | 在自动清理读完副本时关闭历史，旧任务仍可能删除副本并继续读取正文。149 在清理前复核开关，Mac 临时库已验关闭后保留原件、不再读取正文，仍可手动清理。保留目录失权、恢复权限及重启复核。 | [前序记录](https://github.com/haohongfei2001-png/nearpane/blob/695729bbe53a98da3ef8b462bb583a82edffcf49/ISSUE_CENTER.md#L208) [复验](Tests/NearpaneHostTests/PersonalArchiveTests.swift) |
 | NP-020-HISTORY-VERIFY | P1 | 回归 | 自动副本读完到复核间被等长改写并还原修改时间，旧版仍可能跳过当天备份或过期误删。改为连同状态变更时间复核，Mac 临时资料验证当天重新写入、跨日保留手改文件。保留重开与去重回归。 | [L369][恢复] |
 | NP-020-TASK-SAVE-ROUTE | P1 | 回归 | Mac 临时资料中阻断主文件写入，退出与更新均检测到未保存待办。另存包含已存及未写入两条，未清除待保存状态。修复路径后重试并重开，两条都在。 | [L349][用户选择] [拒写用例](Tests/NearpaneUITests/QuickNotesShutdownTests.swift) |
 | NP-020-NOTE-LEGACY | P1 | 回归 | v6 旧字段缺失或类型异常时，只读导出可核验的笔记和待办，原件与日志不回写。 | [L327][资料] |
