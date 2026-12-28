@@ -48,6 +48,24 @@ class Lifecycle(u.Upgrade):
         require(proof["executableSHA256"] == EXE, "Unexpected executable")
         return proof
 
+    def predecessors(self):
+        self.legacy={}
+        for build in ("140","141"):
+            version,source,aid,size,sha,exe = u.BASELINES[build]
+            published=self.api("/releases/tags/nearpane-v"+version)
+            require(not published["draft"] and not published["prerelease"] and published["published_at"]
+                    and published["target_commitish"]==source and published["tag_name"]=="nearpane-v"+version,
+                    "Unexpected public predecessor")
+            archive=self.asset(published,aid,"Nearpane-"+version+"-"+build+"-arm64.zip",sha,size)
+            path=self.work/("proof-"+build)
+            path.mkdir(mode=0o700)
+            self.run("unpack_"+build,["/usr/bin/ditto","-x","-k",archive,path],timeout=80)
+            app=path/"Nearpane.app"
+            proof=self.verify_app(app,version,build,source)
+            require(proof["executableSHA256"]==exe,"Unexpected public predecessor executable")
+            self.legacy[build]=(app,proof)
+            self.passed("verifiedPrior"+build,archiveSHA=sha,source=source)
+
     def prepare(self):
         self.preflight()
         require(self.console_ready, "Requires unlocked fresh runner")
@@ -58,6 +76,7 @@ class Lifecycle(u.Upgrade):
                 and not draft["published_at"] and draft["target_commitish"] == SOURCE
                 and draft["tag_name"] == "nearpane-engineering-0.0.23-147-f436734", "Wrong draft")
         self.archive = self.asset(draft, 956725632, "Nearpane-0.0.23-147-arm64.zip", ZIP, 189694149)
+        if os.environ.get("OBSERVE_DOWNGRADE")=="yes":self.predecessors()
         os.environ.pop("GH_TOKEN", None)
         self.proof = self.unpack(self.app)
         self.cdhash = self.proof["cdHash"]
@@ -240,7 +259,12 @@ def main():
             install.BUILD == "147" and install.VERSION=="0.0.23","Unexpected verifier")
     case = Lifecycle()
     try:
-        case.run_suite()
+        if os.environ.get("OBSERVE_DOWNGRADE")=="yes":
+            import signed_writing
+            case.receipt.update(writingDriver=install.digest(Path(signed_writing.__file__)))
+            signed_writing.run(case,u)
+        else:
+            case.run_suite()
     except Exception as error:
         case.receipt.update(status="BLOCKED" if isinstance(error,install.Blocked) else "FAIL", reason=str(error))
         traceback.print_exc()
