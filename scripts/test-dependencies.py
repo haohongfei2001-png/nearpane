@@ -7,15 +7,54 @@ import io
 import json
 from pathlib import Path
 import tarfile
+import shutil
 import tempfile
 import unittest
 from unittest.mock import patch
+
+from domain_resources import verify_module_samples
 
 spec = importlib.util.spec_from_file_location("domain_resolver", Path(__file__).with_name("prepare-domains.py"))
 resolver = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(resolver)
 COMMIT = "a" * 40
 FILES = {"Sources/one.swift": b"first", "Sources/two.swift": b"second"}
+
+
+class HostArtworkTests(unittest.TestCase):
+    def test_staged_artwork_requires_all_and_only_original_local_files(self):
+        source = Path(__file__).resolve().parents[1] / "Resources/ModuleSamples"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "ModuleSamples"
+            with self.assertRaises(ValueError):
+                verify_module_samples(root)
+            folder.symlink_to(source)
+            with self.assertRaises(ValueError):
+                verify_module_samples(root)
+            folder.unlink()
+            shutil.copytree(source, folder)
+            verify_module_samples(root)
+            extra = folder / "Unlisted.jpg"
+            extra.write_bytes(b"extra")
+            with self.assertRaises(ValueError):
+                verify_module_samples(root)
+            extra.unlink()
+            for item in list(folder.iterdir()):
+                with self.subTest(sample=item.name):
+                    data = item.read_bytes()
+                    item.write_bytes(data[:-1] + bytes([data[-1] ^ 1]))
+                    with self.assertRaises(ValueError):
+                        verify_module_samples(root)
+                    item.unlink()
+                    with self.assertRaises(ValueError):
+                        verify_module_samples(root)
+                    item.symlink_to(source / item.name)
+                    with self.assertRaises(ValueError):
+                        verify_module_samples(root)
+                    item.unlink()
+                    item.write_bytes(data)
+            verify_module_samples(root)
 
 
 class SaytileRuntimeTests(unittest.TestCase):

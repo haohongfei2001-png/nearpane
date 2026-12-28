@@ -1,5 +1,21 @@
-"""Resource inventory and provenance for the two embedded tool engines."""
+"""Verify the host artwork and resource provenance for the two embedded tool engines."""
 import hashlib
+from pathlib import Path
+
+
+def verify_module_samples(resources):
+    # These are Host assets. Never substitute files from the screenshot archive.
+    source = Path(__file__).resolve().parents[1] / "Resources/ModuleSamples"
+    folder = resources / "ModuleSamples"
+    expected = {"Chart.png", "Print.png", "Lake.jpg", "Night.jpg"}
+    if (folder.is_symlink() or not folder.is_dir()
+            or {item.name for item in folder.iterdir()} != expected):
+        raise ValueError("Incorrect module sample inventory")
+    for name in expected:
+        original, item = source / name, folder / name
+        if (item.is_symlink() or not item.is_file() or original.is_symlink() or not original.is_file()
+                or item.stat().st_size != original.stat().st_size or item.read_bytes() != original.read_bytes()):
+            raise ValueError(f"Missing or modified module sample: {name}")
 
 
 def source_receipt(pin):

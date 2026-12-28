@@ -21,6 +21,7 @@ import zipfile
 
 import candidate_signing as signing
 import dot_bundle
+from domain_resources import verify_module_samples
 import product_review
 from domain_resources import source_receipt, verify_resources
 
@@ -820,6 +821,7 @@ def verify_app(app, *, distribution):
             "A module payload remains embedded outside the official module manager")
     verify_voice_resources(resources, metadata)
     verify_voice_runtime(resources)
+    verify_module_samples(resources)
     catalog = json.loads((resources / "OfficialModules.json").read_bytes())
     validate_catalog(catalog)
     pin = published_modules_pin()
