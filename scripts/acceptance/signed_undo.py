@@ -54,8 +54,27 @@ def run(case,u):
     key(6,1<<20);field("value","甲乙丙")
     control("quit")
     until(lambda:case.node("np.quit.window-recovery.keep"),16,"Did not protect pending undo")
-    require(case.writer_held() and preserved() and log.read_bytes()==deleted,"Pending undo lost")
-    case.passed("undoRestoresBothDaysWithBlockedMirror",primary=u.digest(primary))
+    def record(label):
+        snapshot=case.read_json(primary)
+        journal=log.read_bytes() if log.is_file() else b""
+        result=dict(writer=case.writer_held(),bothDays=preserved(),digest=u.digest(primary),
+                    originalLog=journal==deleted,extendsOriginal=journal.startswith(deleted),
+                    logSize=len(journal),originalSize=len(deleted),
+                    excluded=snapshot.get("excludedJournalLengths",[]),schema=snapshot["schemaVersion"],
+                    days=[(d["dateKey"],[(b["body"],b["id"],b.get("joinsPrevious")) for b in d["blocks"]]) for d in snapshot["days"]])
+        case.write(label+"-primary.json",snapshot)
+        case.write(label+"-journal.json",{"records":journal.decode("utf-8"),"deletion":deleted.decode("utf-8")})
+        case.receipt.setdefault("observedUndo",{})[label]=result
+        case.save()
+        return result
+    pending=record("pending")
+    require(pending["writer"] and case.node(editor)["value"]=="甲乙丙","Editing session lost before retry")
+    case.passed("undoRetainedInEditorWithBlockedMirror")
+    # Interruption replay is checked separately after retry on this private copy.
+    checkpoint=primary.read_bytes()
+    checkpointLog=log.read_bytes() if log.is_file() else b""
+    require(checkpointLog.startswith(deleted) or pending["bothDays"],"Neither undo nor deletion journal remains")
+
     mirror.rmdir()
     def retry(target):
         require(case.observe_pid(case.app)==target,"Unexpected PID")
@@ -66,10 +85,24 @@ def run(case,u):
     case.observe_clean_exit("undo-retry",retry)
     until(lambda:not case.observe("undo-exited")["productProcesses"] and not case.writer_held(),8,"Still running")
     case.active_identity=None
+    record("retry")
     require(preserved() and mirror.read_bytes()==primary.read_bytes() and not log.exists(),"Undo retry failed")
     case.passed("undoRetryPreservesBothDays")
     reopen("undo-cold")
     case.terminate("undo-final")
     require(preserved() and mirror.read_bytes()==primary.read_bytes(),"Undo replayed on restart")
     case.passed("coldReopenPreservesUndoneTextAndDays",primary=u.digest(primary))
+    require(not case.writer_held() and not case.observe("before-cold-undo")["productProcesses"],"Active profile")
+    primary.write_bytes(checkpoint)
+    mirror.rename(case.work/"repaired-undo-mirror.json")
+    mirror.mkdir()
+    if checkpointLog:
+        with log.open("xb") as fp:fp.write(checkpointLog)
+    reopen("pending-interruption")
+    record("interrupted")
+    mirror.rmdir()
+    case.terminate("cold-undo-exit")
+    record("final")
+    require(preserved() and mirror.read_bytes()==primary.read_bytes(),"Cold undo recovery mismatch")
+    case.passed("interruptedUndoReopensWithoutReplay")
     case.receipt["status"]="PASS_SCOPED_UNDO"
