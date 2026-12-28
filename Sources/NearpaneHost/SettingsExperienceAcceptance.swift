@@ -72,8 +72,8 @@ enum SettingsExperienceAcceptance {
         }
         func contentVisible(_ id: String) -> Bool {
             if let identity = controlIdentity(id) {
-                return UnifiedWorkbenchAcceptance.nativeControlObservations(id, named: identity.titles,
-                    roles: identity.roles, in: window).contains { $0["visible"] as? Bool == true }
+                return UnifiedWorkbenchAcceptance.hasVisibleSettingsControl(id, named: identity.titles,
+                    roles: identity.roles, in: window)
             }
             return UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier(id, in: window)
         }

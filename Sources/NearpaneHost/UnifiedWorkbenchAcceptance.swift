@@ -1183,8 +1183,12 @@ enum UnifiedWorkbenchAcceptance {
         var visited = Set<ObjectIdentifier>()
         var result: [AccessibilityNode] = []
         while let (object, parent, relation) = queue.popLast(), visited.count < 2_400 {
-            guard accessibilityObject(object, belongsTo: window) else { continue }
-            guard visited.insert(ObjectIdentifier(object)).inserted else { continue }
+            // A hit-test grid may return the same control at hundreds of points.
+            // Only accepted nodes enter visited. Keep the full ownership check
+            // on every new node, including cells and sheet descendants.
+            let identity = ObjectIdentifier(object)
+            guard !visited.contains(identity), accessibilityObject(object, belongsTo: window) else { continue }
+            visited.insert(identity)
             let node = object as? any NSAccessibilityProtocol
             let role = node?.accessibilityRole()?.rawValue
                 ?? objectValue(object, "accessibilityRole") as? String
@@ -1308,7 +1312,10 @@ enum UnifiedWorkbenchAcceptance {
     }
 
     static func containsAccessibilityIdentifier(_ identifier: String, in window: NSWindow) -> Bool {
-        accessibilityNodes(in: window, includeHitTests: true).contains { $0.identifier == identifier }
+        // An exact positive in the window tree is sufficient for an existence
+        // query. Absence still requires probing every virtual scroll child.
+        if accessibilityNodes(in: window).contains(where: { $0.identifier == identifier }) { return true }
+        return accessibilityNodes(in: window, includeHitTests: true).contains { $0.identifier == identifier }
     }
 
     /// Form's in-process tree can put a title in a section but its AppKit control
