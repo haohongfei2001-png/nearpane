@@ -1,7 +1,38 @@
 --- a/audit/music_use.py
 +++ b/audit/music_use.py
-@@ -285,28 +285,26 @@
-                 press(host,"id","nearpane-domain-"+LYRIC)
+@@ -237,7 +237,7 @@
+                     if ctl("within",host,card_id,"lyric-playback-toggle").get("frame"):
+                         emit("transport-controls-ready",expectedTitle=title,attempt=attempt)
+                         return True
+-                    if hover("nearpane-domain-"+LYRIC):hover(card_id)
++                    if hover("nearpane-domain-com.holdsnow.nearpane.memo"):hover(card_id)
+                 time.sleep(.2)
+             ready=bool(ctl("within",host,card_id,"lyric-playback-toggle").get("frame")) if confirmed else False
+             emit("transport-controls-readiness",expectedTitle=title,ready=ready)
+@@ -256,6 +256,11 @@
+             command(["open",app]);time.sleep(.5)
+             if node(host,"id","product-permission-guidance-close"):
+                 press(host,"id","product-permission-guidance-close");time.sleep(.3)
++            if node(host,"id","main-go-back"):
++                press(host,"id","main-go-back")
++            for _ in range(20):
++                if node(host,"id","main-nav-modules"):break
++                time.sleep(.1)
+             press(host,"id","main-nav-modules")
+             module=node(host,"id","module-enabled-"+LYRIC)
+             if module.get("value") in ("0","false"):press(host,"id","module-enabled-"+LYRIC)
+@@ -279,34 +284,37 @@
+         if a["state"]!="playing":
+             script('tell application id "com.apple.Music" to play');time.sleep(.5);a=read("started-A")
+         if a.get("state")!="playing":raise RuntimeError("First track was identified but the player did not enter playing state.")
++        # A Music notification offer can appear after the automation prompt.
+         if access.get("ax"):
+-            if not node(host,"id","nearpane-lyrics-card"):
+-                if not node(host,"id","nearpane-domain-"+LYRIC):press(host,"id","nearpane-domain-more")
+-                press(host,"id","nearpane-domain-"+LYRIC)
++            dialog_actions(music_start)
++            dump(music_start,"player-after-welcome")
++            dump(host,"host-after-play")
          reveal_transport(titles[0])
          observed_a=view("nearpane-playing-A",titles[0])
 -        controls=[]
@@ -26,7 +57,11 @@
 -                ctrl.update(playerFallbackExit=rc,playerFallbackConfirmed=state.get("state")==expected and ready(state,titles[0]),playerError=err[:280])
 -            controls.append(ctrl);view("nearpane-"+expected+"-A",titles[0])
 -        report["transport"]=controls
-+        dispatched = reveal_transport(titles[0]) and press(host,"id","lyric-playback-toggle",mouse_required=True)
++        if not reveal_transport(titles[0]):
++            raise RuntimeError("Automatic music card or playback control unavailable before pause")
++        dispatched = press(host,"id","lyric-playback-toggle",mouse_required=True)
++        if not dispatched:
++            raise RuntimeError("No verified physical pause click on the candidate")
 +        paused = returned = False
 +        for _ in range(32):
 +            state = read("after-host-pause")
@@ -49,7 +84,7 @@
          r=command(["open","-a","Music",files[1]]);time.sleep(1.5);b=read("after-open-B")
          observed_b=view("nearpane-B",titles[1])
          for attempt in range(1,7):
-@@ -324,7 +322,7 @@
+@@ -324,7 +332,7 @@
          report["checks"]={
              "hostObservedBothTracks":report["nearpaneObservedAandB"],
              "realPlayerTrackTransition":report["playerTrackTransition"],
@@ -180,15 +215,3 @@
                  exists=ctl("inside",host,"nearpane-lyrics-card","id",control)
                  dispatched=bool(exists and exists.get("role")=="AXButton" and press(host,"id",control))
                  item={"control":control,"target":wanted,"dispatched":dispatched}
---- a/audit/lyric_lines.swift
-+++ b/audit/lyric_lines.swift
-@@ -2,7 +2,8 @@
- import Vision
- let url = URL(fileURLWithPath: CommandLine.arguments[1])
- let req = VNRecognizeTextRequest()
--req.recognitionLevel = .accurate
-+req.recognitionLevel = .fast
-+req.usesCPUOnly = true
- req.usesLanguageCorrection = false
- req.recognitionLanguages = ["en-US"]
- do {
