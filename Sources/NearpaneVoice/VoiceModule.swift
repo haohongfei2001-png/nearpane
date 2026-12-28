@@ -1293,7 +1293,9 @@ public final class VoiceModule: HostModule {
                 retrying: failedDrafts[id] != nil,
                 previousText: prior?.base == opening.revision ? prior?.text : nil)
             settleDraft(id)
-            if active { writtenDrafts[id] = (text, opening.revision) }
+            // Admitted saves still run after stop(). Retire ownership only after
+            // the existing drain barrier has finished all queued edits.
+            writtenDrafts[id] = (text, opening.revision)
             refreshDraftSearch()
         } catch {
             failedDrafts[id] = text
@@ -1437,6 +1439,7 @@ public final class VoiceModule: HostModule {
                 await previous?.value
                 guard !failedDrafts.isEmpty, let archive = try? await openStore() else { return }
                 await retryFailedDrafts(in: archive)
+                writtenDrafts = writtenDrafts.filter { failedDrafts[$0.key] != nil }
                 try? await archive.close()
             }
             transition = retry
