@@ -144,7 +144,7 @@ def read_new(voice, before, expected):
                 while block := audio.read(65536):
                     journal.update(block)
                     file_hash.update(block)
-                live = path.stat(follow_symlinks=False)
+                live = path.lstat()  # Do not follow a replacement link, including on macOS Python 3.9.
                 if (live.st_dev, live.st_ino, live.st_size, live.st_mtime_ns) != (before_file.st_dev, before_file.st_ino, before_file.st_size, before_file.st_mtime_ns):
                     raise RuntimeError("The durable original audio changed during readback")
             evidence["chunks"].append({"frames": frames, "pcm16Mono16kMatchesIndex": correct, "sha256": file_hash.hexdigest()})

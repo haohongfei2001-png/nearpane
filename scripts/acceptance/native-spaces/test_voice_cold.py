@@ -7,6 +7,7 @@ from pathlib import Path
 import sqlite3
 import tempfile
 import unittest
+from unittest.mock import patch
 import wave
 
 MODULE = Path(__file__).with_name("r4-voice-cold.py")
@@ -117,6 +118,20 @@ class VerdictTests(unittest.TestCase):
             db.commit()
             self.assertEqual(cold.verdict(UI, read())[0], "PASS")
             self.assertEqual(cold.verdict({"events": []}, read())[0], "BLOCKED")
+            # A link back to the same bytes would pass a second following stat.
+            original = path.with_suffix(".original")
+            open_wav = wave.open
+            def swap_during_read(*args, **kwargs):
+                reader = open_wav(*args, **kwargs)
+                path.rename(original)
+                path.symlink_to(original)
+                return reader
+            with patch.object(cold.wave, "open", swap_during_read):
+                with self.assertRaisesRegex(RuntimeError, "durable original audio changed"):
+                    read()
+            path.unlink()
+            original.rename(path)
+            self.assertEqual(cold.verdict(UI, read())[0], "PASS")
             db.execute("UPDATE chunks SET frames=15")
             db.commit()
             self.assertEqual(cold.verdict(UI, read())[0], "FAIL")
