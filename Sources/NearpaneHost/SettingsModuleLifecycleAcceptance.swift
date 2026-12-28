@@ -545,7 +545,13 @@ enum SettingsModuleLifecycleAcceptance {
         guard let content = window.contentView else { throw Failure("Missing module window content") }
         func locate() -> NSRect? {
             content.layoutSubtreeIfNeeded()
-            return UnifiedWorkbenchAcceptance.nativeControlFrame(id, in: window, roles: roles)
+            guard let control = UnifiedWorkbenchAcceptance.nativeControlFrame(id, in: window, roles: roles) else { return nil }
+            // A visible title no longer implies that the card's menu is visible.
+            guard id.hasPrefix("module-open-") else { return control }
+            let cardID = "module-card-" + id.dropFirst("module-open-".count)
+            let cards = UnifiedWorkbenchAcceptance.nativeSemanticFrames(in: window)
+                .filter { $0.identifier == cardID }.compactMap { $0.frame }
+            return cards.first { $0.contains(control) && $0.height < content.bounds.height } ?? control
         }
         var pending = [content]
         var candidates: [NSScrollView] = []
@@ -646,8 +652,10 @@ enum SettingsModuleLifecycleAcceptance {
         }).min(by: { $0.width * $0.height < $1.width * $1.height }) else { return nil }
         let menus = views.compactMap { item -> (button: NSPopUpButton, frame: NSRect)? in
             guard let button = item.view as? NSPopUpButton, window.frame.contains(item.frame),
-                  row.contains(NSPoint(x: item.frame.midX, y: item.frame.midY)), item.frame.minX >= opener.maxX,
-                  min(item.frame.maxY, opener.maxY) > max(item.frame.minY, opener.minY) else { return nil }
+                  row.contains(NSPoint(x: item.frame.midX, y: item.frame.midY)), item.frame.midX > row.midX,
+                  !item.frame.intersects(opener), !item.frame.intersects(toggle),
+                  // Entry location uses a separate AppKit pop-up in this same card.
+                  button.accessibilityIdentifier() != "module-entry-" + id else { return nil }
             return (button, item.frame)
         }
         return ModuleRow(frame: row, menus: menus)

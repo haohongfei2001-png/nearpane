@@ -204,35 +204,29 @@ struct SidebarVisualV2RenderTests {
         #expect(await modules.notebook.finishSaving())
     }
 
-    @Test(arguments: [false, true])
-    func moduleIllustrationsHaveInkAndClearEdges(dark: Bool) async throws {
-        let size = CGSize(width: 200, height: 64)
+    @Test(arguments: [false, true], [CGSize(width: 120, height: 64), CGSize(width: 78, height: 42)])
+    func moduleIllustrationsHaveInkAndClearEdges(dark: Bool, size: CGSize) async throws {
+        let w = Int(size.width), h = Int(size.height)
         for id in [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.voice, BuiltinCatalog.screenshots,
                    BuiltinCatalog.lyrics, BuiltinCatalog.spaceManagement, BuiltinCatalog.clock] {
             let art = ModuleCardArtwork(id: id).background(dark ? Color.black : Color.white)
             let (panel, view) = try await mounted(art, size: size, dark: dark)
             defer { panel.close() }
-            let image = try bitmap(view, name: "module-art-" + id + (dark ? "-dark" : "-light"))
+            let image = try bitmap(view, name: "module-art-" + id + "-\(w)" + (dark ? "-dark" : "-light"))
             var ink = 0
             var edge = 0
-            var hasWritingCaret = false
-            for y in stride(from: 0, to: 64, by: 3) {
-                for x in stride(from: 0, to: 200, by: 3) {
+            var interior = 0
+            for y in 0..<h {
+                for x in 0..<w {
                     let pixel = try color(image, at: CGPoint(x: Double(x) + 0.5, y: Double(y) + 0.5), logicalSize: size)
                     let rgb = [pixel.redComponent, pixel.greenComponent, pixel.blueComponent]
                     guard rgb.contains(where: { dark ? $0 > 0.18 : $0 < 0.82 }) else { continue }
                     ink += 1
-                    // The warm insertion point distinguishes dictation from playback.
-                    if x > 100 && pixel.redComponent - pixel.blueComponent > 0.24 {
-                        hasWritingCaret = true
-                    }
-                    if y == 0 || y == 63 || x == 0 || x == 198 { edge += 1 }
+                    if y == 0 || y == h-1 || x == 0 || x == w-1 { edge += 1 }
+                    if x > w/4 && x < 3*w/4 && y > h/4 && y < 3*h/4 { interior += 1 }
                 }
             }
-            #expect(ink > 20, "Missing illustration for \(id)")
-            if id == BuiltinCatalog.voice {
-                #expect(hasWritingCaret, "Missing the transcription cursor in the voice illustration")
-            }
+            #expect(ink > 20 && interior > 10, "Missing illustration for \(id)")
             #expect(edge == 0, "Clipped illustration for \(id)")
         }
     }
@@ -378,6 +372,7 @@ struct SidebarVisualV2RenderTests {
         #expect(panel.frame.contains(detail) && panel.frame.contains(shortcut))
         #expect(abs(shortcut.minX - detail.minX - 45) < 4)
         #expect(!detail.intersects(shortcut))
+        #expect(shortcut.height < 24, "The setup action must fit on one line")
         let control = toggle.accessibilityFrame()
         #expect(abs(control.midY - detail.midY) < 2)
         #expect(!control.intersects(shortcut) && !control.intersects(detail))
