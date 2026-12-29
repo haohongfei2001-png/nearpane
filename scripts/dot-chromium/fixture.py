@@ -1105,6 +1105,12 @@ async function requestSystemAudio() { return true }
       if (root?.webContents !== wc || wc.isDestroyed() || micAllowed || !isActiveChat(wc))
         throw Error('declined document not active before new microphone request')
       snapshot('visible before microphone request')
+      // Hold a real dismiss action across grant. Once authorized, notices
+      // no longer turn the revoke control back into a dismiss control.
+      notify('附件已保存')
+      await check(async () => await localAction() === '知道了', 'pre-grant dismiss missing')
+      const dismissOwner = controls.webContents
+      await ui("document.getElementById('return').dispatchEvent(new PointerEvent('pointerdown', {button:0}))")
       if (device) {
         const result = await wc.executeJavaScript(`(async () => {
           window.qaStream = await navigator.mediaDevices.getUserMedia({audio:true})
@@ -1127,6 +1133,13 @@ async function requestSystemAudio() { return true }
         console.log('PASS synthetic Web Audio source (no device)')
       }
       await check(async () => micAllowed && await localAction() === '撤销并重载','no revoke control')
+      if (controls.webContents !== dismissOwner) throw Error('held dismissal lost its control surface')
+      await ui("document.getElementById('return').click()")
+      await new Promise(r => setTimeout(r, 140))
+      if (!micAllowed || root?.webContents !== wc ||
+          !await wc.executeJavaScript("qaStream.getAudioTracks()[0].readyState === 'live'"))
+        throw Error('expired dismiss hit the replacement revoke button')
+      console.log('PASS an expired notice cannot revoke voice or reload the conversation')
       // Hosted Electron previously delivered the preceding hide after the
       // board reopened and a new mic grant was live. Reproduce that precise
       // stale callback too; the actual consent, media stream and native host
@@ -1148,25 +1161,20 @@ async function requestSystemAudio() { return true }
       })()`)
       await check(async () => root.getBounds().y === 36 && await fitted(), 'compact grant clipped')
       notify('附件已保存')
-      await check(async () => await localAction() === '知道了' && await fitted(), 'status clipped')
-      await ui("document.getElementById('return').click()")
-      await check(async () => await localAction() === '撤销并重载', 'notice revoked audio')
-      if (!micAllowed || root.webContents !== wc ||
+      const shownNotice = () => ui("document.getElementById('note').textContent")
+      await check(async () => await localAction() === '撤销并重载' &&
+        await shownNotice() === '附件已保存' && await fitted(), 'success notice hid revoke or clipped')
+      notify(downloadInterrupted)
+      await check(async () => await localAction() === '撤销并重载' &&
+        await shownNotice() === downloadInterrupted, 'interruption hid revoke')
+      if (!micAllowed || root?.webContents !== wc || !await sameDraft() ||
           !await wc.executeJavaScript("qaStream.getAudioTracks()[0].readyState === 'live'"))
-        throw Error('notice destroyed call')
-      console.log('PASS download notice preserves live audio and draft document at 240 pt')
-      notify('附件已保存')
-      await check(async () => await localAction() === '知道了', 'no transient notice')
-      await ui("document.getElementById('return').dispatchEvent(new PointerEvent('pointerdown', {button:0}))")
+        throw Error('notice destroyed call or draft')
       message = ''
       render()
-      await check(async () => await localAction() === '撤销并重载', 'notice did not expire')
-      await ui("document.getElementById('return').click()")
-      await new Promise(r => setTimeout(r, 140))
-      if (!micAllowed || root?.webContents !== wc ||
-          !await wc.executeJavaScript("qaStream.getAudioTracks()[0].readyState === 'live'"))
-        throw Error('expired dismiss hit the replacement revoke button')
-      console.log('PASS an expired notice cannot revoke voice or reload the conversation')
+      await check(async () => await localAction() === '撤销并重载' &&
+        await shownNotice() === '本页可用麦克风', 'notice did not expire')
+      console.log('PASS download notice preserves live audio and draft document at 240 pt')
       // Only the isolated fixture's local, script-free status strip is lost.
       const former = controls.webContents
       former.emit('render-process-gone', {}, {reason: 'crashed'})
@@ -1262,8 +1270,12 @@ async function requestSystemAudio() { return true }
         console.log('PASS simulated lock drops microphone grant; unlock recreates the same deep-linked document')
         return completeReturn('lock')
       }
-      if (device) await ui("document.getElementById('return').click()")
-      else await hideBoard('authorized capture collapse')
+      if (device) {
+        notify(downloadInterrupted)
+        await check(async () => await localAction() === '撤销并重载' &&
+          await shownNotice() === downloadInterrupted, 'missing revoke during download notice')
+        await ui("document.getElementById('return').click()")
+      } else await hideBoard('authorized capture collapse')
       await closed
       if (micAllowed || (device ? !root || !panel.isVisible() : root || panel.isVisible()))
         throw Error('incorrect stop or collapse')
