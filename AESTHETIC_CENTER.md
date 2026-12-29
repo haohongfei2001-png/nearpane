@@ -4,11 +4,11 @@
 
 ## 产品自己的审美坐标
 
-把工作台放在主应用旁，快速做一件事再回来。闲时让注意力留给主工作，使用时一眼看清对象、操作和后果。不能为精简牺牲采集状态、文字清晰度与专业操作。需要重新找位置、猜状态或记手势时，省下的空间变成了用户的负担。
+在主应用旁完成一件事再回来。操作前能辨认对象和后果，操作中不必重新找位置，操作后看清结果。若删去入口后要猜状态或记手势，继续调整。保住采集状态、文字清晰度与专业操作。
 
 ### 理解创始人，而不把历史反馈冻结成规则
 
-- **确定的边界。** 按[宪章](PRODUCT_CONSTITUTION.md)、[24 版视觉基准](design/NEARPANE-VISUAL-AUTHORITY.md#全产品统一设计)和[一级仓库裁决](design/INTERACTION-SPEC.md#仓库只有一级原位查看和编辑)执行。共同外框、尺寸、图形、材质和专业结构从原来源继承。一级仓库仍可使用系统对话框、图片放大和必要的故障说明。
+- **确定的边界。** 沿用[宪章](PRODUCT_CONSTITUTION.md)、[24 版视觉基准](design/NEARPANE-VISUAL-AUTHORITY.md#全产品统一设计)和[一级仓库](design/INTERACTION-SPEC.md#仓库只有一级原位查看和编辑)。停用转只读时原文仍在原处。截图从单列到多列，核对同一张图的日期、选中、拖出与放大返回。
 - **可用于取舍的经验。** 从[设计基础](https://github.com/haohongfei2001-png/nearpane/blob/c27591ffb0cb567e0419ee403250992575692225/design/NEARPANE-DESIGN-FOUNDATION.md)与历次反馈归纳，优先直接使用、稳定位置、轻而清晰、专业内容完整。负责人可依实物调整未定的光学关系、留白和反馈节奏。无需追求处处高密度或一味删减。
 - **适用范围。** Dot 查词重视阅读空间，长回复仍应完整。品牌概念去光效不限制界面使用原生材质。2026-12-05 批准的[当前品牌](design/NEARPANE-BRAND-AUTHORITY.md)以蓝色双部件和 S 形白缝取代黑橙方案，保留原图渐变。2026-12-27 的[模块边界裁决](https://github.com/haohongfei2001-png/nearpane/commit/c6fb9c79a001a96ede1da4832078682cb37fad05)自 23 版延续，不引入跨模块业务协同、统一检索或截图后处理编辑器。
 
@@ -81,7 +81,7 @@
 
 小板可以借用宿主底色，登录页一旦放大就超出底板。所有者反馈的 Apple 表单曾叠在系统设置和退出提示上。用有文字的背景核对状态栏、输入框和周围留白，整个授权页面都要可独立阅读。返回后核对原板大小与草稿，避免把登录窗口的背景带回对话。
 
-首行在输入与题目间切换，把空间留给答案。短答之后接长答，读到中间再续问，确认能找回原网页输入、前文和附件。避免另开草稿浮窗。[23 版首行方案](https://github.com/haohongfei2001-png/nearpane/blob/37f657cc68b436aad09803c7f83fe56e74ce3179/design/NEARPANE-VISUAL-AUTHORITY.md#登录后的-dot)只代表该版取舍。
+固定首行后，先读到长答中间再续问。核对原问题仍可回看，输入框、附件与前文完整，流式回复不挤走手动阅读位置。[23 版首行方案](https://github.com/haohongfei2001-png/nearpane/blob/37f657cc68b436aad09803c7f83fe56e74ce3179/design/NEARPANE-VISUAL-AUTHORITY.md#登录后的-dot)只供追溯。
 
 **4. 共同外框与留白**
 
@@ -95,7 +95,7 @@
 
 **6. 内容变化时的阅读位置**
 
-在长待办中段搜索，切走、返回再清除。列表和搜索结果各有阅读位置。未重排就回到原行，重排后先找原对象，新指令优先。平滑回顶仍会打断阅读，冻结列表则看不到新内容。见[待办实测](Tests/NearpaneUITests/TaskPresentationContinuityTests.swift)、NP-022-ARCHIVE-SCROLL 与 NP-022-RAIL。
+在窄板连续新增、完成再撤销，输入区应始终留在手边。长待办中段搜索、切走、返回再清除。分别保留列表与结果位置。未重排回原行，重排先找原对象，新指令优先。见[待办实测](Tests/NearpaneUITests/TaskPresentationContinuityTests.swift)、NP-022-ARCHIVE-SCROLL 与 NP-022-RAIL。
 
 ### 外部卓越设计参考
 
@@ -118,7 +118,7 @@
 
 [Anthropic Frontend Design](https://github.com/anthropics/skills/blob/main/skills/frontend-design/SKILL.md)值得吸收的是从真实主体确定方向、拒绝不问场景的模板，以及边实现边批评；其网页首屏、强调字体、色板或展示性动效不能取代 Nearpane 的批准设计。[Vercel Web Design Guidelines](https://github.com/vercel-labs/agent-skills/blob/main/skills/web-design-guidelines/SKILL.md)提供依据具体代码找问题的方法，合规审阅本身不等于审美创造；Web 语义只用于相关网页宿主，原生表面依原生规范。两者本轮只作为资料阅读，不安装、不执行，也不添加第二套流程。
 
-检验设计能力时，选一个正在处理但尚无现成答案的场景：能否发现关系上的问题，提出有效的不同选择，作出明确决定，并在改变内容、频率或状态后知道何时改判？若只能复述“轻盈、克制、统一”，就回到具体对象和画面。案例用于迁移判断，不是背标准答案；不建立分数或固定考题库。
+用一个尚无现成答案的场景检验判断。明确改进的是哪次操作，再改变内容、频率或状态，观察结论何时改变。
 
 ## 已有实现入口
 
