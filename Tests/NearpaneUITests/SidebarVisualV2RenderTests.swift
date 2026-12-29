@@ -233,7 +233,7 @@ struct SidebarVisualV2RenderTests {
         }
     }
 
-    @Test(arguments: [false, true], ["all", "mixed", "none", "initial", "study"])
+    @Test(arguments: [false, true], ["all", "mixed", "none", "initial", "study", "short"])
     func moduleManagementLayout(compact: Bool, profile: String) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -241,7 +241,7 @@ struct SidebarVisualV2RenderTests {
         let host = HostSession(store: MemoryConfigurationStore(), provider: UnavailableDesktopProvider(),
             includeSampleModules: false, coreFactories: modules.factories, publicRelease: true)
         let initial = profile == "initial"
-        let study = profile == "study"
+        let study = profile == "study" || profile == "short"
         let ids = study ? [BuiltinCatalog.memo, BuiltinCatalog.screenshots, BuiltinCatalog.tasks, BuiltinCatalog.lyrics]
             : initial ? [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.voice, BuiltinCatalog.screenshots,
                          BuiltinCatalog.lyrics, BuiltinCatalog.spaceManagement]
@@ -254,15 +254,17 @@ struct SidebarVisualV2RenderTests {
         if initial { nav.select(.modules) } else { nav.showModules() }
         let settings = SettingsView(host: host, inventory: SettingsScreenInventory(),
             previewExposure: SettingsPreviewExposure(), navigation: nav, domains: modules, placementChanged: {})
-        let size = initial ? CGSize(width: 790, height: 604)
+        let size = profile == "short" ? CGSize(width: 740, height: 520)
+            : initial ? CGSize(width: 790, height: 604)
             : (compact && !study ? CGSize(width: 740, height: 520) : CGSize(width: 920, height: 660))
         let (panel, view) = try await mounted(settings, size: size, dark: !compact, publishAccessibility: true)
         defer { panel.close() }
         let present = host.registry.manifests.map(\.id)
         let entries = Set(present.filter { active.contains($0) && DualSurfacePolicy.hasButton($0) })
         if initial { #expect(entries.count == 4 && !entries.contains(BuiltinCatalog.lyrics)) }
-        let identifiers = Set(present.filter { active.contains($0) }.map { "module-enabled-" + $0 })
+        var identifiers = Set(present.filter { active.contains($0) }.map { "module-enabled-" + $0 })
             .union(entries.map { "module-entry-" + $0 })
+        if study { identifiers.insert("main-nav-modules") }
         let nodes = try await accessibility(in: panel, requiring: identifiers)
         var frames: [CGRect] = []
         for id in present where active.contains(id) {
@@ -280,6 +282,12 @@ struct SidebarVisualV2RenderTests {
                 // Every location control lives in the same on-page strip
                 // beneath the gallery. It must never cover any card control.
                 #expect(location.width >= 44 && location.height >= 44)
+                if study || initial {
+                    // Keep the strip fully visible with enough air underneath
+                    // and avoid a lone next-section heading in the first view.
+                    let bottom = location.minY - panel.frame.minY - 4
+                    #expect((10...29).contains(bottom), "Bottom clearance: \(bottom)")
+                }
                 #expect(rect.minY - location.maxY >= 32)
                 if let open { #expect(!location.intersects(open.accessibilityFrame())) }
                 #expect(frames.allSatisfy { !$0.intersects(location) })
@@ -291,7 +299,32 @@ struct SidebarVisualV2RenderTests {
         #expect(!modules.voice.isListening && !host.isRunning)
         let name = initial ? (compact ? "initial-light" : "initial-dark")
             : (compact ? "compact-" : "regular-") + profile
-        _ = try bitmap(view, name: "modules-" + name)
+        let rendered = try bitmap(view, name: "modules-" + name)
+        if profile == "study" {
+            // Sample the actual 920 × 660 four-card study, not a color token.
+            // Keep accent, photos, text, toggles and accessibility outlines out
+            // of these regions. The source bitmap may be premultiplied.
+            func neutral(_ x: CGFloat, _ y: CGFloat) throws -> CGFloat {
+                let pixel = try color(rendered, at: CGPoint(x: x, y: y), logicalSize: size)
+                let rgb = [pixel.redComponent, pixel.greenComponent, pixel.blueComponent]
+                let spread = (rgb.max() ?? 0) - (rgb.min() ?? 0)
+                #expect(spread < 0.055, "Tint leaked into the neutral surface at \(x), \(y)")
+                return rgb.reduce(0, +) / 3
+            }
+            // Negative space beside the entry strip and the upper inset on
+            // the second row. The music cover must not darken the whole card.
+            _ = try neutral(340, 600)
+            let tasks = try neutral(405, 345)
+            let music = try neutral(751, 345)
+            #expect(abs(tasks - music) < 0.075)
+            // Outside the selected 21 pt mark, inside its fixed 32 pt cell.
+            let selected = try #require(nodes.first { $0.accessibilityIdentifier() == "main-nav-modules" })
+            let frame = selected.accessibilityFrame()
+            let x = frame.minX - panel.frame.minX + 26
+            let y = panel.frame.maxY - frame.midY
+            _ = try neutral(x - 13, y)
+            _ = try neutral(x + 13, y)
+        }
         // The reference intentionally fills the first viewport. Verify the
         // inactive group after scrolling the actual document all the way down.
         let inactive = present.filter { !active.contains($0) }
