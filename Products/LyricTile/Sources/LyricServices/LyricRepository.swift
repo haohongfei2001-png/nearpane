@@ -434,6 +434,13 @@ public actor LyricRepository {
         catch { index.adjustments[key] = previous; throw error }
     }
 
+    // Consult the index from before pruning. A known automatic copy can
+    // share a name with a binding. A stray namesake without that provenance
+    // might be a recovery copy and must not be adopted as cache.
+    private func unverifiedNamesakes(in snapshot: StoreIndex) -> Set<String> {
+        Set(snapshot.bindings.values).subtracting(snapshot.automatic.values.map(\.file))
+    }
+
     /// Only automatic artifacts are removed. User imports/bindings and their offsets are protected.
     public func clearCache() async throws {
         try loadIfNeeded()
@@ -444,7 +451,9 @@ public actor LyricRepository {
         cacheEpoch &+= 1
         do {
             try createPrivateDirectory(automaticURL)
-            for file in try FileManager.default.contentsOfDirectory(at: automaticURL, includingPropertiesForKeys: nil) {
+            let unverified = unverifiedNamesakes(in: previous)
+            for file in try FileManager.default.contentsOfDirectory(at: automaticURL, includingPropertiesForKeys: nil)
+                where !unverified.contains(file.lastPathComponent) {
                 try removeEnvelope(file: file.lastPathComponent)
             }
         } catch { throw LyricRepositoryError.storageUnavailable }
@@ -652,7 +661,7 @@ public actor LyricRepository {
             // durable. Failed repair must preserve the old on-disk evidence.
             if !index.discardedCacheMetadata,
                let files = try? FileManager.default.contentsOfDirectory(at: automaticURL, includingPropertiesForKeys: nil) {
-                let referenced = Set(index.automatic.values.map(\.file))
+                let referenced = Set(index.automatic.values.map(\.file)).union(unverifiedNamesakes(in: previous))
                 for file in files where !referenced.contains(file.lastPathComponent) {
                     // This directory may contain unrelated recovery files;
                     // only reap names created by the automatic envelope store.
