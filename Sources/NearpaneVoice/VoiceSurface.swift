@@ -418,8 +418,8 @@ public struct VoiceSurface: View {
                 if module.draftBinding != nil {
                     Button("停止直接输入") { module.unbindDraft() }
                 } else {
-                    Button("绑定当前草稿并直接输入") { Task { await module.bindCurrentDraft() } }
-                        .disabled(module.bindingDraft || module.inserting)
+                    Button("绑定当前草稿并直接输入") { module.bindCurrentDraft() }
+                        .disabled(module.bindingDraft || module.inserting || !module.canBindDraft)
                 }
             }
         }

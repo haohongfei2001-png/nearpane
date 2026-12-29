@@ -1245,6 +1245,45 @@ extension VoiceArchiveTests {
         try await reopened.close()
     }
 
+    @Test(arguments: ["opening", "written", "different", "identical"])
+    func adoptReviewedRevisionAfterRefusedDraftOnlyRetiresItsOwnVersion(action: String) async throws {
+        let dir = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try SaytileStore(directory: dir)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, notify in ScriptedInput(notify) })
+        try module.start()
+        await module.waitForTransition()
+        let id = try await store.createRecording().id
+        try await store.finishRecording(id: id)
+        let original = try await store.saveEdit(recordingID: id, text: "正文")
+        try await store.saveBoardDraft(recordingID: id, text: "A", basedOn: original.id)
+        let edit = try #require(await module.boardEdit(id))
+        if action == "written" {
+            module.stageDraft(id, text: "上次写入", base: edit.base)
+            #expect(await module.finishDraftSaving())
+        }
+        let db = try StoreDatabase(url: dir.appendingPathComponent("Saytile.sqlite"))
+        try db.execute("CREATE TRIGGER deny_draft BEFORE INSERT ON editing_drafts BEGIN SELECT RAISE(ABORT, 'fixture'); END")
+        module.stageDraft(id, text: "B", base: edit.base)
+        #expect(await module.finishDraftSaving() == false)
+        _ = try await store.saveEdit(recordingID: id, text: "C", clearingDraftMatching: "C", basedOn: original.id)
+        #expect(await module.saveEdit(id, text: "B", base: edit.base) == false)
+        #expect(module.pendingDraftCopy == "B")
+        let reviewed = try #require(module.boardEditConflicts[id])
+        try db.execute("DROP TRIGGER deny_draft")
+        try db.close()
+        let other: String? = action == "different" ? "D" : action == "identical" ? "A" : nil
+        if let other { try await store.saveBoardDraft(recordingID: id, text: other, basedOn: original.id) }
+        #expect(await module.discardDraft(id, base: edit.base, reviewed: reviewed))
+        #expect(await module.finishDraftSaving())
+        module.stop()
+        await module.waitForTransition()
+        let reopened = try SaytileStore(directory: dir)
+        #expect(try await reopened.recording(id: id)?.text == "C")
+        #expect(try await reopened.loadDraft(recordingID: id) == other)
+        try await reopened.close()
+    }
+
     @Test(arguments: ["save-recovered", "late-cancel", "late-save", "two-failures", "late-type", "replaced"])
     func failedDraftSettlementBelongsToItsEditor(action: String) async throws {
         let dir = VoiceTests().directory()

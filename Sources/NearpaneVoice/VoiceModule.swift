@@ -212,18 +212,31 @@ public final class VoiceModule: HostModule {
     @ObservationIgnored private var makeManualInput: ManualInputFactory?
     @ObservationIgnored private var manualInput: NearpaneManualInsertion?
     @ObservationIgnored private var manualTask: Task<Void, Never>?
+    var canBindDraft: Bool { active && store != nil }
     var offersManualInput: Bool { makeManualInput != nil }
     private(set) var draftBinding: VoiceDraftBinding?
     private(set) var bindingDraft = false
 
-    func bindCurrentDraft() async {
+    /// Capture on the menu event. An unavailable store must never defer target selection.
+    @discardableResult func bindCurrentDraft() -> Task<Void, Never>? {
+        guard active, let store, let makeManualInput, draftBinding == nil, !inserting, !bindingDraft else { return nil }
         let epoch = generation
-        if active && store == nil { await transition?.value }
-        guard active, generation == epoch, let store, offersManualInput, draftBinding == nil, !inserting, !bindingDraft else { return }
+        let binding: VoiceDraftBinding
+        do { binding = VoiceDraftBinding(store: store, gesture: try makeManualInput(store)) }
+        catch {
+            insertionNotice = "请确认辅助功能权限并在目标草稿中放置光标。"
+            return nil
+        }
         bindingDraft = true
-        defer { bindingDraft = false }
-        let binding = VoiceDraftBinding(store: store, input: NativeInputCoordinator(store: store))
         draftBinding = binding
+        return Task { [self] in
+            defer { bindingDraft = false }
+            guard active, generation == epoch, draftBinding === binding else { binding.stop(); return }
+            await connectDraft(binding, epoch: epoch)
+        }
+    }
+
+    private func connectDraft(_ binding: VoiceDraftBinding, epoch: Int) async {
         do {
             try await withPanelRead { _ in
                 try await binding.bind { [weak self, weak binding] in
@@ -263,13 +276,14 @@ public final class VoiceModule: HostModule {
     }
     private var failedDrafts: [UUID: [PendingDraft]] = [:]
     // An identical starting revision does not identify the writer of a draft.
-    @ObservationIgnored private var writtenDrafts: [UUID: (text: String, opening: BoardEditBase)] = [:]
+    @ObservationIgnored private var writtenDrafts: [UUID: (text: String, opening: BoardEditBase, stamp: String)] = [:]
     // A nil preferred revision is itself a meaningful starting version.
     struct BoardEditBase: Sendable {
         let revision: UUID?
         // Each editor may replace only what it opened or subsequently wrote.
         let session = UUID()
         var draftAtOpen: String? = nil
+        var stamp: String? = nil
     }
     struct BoardEditConflict: Identifiable {
         let id = UUID()
@@ -1274,10 +1288,10 @@ public final class VoiceModule: HostModule {
             return try await withPanelRead { store -> (text: String, base: BoardEditBase)? in
                 _ = await draftWrite?.value
                 guard let row = try await store.recording(id: id) else { return nil }
-                let draft = try await store.archiveDraft(recordingID: id)
+                let draft = try await store.boardDraft(recordingID: id)
                 guard active, generation == epoch, !Task.isCancelled else { return nil }
                 let pending = failedDrafts[id]?.last
-                let base = pending?.opening ?? draft.map { BoardEditBase(revision: $0.base, draftAtOpen: $0.text) }
+                let base = pending?.opening ?? draft.map { BoardEditBase(revision: $0.base, draftAtOpen: $0.text, stamp: $0.stamp) }
                     ?? BoardEditBase(revision: row.preferredRevisionID)
                 return (pending?.text ?? draft?.text ?? row.text, base)
             }
@@ -1297,21 +1311,22 @@ public final class VoiceModule: HostModule {
             // Draft-only callers may have no explicit editor snapshot. Resolve
             // their base before the write so an aborted INSERT cannot lose it.
             if opening == nil {
-                if let draft = try await store.archiveDraft(recordingID: id) {
-                    opening = BoardEditBase(revision: draft.base, draftAtOpen: draft.text)
+                if let draft = try await store.boardDraft(recordingID: id) {
+                    opening = BoardEditBase(revision: draft.base, draftAtOpen: draft.text, stamp: draft.stamp)
                 } else if let row = try await store.recording(id: id) {
                     opening = BoardEditBase(revision: row.preferredRevisionID)
                 }
             }
             guard let opening else { throw StoreError.missingRecording }
             let prior = writtenDrafts[id]
-            let expected = prior?.opening.session == opening.session ? prior?.text : opening.draftAtOpen
-            try await store.saveBoardDraft(recordingID: id, text: text, basedOn: opening.revision,
-                checkingCurrent: true, previousText: expected)
+            let own = prior?.opening.session == opening.session
+            let stamp = try await store.saveBoardDraft(recordingID: id, text: text, basedOn: opening.revision,
+                checkingCurrent: true, previousText: own ? prior?.text : opening.draftAtOpen,
+                previousStamp: own ? prior?.stamp : opening.stamp)
             removeFailure(id, at: pending)
             // Admitted saves still run after stop(). Retire ownership only after
             // the existing drain barrier has finished all queued edits.
-            writtenDrafts[id] = (text, opening)
+            writtenDrafts[id] = (text, opening, stamp)
             refreshDraftSearch()
         } catch {
             removeFailure(id, at: pending)
@@ -1337,24 +1352,20 @@ public final class VoiceModule: HostModule {
         let starting = base ?? boardEditBases[id]
         if let reviewed, boardEditConflicts[id]?.id != reviewed.id { return false }
         guard let change = queueEdit(failure: "无法取消修改草稿。", recording: id, { [self] store in
-            var remaining: String?
-            if let reviewed {
-                do {
-                    try await store.discardReviewedBoardDraft(recordingID: id, text: reviewed.local,
-                                                              revision: reviewed.saved.preferredRevisionID)
-                } catch StoreError.archiveEditingConflict(let saved) {
-                    if generation == epoch {
-                        boardEditConflicts[id] = BoardEditConflict(saved: saved, local: reviewed.local)
-                    }
-                    throw StoreError.archiveEditingConflict(saved)
-                }
-            } else {
-                let opening = starting ?? failedDrafts[id]?.last?.opening
-                let previous = writtenDrafts[id]
-                let useWrite = opening == nil || previous?.opening.session == opening?.session
+            let opening = starting ?? failedDrafts[id]?.last?.opening
+            let previous = writtenDrafts[id]
+            let own = opening == nil || previous?.opening.session == opening?.session
+            let remaining: String?
+            do {
                 remaining = try await store.discardMatchingBoardDraft(recordingID: id,
-                    previousText: useWrite ? previous?.text : opening?.draftAtOpen,
-                    base: useWrite ? previous?.opening.revision : opening?.revision)
+                    previousText: own ? previous?.text : opening?.draftAtOpen,
+                    base: own ? previous?.opening.revision : opening?.revision,
+                    stamp: own ? previous?.stamp : opening?.stamp, reviewed: reviewed?.saved)
+            } catch StoreError.archiveEditingConflict(let saved) {
+                if generation == epoch, let reviewed {
+                    boardEditConflicts[id] = BoardEditConflict(saved: saved, local: reviewed.local)
+                }
+                throw StoreError.archiveEditingConflict(saved)
             }
             settleDraft(id, for: starting)
             boardEditBases[id] = nil
@@ -1376,7 +1387,7 @@ public final class VoiceModule: HostModule {
                   boardEditConflicts[id]?.id == reviewed.id else { return false }
         }
         guard let change = queueEdit(failure: "修改尚未保存，请重试。", recording: id, { [self] store in
-            let draft = try await store.archiveDraft(recordingID: id)
+            let draft = try await store.boardDraft(recordingID: id)
             // A rejected first keystroke leaves the draft seen at open in SQLite.
             // A manual save may retire that exact draft or our last write, never a replacement.
             let opening = starting ?? failedDrafts[id]?.last?.opening
@@ -1384,7 +1395,7 @@ public final class VoiceModule: HostModule {
             let ownWrite = opening == nil || prior?.opening.session == opening?.session
             let expected = ownWrite ? prior?.text : opening?.draftAtOpen
             let expectedBase = ownWrite ? prior?.opening.revision : opening?.revision
-            let matching = draft?.base == expectedBase &&
+            let matching = draft?.base == expectedBase && draft?.stamp == (ownWrite ? prior?.stamp : opening?.stamp) &&
                 expected.map { draft?.text.utf16.elementsEqual($0.utf16) == true } == true
             let replacesDraft = matching && (starting == nil || pendingIndex(id, for: starting) != nil)
             let submittedDraft = replacesDraft ? (expected ?? text) : text

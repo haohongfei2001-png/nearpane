@@ -111,6 +111,7 @@ import ApplicationServices
     var revoked = false
     private var dispatched = false
     private var domainObserving = false
+    var continuous = false
 
     init(access: any InputAccess, expired: @escaping () -> Bool) throws {
         guard access.hasPermission else { throw NativeInputError.permission }
@@ -128,12 +129,12 @@ import ApplicationServices
         }
     }
 
-    var hasPermission: Bool { !revoked && !expired() && access.hasPermission }
+    var hasPermission: Bool { !revoked && (continuous || !expired()) && access.hasPermission }
     func snapshot() throws -> InputTargetSnapshot {
         guard hasPermission else { throw NativeInputError.targetChanged }
         let current = try access.snapshot()
         guard current.sameTarget(as: target), current.canSetSelectedText,
-              !current.isWeb || current.pageContextComplete, dispatched || current == target else {
+              !current.isWeb || current.pageContextComplete, continuous || dispatched || current == target else {
             throw NativeInputError.targetChanged
         }
         return current
@@ -171,6 +172,19 @@ import ApplicationServices
         // one. Keep the gesture watcher across that await, until its replacement.
         if revoked || domainObserving { access.stopObserving() }
     }
+    func snapshotAfterIssuedWebInsertion() throws -> InputTargetSnapshot {
+        guard continuous else { return try snapshot() }
+        guard hasPermission else { throw NativeInputError.targetChanged }
+        let current = try access.snapshotAfterIssuedWebInsertion()
+        guard current.sameTarget(as: target) else { throw NativeInputError.targetChanged }
+        return current
+    }
+    func replaceOwned(_ expectedText: String, with replacement: String, start: Int,
+                      witness: String, at expected: InputTargetSnapshot, isCurrent: @MainActor () -> Bool) throws -> Bool {
+        guard continuous, try snapshot() == expected else { return false }
+        return try access.replaceOwned(expectedText, with: replacement, start: start, witness: witness,
+                                       at: expected, isCurrent: isCurrent)
+    }
     func matchesText(_ text: String, utf16Start: Int, at expected: InputTargetSnapshot) -> Bool? {
         guard hasPermission else { return nil }
         return access.matchesText(text, utf16Start: utf16Start, at: expected)
@@ -207,6 +221,17 @@ import ApplicationServices
 
     public func bind() async throws {
         _ = try await coordinator.bindCurrentTarget(purpose: .manual)
+    }
+    /// Use the same click-time field, page, caret and change observer for a
+    /// continuous connection. Only a completed binding may outlive the gesture.
+    public func bindContinuous() async throws -> NativeInputCoordinator {
+        try await coordinator.bindCurrentTarget(purpose: .continuous)
+        guard coordinator.binding != nil, guardAccess.hasPermission else {
+            finish()
+            throw NativeInputError.targetChanged
+        }
+        guardAccess.continuous = true
+        return coordinator
     }
     public func insert(recording: UUID, revision: UUID) async -> NativeInputResult {
         await coordinator.insert(recordingID: recording, revisionID: revision)

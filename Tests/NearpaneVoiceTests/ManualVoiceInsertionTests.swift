@@ -109,13 +109,36 @@ import Testing
         return (module, field, dir)
     }
 
+    @Test(arguments: ["field", "window", "page", "caret", "returned", "stop", "stable"])
+    func continuousBindingTakesItsOnlyTargetBeforeYielding(change: String) async throws {
+        let (module, field, dir) = try await fixture()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let binding = try #require(module.bindCurrentDraft())
+        #expect(field.readCount == 1)
+        switch change {
+        case "field": field.target.elementID = UUID()
+        case "window": field.target.windowID = UUID()
+        case "page": field.target.pageIdentity = "another"
+        case "caret": field.target.selectionLocation = 1
+        case "returned": field.observed?(.focusOrDocument)
+        case "stop": module.stop()
+        default: break
+        }
+        await binding.value
+        #expect((module.draftBinding?.isBound == true) == (change == "stable"))
+        #expect(field.sent.isEmpty)
+        module.stop()
+        await module.waitForTransition()
+        #expect(field.observed == nil)
+    }
+
     @Test func directBindingExcludesHistoryAndDoesNotReplayAfterFocusChange() async throws {
         let dir = VoiceTests().directory()
         defer { try? FileManager.default.removeItem(at: dir) }
         let store = try SaytileStore(directory: dir)
         let field = SelectedField()
-        let coordinator = NativeInputCoordinator(store: store, access: field)
-        let binding = VoiceDraftBinding(store: store, input: coordinator)
+        let gesture = try NearpaneManualInsertion(store: store, access: field, expired: { false })
+        let binding = VoiceDraftBinding(store: store, gesture: gesture)
         func finish(_ text: String) async throws {
             let row = try await store.createRecording()
             let ticket = try await store.beginRecognition(recordingID: row.id)

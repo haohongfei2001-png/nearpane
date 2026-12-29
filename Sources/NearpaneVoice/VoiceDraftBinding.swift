@@ -6,31 +6,37 @@ import SaytileKit
 @MainActor
 final class VoiceDraftBinding {
     private let store: SaytileStore
-    private let input: NativeInputCoordinator
+    private let gesture: NearpaneManualInsertion
+    private var input: NativeInputCoordinator?
     private var pending = false
     private var task: Task<Void, Never>?
-    var isBound: Bool { input.binding != nil }
+    var isBound: Bool { input?.binding != nil }
 
-    init(store: SaytileStore, input: NativeInputCoordinator) {
+    init(store: SaytileStore, gesture: NearpaneManualInsertion) {
         self.store = store
-        self.input = input
+        self.gesture = gesture
     }
 
     func bind(onLost: @escaping @MainActor () -> Void) async throws {
-        try await input.bindCurrentTarget()
-        input.onBindingInvalidated = onLost
+        let connected = try await gesture.bindContinuous()
+        input = connected
+        connected.onBindingInvalidated = { [weak self] in
+            self?.stop()
+            onLost()
+        }
     }
 
     @discardableResult func stop() -> Task<Void, Never>? {
-        input.onBindingInvalidated = nil
-        input.invalidate()
+        input?.onBindingInvalidated = nil
+        gesture.finish()
+        input = nil
         pending = false
         task?.cancel()
         return task
     }
 
     @discardableResult func publish() -> Task<Void, Never>? {
-        guard isBound else { return nil }
+        guard isBound, let input else { return nil }
         pending = true
         if let task { return task }
         let work = Task { @MainActor [weak self] in
