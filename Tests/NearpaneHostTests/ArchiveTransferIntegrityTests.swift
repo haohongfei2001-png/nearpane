@@ -681,6 +681,33 @@ struct ArchiveTransferIntegrityTests {
         }
     }
 
+    @Test func aReplacedStagingDirectoryIsNeverDeletedOrPublished() throws {
+        try fixture { source, target in
+            let fm = FileManager.default
+            let root = source.appendingPathComponent("Nearpane")
+            try Data("asset".utf8).write(to: source.appendingPathComponent("Riftlet/media/a.png"))
+            let original = target.appendingPathComponent("moved")
+            let concurrent = PersonalArchive(root: root) { destination in
+                let files = try fm.contentsOfDirectory(at: destination, includingPropertiesForKeys: nil)
+                guard let path = files.first(where: { $0.lastPathComponent.hasPrefix("Nearpane Incomplete ") })
+                else { return Int64.max }
+                try fm.moveItem(at: path, to: original)
+                try fm.createDirectory(at: path, withIntermediateDirectories: false)
+                try Data("external".utf8).write(to: path.appendingPathComponent("keep.txt"))
+                return Int64.max
+            }
+            #expect(throws: PersonalArchive.Failure.incomplete) { try concurrent.backup(to: target) }
+            let folders = try fm.contentsOfDirectory(at: target, includingPropertiesForKeys: nil)
+            try #require(folders.count == 2)
+            let other = try #require(folders.first { $0.lastPathComponent.hasPrefix("Nearpane Incomplete ") })
+            let marker = other.appendingPathComponent("keep.txt")
+            #expect(try Data(contentsOf: marker) == Data("external".utf8))
+            #expect(try Data(contentsOf: original.appendingPathComponent("Riftlet/media/a.png")) == Data("asset".utf8))
+            _ = try PersonalArchive(root: root).backup(to: target)
+            #expect(try Data(contentsOf: marker) == Data("external".utf8))
+        }
+    }
+
     @Test func largeCopyRechecksCapacityAndCleansStagingOnBackupAndRecovery() throws {
         try fixture { source, target in
             let fm = FileManager.default
@@ -690,7 +717,7 @@ struct ArchiveTransferIntegrityTests {
             let constrained = PersonalArchive(root: root) { destination in
                 // Simulate a competing writer taking the free space after the first batch.
                 let stage = try FileManager.default.contentsOfDirectory(at: destination, includingPropertiesForKeys: nil)
-                    .first { $0.lastPathComponent.hasPrefix(".nearpane-staging-") }
+                    .first { $0.lastPathComponent.hasPrefix("Nearpane Incomplete ") }
                 guard let stage else { return Int64.max }
                 let copied = try FileManager.default.contentsOfDirectory(atPath: stage.appendingPathComponent("Riftlet/media").path)
                 #expect(copied.count == 128)
@@ -733,7 +760,7 @@ struct ArchiveTransferIntegrityTests {
                 let fm = FileManager.default
                 // The final capacity check runs after copying and hashing the last item.
                 guard let stage = try fm.contentsOfDirectory(at: destination, includingPropertiesForKeys: nil)
-                    .first(where: { $0.lastPathComponent.hasPrefix(".nearpane-staging-") }) else { return Int64.max }
+                    .first(where: { $0.lastPathComponent.hasPrefix("Nearpane Incomplete ") }) else { return Int64.max }
                 let item = (edit == .source ? input : stage).appendingPathComponent(path)
                 if edit == .manifest {
                     let index = stage.appendingPathComponent("Nearpane-Backup.json")
@@ -775,7 +802,7 @@ struct ArchiveTransferIntegrityTests {
             let original = try? Data(contentsOf: item)
             let concurrent = PersonalArchive(root: root) { destination in
                 if try FileManager.default.contentsOfDirectory(atPath: destination.path)
-                    .contains(where: { $0.hasPrefix(".nearpane-staging-") }) {
+                    .contains(where: { $0.hasPrefix("Nearpane Incomplete ") }) {
                     try Data("changed".utf8).write(to: item, options: .atomic)
                 }
                 return Int64.max

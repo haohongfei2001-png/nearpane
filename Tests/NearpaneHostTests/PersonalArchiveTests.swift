@@ -99,6 +99,32 @@ struct PersonalArchiveTests {
     }
 #endif
 
+    @Test func cancellationAfterSpeechFolderReplacementNeverRemovesItsNewOwner() async throws {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: base) }
+        let root = base.appendingPathComponent("support/Nearpane")
+        try put("private", "Voice/Saytile.sqlite", in: root)
+        let target = base.appendingPathComponent("copies")
+        try fm.createDirectory(at: target, withIntermediateDirectories: false)
+        let moved = target.appendingPathComponent("moved")
+        await #expect(throws: PersonalArchive.Failure.incomplete) {
+            _ = try await PersonalArchive(root: root).backup(to: target, voiceBytes: 1) { speech in
+                let original = speech.deletingLastPathComponent()
+                try Data([1]).write(to: speech.appendingPathComponent("part"))
+                try fm.moveItem(at: original, to: moved)
+                try fm.createDirectory(at: original, withIntermediateDirectories: false)
+                try Data([2]).write(to: original.appendingPathComponent("keep"))
+                throw CancellationError()
+            }
+        }
+        let folders = try fm.contentsOfDirectory(at: target, includingPropertiesForKeys: nil)
+        try #require(folders.count == 2)
+        let other = try #require(folders.first { $0.lastPathComponent.hasPrefix("Nearpane Incomplete ") })
+        #expect(try Data(contentsOf: other.appendingPathComponent("keep")) == Data([2]))
+        #expect(try Data(contentsOf: moved.appendingPathComponent("VoiceExport/part")) == Data([1]))
+    }
+
     @Test(arguments: ["text", "wave", "bad", "link", "stop", "space", "edit"])
     func speechSupplementHasItsOwnVerifiedNamespace(_ scenario: String) async throws {
         let fm = FileManager.default

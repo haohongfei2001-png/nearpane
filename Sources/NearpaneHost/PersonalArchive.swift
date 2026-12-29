@@ -53,6 +53,7 @@ struct PersonalArchive: Sendable {
         case previousFolder = "旧版文件板的 files 目录被文件占用。请先在访达中保留并移开该文件，再重试。"
         case empty = "还没有可备份的资料。"
         case pendingOnly = "未找到可备份的已入库资料。请检查 Riftlet/captures 文件夹，确认并另存需要的截图原件。"
+        case incomplete = "未能安全清理临时副本。请检查目标位置中的「Nearpane Incomplete」文件夹，确认内容后再处理。"
         case voiceUnavailable = "未找到可读取的语音记录。其他资料仍可单独备份。"
         var errorDescription: String? { rawValue }
     }
@@ -437,6 +438,40 @@ struct PersonalArchive: Sendable {
               db.st_mode & S_IFMT == S_IFREG, db.st_nlink == 1, db.st_size > 0 else { throw Failure.voiceUnavailable }
     }
 
+    /// One private directory for both speech and the archive. If the process
+    /// dies it stays visibly incomplete. Never sweep an old name on restart.
+    private final class Staging {
+        let id = UUID().uuidString
+        let url: URL
+        private let descriptor: Int32
+
+        init(in target: URL) throws {
+            let location = target.appendingPathComponent("Nearpane Incomplete " + id, isDirectory: true)
+            try FileManager.default.createDirectory(at: location, withIntermediateDirectories: false,
+                                                    attributes: [.posixPermissions: 0o700])
+            let fd = open(location.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+            guard fd >= 0 else { throw Failure.incomplete }
+            descriptor = fd
+            url = location
+        }
+
+        deinit { close(descriptor) }
+
+        // Hold the original directory open so a replacement cannot reuse its inode.
+        func verify() throws {
+            var held = stat(), current = stat()
+            guard fstat(descriptor, &held) == 0, lstat(url.path, &current) == 0,
+                  current.st_mode & S_IFMT == S_IFDIR, held.st_dev == current.st_dev,
+                  held.st_ino == current.st_ino else { throw Failure.incomplete }
+        }
+
+        func discard() throws {
+            try verify()
+            do { try FileManager.default.removeItem(at: url) }
+            catch { throw Failure.incomplete }
+        }
+    }
+
     struct Transfer: Sendable {
         let folder: URL
         let notices: Notices
@@ -455,17 +490,22 @@ struct PersonalArchive: Sendable {
         let before = try report(inspectCaptures: false)
         guard voiceBytes > 0, voiceBytes <= Int64.max - before.size else { throw Failure.invalid }
         try Self.checkSpace(required: before.size + voiceBytes, available: capacity(target))
-        let temp = target.appendingPathComponent(".nearpane-speech-" + UUID().uuidString)
-        try fm.createDirectory(at: temp, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
-        defer { try? fm.removeItem(at: temp) }
-        let supplemental = temp.appendingPathComponent("VoiceExport")
-        try fm.createDirectory(at: supplemental, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
-        try await stageVoice(supplemental)
-        try Task.checkCancellation()
-        let files = try Self.speechFiles(in: temp)
-        guard files.reduce(Int64(0), { $0 + $1.size }) == voiceBytes, try report(inspectCaptures: false).items == before.items
-        else { throw Failure.changed }
-        return try transfer(from: self, destination: target, expected: nil, speech: (supplemental, files))
+        let staging = try Staging(in: target)
+        let files: [Item]
+        do {
+            let supplemental = staging.url.appendingPathComponent("VoiceExport")
+            try fm.createDirectory(at: supplemental, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+            try await stageVoice(supplemental)
+            try Task.checkCancellation()
+            try staging.verify()
+            files = try Self.speechFiles(in: staging.url)
+            guard files.reduce(Int64(0), { $0 + $1.size }) == voiceBytes,
+                  try report(inspectCaptures: false).items == before.items else { throw Failure.changed }
+        } catch {
+            try staging.discard()
+            throw error
+        }
+        return try transfer(from: self, destination: target, expected: nil, speech: (staging, files))
     }
 
     private struct RecoverySource: Sendable {
@@ -637,12 +677,18 @@ struct PersonalArchive: Sendable {
     }
 
     private func transfer(from original: Self, destination: URL, expected: RecoverySource?,
-                          speech: (URL, [Item])? = nil, writingOnly: Bool = false) throws -> Transfer {
+                          speech: (Staging, [Item])? = nil, writingOnly: Bool = false) throws -> Transfer {
+        var pending = speech?.0
         do {
             return try copyVerified(from: original, destination: destination, expected: expected,
-                                    speech: speech, writingOnly: writingOnly)
-        } catch CocoaError.fileWriteOutOfSpace { throw Failure.lowSpace }
-        catch POSIXError.ENOSPC { throw Failure.lowSpace }
+                                    staging: &pending, speech: speech?.1, writingOnly: writingOnly)
+        } catch {
+            try pending?.discard()
+            switch error {
+            case CocoaError.fileWriteOutOfSpace, POSIXError.ENOSPC: throw Failure.lowSpace
+            default: throw error
+            }
+        }
     }
 
     private func validateTarget(_ target: URL, excluding extra: [URL]) throws {
@@ -654,7 +700,7 @@ struct PersonalArchive: Sendable {
     }
 
     private func copyVerified(from original: Self, destination: URL, expected: RecoverySource?,
-                              speech: (URL, [Item])?, writingOnly requestedWritingOnly: Bool) throws -> Transfer {
+                              staging pending: inout Staging?, speech: [Item]?, writingOnly requestedWritingOnly: Bool) throws -> Transfer {
         let target = destination.resolvingSymlinksInPath().standardizedFileURL
         try validateTarget(target, excluding: expected == nil ? [] : [original.support])
         let restoresSpeech = expected?.version == 2
@@ -682,10 +728,10 @@ struct PersonalArchive: Sendable {
         if let expected, Set(expected.files.keys) != Set(before.items.map(\.path)) { throw Failure.invalid }
         var remaining = writingOnly ? 0 : before.size
         try Self.checkSpace(required: remaining, available: capacity(target))
-        let id = UUID().uuidString
-        let stage = target.appendingPathComponent(".nearpane-staging-" + id, isDirectory: true)
-        try fm.createDirectory(at: stage, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
-        defer { try? fm.removeItem(at: stage) }
+        let staging = try pending ?? Staging(in: target)
+        pending = staging
+        try staging.verify()
+        let stage = staging.url
         var digests: [String: String] = [:]
         var verified: [Item] = []
         var copiedSinceCheck: Int64 = 0
@@ -693,6 +739,7 @@ struct PersonalArchive: Sendable {
             try Task.checkCancellation()
             if (offset > 0 && offset.isMultiple(of: 128)) || copiedSinceCheck >= Self.reserve {
                 try Self.checkSpace(required: remaining, available: capacity(target))
+                try staging.verify()
                 copiedSinceCheck = 0
             }
             let input = original.support.appendingPathComponent(entry.path)
@@ -721,9 +768,8 @@ struct PersonalArchive: Sendable {
             remaining -= entry.size
             copiedSinceCheck += entry.size
         }
-        if let (folder, entries) = speech {
-            // Same-volume handoff: large WAV files are never duplicated in staging.
-            try fm.moveItem(at: folder, to: stage.appendingPathComponent("VoiceExport"))
+        if let entries = speech {
+            // Speech was exported into the same directory. No second copy or move.
             guard try Self.speechFiles(in: stage) == entries else { throw Failure.changed }
             for entry in entries {
                 try Task.checkCancellation()
@@ -779,6 +825,7 @@ struct PersonalArchive: Sendable {
         try Self.checkSpace(required: 0, available: capacity(target))
         // Validate the destination as well. Earlier files may have changed while
         // copying later ones. Recheck descriptor stamps without rehashing all media.
+        try staging.verify()
         let staged = PersonalArchive(root: stage.appendingPathComponent("Nearpane"))
         guard try original.list(speech: restoresSpeech, writingOnly: writingOnly) == before.items,
               try (writingOnly || original.journalStamps(liveDatabase: live) == journal),
@@ -791,8 +838,9 @@ struct PersonalArchive: Sendable {
         let date = Date().ISO8601Format().replacingOccurrences(of: ":", with: "-")
         let recoveryName = writingOnly ? "Nearpane Writing " : "Nearpane Recovered "
         let backupName = writingOnly ? "Nearpane Writing Backup " : "Nearpane Backup "
-        let name = (expected == nil ? backupName : recoveryName) + date + "-" + id.prefix(8)
+        let name = (expected == nil ? backupName : recoveryName) + date + "-" + staging.id.prefix(8)
         let final = target.appendingPathComponent(name, isDirectory: true)
+        try staging.verify()
         try fm.moveItem(at: stage, to: final)
         return Transfer(folder: final, notices: Notices(health: health, omittedCaptures: omitted, media: media),
                         writingHashes: Self.writingHashes(in: digests))
