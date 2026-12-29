@@ -19,13 +19,12 @@ exports.styles = `
     }
     & main[data-np-dot] {
       --np-top: max(var(--np-row), var(--np-footer, var(--np-row)));
-      &[data-np-dot="read"] { --np-top: var(--np-row) }
       & .messages-scroll {
         inset-block: calc(var(--np-top) + var(--np-tools)) 0 !important;
         clip-path: none !important; scroll-padding-block: 0 !important;
         scroll-behavior: auto !important;
         & > .message-list, & > .message-list:only-child {
-          padding: 2px 10px var(--np-tail, 0px) !important;
+          padding: 2px 10px 0 !important;
           box-sizing: border-box !important
         }
         & > .message-list + [data-np-spacer]:empty { block-size: 0 !important }
@@ -76,21 +75,6 @@ exports.styles = `
         }
         &[data-np-dot="empty"] > .conversation-footer { padding-inline-end: 110px !important }
         &[data-np-dot="empty"] .composer-wrap .justify-self-end { display: none !important }
-        &[data-np-dot="read"] > .conversation-footer { display: none !important }
-        /* While streaming keep the provider's actual Stop button next to
-           the question, without reopening a blank composer underneath. */
-        &[data-np-dot="stop"] .composer-wrap div:has(> .justify-self-end) > div:has(.ProseMirror) {
-          display: none !important
-        }
-        &[data-np-dot="stop"] .justify-self-end {
-          gap: 2px !important;
-          & button {
-            appearance: none !important; border: 0 !important; color: inherit !important;
-            background-color: transparent !important; cursor: pointer;
-            &:last-child { background-color: color-mix(in srgb, currentColor 9%, transparent) !important }
-            &:hover { background-color: color-mix(in srgb, currentColor 16%, transparent) !important }
-          }
-        }
       }
       &[data-np-tools] > .conversation-footer > .h-0 > button {
         position: fixed !important; inset: 1px 4px auto auto !important
@@ -131,19 +115,13 @@ exports.mount = function mountQuestionRow(enabled) {
     button:hover { background:color-mix(in srgb, currentColor 6%, transparent) }
     button:active { background:color-mix(in srgb, currentColor 12%, transparent) }
     button:focus-visible { outline: 2px solid currentColor; outline-offset:-2px }
-    button:first-child { min-width:0; flex:1; justify-content:flex-start; padding:0 3px }
-    div[data-stop] button:first-child { margin-right:calc(var(--np-key) + 6px) }
-    div[data-pair] button:first-child { margin-right:calc(2 * var(--np-key) + 8px) }
-    button:disabled { cursor:default }
-    button:disabled:hover { background:transparent }
-    span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:14px; font-weight:600 }
     button:last-child::after {
       content:""; width:3px; height:3px; border-radius:50%; background:currentColor;
       box-shadow:-5px 0 currentColor, 5px 0 currentColor
     }
     /* Reserve the full width of the original button plus its insets.
        Both positions are relative to the pane, not the viewport. */
-    button:nth-child(3) { margin-right:calc(var(--np-key) + 10px) }
+    button:first-child { margin-right:calc(var(--np-key) + 10px) }
     button[aria-expanded=true]::after {
       content:"×"; font-size:19px; width:auto; height:auto; background:none; box-shadow:none
     }
@@ -160,28 +138,14 @@ exports.mount = function mountQuestionRow(enabled) {
     bar.append(button)
     return button
   }
-  const title = action('', edit)
-  const subject = document.createElement('span')
-  title.append(subject)
-  const again = action('再问', edit)
   const paste = action('粘贴', requestPaste)
   const more = action('', () => {
     tools = !tools
     render()
   })
   more.setAttribute('aria-label','更多操作')
-  let pane, field, footer, log, list, spacer, route, prompt, pending, timer
-  let writing = false, tools = false, composing = false, frame, pasteReady, pasteRequest
-  let anchor, pinned = false, lastEdit
-  const normalize = text => text.replace(/\s+/g, ' ').trim()
-  const heading = text => text.length > 160 ? text.slice(0,159) + '…' : text
-  const roles = '[data-message-author-role],[data-author-role],.message-body'
-  const notUser = '[data-message-author-role]:not([data-message-author-role=user]),[data-author-role]:not([data-author-role=user]),[role=alert]'
-  const statuses = names => names.map(name =>
-    `[data-message-status="${name}" i],[data-status="${name}" i]`).join(',')
-  const failed = statuses(['failed','error','cancelled','canceled','rejected','retry']) + ',[role=alert]'
-  const sending = statuses(['pending','sending','queued'])
-  const marked = (row, selector) => row.closest(selector) || row.querySelector(selector)
+  let pane, field, footer, log, list, spacer, route
+  let tools = false, composing = false, frame, pasteReady, pasteRequest
   const routeKey = () => location.pathname + '?' + (new URL(location.href).searchParams.get('id') || '')
   const size = matchMedia('(min-width: 176px) and (min-height: 96px)')
   const empty = () => !field.textContent.trim() && !field.querySelector('img,video,[contenteditable=false]')
@@ -198,43 +162,19 @@ exports.mount = function mountQuestionRow(enabled) {
     if (!pane) return
     const activeTask = !!busy()
     const blank = !composing && empty()
-    // During handoff the provider may keep a second control beside Stop.
-    // Keep both native hit targets and reserve their space in the heading.
-    const stop = activeTask && footer.querySelector('.justify-self-end > ' + stopSelector +
-      ':last-child:is(:first-child,button:first-child + button)')
-    const reading = prompt && blank && !writing && !tools && (!activeTask || stop)
-    const mode = reading ? (stop ? 'stop' : 'read') :
-      blank && !tools && !activeTask && field.isContentEditable ? 'empty' : 'write'
+    const mode = blank && !tools && !activeTask && field.isContentEditable ? 'empty' : 'write'
     if (mode !== 'empty') field.removeAttribute('data-np-hint')
     else if (!field.hasAttribute('data-np-hint') && !field.matches('[data-placeholder]') &&
         !field.querySelector('[data-placeholder]') && ![field,field.firstElementChild].some(el =>
           el && !['none','normal','""'].includes(getComputedStyle(el,'::before').content))) {
-      set(field, 'npHint', prompt ? '接着问…' : '问一句…')
+      set(field, 'npHint', '问一句…')
     }
     set(pane, 'npDot', mode)
     pane.toggleAttribute('data-np-tools', tools)
     pane.toggleAttribute('data-np-busy', activeTask)
-    title.hidden = !reading
-    title.disabled = !field.isContentEditable
-    again.hidden = mode !== 'read' || !field.isContentEditable
-    bar.toggleAttribute('data-stop', mode === 'stop')
-    bar.toggleAttribute('data-pair', mode === 'stop' && !!stop.previousElementSibling)
     paste.hidden = mode !== 'empty' || !pasteReady
     more.setAttribute('aria-expanded', String(tools))
     more.title = tools ? '收起操作' : '更多操作'
-    const label = heading(prompt || '')
-    if (subject.textContent !== label) {
-      subject.textContent = title.title = label
-      title.setAttribute('aria-label', label + '，再问')
-    }
-  }
-  function edit(event) {
-    if (!field.isContentEditable) return
-    lastEdit = event?.detail ? {x:event.clientX,y:event.clientY,at:event.timeStamp} : undefined
-    writing = true
-    tools = false
-    render()
-    field.focus({preventScroll:true})
   }
   // The host receives a single trusted gesture bit, never the pasteboard.
   // Recheck focus in both processes before invoking the native paste command.
@@ -248,15 +188,12 @@ exports.mount = function mountQuestionRow(enabled) {
   function requestPaste(event) {
     if (!event.isTrusted || !pasteReady || !pane || paste.hidden || !document.hasFocus() ||
         !field.isContentEditable || !empty() || composing || busy()) return
-    // A second click on the question must not paste data into a newly
-    // revealed editor, even on platforms that restart the click count.
-    if (event.detail > 1 || (event.detail && lastEdit && event.timeStamp - lastEdit.at < 500 &&
-        Math.hypot(event.clientX - lastEdit.x, event.clientY - lastEdit.y) < 5)) return
+    if (event.detail > 1 || route !== routeKey()) return
     const box = paste.getBoundingClientRect()
     if (box.width < 28 || box.height < 26 || document.elementFromPoint(box.x+box.width/2, box.y+box.height/2) !== host) return
     const target = field
-    edit()
-    if (field !== target || document.activeElement !== target || !empty()) return
+    field.focus({preventScroll:true})
+    if (field !== target || route !== routeKey() || document.activeElement !== target || !empty()) return
     // DOM focus and the actual insertion point can disagree on first use.
     // Only set a caret here, as part of the click on the empty editor.
     const selection = window.getSelection()
@@ -274,98 +211,9 @@ exports.mount = function mountQuestionRow(enabled) {
       document.activeElement === field && routeKey() === route && empty() && !composing && !busy() &&
       inEditor(window.getSelection())
   }
-  function clearIntent() {
-    clearTimeout(timer)
-    pending = undefined
-  }
-  function intent(event) {
-    if (!field || !event.isTrusted || composing || event.isComposing || event.keyCode === 229) return
-    if (event.type === 'keydown') {
-      if (event.key !== 'Enter' || event.shiftKey || event.altKey || !field.contains(event.target)) return
-    } else if (!event.target.closest('.justify-self-end button,button[type=submit]') ||
-               !footer.contains(event.target)) return
-    const text = normalize(field.textContent)
-    if (!text) return
-    clearIntent()
-    // Only a newly appended outgoing message matching this explicit gesture
-    // can turn into a heading. An empty editor alone is not a send.
-    unpin()
-    // Loading history can insert the same word at the other end of the
-    // conversation. Bound this attempt to the current list and its tail.
-    let after = list?.lastElementChild
-    while (after?.matches(':empty')) after = after.previousElementSibling
-    pending = { text, list, after, added: new Set() }
-    timer = setTimeout(clearIntent, 12000)
-  }
-  function confirm() {
-    if (!pending || !list || !empty()) return
-    const { after } = pending
-    if (list !== pending.list || (after && !list.contains(after))) return clearIntent()
-    // Some builds keep an empty spacer as the final child, or mount text
-    // into an initially empty wrapper. Compare only newly inserted content.
-    for (const part of pending.added) {
-      if (!part.isConnected || !list.contains(part) || part === list) continue
-      // A single React commit can append a whole turn. Pin only the user
-      // message, never a wrapper that includes the answer as well.
-      const bodies = part.querySelectorAll('.message-bubble,.markdown-prose-text')
-      const candidates = bodies.length ? bodies : part.querySelectorAll(roles)
-      for (const body of candidates.length ? candidates : [part]) {
-        if (after && (after.contains(body) ||
-            !(after.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING))) continue
-        if (body.closest(notUser)) continue
-        if (normalize(body.textContent) !== pending.text) continue
-        const row = body.closest(roles) || body
-        if (marked(row, failed)) return clearIntent()
-        if (marked(row, sending)) continue
-        prompt = pending.text
-        clearIntent()
-        anchor = normalize(row.textContent) === normalize(body.textContent) ? row : body
-        pinned = true
-        writing = tools = false
-        return
-      }
-    }
-  }
-  function unpin() { pinned = false }
-  // A provider can replace an optimistic row, or reject it after first
-  // painting it. Only follow a stable identity within this conversation.
-  function reconcileTurn() {
-    if (!anchor) return
-    if (!list?.contains(anchor)) {
-      const id = anchor.closest('[data-message-id]')?.dataset.messageId
-      anchor = id && list?.querySelector(`[data-message-id="${CSS.escape(id)}"]`)
-    }
-    // The provider can reuse an existing node for a different question.
-    // Compare the complete text, including the part beyond the displayed title.
-    if (!anchor || normalize(anchor.textContent) !== prompt ||
-        anchor.closest(notUser) || marked(anchor.closest(roles) || anchor, failed)) {
-      prompt = anchor = undefined
-      unpin()
-      pane.style.removeProperty('--np-tail')
-    }
-  }
-  function resetTurn() {
-    clearIntent()
-    prompt = anchor = pasteRequest = lastEdit = undefined
-    writing = tools = composing = pinned = false
-    pane?.style.removeProperty('--np-tail')
-  }
-  // Keep the first line at the top, including when a short response has
-  // insufficient scroll range. Never delete earlier turns or a long answer.
-  function positionReply() {
-    if (!anchor || !log) return
-    const start = anchor.getBoundingClientRect().bottom
-    const previous = parseFloat(pane.style.getPropertyValue('--np-tail')) || 0
-    const end = list.getBoundingClientRect().bottom - previous
-    const space = Math.max(0, Math.round(log.clientHeight - (end - start)))
-    if (space !== previous) pane.style.setProperty('--np-tail', space + 'px')
-    if (pinned) {
-      const dy = start - log.getBoundingClientRect().top
-      if (Math.abs(dy) > 0.75) log.scrollTop += dy
-    }
-  }
   function release() {
-    clearIntent()
+    tools = composing = false
+    pasteRequest = route = undefined
     resize.disconnect()
     host.remove()
     field?.removeAttribute('data-np-hint')
@@ -373,14 +221,13 @@ exports.mount = function mountQuestionRow(enabled) {
     pane?.removeAttribute('data-np-tools')
     pane?.removeAttribute('data-np-busy')
     pane?.removeAttribute('data-np-dot')
-    resetTurn()
     pane = field = log = list = spacer = footer = undefined
   }
   function update() {
     frame = undefined
     const selector = 'main.thread-pane > .conversation-footer .composer-wrap .ProseMirror'
     // Providers briefly disable editing between submission and the first
-    // token. Keep the existing turn while the same editor remains mounted.
+    // token. Preserve the native editor until the provider replaces it.
     const next = size.matches && (document.querySelector(selector + '[contenteditable=true]') ||
       (field?.isConnected && field.matches(selector) && field))
     const grid = next && next.closest('div:has(> .justify-self-start):has(> .justify-self-end)')
@@ -393,7 +240,7 @@ exports.mount = function mountQuestionRow(enabled) {
       if (nextFooter.parentElement !== pane) release()
       else {
         field?.removeAttribute('data-np-hint')
-        pasteRequest = lastEdit = undefined
+        pasteRequest = undefined
         composing = false
       }
       field = next
@@ -401,14 +248,18 @@ exports.mount = function mountQuestionRow(enabled) {
       pane = footer.parentElement
     }
     if (host.parentElement !== pane) pane.append(host)
-    if (routeKey() !== route) { resetTurn(); route = routeKey() }
+    if (routeKey() !== route) {
+      tools = false
+      pasteRequest = undefined
+      route = routeKey()
+    }
     const thread = pane.querySelector('.messages-scroll')
     const items = thread?.querySelector(':scope > .message-list')
     if (list !== items || log !== thread) {
       resize.disconnect()
       log = thread
       list = items
-      if (list) { resize.observe(log); resize.observe(list) }
+      if (list) { resize.observe(log); resize.observe(footer) }
     }
     const sibling = list?.nextElementSibling
     if (spacer && spacer !== sibling) { spacer.removeAttribute('data-np-spacer'); spacer = undefined }
@@ -417,10 +268,7 @@ exports.mount = function mountQuestionRow(enabled) {
       spacer = sibling
       spacer.dataset.npSpacer = ''
     }
-    reconcileTurn()
-    confirm()
     render()
-    positionReply()
   }
   function queue() { if (!frame) frame = requestAnimationFrame(update) }
   const resize = new ResizeObserver(queue)
@@ -429,31 +277,26 @@ exports.mount = function mountQuestionRow(enabled) {
         (change.target.closest?.('.conversation-footer') ||
           Array.from(change.addedNodes).some(n => n.nodeType === 1 &&
             (n.matches('.conversation-footer') || n.querySelector('.conversation-footer')))))) return
-    if (pending) {
-      for (const change of changes) {
-        for (const child of change.addedNodes) {
-          const element = child.nodeType === 1 ? child : child.parentElement
-          if (element?.closest('.message-list')) pending.added.add(element)
-        }
-      }
-    }
-    if (!pane || !field.isConnected || !host.isConnected || pending || (anchor && !anchor.isConnected) ||
+    // Streaming changes inside the transcript never drive the composer.
+    if (!pane || !field.isConnected || !host.isConnected ||
         changes.some(change => footer.contains(change.target) ||
-          (anchor && (change.target.contains(anchor) || (anchor.closest(roles) || anchor).contains(change.target))) ||
           (change.type === 'childList' && (!log || !list?.isConnected ||
             change.target === log || !log.contains(change.target))))) queue()
   })
   observer.observe(document.documentElement, {subtree:true, childList:true, characterData:true, attributes:true,
     attributeFilter:['contenteditable','aria-busy','aria-pressed','aria-label','title','data-recording','data-testid','data-attachment',
-      'data-status','data-message-status','data-message-author-role','data-author-role','role']})
-  listen(document, 'click', intent, true)
-  listen(document, 'keydown', intent, true)
-  listen(document, 'compositionstart', e => { if (field?.contains(e.target)) composing = true }, true)
+      'role']})
+  listen(document, 'compositionstart', e => {
+    if (field?.contains(e.target)) {
+      composing = true
+      pasteRequest = undefined
+      render()
+    }
+  }, true)
   listen(document, 'compositionend', e => { if (field?.contains(e.target)) { composing = false; queue() } }, true)
   listen(document, 'input', e => {
     if (field?.contains(e.target)) {
-      if (!empty()) { unpin(); clearIntent() }
-      writing = true
+      pasteRequest = undefined
       queue()
     }
   }, true)
@@ -461,26 +304,21 @@ exports.mount = function mountQuestionRow(enabled) {
     if (!pane || e.isComposing || composing) return
     if (e.key === 'Escape' && !document.querySelector('[role=dialog],dialog[open],[role=menu]')) {
       tools = false
-      if (empty()) writing = false
       render()
-    } else if (['PageUp','PageDown','Home','End','ArrowUp','ArrowDown'].includes(e.key)) unpin()
+    }
   })
   listen(document, 'pointerdown', e => {
     if (!pane || e.target === host || footer.contains(e.target) || e.target.closest('.shell-header-controls,.origin-top')) return
-    if (log?.contains(e.target)) unpin()
-    if (tools || (prompt && writing && empty())) {
+    if (tools) {
       tools = false
-      if (empty()) writing = false
       render()
     }
   }, true)
   listen(document, 'click', e => {
-    if (pane && !prompt && !list?.childElementCount && pane.contains(e.target) &&
+    if (pane && !list?.childElementCount && pane.contains(e.target) &&
         !footer.contains(e.target) && !e.target.closest('a,button,[role=button],input,video,[contenteditable]') &&
-        e.target !== host && !window.getSelection()?.toString()) edit()
+        e.target !== host && !window.getSelection()?.toString()) field.focus({preventScroll:true})
   })
-  listen(document, 'wheel', e => { if (log?.contains(e.target)) unpin() }, true)
-  listen(document, 'scroll', e => { if (pinned && e.target === log) queue() }, true)
   listen(size, 'change', queue)
   listen(window.navigation, 'currententrychange', queue)
   listen(window, 'popstate', queue)
