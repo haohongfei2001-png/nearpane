@@ -261,8 +261,9 @@ struct SidebarVisualV2RenderTests {
         let present = host.registry.manifests.map(\.id)
         let entries = Set(present.filter { active.contains($0) && DualSurfacePolicy.hasButton($0) })
         if initial { #expect(entries.count == 4 && !entries.contains(BuiltinCatalog.lyrics)) }
-        let identifiers = Set(present.filter { active.contains($0) }.map { "module-enabled-" + $0 })
+        var identifiers = Set(present.filter { active.contains($0) }.map { "module-enabled-" + $0 })
             .union(entries.map { "module-entry-" + $0 })
+        if study { identifiers.insert("main-nav-modules") }
         let nodes = try await accessibility(in: panel, requiring: identifiers)
         var frames: [CGRect] = []
         for id in present where active.contains(id) {
@@ -291,7 +292,32 @@ struct SidebarVisualV2RenderTests {
         #expect(!modules.voice.isListening && !host.isRunning)
         let name = initial ? (compact ? "initial-light" : "initial-dark")
             : (compact ? "compact-" : "regular-") + profile
-        _ = try bitmap(view, name: "modules-" + name)
+        let rendered = try bitmap(view, name: "modules-" + name)
+        if study {
+            // Sample the actual 920 × 660 four-card study, not a color token.
+            // Keep accent, photos, text, toggles and accessibility outlines out
+            // of these regions. The source bitmap may be premultiplied.
+            func neutral(_ x: CGFloat, _ y: CGFloat) throws -> CGFloat {
+                let pixel = try color(rendered, at: CGPoint(x: x, y: y), logicalSize: size)
+                let rgb = [pixel.redComponent, pixel.greenComponent, pixel.blueComponent]
+                let spread = (rgb.max() ?? 0) - (rgb.min() ?? 0)
+                #expect(spread < 0.055, "Tint leaked into the neutral surface at \(x), \(y)")
+                return rgb.reduce(0, +) / 3
+            }
+            // Negative space beside the entry strip and the upper inset on
+            // the second row. The music cover must not darken the whole card.
+            _ = try neutral(340, 600)
+            let tasks = try neutral(405, 345)
+            let music = try neutral(751, 345)
+            #expect(abs(tasks - music) < 0.075)
+            // Outside the selected 21 pt mark, inside its fixed 32 pt cell.
+            let selected = try #require(nodes.first { $0.accessibilityIdentifier() == "main-nav-modules" })
+            let frame = selected.accessibilityFrame()
+            let x = frame.minX - panel.frame.minX + 26
+            let y = panel.frame.maxY - frame.midY
+            _ = try neutral(x - 13, y)
+            _ = try neutral(x + 13, y)
+        }
         // The reference intentionally fills the first viewport. Verify the
         // inactive group after scrolling the actual document all the way down.
         let inactive = present.filter { !active.contains($0) }

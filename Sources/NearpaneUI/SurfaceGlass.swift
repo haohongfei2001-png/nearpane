@@ -2,6 +2,14 @@ import AppKit
 import SwiftUI
 import NearpaneCore
 
+extension NSScreen {
+    var paneDisplayID: String? {
+        guard let number = deviceDescription[.init("NSScreenNumber")] as? NSNumber,
+              let uuid = CGDisplayCreateUUIDFromDisplayID(number.uint32Value)?.takeRetainedValue() else { return nil }
+        return CFUUIDCreateString(nil, uuid) as String
+    }
+}
+
 /// The unified transparency control keeps one adaptive layer balance. Explicit
 /// historical layer tokens remain readable for archived rendering evidence.
 extension PanelGlassSettings {
@@ -154,11 +162,8 @@ struct SurfaceShell: View {
 enum SurfaceGlassRole: Equatable {
     case tool, space, controls, reading
 
-    // NSVisualEffectView already diffuses and lightens the desktop. Applying
-    // web alpha stops a second time would produce a nearly solid white slab.
-    func stops(dark: Bool) -> [Double] {
-        dark ? [0.59, 0.56, 0.60] : [0.84, 0.76, 0.79]
-    }
+    // A single density leaves all local variation to the native blur.
+    func tintDensity(dark: Bool) -> Double { dark ? 0.59 : 0.84 }
 }
 
 /// Neutral fill and native blur share the user's one transparency control.
@@ -166,24 +171,19 @@ struct SurfaceGlassAppearance {
     let tint: Color
     let opacity: Double
     let materialOpacity: Double
-    let washes: [Double]
-    var wash: LinearGradient {
-        LinearGradient(colors: washes.map { tint.opacity($0) }, startPoint: .topLeading, endPoint: .bottomTrailing)
-    }
+    var wash: Color { tint.opacity(opacity) }
 
     init(settings: PanelGlassSettings, role: SurfaceGlassRole, dark: Bool, opaque: Bool) {
         tint = dark ? Color(white: 36.0 / 255) : .white
         if opaque {
             opacity = 1
-            washes = [1]
             materialOpacity = 0
         } else {
             let transparency = min(100, max(0, settings.overallTransparency ?? 24))
             let strength = (100 - transparency) / 76
             // The native under-window material supplies the diffusion. A lighter
             // neutral veil avoids stacking an opaque painted card over that blur.
-            washes = role.stops(dark: dark).map { min(1, $0 * strength) }
-            opacity = washes[0]
+            opacity = min(1, role.tintDensity(dark: dark) * strength)
             materialOpacity = min(1, strength)
         }
     }
@@ -286,7 +286,7 @@ struct SurfaceGlassRendering: View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         // One edge is enough to separate adjacent sheets. An inset specular
         // line made a second, brighter contour at 1×, especially in dark mode.
-        let edge = Color.primary.opacity(increasedContrast ? 0.65 : (dark ? 0.16 : 0.115) * edgeStrength)
+        let edge = Color.primary.opacity(increasedContrast ? 0.65 : (dark ? 0.13 : 0.115) * edgeStrength)
         ZStack {
             if appearance.materialOpacity > 0 {
                 SurfaceCardMaterial(radius: radius, opacity: appearance.materialOpacity)

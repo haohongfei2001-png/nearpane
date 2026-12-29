@@ -74,7 +74,6 @@ package struct SidebarKeyStyle: ButtonStyle {
     public let strong: Bool
     public let pressed: Bool
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.displayScale) private var scale
     @Environment(\.accessibilityReduceTransparency) private var reducedTransparency
     @Environment(\.paneAppearance) private var appearance
 
@@ -94,14 +93,12 @@ package struct SidebarKeyStyle: ButtonStyle {
                 if selected {
                     // Remain visible on white paper, even with transparency
                     // reduced. The accent belongs to the mark alone.
-                    face.fill(Color(white: dark ? 0.33 : 0.86))
+                    face.fill(Color(white: dark ? 0.275 : 0.91))
                 } else {
                     face.fill(Color.primary.opacity(pressed ? 0.11 : (solid ? 0.045 : 0.035)))
                 }
                 if strong {
                     face.strokeBorder(.primary.opacity(selected ? 0.75 : 0.45), lineWidth: selected ? 1.5 : 1)
-                } else if selected {
-                    face.strokeBorder(.primary.opacity(0.045), lineWidth: 1 / max(1, scale))
                 }
             }
             .frame(width: side, height: side)
