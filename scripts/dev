@@ -46,7 +46,11 @@ REQUIRED_CASES = {
               "BoardDragGestureTests/ordinaryClickInPaddingStillOperatesOneRealSwiftUIButton"),
     "visual": ("PreferenceAccessibilityTests/actionsSurviveNestedScrollContentWithoutKeyboardFocus",
                "PreferenceAccessibilityTests/settingReceivesOneClickAcrossTheLabelAndSwitch",
-               "DesktopRosterPresentationTests/onlyRemovedScrollPositionsReturnToTheFirstCard"),
+               "DesktopRosterPresentationTests/onlyRemovedScrollPositionsReturnToTheFirstCard",
+               "SidebarVisualV2RenderTests/moduleManagementLayout",
+               "SidebarVisualV2RenderTests/sidebarReadingPairKeepsTheSameScaleAndFrame",
+               "DomainButtonBoardTests/selectionOutweighsHoverAndKeepsPressedSymbolsLegible",
+               "SurfaceGlassTests/backgroundWashHasOnlyNeutralComponentsAtBothMaterialDensities"),
 }
 
 

@@ -4,6 +4,26 @@
 
 ## 全产品统一设计
 
+### 24 版及后续版本的设计基准
+
+**2026-12-29 所有者确认。** 自 0.0.24 起，现有界面、新增模块和后续版本均沿用[24 版原生实现](https://github.com/haohongfei2001-png/nearpane/tree/3644e860e013d732c223e37cab225b2aee6d7875)及本节基准图。20 版原型与 23 版实物仅供追溯。新版本、临时效果图和最近一次构建都不会自动取代本基准。整体风格的变更以所有者后续明确裁决为准。
+
+| 对照场景 | 已确认的呈现 | 观察重点 |
+| --- | --- | --- |
+| 四模块主窗 · 920 × 660 pt | [浅色](assets/visual-024/study-light.png) · [深色](assets/visual-024/study-dark.png) | 当前导航、卡片标题、内容示意与操作的主次 |
+| 日常窗口 | [默认五模块](assets/visual-024/initial.png) · [最小四模块](assets/visual-024/compact.png) | 分配预览高度，完整保留操作区与底部留白 |
+| 通用设置 | [浅色](assets/visual-024/general.png) · [深色窄窗](assets/visual-024/general-dark.png) | 导航、分组、设置行及真实状态 |
+| 记事本 | [浅色](assets/visual-024/reading-memo-light.png) · [深色](assets/visual-024/reading-memo-dark.png) | 文字比例、段落与双板边界 |
+| 待办 | [浅色](assets/visual-024/reading-tasks-light.png) · [深色](assets/visual-024/reading-tasks-dark.png) | 内容分隔、按键位置与选中反馈 |
+
+前三行取自隔离资料下的 Mac 原生窗口，后两行是同一提交的原生组件离屏渲染。图中采用示例内容。标注尺寸是对照条件，窗口仍按实际空间自适应。侧栏交互、逐屏透明度和无障碍状态另按实机验证。
+
+- **层次与材质。** [主窗口](../Sources/NearpaneUI/SettingsView.swift)、侧栏和草稿浮窗共用[中性原生材质](../Sources/NearpaneUI/SurfaceGlass.swift)。靠留白、字重、对齐和克制的边缘分层。避免叠加蓝紫色罩、光斑、亮圈和多重高光。品牌原图、照片及封面保留自身颜色。
+- **模块与内容。** [模块卡片](../Sources/NearpaneUI/ModuleManagementView.swift)的图形与标题共同标识模块，图标不加装饰底座。同级卡片共用底面。[内容示意](../Sources/NearpaneUI/ModuleCardArtwork.swift)保留各自形态，音乐封面只占封面区域，示意图不伪装成可点击的控制键。
+- **位置与状态。** 真实选中、操作和必要提示使用强调色。沿用[按钮板](../Sources/NearpaneUI/DomainButtonBoard.swift)与[按键反馈](../Sources/NearpaneCore/SidebarKeyFace.swift)。悬停、按下和选中清楚可辨，符号与命中区保持原位，增强对比度时保留必要描边。
+
+在上述边界内继续改善可读性、操作、布局和无障碍，复用共同组件。按[实物对照](../REVIEW_CENTER.md#设计质量与实物对照)检查变化。运行 `scripts/dev verify visual --wait` 核对[主窗与双板渲染](../Tests/NearpaneUITests/SidebarVisualV2RenderTests.swift)、[按键状态](../Tests/NearpaneUITests/DomainButtonBoardTests.swift)和[材质](../Tests/NearpaneUITests/SurfaceGlassTests.swift)。后续版本保留本组原图，新增验收图另存。
+
 **2026-12-23 共同设计裁决**适用于各模块的外框、圆角、材质、默认板幅和登录后 dot 回到原呈现位。下文另列后续专项。实现参数与验证尺寸不扩大裁决范围，旧候选按当时版本核验。
 
 ### 按钮板和呈现板（0.0.22 起，0.0.23 修订）
