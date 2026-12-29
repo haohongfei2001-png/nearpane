@@ -27,6 +27,56 @@ private final class MemoryVoiceKeys: VoiceCredentialAccess {
             .appendingPathComponent("voice-settings-" + UUID().uuidString)
     }
 
+    @Test(arguments: ["directory", "broken", "replacement", "before-enable", "linked", "removed"])
+    func clearingAuthorizationPreservesUnrelatedData(scenario: String) throws {
+        let dir = root()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let fm = FileManager.default
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        let file = dir.appendingPathComponent("nearpane-voice-api.json")
+        let data = Data("independent file".utf8)
+        let keys = MemoryVoiceKeys()
+        if scenario == "directory" {
+            try fm.createDirectory(at: file, withIntermediateDirectories: false)
+            try data.write(to: file.appendingPathComponent("keep"))
+        } else if scenario == "broken" || scenario == "linked" {
+            try data.write(to: file)
+            if scenario == "linked" { try fm.linkItem(at: file, to: dir.appendingPathComponent("other")) }
+        }
+        let profile = VoiceRecognitionProfile(directory: dir, credentials: keys)
+        func enable() throws {
+            _ = try profile.enable(language: .english, workspace: "", region: "",
+                                   expertKey: "test-expert", fusionKey: "test-fusion", consent: true)
+        }
+        switch scenario {
+        case "removed":
+            try enable()
+            try fm.removeItem(at: file)
+            try profile.disable()
+            #expect(!fm.fileExists(atPath: file.path) && !profile.needsCleanup)
+        case "before-enable":
+            try data.write(to: file)
+            #expect(throws: (any Error).self) { try enable() }
+        case "replacement":
+            try enable()
+            try data.write(to: file, options: .atomic)
+            #expect(throws: (any Error).self) { try profile.disable() }
+        case "broken":
+            try profile.disable()
+            #expect(!profile.needsCleanup)
+            let retained = try fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
+            #expect(retained.count == 1)
+            #expect(try retained.map { try Data(contentsOf: $0) } == [data])
+        default:
+            #expect(throws: (any Error).self) { try profile.disable() }
+        }
+        if scenario != "broken", scenario != "removed" {
+            let preserved = scenario == "directory" ? file.appendingPathComponent("keep") : file
+            #expect(try Data(contentsOf: preserved) == data)
+        }
+        #expect(!profile.enabled && keys.values.isEmpty)
+    }
+
     @Test func storageIdentitySurvivesCreationOfMissingAncestors() throws {
         let parent=root(), destination=parent.appendingPathComponent("generation/Voice")
         defer { try? FileManager.default.removeItem(at:parent) }

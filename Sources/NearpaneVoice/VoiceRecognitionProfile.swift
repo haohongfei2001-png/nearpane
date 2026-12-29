@@ -1,4 +1,5 @@
 import CryptoKit
+import Darwin
 import Foundation
 import NearpaneCore
 import Observation
@@ -56,6 +57,7 @@ final class VoiceRecognitionProfile {
     private let profileID: String
     private let credentials: any VoiceCredentialAccess
     private let file: URL
+    @ObservationIgnored private var metadata: Data?
     private var grant: Grant?
     private(set) var issue: String?
     var enabled: Bool { grant?.enabled == true && issue == nil }
@@ -83,8 +85,8 @@ final class VoiceRecognitionProfile {
         self.credentials = credentials
         file = directory.appendingPathComponent("nearpane-voice-api.json")
         do {
-            try ProfileLease.checkPath(file)
-            let bytes = try Data(contentsOf: file)
+            guard let bytes = try readMetadata() else { return }
+            metadata = bytes
             let saved = try JSONDecoder().decode(Grant.self, from: bytes)
             // Old versions could bind the lexical spelling of this same destination.
             // The profile path has already passed ProfileLease's symlink check.
@@ -92,8 +94,6 @@ final class VoiceRecognitionProfile {
             guard saved.format == 1, existingSpellings.contains(saved.profile) else { throw CocoaError(.fileReadCorruptFile) }
             _ = try saved.configuration()
             grant = saved
-        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
-            // A new or selectively imported profile starts in local mode.
         } catch { issue = "此资料的 API 授权无法验证，已停用。可清除授权后重新配置。" }
     }
 
@@ -154,7 +154,7 @@ final class VoiceRecognitionProfile {
             grant = old
             // Even on a disk error, attempt to invalidate both Keychain accounts.
             var failure: Error?
-            do { try persist(old) } catch { failure = error }
+            do { if try readMetadata() != nil { try persist(old) } } catch { failure = error }
             for model in try old.configuration().models {
                 do { try credentials.remove(model) } catch { failure = error }
             }
@@ -163,17 +163,45 @@ final class VoiceRecognitionProfile {
                 throw failure
             }
         }
-        try ProfileLease.checkPath(file)
-        if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
+        if let bytes = try readMetadata() {
+            guard bytes == metadata else { throw CocoaError(.fileWriteFileExists) }
+            if grant != nil {
+                // This path is one file. Never recursively remove a directory.
+                guard unlink(file.path) == 0 else { throw CocoaError(.fileWriteUnknown) }
+            } else {
+                // An unreadable or foreign grant does not prove ownership of its contents.
+                let recovery = directory.appendingPathComponent("nearpane-voice-api-\(UUID()).recovery")
+                guard renameatx_np(AT_FDCWD, file.path, AT_FDCWD, recovery.path, UInt32(RENAME_EXCL)) == 0
+                else { throw CocoaError(.fileWriteUnknown) }
+            }
+        }
+        metadata = nil
         grant = nil
         issue = nil
+    }
+
+    private func readMetadata() throws -> Data? {
+        try ProfileLease.checkPath(file)
+        let descriptor = open(file.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
+        if descriptor < 0 {
+            if errno == ENOENT { return nil }
+            throw CocoaError(.fileReadNoPermission)
+        }
+        let input = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        defer { try? input.close() }
+        var info = stat()
+        guard fstat(descriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+              info.st_uid == getuid(), info.st_nlink == 1 else { throw CocoaError(.fileReadNoPermission) }
+        return try input.readToEnd() ?? Data()
     }
 
     private func persist(_ value: Grant) throws {
         try ProfileLease.checkPath(directory)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
                                                 attributes: [.posixPermissions: 0o700])
-        try ProfileLease.checkPath(file)
-        try JSONEncoder().encode(value).write(to: file, options: .atomic)
+        let bytes = try JSONEncoder().encode(value)
+        guard try readMetadata() == metadata else { throw CocoaError(.fileWriteFileExists) }
+        try bytes.write(to: file, options: metadata == nil ? .withoutOverwriting : .atomic)
+        metadata = bytes
     }
 }
