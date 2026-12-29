@@ -42,7 +42,11 @@ test('conversation return keeps only official dot routes and stable public deep-
     assert.equal(conversationReturnURL(value, home), undefined)
 })
 test('only Apple warns about passkeys, normal dot has no host strip', () => {
-  assert.match(loginInfo(new URL('https://appleid.apple.com/')).hint, /Apple 账户密码/)
+  for (const host of ['appleid.apple.com', 'account.apple.com']) {
+    const {hint} = loginInfo(new URL('https://' + host + '/'))
+    assert.match(hint, /此窗口.*通行密钥/)
+    assert.doesNotMatch(hint, /密码|重试/)
+  }
   assert.equal(loginInfo(new URL('https://auth.openai.com/')).hint, '')
   assert.equal(loginInfo(new URL('https://chatgpt.com/dots')), null)
   assert.equal(loginInfo(new URL('https://chatgpt.com/authors')), null)
@@ -323,7 +327,7 @@ test('active login panes get native editing without relaxing voice eligibility o
 })
 
 function signInFixture() {
-  const { context, timers } = shellFixture(async () => {})
+  const { context, timers, dialog } = shellFixture(async () => {})
   const run = code => require('node:vm').runInContext(code, context)
   run(`panel.isVisible = () => true
     panel.setTitle = () => {}
@@ -350,7 +354,7 @@ function signInFixture() {
     return blocked
   }
   commit('https://chatgpt.com/auth/login_with?state=private')
-  return {run, wc, page, timers, loads, commit, prevented}
+  return {run, wc, page, timers, loads, commit, prevented, dialog}
 }
 
 const authorize = 'https://auth.openai.com/oauth/authorize?state=private'
@@ -370,10 +374,62 @@ test('the automatic ChatGPT handoff remains one transition even if Continue fire
   assert.ok(!timers.has(cancelled) && !page.visible)
   assert.equal(prevented('will-redirect', 'https://appleid.apple.com/auth/authorize'), false)
   commit('https://appleid.apple.com/auth/authorize')
-  assert.ok(page.visible && page.login && page.hint.includes('Apple'))
+  assert.ok(page.visible && page.login && page.hint.includes('通行密钥'))
   assert.equal(prevented('will-frame-navigate', authorize), false)
   commit('https://chatgpt.com/dots')
   assert.ok(page.visible && !page.login && !page.paintingError)
+})
+
+test('leaving Apple sign-in deliberately returns to the clean Dot link without replaying the form', async () => {
+  const target = 'https://chatgpt.com/dots?id=abcdef0123456789abcdef0123456789&message_id=Sentinel_abcdef0123456789abcdef0123456789'
+  for (const verification of [false, true]) {
+    const {run, page, commit, loads} = signInFixture()
+    commit(target + '&state=temporary#private')
+    commit('https://chatgpt.com/auth/login_with?state=private')
+    if (verification) commit(authorize)
+    commit('https://appleid.apple.com/auth/authorize?state=private')
+    assert.ok(page.visible && page.login)
+    assert.equal(run('JSON.parse(actionIdentity)[2]'), '返回 dot')
+    assert.deepEqual(loads, [])
+    await run('recoverPage()')
+    assert.deepEqual(loads, [target])
+  }
+})
+
+test('a sign-out, callback, unrelated page or new Dot ends the old sign-in return', async () => {
+  const home = 'https://chatgpt.com/dots'
+  const fresh = home + '?id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+  for (const change of ['https://chatgpt.com/auth/logout', 'https://auth.openai.com/logout',
+    'https://auth.openai.com/callback?code=private', 'https://account.apple.com/', 'https://chatgpt.com/', fresh]) {
+    const {run, commit, loads} = signInFixture()
+    commit(home + '?id=abcdef0123456789abcdef0123456789')
+    commit('https://chatgpt.com/auth/login_with')
+    commit(change)
+    commit('https://appleid.apple.com/auth/authorize?state=private')
+    await run('recoverPage()')
+    assert.deepEqual(loads, [change === fresh ? fresh : home])
+  }
+})
+
+test('a same-document login return respects cancellation, explicit approval and stale approvals', async () => {
+  const {run, wc, page, dialog, commit, loads} = signInFixture()
+  const target = 'https://chatgpt.com/dots/thread-123'
+  commit(target)
+  wc.emit('did-navigate-in-page', {}, 'https://chatgpt.com/auth/login_with', true)
+  assert.ok(page.login && page.draftAtRisk)
+  await run('recoverPage()')
+  assert.deepEqual(loads, [])
+  let answer
+  dialog.showMessageBox = () => new Promise(resolve => { answer = resolve })
+  const stale = run('recoverPage()')
+  wc.emit('did-navigate-in-page', {}, 'https://chatgpt.com/auth/login_with?state=other', true)
+  answer({response:0})
+  await stale
+  assert.deepEqual(loads, [])
+  const approved = run('recoverPage()')
+  answer({response:0})
+  await approved
+  assert.deepEqual(loads, [target])
 })
 
 test('manual sign-in stays reachable when no redirect starts, including after cancellation', () => {

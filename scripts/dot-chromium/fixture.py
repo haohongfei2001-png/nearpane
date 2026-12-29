@@ -39,7 +39,8 @@ exports.canDownload = (page, origin, gesture, chain) => {
   return download(mock + '/dots', mock, gesture, chain.map(u => u.replace(exports.base, mock)))
 }
 exports.loginInfo = u => {
-  if (u.pathname === '/auth/choice') return { hint: 'Local provider' }
+  if (u.origin === exports.base && u.pathname === '/auth/choice')
+    return loginInfo(new URL('https://appleid.apple.com/auth/authorize'))
   // Map only the classification of our synthetic pages. The actual renderer
   // and navigation policy remain restricted to this fixture's loopback port.
   if (u.origin === exports.base && u.pathname === '/auth/login_with')
@@ -210,11 +211,18 @@ async function requestSystemAudio() { return true }
         // Actual renderer navigation and HTTP 302, including a provider
         // interstitial. Exercise the visible shell action, not recoverPage().
         const status = script => controls?.ready ? controls.webContents.executeJavaScript(script) : ''
+        const originalDot = home + '?id=12345678-1234-1234-1234-123456789abc&message_id=Sentinel_abcdef0123456789abcdef0123456789'
         for (const route of ['direct','verify','retry']) {
+          if (route === 'retry') await wc.loadURL(originalDot)
           await wc.loadURL(base + '/auth/login_with?' + route)
           if (route === 'retry') {
             await check(() => root.painted && wc.getURL() === base + '/auth/choice',
               'fresh attempt failed to reach the provider')
+            await check(async () => await status("document.querySelector('#return:not([hidden])')?.textContent === '返回 dot'"),
+              'missing explicit return at Apple')
+            await status("document.getElementById('return').click()")
+            await check(() => root.painted && !root.login && wc.getURL() === originalDot,
+              'sign-in cancellation lost the original Dot')
             break
           }
           await check(async () => root.paintingError && !root.painted &&
@@ -408,12 +416,12 @@ async function requestSystemAudio() { return true }
       await check(() => !controls, 'login status did not retire on collapse', 3500)
       if (wc.isDestroyed() || wc !== root.webContents) throw Error('login lost on collapse')
       await showBoard(beforeLogin, 'login return')
-      await check(async () => await localAction() === '重新开始', 'login controls lost on return')
+      await check(async () => await localAction() === '返回 dot', 'login controls lost on return')
       if (root.webContents !== wc || wc.isDestroyed()) throw Error('login document replaced on return')
       await exerciseLoginEditing(wc)
       console.log('PASS local root provider native right-click editing')
       await wc.executeJavaScript("document.querySelector('button').click()")
-      await check(async () => await localAction() === '重新开始', 'missing exit for pending action')
+      await check(async () => await localAction() === '返回 dot', 'missing exit for pending action')
       wc.emit('unresponsive')
       await check(() => ui("document.getElementById('note').textContent.includes('没有响应')"), 'stalled')
       wc.emit('responsive')
