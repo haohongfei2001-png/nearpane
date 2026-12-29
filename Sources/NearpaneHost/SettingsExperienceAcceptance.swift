@@ -431,8 +431,24 @@ enum SettingsExperienceAcceptance {
                 }
                 return nil
             }
+            func draftButtonsReady(hasText: Bool) -> Bool {
+                let expected = ["draft-close": true, "draft-clear": hasText, "draft-undo": false, "draft-copy": hasText]
+                var identified = Set<String>()
+                var pending = draft.contentView.map { [$0] } ?? []
+                while let view = pending.popLast() {
+                    pending.append(contentsOf: view.subviews)
+                    guard let button = view as? NSButton,
+                          let id = expected.keys.first(where: { button.accessibilityIdentifier() == $0 }) else { continue }
+                    guard button.window === draft, !button.isHiddenOrHasHiddenAncestor,
+                          button.isEnabled == expected[id], button.imagePosition == .imageOnly,
+                          let image = button.image, min(image.size.height, image.size.width) > 4,
+                          identified.insert(id).inserted else { return false }
+                }
+                return identified.count == expected.count
+            }
             draft.appearance = NSAppearance(named: .aqua)
             pictures.append(try await UnifiedWorkbenchAcceptance.capture(draft, name: "draft-empty-light", to: output))
+            let emptyButtonsReady = draftButtonsReady(hasText: false)
             let frame = draft.frame
             guard let field = editor(in: draft.contentView) else { throw Failure("Local draft has no editor.") }
             let draftSample = "图里两扇窗之间留了多少距离？"
@@ -440,6 +456,8 @@ enum SettingsExperienceAcceptance {
             field.insertText(draftSample, replacementRange: NSRange(location: 0, length: 0))
             draft.appearance = NSAppearance(named: .darkAqua)
             pictures.append(try await UnifiedWorkbenchAcceptance.capture(draft, name: "draft-writing-dark", to: output))
+            check("draft-action-symbols", emptyButtonsReady && draftButtonsReady(hasText: true),
+                  "All four controls own real icons, and typing enables only clear and copy in addition to close.")
             check("draft-appearance-keeps-editor", frame == draft.frame && frame.size == NSSize(width: 350, height: 248)
                   && field === editor(in: draft.contentView) && field.string == draftSample && draft.firstResponder === field,
                   "The same 350 × 248 pt window keeps its editor, first responder and synthetic text across appearance changes.")

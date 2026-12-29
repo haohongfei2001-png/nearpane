@@ -414,7 +414,7 @@ private struct DraftAction: View {
             let button = ActionButton(frame: .zero)
             button.setButtonType(.momentaryChange)
             button.isBordered = false
-            button.imagePosition = .imageOnly
+            button.title = ""
             button.target = button
             button.action = #selector(ActionButton.invoke(_:))
             button.setAccessibilityElement(true)
@@ -432,10 +432,11 @@ private struct DraftAction: View {
             button.setAccessibilityIdentifier(owner.id)
             button.setAccessibilityLabel(owner.title)
             button.contentTintColor = owner.strong || owner.id != "draft-copy" ? .labelColor : .secondaryLabelColor
-            if button.image == nil {
-                button.image = NSImage(systemSymbolName: owner.symbol, accessibilityDescription: nil)?
-                    .withSymbolConfiguration(.init(pointSize: 14, weight: .medium))
-            }
+            // Selecting .imageOnly first installs AppKit's 1 × 1 placeholder.
+            // Always bind the actual symbol before setting the display mode.
+            button.image = NSImage(systemSymbolName: owner.symbol, accessibilityDescription: nil)?
+                .withSymbolConfiguration(.init(pointSize: 14, weight: .medium))
+            button.imagePosition = .imageOnly
         }
 
         static func dismantleNSView(_ button: ActionButton, coordinator: ()) { button.operation = nil }
