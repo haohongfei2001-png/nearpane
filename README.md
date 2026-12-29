@@ -26,9 +26,9 @@ Nearpane 是 macOS 桌面伴随式工作台。侧栏提供截图、音乐、连�
 
 **dot**　打开 dot 后，在顶行输入或点「粘贴」，确认内容后点发送。网页显示新消息后，首行变成题目。读完回复，点题目或「再问」继续输入。点右上角的省略号可使用附件和个人菜单。
 
-- 从 [AGENTS.md](AGENTS.md) 进入，查看[当前问题](ISSUE_CENTER.md)、[产品宪章](PRODUCT_CONSTITUTION.md)及[规范索引](docs/governance/README.md)。
-- [开发规范](DEVELOPMENT_STANDARD.md)负责协作与版本交接，[额度控制中心](EFFICIENCY_CENTER.md)避免重复工作；[设计基础](design/NEARPANE-DESIGN-FOUNDATION.md)和专项保留长期约束，[审美中心](AESTHETIC_CENTER.md)沉淀可演进的判断与实践，[审查中心](REVIEW_CENTER.md)负责质量和发行判断。
-- `main` 是长期集成与正式发行基线。独立的 [Beta R4](https://github.com/haohongfei2001-png/nearpane/pull/16) 不进入 Stable 发行范围。
+从[开发入口](AGENTS.md)进入，由[实现中心](IMPLEMENTATION_CENTER.md)统筹，按[产品定义](PRODUCT_DEFINITION.md)和[规范索引](docs/governance/README.md)查适用标准。[问题中心](ISSUE_CENTER.md)保留实测缺口。
+
+`main` 是长期集成与正式发行基线。独立的 [Beta R4](https://github.com/haohongfei2001-png/nearpane/pull/16) 不进入 Stable 发行范围。
 
 ## 仓库结构
 
