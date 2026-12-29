@@ -38,7 +38,16 @@ exports.canDownload = (page, origin, gesture, chain) => {
   const mock = 'https://chatgpt.com'
   return download(mock + '/dots', mock, gesture, chain.map(u => u.replace(exports.base, mock)))
 }
-exports.loginInfo = u => u.pathname === '/auth/choice' ? { hint: 'Local provider' } : loginInfo(u)
+exports.loginInfo = u => {
+  if (u.pathname === '/auth/choice') return { hint: 'Local provider' }
+  // Map only the classification of our synthetic pages. The actual renderer
+  // and navigation policy remain restricted to this fixture's loopback port.
+  if (u.origin === exports.base && u.pathname === '/auth/login_with')
+    return loginInfo(new URL(u.pathname, 'https://chatgpt.com'))
+  if (u.origin === exports.base && u.pathname === '/oauth/authorize')
+    return loginInfo(new URL(u.pathname, 'https://auth.openai.com'))
+  return loginInfo(u)
+}
 exports.base = 'http://localhost:' + port
 exports.trusted = url => { try { return new URL(url).origin === exports.base } catch { return false } }
 """)
@@ -198,6 +207,26 @@ async function requestSystemAudio() { return true }
         await check(() => wc.isFocused() && wc.executeJavaScript('document.hasFocus()'),
           'no keyboard focus for question board')
         // TEST_QUESTION_ROW
+        // Actual renderer navigation and HTTP 302, including a provider
+        // interstitial. Exercise the visible shell action, not recoverPage().
+        const status = script => controls?.ready ? controls.webContents.executeJavaScript(script) : ''
+        for (const route of ['direct','verify','retry']) {
+          await wc.loadURL(base + '/auth/login_with?' + route)
+          if (route === 'retry') {
+            await check(() => root.painted && wc.getURL() === base + '/auth/choice',
+              'fresh attempt failed to reach the provider')
+            break
+          }
+          await check(async () => root.paintingError && !root.painted &&
+            await status("document.querySelector('#return:not([hidden])')?.textContent === '重新打开'"),
+            'missing sign-in recovery after ' + route)
+          const note = await status("document.getElementById('note').textContent")
+          if (!note.includes('127.0.0.1') || /private|secret/.test(note)) throw Error('unsafe recovery notice')
+          await status("document.getElementById('return').click()")
+          await check(() => root.painted && wc.getURL() === home && !root.login && !root.paintingError,
+            'failed to return to a clean start after ' + route)
+        }
+        console.log('PASS blocked direct and verified redirects, clean restart and fresh provider')
         const result = await fetch(base + '/qa-question/' + process.versions.electron)
         if (!result.ok || await result.text() !== 'ok') throw Error('missing question receipt')
         finish()
@@ -1319,6 +1348,7 @@ if __name__ == '__main__':
     popup_attachment = threading.Event()
     results = []
     question_active = False
+    login_attempts = []
     question_receipts = []
     submissions = []
     return_receipts = []
@@ -1341,6 +1371,23 @@ if __name__ == '__main__':
         def do_GET(self):
             if self.path == '/capability':
                 body = '<title>Local availability check</title>'
+            elif question_active and self.path.startswith('/auth/login_with?'):
+                route = self.path.split('?')[1]
+                if route not in ('direct', 'verify', 'retry'):
+                    return self.send_error(404)
+                body = f"""<a href="/oauth/authorize?{route}">Continue</a>
+                    <script>onload=()=>setTimeout(()=>document.querySelector('a').click(),80)</script>"""
+            elif question_active and self.path == '/oauth/authorize?verify':
+                login_attempts.append('verify')
+                body = "<p>Verification</p><script>onload=()=>setTimeout(()=>location.href='/verified',80)</script>"
+            elif question_active and self.path in ('/oauth/authorize?direct', '/verified', '/oauth/authorize?retry'):
+                login_attempts.append(self.path)
+                blocked = f'https://127.0.0.1:{self.server.server_port}/secret?state=private'
+                self.send_response(302)
+                self.send_header('Location', '/auth/choice' if self.path.endswith('?retry') else blocked)
+                self.send_header('Cache-Control', 'no-store')
+                self.end_headers()
+                return
             elif question_active and self.path == '/dots':
                 body = '<p>Ready</p>'
             elif question_active and self.path.startswith('/qa-question/'):
@@ -1508,6 +1555,8 @@ if __name__ == '__main__':
             finally:
                 if child.poll() is None: child.kill()
     question_active = False
+    if login_attempts != ['/oauth/authorize?direct', 'verify', '/verified', '/oauth/authorize?retry']:
+        raise RuntimeError(('unexpected login navigation or replay', login_attempts))
     if len(submissions) != 1:
         raise RuntimeError(('expected exactly one word submission', len(submissions)))
     if question_receipts != [runtime]:
