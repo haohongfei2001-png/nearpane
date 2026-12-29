@@ -364,6 +364,39 @@ import Foundation
         print("Voice archive 1000-fragment synthetic read: latest=\(latestElapsed), earlier=\(earlierElapsed), whole-copy=\(copyElapsed)")
     }
 
+    @Test(arguments: ["main", "-wal", "-journal", "-shm", ".writer-lock", "empty-main"])
+    func uncertainVoiceFilesCannotBeClaimedBySQLite(_ scenario: String) async throws {
+        let dir = VoiceTests().directory()
+        let fm = FileManager.default
+        defer { try? fm.removeItem(at: dir) }
+        let store = try SaytileStore(directory: dir)
+        try await store.close()
+        let main = dir.appendingPathComponent("Saytile.sqlite")
+        let foreign = dir.appendingPathComponent("independent-file")
+        let initial = scenario == "main" ? try Data(contentsOf: main) : Data("must remain unchanged".utf8)
+        try initial.write(to: foreign)
+        let name = scenario == "main" ? "Saytile.sqlite" : scenario == ".writer-lock" ? scenario
+            : "Saytile.sqlite" + (scenario == "empty-main" ? "-wal" : scenario)
+        let target = dir.appendingPathComponent(name)
+        if fm.fileExists(atPath: target.path) { try fm.removeItem(at: target) }
+        if scenario == "empty-main" {
+            try Data().write(to: main)
+            try initial.write(to: target)
+        } else {
+            try fm.linkItem(at: foreign, to: target)
+        }
+        let module = VoiceModule(directory: dir, requireExistingPermissions: true)
+        var failed = false
+        module.openingFailed = { failed = true }
+        try module.start()
+        await module.waitForTransition()
+        #expect(failed && !module.active)
+        if module.active { module.stop(); await module.waitForTransition() }
+        #expect(try Data(contentsOf: foreign) == initial)
+        #expect(try Data(contentsOf: target) == initial)
+        if scenario == "empty-main" { #expect(try Data(contentsOf: main).isEmpty) }
+    }
+
     @Test(arguments: ["-wal", "-shm", "-journal"])
     func orphanRecoveryFilesAreNotAnEmptyVoiceStore(_ suffix: String) async throws {
         let dir = VoiceTests().directory()

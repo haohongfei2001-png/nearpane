@@ -582,16 +582,24 @@ public final class VoiceModule: HostModule {
                 if (try? parent.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == true {
                     throw CocoaError(.fileReadNoPermission)
                 }
-                // A missing main file with a surviving recovery journal is not an
-                // empty profile. Opening SQLite here could overwrite recoverable data.
-                let database = directory.appendingPathComponent("Saytile.sqlite").path
-                var info = stat()
-                if lstat(database, &info) != 0 {
-                    guard errno == ENOENT else { throw CocoaError(.fileReadNoPermission) }
-                    for suffix in ["-wal", "-shm", "-journal"] {
-                        guard lstat(database + suffix, &info) != 0, errno == ENOENT else {
-                            throw StoreError.database("语音主库缺失，已保留恢复文件。")
-                        }
+                // SQLite can write, truncate or remove recovery files as soon as
+                // it opens. Check the full set first, including the writer lock.
+                try ProfileLease.checkPath(directory)
+                func ownedSize(_ name: String) throws -> off_t? {
+                    var info = stat()
+                    if lstat(directory.appendingPathComponent(name).path, &info) != 0 {
+                        if errno == ENOENT { return nil }
+                        throw CocoaError(.fileReadNoPermission)
+                    }
+                    guard info.st_mode & S_IFMT == S_IFREG, info.st_uid == getuid(),
+                          info.st_nlink == 1 else { throw StoreError.invalidPath }
+                    return info.st_size
+                }
+                _ = try ownedSize(".writer-lock")
+                let main = try ownedSize("Saytile.sqlite")
+                for suffix in ["-wal", "-shm", "-journal"] {
+                    if try ownedSize("Saytile.sqlite" + suffix) != nil, (main ?? 0) == 0 {
+                        throw StoreError.database("语音主库缺失或为空，已保留恢复文件。")
                     }
                 }
                 return try SaytileStore(directory: directory)
