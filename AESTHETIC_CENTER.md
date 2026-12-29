@@ -67,23 +67,21 @@
 
 **1. 模块卡片的层次**
 
-22 版 NP-022-MODULES 暴露了启停和移除难辨的问题。保留能传达模块归属与后果的分组，把次要动作退后。窄窗里先减卡片内部冗余，不强制全产品都用卡片。
+22 版 NP-022-MODULES 曾暴露启停和移除难辨。24 版内置模块只需启停。保留卡片层次与辨识度，撤去安装按钮也撤去占位，不为填空添加说明。
 
-[20 版第一张四卡原型](https://github.com/haohongfei2001-png/nearpane/tree/84c97d5b/design/prototypes/main-window-020)值得保留的关系是从导航找到当前页，从标题辨认模块，从笔记、叠片、清单和封面看到内容形态，再到底部按钮板决定入口。23 版把原型中的冷色背景和亮面当成了还原目标。所有者指出实物高光过重、像塑料。放回整窗就能看到原因。图标、卡边和选中项各自发亮，音乐封面染满整卡，一个不能点的暂停图形却和真实控件一样醒目。
+[20 版四卡原型](https://github.com/haohongfei2001-png/nearpane/tree/84c97d5b/design/prototypes/main-window-020)以导航表位置、标题表归属、示意表内容，底部按钮板决定入口。23 版一度照搬亮面与冷色背景，所有者指出高光过重。图标和卡边同时发亮，封面染满整卡，示意图里的暂停标记还像可点击的控件。
 
-[24 版及后续版本的视觉基准](design/NEARPANE-VISUAL-AUTHORITY.md#全产品统一设计)采用共同的原生底面，强调色留给可辨认的状态。对照时先看导航图形能否准确指出当前位置，再看没有装饰底座时，标题、示意和操作是否仍能分组。把深色封面换到浅色窗口旁，音乐卡不应像被单独选中。缩小到常用尺寸，检查示例是否挤压了操作。保留真实照片之间的遮挡层次和高对比度描边。以后沿用这些判断，遇到具体退步再调整相应关系。
-
-先在隔离资料里用相同四项、顺序、920 × 660 窗口对照，再检查实际默认五项、移除截图后含语音的四项、窄窗、深色及减少透明度。示意只用随包样本，不读取私人资料，不在管理页触发收音或控制播放器。原型里的计数不冒充用户数据。示意、文字和开关有冲突时，先保证真实状态可辨、操作可达。
+按[24 版视觉基准](design/NEARPANE-VISUAL-AUTHORITY.md#全产品统一设计)对照相同四项、顺序及 920 × 660 窗口，再看默认五个内容模块、停用截图后的四项、Dot 启停、窄窗、深色与降低透明度。示意只用随包样本，不读取私人资料或控制收音、播放。检查导航和真实选择是否清晰，照片遮挡和描边是否完整。减少卡片不拉伸图形或缩小操作区。空间模式、入口位置和模块启停的后果不同，分别用合适的控件表达。
 
 **2. 截图失败时的动作名称**
 
 22 版将“再拖一次”改为“详情”，保留缩略图失败标记。[实际动作](Sources/NearpaneTray/TraySurface.swift)只展开原因和恢复说明。普通截图保持安静，交付失败仍有线索。只有真正重试交付时才称“重试”。
 
-**3. Dot：稳定的是任务关系，具体形式可以进化。**
+**3. Dot 的阅读和续问**
 
 小板可以借用宿主底色，登录页一旦放大就超出底板。所有者反馈的 Apple 表单曾叠在系统设置和退出提示上。用有文字的背景核对状态栏、输入框和周围留白，整个授权页面都要可独立阅读。返回后核对原板大小与草稿，避免把登录窗口的背景带回对话。
 
-同一行从输入变成题目，把空间还给答案。代价是续问入口变得不够显眼。用一段短答再接一段长答，试着读到中间、回看问题、再提问。要能找回输入、前文和附件。若需要猜测操作或一滚动就被拉走，应改进状态之间的衔接。[23 版首行方案](https://github.com/haohongfei2001-png/nearpane/blob/37f657cc68b436aad09803c7f83fe56e74ce3179/design/NEARPANE-VISUAL-AUTHORITY.md#登录后的-dot)只代表该版取舍。
+首行在输入与题目间切换，把空间留给答案。短答之后接长答，读到中间再续问，确认能找回原网页输入、前文和附件。避免另开草稿浮窗。[23 版首行方案](https://github.com/haohongfei2001-png/nearpane/blob/37f657cc68b436aad09803c7f83fe56e74ce3179/design/NEARPANE-VISUAL-AUTHORITY.md#登录后的-dot)只代表该版取舍。
 
 **4. 共同外框与留白**
 
@@ -95,9 +93,9 @@
 
 浅色背景下，分别看鼠标移入前、停在邻键时和移开后的画面。若停留的键比正在使用的键更突出，先调整底面层次，再看强调色。按下时还要看深色底上的字形是否被叠加色冲淡。相邻键能否同时分清当前选择和指针位置，比单张选中态截图更有判断力。
 
-**6. 平滑更新与阅读稳定：连续性属于对象，不属于动画。**
+**6. 内容变化时的阅读位置**
 
-把一条待办写到几屏长，读到中段后搜索，切走再回来，最后清除搜索。能回到同一条待办却还得从头找，仍然打断了阅读。列表和搜索结果各有一个读到的位置。内容与排版未变时保留段内位置，已重排时先找原对象，有新指令时服从新目标。平滑回顶同样会丢位置，冻结整张列表又会让新内容不可见。结合[待办实测](Tests/NearpaneUITests/TaskPresentationContinuityTests.swift)、NP-022-ARCHIVE-SCROLL 和 NP-022-RAIL 核对。即时输入优先直接响应，空间过渡可轻短、可打断。
+在长待办中段搜索，切走、返回再清除。列表和搜索结果各有阅读位置。未重排就回到原行，重排后先找原对象，新指令优先。平滑回顶仍会打断阅读，冻结列表则看不到新内容。见[待办实测](Tests/NearpaneUITests/TaskPresentationContinuityTests.swift)、NP-022-ARCHIVE-SCROLL 与 NP-022-RAIL。
 
 ### 外部卓越设计参考
 
@@ -124,7 +122,7 @@
 
 ## 已有实现入口
 
-**从共同组件继承 24 版设计。** 本体、侧栏、模块、仓库、设置与浮窗按[视觉基准](design/NEARPANE-VISUAL-AUTHORITY.md#全产品统一设计)统一字体层级、图标尺寸与笔画、比例、间距、圆角、透明度、材质和阴影。相同操作共用按钮、卡片、面板的反馈与[动效节奏](PERFORMANCE_EXPERIENCE_CENTER.md#动效与质感)，沿用原生曲线和可打断行为。共同缺陷只修共同来源，复查另一处最易受影响的用法，不给每个页面叠补偿样式。Saytile 的收音、歌词的跟随、Dot 的授权页各自保留专业结构与交互，不按外观强行合并。
+**从共同组件继承 24 版设计。** 本体、侧栏、仓库、设置和浮窗按[视觉基准](design/NEARPANE-VISUAL-AUTHORITY.md#全产品统一设计)统一字体、图标、比例、间距、材质、阴影与[动效](PERFORMANCE_EXPERIENCE_CENTER.md#动效与质感)。共同缺陷只修共同来源，复查另一处最易受影响的用法。保留 Saytile 收音、歌词跟随和 Dot 授权的专业交互。
 
 | 需要设计什么 | 先找这里 | 使用边界 |
 | --- | --- | --- |
@@ -132,13 +130,13 @@
 | 共同的材质、裁切、透明度、深浅色 | [SurfaceGlass](Sources/NearpaneUI/SurfaceGlass.swift)、[PanelGlassMaterial](Sources/NearpaneUI/PanelGlassMaterial.swift)、[PaneAppearanceSettings](Sources/NearpaneUI/PaneAppearanceSettings.swift) | 使用共同合成，响应系统辅助设置；网页宿主不再叠一层。 |
 | 功能键、图标与命中 | [WorkbenchGlyph](Sources/NearpaneCore/WorkbenchGlyph.swift)、[BoardKeyButton](Sources/NearpaneCore/BoardKeyButton.swift)、[DomainButtonBoard](Sources/NearpaneUI/DomainButtonBoard.swift) | 沿用批准图形家族和共同按键；同一语义的点击、键盘、辅助功能同源。 |
 | 主窗口动作、搜索和连续操作 | [NativeActionButton](Sources/NearpaneUI/NativeActionButton.swift)、[NativeSearchField](Sources/NearpaneUI/NativeSearchField.swift)、[NotebookTextEditor](Sources/NearpaneUI/NotebookTextEditor.swift)、[NativeWorkspaceScrollSemantics](Sources/NearpaneUI/NativeWorkspaceScrollSemantics.swift) | 复用适合该语义的原生能力，保护输入法、焦点、选区和滚动上下文。 |
-| 专业内容和模块管理 | [VoiceControlAppearance](Sources/NearpaneVoice/VoiceControlAppearance.swift)、[TraySurface](Sources/NearpaneTray/TraySurface.swift)、[LyricPanelView](Products/LyricTile/Sources/LyricUI/LyricPanelView.swift)、[ModuleManagementView](Sources/NearpaneUI/ModuleManagementView.swift) | 保留 Saytile、Riftlet、LyricTile 成熟结构和真实管理关系；不以统一样式重写领域语义。 |
+| 专业内容和模块管理 | [VoiceControlAppearance](Sources/NearpaneVoice/VoiceControlAppearance.swift)、[TraySurface](Sources/NearpaneTray/TraySurface.swift)、[LyricPanelView](Products/LyricTile/Sources/LyricUI/LyricPanelView.swift)、[ModuleManagementView](Sources/NearpaneUI/ModuleManagementView.swift) | 保留 Saytile、Riftlet、LyricTile 专业结构。旧代码中已撤销的管理动作不作设计依据。 |
 
 原图、品牌授权与历史版本由[素材索引](design/assets/README.md)维护；[原生验收入口](scripts/acceptance/unified-workbench/README.md)及[历史视觉回执](docs/verification/0.0.1/530027f/ci-native/visual-receipt.json)供定位证据。历史静帧与通过记录都不证明当前版本的行为。
 
 ## 怎么维护
 
-所有者反馈或实物反例改变了可复用判断时，直接修订、收窄或删除原条目。写清对象、版本、主要收益与代价、改变判断的依据。原话、推断、读图、读源码和实际操作分开。一次成功仅说明所测情境。原 PR 留下改判理由，个案保留在问题中心。只有所有者确认的长期约束才归入设计规范。
+反馈或实物反例改变判断时，修订或删除原条目，留下对象、版本、取舍和依据。区分原话、推断、读图、读源码与实操。理由留在原 PR，个案归问题中心。仅确认的长期约束进入设计规范。
 
 无新认识就停止。无需定期搜集案例、重做研究、另开评审或维护第二份参数表。
 
