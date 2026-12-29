@@ -355,10 +355,6 @@ struct NativeWorkbenchTests {
         archive.selection.ids = []
         archive.selecting = false
         #endif
-        #if canImport(NearpaneTray)
-        nav.screenshotArchive.listMode = true
-        try await capture("list")
-        #endif
         #if canImport(NearpaneLyricsModule) && DEBUG
         try loadTrack(modules)
         #endif

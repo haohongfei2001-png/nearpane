@@ -49,7 +49,7 @@ struct MainWindowGeneralSettings: View {
                     }
                     if let loginIssue { Text(loginIssue).font(.caption).foregroundStyle(.secondary).padding(.bottom, 12) }
                 }
-                PreferenceSection("菜单栏与按钮板") {
+                PreferenceSection("菜单栏") {
                     PreferenceSwitch("在菜单栏显示 Nearpane 图标", isOn: Binding(get: { host.menuBarIconVisible }, set: { visible in
                         Task { if await host.setShowsMenuBarIcon(visible) { menuVisibilityChanged(host.menuBarIconVisible) } }
                     })).disabled(host.hasMenuTools).accessibilityIdentifier("settings-menu-bar-icon")
@@ -57,38 +57,6 @@ struct MainWindowGeneralSettings: View {
                         Button("退出 Nearpane") { NSApp.terminate(nil) }
                             .padding(.bottom, 12)
                             .accessibilityIdentifier("settings-quit-nearpane")
-                    }
-                    Divider()
-                    PreferenceSwitch("显示 dot", isOn: Binding(get: { host.configuration.showsDotShortcut }, set: { visible in
-                        Task { await host.setShowsDotShortcut(visible) }
-                    }))
-                    .accessibilityIdentifier("settings-dot-shortcut")
-                    if host.configuration.showsDotShortcut {
-                        Divider()
-                        HStack {
-                            Text("dot 入口").accessibilityHidden(true)
-                            Spacer()
-                            Picker("dot 入口", selection: Binding(get: { host.configuration.dotInStatusMenu }, set: { inMenu in
-                                Task { await host.setDotInStatusMenu(inMenu) }
-                            })) {
-                                Text("按钮板").tag(false)
-                                Text("状态栏菜单").tag(true)
-                            }
-                            .labelsHidden().pickerStyle(.menu).fixedSize()
-                            .accessibilityIdentifier("settings-dot-entry")
-                        }.frame(minHeight: 52)
-                    }
-                }
-                if host.usage.available {
-                    VStack(alignment: .leading, spacing: 9) {
-                        PreferenceSection("隐私") {
-                            PreferenceSwitch("分享使用统计", isOn: Binding(get: { host.usage.enabled },
-                                set: { host.usage.setEnabled($0) }))
-                                .accessibilityIdentifier("settings-share-usage")
-                        }
-                        Text("自愿参与。按北京时间每天最多尝试发送一次随机标识、参与日期、版本及最近 7 天的运行日期和功能使用标记。不会发送笔记、截图、曲名或对话内容。服务器保留明细 90 天。关闭即停止发送并清除本机标识和使用记录，仅保留下次允许发送的日期。")
-                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, 4)
                     }
                 }
             }.padding(.horizontal, 24).padding(.top, 9).padding(.bottom, 24)

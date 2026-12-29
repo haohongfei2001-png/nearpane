@@ -10,7 +10,6 @@ public struct TraySurface: View {
     let module: TrayModule
     let left: Bool
     let edge: SurfaceEdge
-    @Environment(\.accessibilityReduceMotion) private var reducedMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.displayScale) private var displayScale
     @Namespace private var morph
@@ -142,7 +141,6 @@ public struct TraySurface: View {
         let size = TrayLayout.fitted(pixels: .init(width: row.image.pixelWidth, height: row.image.pixelHeight),
                                      cell: .init(width: cell.width - 2 * inset, height: cell.height - 2 * inset))
         let radius = min(size.width * (imagesOnly ? 12 : 4) / 114, size.height / 2)
-        let leaving = module.swallowing.contains(row.id)
         return ZStack(alignment: .center) {
             TrayImage(row: row, size: size, module: module)
                 .opacity(module.flyingID == row.id ? 0 : 1)
@@ -167,15 +165,6 @@ public struct TraySurface: View {
                 OriginalReadNotice(module: module, id: row.id)
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
-            .overlay(alignment: .topTrailing) {
-                if module.localDraft.route != nil && module.localDraft.selection.ids.contains(row.id) {
-                    Image(systemName: "checkmark.circle.fill").symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, .blue).padding(4).allowsHitTesting(false).accessibilityHidden(true)
-                }
-            }
-            .offset(x: leaving && !reducedMotion ? (left ? -56 : 56) : 0)
-            .opacity(leaving ? 0 : 1)
-            .animation(reducedMotion ? nil : .easeIn(duration: 0.12), value: leaving)
     }
     private func statusSymbol(_ state: QueueStatus) -> String? {
         switch state {
@@ -677,12 +666,6 @@ struct ThumbnailHit: NSViewRepresentable {
             + " · \(row.image.pixelWidth) × \(row.image.pixelHeight) px"
         let explanation = module.dragNotice(for: row.id).map { $0 + "\n" + identity } ?? identity
         view.setAccessibilityHelp(explanation)
-        if module.localDraft.route != nil {
-            view.setAccessibilityRole(.button)
-            let state = module.localDraft.selection.ids.contains(row.id) ? "已在 dot 本地草稿" : "加入 dot 本地草稿"
-            view.setAccessibilityLabel(state + "，截图 " + String(row.sequence))
-            return
-        }
         if module.localOnly {
             view.setAccessibilityRole(.image)
             view.setAccessibilityLabel("截图 " + String(row.sequence))
@@ -709,7 +692,6 @@ struct ThumbnailHit: NSViewRepresentable {
             return CGRect(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2,
                           width: size.width, height: size.height)
         }
-        private var localPress: (id: UUID, route: UUID)?
         var held: TrayPress?
         var downPoint: CGPoint?
         var dragURL: URL?
@@ -979,10 +961,6 @@ struct ThumbnailHit: NSViewRepresentable {
                 let timestamp = up.timestamp
                 MainActor.assumeIsolated { self?.releaseObserved(press, at: timestamp) }
             }
-            if let row, let route = module?.localDraft.route {
-                localPress = (row.id, route)
-                return
-            }
             guard let row, let module, !module.localOnly,
                   module.pointer.begin(assetID: row.id) else { return }
             held = module.beginPress(row, eventUptime: event.timestamp)
@@ -1018,13 +996,6 @@ struct ThumbnailHit: NSViewRepresentable {
             // on click, before starting the attachment, so reflow cannot detach
             // a held gesture and a real drag keeps its native lifecycle.
             guard let module else { return }
-            if let local = localPress {
-                localPress = nil
-                guard clicked, let row, row.id == local.id, module.localDraft.route == local.route else { return }
-                module.endBoardCapture()
-                module.localDraft.attach(row, route: local.route, module: module)
-                return
-            }
             guard let press = held else {
                 if clicked { module.endBoardCapture() }
                 return
@@ -1177,7 +1148,6 @@ struct ThumbnailHit: NSViewRepresentable {
             gestureWindow = nil; awaitingDrag = false; needsDisplay = true
         }
         private func cancelAttachmentPress() {
-            localPress = nil
             if let held {
                 if let module { module.cancelPress(held); module.pointer.cancel() }
                 else { held.target.cancel() }
@@ -1187,11 +1157,6 @@ struct ThumbnailHit: NSViewRepresentable {
         override func accessibilityPerformPress() -> Bool {
             guard let module, let row else { return false }
             onContentUse?()
-            if let route = module.localDraft.route {
-                module.endBoardCapture()
-                module.localDraft.attach(row, route: route, module: module)
-                return true
-            }
             let press = module.beginPress(row)
             module.endBoardCapture()
             guard let press else { return false }

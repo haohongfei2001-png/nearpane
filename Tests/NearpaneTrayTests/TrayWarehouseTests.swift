@@ -415,7 +415,7 @@ struct TrayWarehouseTests {
     }
 
     @Test(arguments: [2, 3, 4], [false, true])
-    func ownerExamplesTemporarilyMoveOneThenRestoreOnUseOrExpiryOfTwo(defaultCount: Int, expires: Bool) async throws {
+    func useNeverChangesOrderOrExpiryAndLatestOnlyFollowsTime(defaultCount: Int, expires: Bool) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-owner-sequence-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
@@ -449,13 +449,14 @@ struct TrayWarehouseTests {
         }
         #expect(tray.slots == slots([5, 4, 3, 2, 1]))
         #expect(tray.latestSlots == slots(defaultCount == 4 ? [4, 3, 2, 1] : (defaultCount == 3 ? [3, 2, 1] : [2, 1])))
+        let initial = Array((1...defaultCount).reversed())
         try await use(1)
-        #expect(tray.slots == slots(defaultCount == 4 ? [5, 1, 4, 3, 2] : (defaultCount == 3 ? [5, 4, 1, 3, 2] : [5, 4, 3, 1, 2])))
-        #expect(tray.latestSlots == slots(defaultCount == 4 ? [4, 3, 2] : (defaultCount == 3 ? [3, 2] : [2])))
+        #expect(tray.slots == slots([5, 4, 3, 2, 1]))
+        #expect(tray.latestSlots == slots(initial))
         if expires { now = base.addingTimeInterval(11); tray.recomputeVisibleScreenshots() }
         else { try await use(2) }
         #expect(tray.slots == slots([5, 4, 3, 2, 1]))
-        #expect(tray.latestSlots == slots(defaultCount == 4 ? [4, 3] : (defaultCount == 3 ? [3] : [])))
+        #expect(tray.latestSlots == slots(expires ? initial.filter { $0 != 2 } : initial))
         #expect(tray.slots.last == .camera && tray.slots.filter { $0 == .camera }.count == 1)
         let after = try await store.assets(includeUsed: true)
         #expect(after.map(\.id) == before.map(\.id) && after.map(\.image) == before.map(\.image))

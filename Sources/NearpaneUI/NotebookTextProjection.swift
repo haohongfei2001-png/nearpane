@@ -335,7 +335,6 @@ extension SidebarNotebook {
         guard previousRevision != textRevision else {
             return .init(revision: reconciled ? nil : textRevision)
         }
-        usage?.used(.notebook)
         var acceptance = NotebookTextAcceptance(revision: reconciled ? nil : textRevision)
         if !change.isUndoRedo, let structure = lastStructuralEdit {
             acceptance.undo = NotebookTextUndo(

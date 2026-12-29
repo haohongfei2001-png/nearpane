@@ -9,7 +9,7 @@ struct NearpaneGettingStartedTests {
     @Test func firstOpenUsesThePermissionPageAndCanBeSkippedAndReopened() {
         let nav = SettingsNavigation()
         nav.showGettingStarted()
-        nav.prepareFirstOpen(currentModuleID: BuiltinCatalog.lyrics)
+        nav.prepareFirstOpen()
         #expect(nav.page == .permissions && nav.showsGettingStarted)
         nav.dismissGettingStarted()
         #expect(nav.page == .permissions && !nav.showsGettingStarted)

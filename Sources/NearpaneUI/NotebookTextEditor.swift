@@ -1,6 +1,5 @@
 import AppKit
 import SwiftUI
-import UniformTypeIdentifiers
 
 /// Let the native typesetter shape and wrap each date's portion of a paragraph.
 /// The ranges are only layout boundaries: no separator enters text storage or
@@ -118,42 +117,6 @@ struct NotebookTextEditor: NSViewRepresentable {
             return editor.selectedRange()
         }
 
-        private enum FileInsertError: Error { case changed }
-
-        func choosePlainText(for notebook: SidebarNotebook) {
-            let revision = notebook.textRevision
-            guard let editor = scroll?.documentView as? TextView, let window = editor.window,
-                  editor.isEditable, window.attachedSheet == nil, editor.selectedRanges.count == 1,
-                  let range = selectedRange(at: revision) else { return }
-            let panel = NSOpenPanel()
-            panel.allowedContentTypes = [.plainText]
-            panel.prompt = "插入"
-            panel.message = "将 UTF-8 文本插入光标处或选区之后（最多 2 MB），可撤销。"
-            panel.beginSheetModal(for: window) { [weak self, weak editor, weak window] response in
-                guard response == .OK, let url = panel.url else { return }
-                Task { @MainActor in
-                    do {
-                        let text = try await Task.detached(priority: .userInitiated) {
-                            try NotebookTextEditor.readPlainText(url)
-                        }.value
-                        guard let self, let editor, let window, window.isVisible,
-                              editor.window === window, self.scroll?.documentView === editor,
-                              self.selectedRange(at: revision) == range,
-                              editor.insertDocument(text, at: range, revision: revision, in: notebook)
-                        else { throw FileInsertError.changed }
-                    } catch {
-                        guard let window, window.isVisible, window.attachedSheet == nil else { return }
-                        let alert = NSAlert()
-                        alert.messageText = "未插入文本"
-                        alert.informativeText = error is FileInsertError
-                            ? "正文或光标位置已变化，请重新选择文件。"
-                            : "请选择不超过 2 MB 的非空 UTF-8 纯文本文件。"
-                        alert.beginSheetModal(for: window) { _ in }
-                    }
-                }
-            }
-        }
-
         /// End only this editor's input before inserting a search field or
         /// another task. AppKit settles the old editor's own input context.
         func yieldEditingFocus() -> Bool {
@@ -234,21 +197,6 @@ struct NotebookTextEditor: NSViewRepresentable {
             return value
         }
     }
-    nonisolated static func readPlainText(_ url: URL) throws -> String {
-        let bytes = try NotebookPersistence.read(url, maximumBytes: 2_000_000)
-        let payload = bytes.dropFirst(bytes.starts(with: [0xEF, 0xBB, 0xBF]) ? 3 : 0)
-        guard !payload.isEmpty, !payload.contains(0), let text = String(data: payload, encoding: .utf8)
-        else { throw CocoaError(.fileReadInapplicableStringEncoding) }
-        return text
-    }
-
-    struct ContextMenuAction {
-        let id: String
-        let title: String
-        var enabled = true
-        let perform: @MainActor () -> Void
-    }
-
     @Binding var text: String
     let identifier: String
     var accessibilityHelp: String? = nil
@@ -264,7 +212,6 @@ struct NotebookTextEditor: NSViewRepresentable {
     var startsAtEnd = false
     var onFocusChanged: (Bool) -> Void = { _ in }
     var onEndTaskEditing: (() -> Void)? = nil
-    var contextMenuActions: [ContextMenuAction] = []
     var revision: UInt64? = nil
     // The rendered revision can lag a peer's edit by one SwiftUI update.
     // Task rows have their own native history and no documentHistory.
@@ -338,7 +285,6 @@ struct NotebookTextEditor: NSViewRepresentable {
             editor.allowsEditingFocus = context.environment.isEnabled
             editor.useDocumentHistory(documentHistory)
             editor.attachCoordinator(context.coordinator)
-            editor.contextMenuOwner = context.coordinator
             scroll.restoredOrigin = session.scrollOrigin
             if isSidebarEditor || showsWritingDate, let notebook = documentHistory?.notebook {
                 scroll.attachWritingPage(notebook, document: showsWritingDate)
@@ -376,7 +322,6 @@ struct NotebookTextEditor: NSViewRepresentable {
         context.coordinator.displayedRevision = revision
         context.coordinator.applyTypographyIfNeeded(to: editor)
         editor.delegate = context.coordinator
-        editor.contextMenuOwner = context.coordinator
         editor.dateMarkers = dateMarkers
         editor.layoutManager?.delegate = editor
         scroll.documentView = editor
@@ -447,7 +392,6 @@ struct NotebookTextEditor: NSViewRepresentable {
         coordinator.clearTaskHighlights(in: editor)
         if let native = editor as? TextView { native.detachCoordinator(coordinator) }
         else { editor.delegate = nil }
-        (editor as? TextView)?.contextMenuOwner = nil
     }
 
     /// Empty paper is an editing target across the whole viewport. Updating only
@@ -929,17 +873,6 @@ struct NotebookTextEditor: NSViewRepresentable {
             return mapped
         }
 
-        func insertDocument(_ text: String, at range: NSRange, revision: UInt64, in notebook: SidebarNotebook) -> Bool {
-            guard isEditable, !hasMarkedText(), selectedRanges.count == 1, selectedRange() == range,
-                  documentHistory?.notebook === notebook, notebook.readable,
-                  notebook.textRevision == revision, range.location != NSNotFound,
-                  NSMaxRange(range) <= string.utf16.count else { return false }
-            notebook.documentHistory.endTyping()
-            insertText(text, replacementRange: NSRange(location: NSMaxRange(range), length: 0))
-            notebook.documentHistory.endTyping()
-            return notebook.textRevision != revision
-        }
-
         override func insertText(_ insertString: Any, replacementRange: NSRange) {
             guard let target = synchronizedReplacement(replacementRange) else { return }
             nativeInputDepth += 1
@@ -1235,7 +1168,6 @@ struct NotebookTextEditor: NSViewRepresentable {
             rule.line(to: NSPoint(x: max(start + labelWidth + 10, bounds.width - 4), y: y + 8))
             rule.stroke()
         }
-        weak var contextMenuOwner: Coordinator?
         private weak var observedUndoManager: UndoManager?
         private weak var observedUndoStorage: NSTextStorage?
         private weak var observedKeyWindow: NSWindow?
@@ -1411,22 +1343,11 @@ struct NotebookTextEditor: NSViewRepresentable {
 
         override func menu(for event: NSEvent) -> NSMenu? {
             synchronizePendingEdit()
-            let standard = super.menu(for: event)
-            guard let owner = contextMenuOwner, !owner.parent.contextMenuActions.isEmpty else { return standard }
-            let menu = (standard?.copy() as? NSMenu) ?? NSMenu()
-            if !menu.items.isEmpty { menu.addItem(.separator()) }
-            for action in owner.parent.contextMenuActions {
-                let item = NSMenuItem(title: action.title, action: #selector(Coordinator.performContextMenuAction(_:)), keyEquivalent: "")
-                item.identifier = NSUserInterfaceItemIdentifier(action.id)
-                item.isEnabled = action.enabled
-                item.target = owner
-                menu.addItem(item)
-            }
-            return menu
+            return super.menu(for: event)
         }
     }
 
-    @MainActor final class Coordinator: NSObject, NSTextViewDelegate, NSMenuItemValidation {
+    @MainActor final class Coordinator: NSObject, NSTextViewDelegate {
         var parent: NotebookTextEditor
         var lastFocusRequest = 0
         var lastScrollRequest: UInt64 = 0
@@ -1719,17 +1640,6 @@ struct NotebookTextEditor: NSViewRepresentable {
             appliedFontSize = size
             appliedLineSpacing = spacing
             appliedForeground = color
-        }
-
-        @objc func performContextMenuAction(_ sender: NSMenuItem) {
-            guard let id = sender.identifier?.rawValue,
-                  let action = parent.contextMenuActions.first(where: { $0.id == id }), action.enabled else { return }
-            action.perform()
-        }
-
-        func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-            guard let id = menuItem.identifier?.rawValue else { return false }
-            return parent.contextMenuActions.first(where: { $0.id == id })?.enabled == true
         }
 
         func textView(_ textView: NSTextView, shouldChangeTextIn affectedCharRange: NSRange,

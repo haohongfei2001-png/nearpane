@@ -164,15 +164,14 @@ func restorationFixture(root: URL, key: String, imported: Date) throws -> Import
         nav.reconcile([b, c], hasOlder: false)
         #expect(nav.selection.ids == [b] && nav.parked == [a])
         nav.selection.ids = [c]
-        nav.listMode = true
         nav.query = ""
         nav.reconcile([a, b, c], hasOlder: false)
         #expect(nav.selection.ids == [a, c] && nav.parked.isEmpty)
         #expect(nav.scrollID == b && !nav.atNewest && nav.loadedCount == 600)
-        #expect(nav.throughSequence == 900 && nav.listMode)
+        #expect(nav.throughSequence == 900 && nav.query.isEmpty)
     }
 
-    @Test func pendingDeletionBlocksRestorationUntilCancelled() async throws {
+    @Test func originalIntegrityAndPendingDeletionSurviveRemovalOfOrdinaryRestoration() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
@@ -187,7 +186,15 @@ func restorationFixture(root: URL, key: String, imported: Date) throws -> Import
         await module.finishDrag(row, session: session)
         let shelved = try #require(module.displayedRow(row.id))
         let offer = await module.archiveRestoration(shelved, session: session)
-        try #require(offer == "恢复到托盘")
+        #expect(offer == nil && module.visibleIDs == [row.id])
+        func verificationFailure() async -> ScreenshotArchiveMedia.RestoreFailure? {
+            do {
+                _ = try await ScreenshotArchiveMedia.RestoreVerifier.shared.source(image, root: root)
+                return nil
+            } catch {
+                return error as? ScreenshotArchiveMedia.RestoreFailure
+            }
+        }
 
         let media = root.appendingPathComponent("media", isDirectory: true)
         let file = media.appendingPathComponent(image.fileName)
@@ -195,20 +202,20 @@ func restorationFixture(root: URL, key: String, imported: Date) throws -> Import
         let saved = root.appendingPathComponent("original.png")
         try FileManager.default.moveItem(at: file, to: saved)
         #expect(await module.archiveRestoration(shelved, session: session) == nil)
-        #expect(await module.archiveRestorationState(shelved, session: session)?.failure == .missing)
+        #expect(await verificationFailure() == .missing)
         #expect(!(await module.restoreArchiveImage(shelved, session: session, confirmedRecovery: false)))
         try Data(repeating: 0, count: original.count).write(to: file)
-        #expect(await module.archiveRestorationState(shelved, session: session)?.failure == .replaced)
+        #expect(await verificationFailure() == .replaced)
         #expect(!(await module.restoreArchiveImage(shelved, session: session, confirmedRecovery: true)))
         try FileManager.default.removeItem(at: file)
         try FileManager.default.moveItem(at: saved, to: file)
         let hidden = root.appendingPathComponent("unmounted", isDirectory: true)
         try FileManager.default.moveItem(at: media, to: hidden)
-        #expect(await module.archiveRestorationState(shelved, session: session)?.failure == .unreadable)
+        #expect(await verificationFailure() == .unreadable)
         #expect(!(await module.restoreArchiveImage(shelved, session: session, confirmedRecovery: false)))
         #expect(try await store.asset(id: row.id)?.visibilityRevision == shelved.visibilityRevision)
         try FileManager.default.moveItem(at: hidden, to: media)
-        #expect(await module.archiveRestoration(shelved, session: session) == "恢复到托盘")
+        #expect(await verificationFailure() == nil)
 
         // Hold the original so that deletion has reserved the ID without
         // retiring the store row. Both entry points must reject a stale tap.
@@ -226,7 +233,7 @@ func restorationFixture(root: URL, key: String, imported: Date) throws -> Import
         #expect(!removed)
         #expect(!module.archiveDeletionIsPending(row.id))
         let restored = await module.restoreArchiveImage(shelved, session: session, confirmedRecovery: false)
-        #expect(restored)
+        #expect(!restored && module.visibleIDs == [row.id])
         #expect(module.displayedRow(row.id)?.visibility == .visible)
         module.stop(); await module.finishStopping()
     }

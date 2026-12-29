@@ -186,6 +186,10 @@ enum SettingsExperienceAcceptance {
             navigation.showGeneral()
             try await picture("01-general-light")
             visible("settings-login-item", "general-content-loaded")
+            let generalIDs = UnifiedWorkbenchAcceptance.nativeIdentifierSnapshot(in: window).ids
+            check("general-has-no-dot-duplicate", !generalIDs.contains("settings-dot-shortcut")
+                && !generalIDs.contains("settings-dot-entry"), "Dot has a single management surface.")
+
             let originalMenu = host.configuration.showsMenuBarIcon
             try await input("settings-menu-bar-icon", "menu-icon-preference", expected: {
                 host.configuration.showsMenuBarIcon != originalMenu
@@ -417,65 +421,11 @@ enum SettingsExperienceAcceptance {
                 modules: modules, navigation: navigation, window: window, output: output, screenshot: bookmark)
             checks.append(contentsOf: lifecycle.checks)
             pictures.append(contentsOf: lifecycle.pictures)
-            // A local draft has its own window. Exercise the actual material,
-            // editor and close action without touching a real pasteboard.
-            modules.presentLocalDraft(from: window, edge: .right, host: host)
-            defer { modules.tray.hideLocalDraft() }
-            guard let draft = NSApp.windows.first(where: {
-                $0.identifier?.rawValue == "nearpane-local-screenshot-draft" && $0.isVisible
-            }) else { throw Failure("Missing local draft window.") }
-            func editor(in view: NSView?) -> NSTextView? {
-                if let text = view as? NSTextView, text.isEditable { return text }
-                for child in view?.subviews ?? [] {
-                    if let text = editor(in: child) { return text }
-                }
-                return nil
-            }
-            func draftButtonsReady(hasText: Bool) -> Bool {
-                let expected = ["draft-close": true, "draft-clear": hasText, "draft-undo": false, "draft-copy": hasText]
-                var identified = Set<String>()
-                var pending = draft.contentView.map { [$0] } ?? []
-                while let view = pending.popLast() {
-                    pending.append(contentsOf: view.subviews)
-                    guard let button = view as? NSButton,
-                          let id = expected.keys.first(where: { button.accessibilityIdentifier() == $0 }) else { continue }
-                    guard button.window === draft, !button.isHiddenOrHasHiddenAncestor,
-                          button.isEnabled == expected[id], button.imagePosition == .imageOnly,
-                          let image = button.image, min(image.size.height, image.size.width) > 4,
-                          identified.insert(id).inserted else { return false }
-                }
-                return identified.count == expected.count
-            }
-            draft.appearance = NSAppearance(named: .aqua)
-            pictures.append(try await UnifiedWorkbenchAcceptance.capture(draft, name: "draft-empty-light", to: output))
-            let emptyButtonsReady = draftButtonsReady(hasText: false)
-            let frame = draft.frame
-            guard let field = editor(in: draft.contentView) else { throw Failure("Local draft has no editor.") }
-            let draftSample = "图里两扇窗之间留了多少距离？"
-            draft.makeFirstResponder(field)
-            field.insertText(draftSample, replacementRange: NSRange(location: 0, length: 0))
-            draft.appearance = NSAppearance(named: .darkAqua)
-            pictures.append(try await UnifiedWorkbenchAcceptance.capture(draft, name: "draft-writing-dark", to: output))
-            check("draft-action-symbols", emptyButtonsReady && draftButtonsReady(hasText: true),
-                  "All four controls own real icons, and typing enables only clear and copy in addition to close.")
-            check("draft-appearance-keeps-editor", frame == draft.frame && frame.size == NSSize(width: 350, height: 248)
-                  && field === editor(in: draft.contentView) && field.string == draftSample && draft.firstResponder === field,
-                  "The same 350 × 248 pt window keeps its editor, first responder and synthetic text across appearance changes.")
-            let close = try await UnifiedWorkbenchAcceptance.performSettingsAction("draft-close", in: draft,
-                diagnostics: output, named: ["收起本地草稿"], roles: ["AXButton"], expecting: { !draft.isVisible })
-            check("draft-close", close.passed && !draft.isVisible && singleWindow(),
-                  "The native close action dismisses just the local draft.")
-            if close.passed {
-                modules.presentLocalDraft(from: window, edge: .right, host: host)
-                guard let reopened = NSApp.windows.first(where: {
-                    $0.identifier?.rawValue == "nearpane-local-screenshot-draft" && $0.isVisible
-                }) else { throw Failure("Local draft did not reopen.") }
-                for _ in 0..<20 where editor(in: reopened.contentView)?.string != draftSample {
-                    try await Task.sleep(for: .milliseconds(50))
-                }
-                check("draft-reopen", reopened !== draft && editor(in: reopened.contentView)?.string == draftSample
-                      && singleWindow(), "Reopening restores the unsent text in a fresh panel without creating another main window.")
-            }
+            // The retired local screenshot editor was session-only. The
+            // official web draft has a separate, isolated Chromium scenario.
+            let secondDraft = NSApp.windows.contains { $0.identifier?.rawValue == "nearpane-local-screenshot-draft" }
+            check("no-secondary-draft", !secondDraft && singleWindow(),
+                  "The module and screenshot flow did not create an independent local editor.")
             let passed = checks.allSatisfy { $0["passed"] as? Bool == true }
             receipt(passed ? "PASS" : "FAIL")
             if !passed { throw Failure("One or more native settings checks failed; original diagnostics and images were preserved.") }

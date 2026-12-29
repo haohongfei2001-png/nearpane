@@ -186,7 +186,7 @@ import RiftletCore
         tray.closeArchive(); await tray.finishStopping()
     }
 
-    @Test func archiveRestoreUsesTheSavedDeadlineAndRechecksItBeforeExecution() async throws {
+    @Test func legacySelectionsRespectTheOriginalDeadlineWithoutRestoration() async throws {
         let root = directory()
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
@@ -221,17 +221,18 @@ import RiftletCore
         #expect(await passive.archiveRestoration(expired, session: archiveSession) == nil)
         #expect(!(await passive.restoreArchiveImage(expired, session: archiveSession, confirmedRecovery: false)))
         #expect(try await store.asset(id: expired.id)?.visibilityRevision == expired.visibilityRevision)
-        #expect(await passive.archiveRestoration(recent, session: archiveSession) == "恢复到托盘")
+        #expect(await passive.archiveRestoration(recent, session: archiveSession) == nil)
         passive.closeArchive(); await passive.finishStopping()
 
         let active = makeModule()
         try active.start(); await active.connect()
         defer { active.stop() }
         let session = try #require(active.archiveSession)
-        #expect(await active.restoreArchiveImage(recent, session: session, confirmedRecovery: false))
-        #expect(active.visibleIDs == [recent.id])
+        #expect(!(await active.restoreArchiveImage(recent, session: session, confirmedRecovery: false)))
+        #expect(active.visibleIDs == [recent.id, expiring.id])
+        #expect(try await store.asset(id: recent.id)?.visibilityRevision == recent.visibilityRevision)
         #expect(try await store.asset(id: recent.id)?.image.importedAt == recent.image.importedAt)
-        #expect(await active.archiveRestoration(expiring, session: session) == "恢复到托盘")
+        #expect(await active.archiveRestoration(expiring, session: session) == nil)
         now = base.addingTimeInterval(30)
         // The old detail can still hold an offered action when the deadline
         // passes. Executing it must neither mutate visibility nor claim success.

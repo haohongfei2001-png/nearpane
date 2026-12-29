@@ -627,9 +627,6 @@ import NearpaneCore
             suspendOwnershipMonitor()
             pollNativeStageThumbnails(enabled: false)
             clearWallpaperTracking()
-            #if canImport(NearpaneTray)
-            domains?.tray.hideLocalDraft()
-            #endif
             dotPanel.hide()
         }
         if missionControlReader != nil {
@@ -725,9 +722,6 @@ import NearpaneCore
     public func update(screens: [ScreenGeometry], presentingOnly displayID: String? = nil) {
         guard !stopped, !withdrawingForTermination else { return }
         if !host.configuration.showsDotShortcut || suspended || host.configuration.surfaceHidden {
-            #if canImport(NearpaneTray)
-            domains?.tray.hideLocalDraft()
-            #endif
             dotPanel.hide()
         }
         // A click may unfold the panel once. Later observation ticks must leave it
@@ -959,9 +953,6 @@ import NearpaneCore
     public func withdrawForTermination() {
         withdrawingForTermination = true
         suspendOwnershipMonitor()
-        #if canImport(NearpaneTray)
-        domains?.tray.hideLocalDraft()
-        #endif
         dotPanel.stop()
         stopObservingClicks()
         fullscreen.hide()

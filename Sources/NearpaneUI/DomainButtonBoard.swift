@@ -283,8 +283,7 @@ struct DomainButtonBoard: View {
             domainButton(manifest)
         }
         if showsDotShortcut {
-            DotBoardKey(host: host, edge: edge, modules: modules, selection: selection) {
-                host.usage.used(.dot)
+            DotBoardKey(host: host, selection: selection) {
                 recoveryID = nil
                 if selection.activeModuleID == BuiltinCatalog.screenshots { modules?.retireScreenshotBoardPresentation() }
                 NotebookTextEditor.finishSidebarEditing()
@@ -305,13 +304,10 @@ struct DomainButtonBoard: View {
 
 private struct DotBoardKey: View {
     let host: HostSession
-    let edge: SurfaceEdge
-    let modules: EmbeddedModules?
     let selection: DualSurfaceSelection
     let prepare: () -> Void
     private var selected: Bool { selection.activeModuleID == DualSurfacePolicy.dot }
     @BoardState private var hovered = false
-    @BoardState private var anchor = DotPanelAnchor()
 
     var body: some View {
         BoardKeyButton(id: DualSurfacePolicy.dot) {
@@ -321,22 +317,11 @@ private struct DotBoardKey: View {
             SidebarMark(.dot, selected: selected, accent: host.configuration.accent.color, hovered: hovered)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-                .background { DotWindowReader(anchor: anchor).allowsHitTesting(false).accessibilityHidden(true) }
         }
         .buttonStyle(SidebarKeyStyle(selected: selected, hovered: hovered))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .onHover { hovered = $0 }
         .boardActivationEvents()
-        .contextMenu {
-            #if canImport(NearpaneTray)
-            if let modules {
-                Button("打开本地截图草稿") {
-                    prepare()
-                    modules.presentLocalDraft(from: anchor.window, edge: edge, host: host)
-                }
-            }
-            #endif
-        }
         .accessibilityLabel("打开或收起 dot")
         .accessibilityIdentifier("nearpane-dot-shortcut")
     }
@@ -397,15 +382,3 @@ private extension View {
         else { self }
     }
 }
-
-#if canImport(NearpaneTray)
-extension EmbeddedModules {
-    package func presentLocalDraft(from window: NSWindow?, edge: SurfaceEdge, host: HostSession) {
-        tray.presentLocalDraft(from: window, edge: edge, appearance: { [weak host] in
-            host?.configuration.paneAppearance ?? .init()
-        }) { [weak host] screen in
-            SurfaceGlass(settings: screen.paneDisplayID.flatMap { host?.panelPresentationSettings(on: $0).glass } ?? .init())
-        }
-    }
-}
-#endif

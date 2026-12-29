@@ -859,7 +859,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             await modules?.finishNotebookSaving() ?? false
         }
         NearpaneDataPanel.shared.writingModules = modules
-        session.usage.startRelease(exclude: PublicReleasePreset.localPreview || testSession != nil || independent || !activeProfile || passiveDisplayID != nil)
+        if PublicReleasePreset.isActive, !PublicReleasePreset.localPreview, testSession == nil,
+           !independent, activeProfile, passiveDisplayID == nil {
+            RetiredUsage.discardLocalBatch()
+        }
         session.setDesktopPause(.screensAsleep, paused: desktopAvailability.desktopAsleep)
         session.setDesktopPause(.inactiveSession, paused: desktopAvailability.sessionRestricted || presentationPause.isActive)
         traceFullscreenStartup("starting-host")
@@ -1031,7 +1034,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             }
             if !PublicReleasePreset.localPreview && PublicReleasePreset.isActive && !UserDefaults.standard.bool(forKey: "NearpanePublicWelcomeShown") {
                 pendingMainWindow = true
-                settingsNavigation.showGettingStarted()
+                settingsNavigation.prepareFirstOpen()
                 UserDefaults.standard.set(true, forKey: "NearpanePublicWelcomeShown")
             }
             if testSession == nil { modules.startPermissionGuidance(host: session, presentAutomaticGuidance: !PublicReleasePreset.localPreview) }
@@ -1559,7 +1562,6 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         switch note.name {
         case NSWorkspace.willSleepNotification: desktopAvailabilityChanged(.willSleep)
         case NSWorkspace.didWakeNotification:
-            host?.usage.resumed()
             desktopAvailabilityChanged(.didWake, settling: true)
         case NSWorkspace.screensDidSleepNotification: desktopAvailabilityChanged(.screensSleep)
         case NSWorkspace.screensDidWakeNotification: desktopAvailabilityChanged(.screensWake, settling: true)
@@ -1641,7 +1643,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
 
     @objc private func showSettings() {
         guard !presentationPause.isPrivate else { return }
-        settingsNavigation.prepareFirstOpen(currentModuleID: modules?.selectedDomainID)
+        settingsNavigation.prepareFirstOpen()
         guard !terminationCommitted else { return }
         #if canImport(SaytileKit)
         if profileSwitch != nil { constrainSettingsWindow(); settings?.showWindow(nil); return }

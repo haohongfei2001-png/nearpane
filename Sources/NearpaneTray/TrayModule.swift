@@ -21,7 +21,7 @@ struct TrayPress {
 }
 
 enum DragNoticeKind: String {
-    case retry = "拖出失败", notReady = "请重试", missedDrop = "未拖出", deleting = "删除中", refresh = "显示未更新"
+    case retry = "拖出失败", notReady = "请重试", missedDrop = "未拖出", deleting = "删除中"
 }
 
 enum TrayFeedbackRecovery: Equatable, Sendable {
@@ -82,7 +82,6 @@ public final class TrayModule: HostModule {
     @ObservationIgnored private var epoch = UUID()
     @ObservationIgnored private var interaction = UUID()
     @ObservationIgnored private var revision = 0
-    let localDraft = LocalScreenshotDraft()
     private(set) var archiveRevision: UInt64 = 0
     var archiveSession: UUID? { connected ? epoch : (archiveOwner == nil ? nil : archiveEpoch) }
     private var archiveOwner: TrayOwner?
@@ -99,7 +98,6 @@ public final class TrayModule: HostModule {
     @ObservationIgnored private var dragOriginalWaiters: [UUID: [UUID: CheckedContinuation<Void, Never>]] = [:]
     @ObservationIgnored private var archiveDeletions: [UUID: ArchiveDeletion] = [:]
     @ObservationIgnored private var acceptedRows: [UUID: Int64] = [:]
-    @ObservationIgnored private var settling: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private var observe: Task<Void, Never>?
     @ObservationIgnored private var pressTask: Task<TargetLease, Error>?
     @ObservationIgnored private var resolvingPresses: [UUID: Task<TargetLease, Error>] = [:]
@@ -130,7 +128,6 @@ public final class TrayModule: HostModule {
             // The thumbnail names the failure. This button opens the explanation.
             case .retry, .notReady, .missedDrop: return "详情"
             case .deleting: return "正在\n删除"
-            case .refresh: return "显示\n异常"
             }
         }
         switch boardFeedbackRecovery {
@@ -160,7 +157,6 @@ public final class TrayModule: HostModule {
     private var warehouse = WarehouseSnapshot([])
     var warehouseRows: [AssetRecord] { warehouse.rows }
     func displayedRow(_ id: UUID) -> AssetRecord? { warehouse[id] }
-    @ObservationIgnored private var exitingRows: [AssetRecord] = []
     @ObservationIgnored private var screenshotExpiry: Task<Void, Never>?
     var hasScheduledScreenshotExpiry: Bool { screenshotExpiry != nil }
     @ObservationIgnored private var lifecycleObservers: [(NotificationCenter, NSObjectProtocol)] = []
@@ -206,8 +202,7 @@ public final class TrayModule: HostModule {
         sequence.defaultIDs.map(TrayContentSlot.shot) + ((!connected || captureEntry) ? [.camera] : [])
     }
     var slots: [TrayContentSlot] {
-        let chronology = warehouseRows.reversed().map(\.id)
-        return sequence.displayOrder(chronology: chronology).map(TrayContentSlot.shot)
+        warehouseRows.reversed().map { TrayContentSlot.shot($0.id) }
             + ((!connected || captureEntry) ? [.camera] : [])
     }
     /// The workbench renders capture controls in the selector.
@@ -239,14 +234,8 @@ public final class TrayModule: HostModule {
         browsingWarehouse = browsing
     }
 
-    func retainAfterFailedAttachment(_ id: UUID) {
-        let eligible = Set(warehouseRows.filter { displayPreferences.isCurrent($0, at: visibilityNow()) }.map(\.id))
-        sequence.retainAfterFailure(id, chronology: warehouseRows.reversed().map(\.id), eligible: eligible)
-    }
-
     private(set) var rows: [AssetRecord] = []
     public var visibleIDs: [UUID] { sequence.defaultIDs }
-    private(set) var swallowing = Set<UUID>()
     private(set) var expanded = false
     public private(set) var active = false
     public private(set) var connected = false
@@ -425,7 +414,6 @@ public final class TrayModule: HostModule {
                 pressedThumbnail?.abort()
                 cancelInteraction()
                 cancelArrival()
-                hideLocalDraft()
             }
         }
         guard privatePresentation != privacy else { return }
@@ -723,7 +711,6 @@ public final class TrayModule: HostModule {
                     ? "重新检查草稿附加权限后可继续。" : nil
                 currentFeedbackAsset = last.flatMap { UUID(uuidString: String(decoding: $0, as: UTF8.self)) }
             }
-            localDraft.bind(value)
             owner = value; connected = true; captureEntry = value.captureEntry
             preferencesRoot = value.root
             loadDisplayPreferences(in: value.root)
@@ -760,7 +747,6 @@ public final class TrayModule: HostModule {
     public func disconnect() {
         previewThumbnail?.endPreview()
         resumeSavedCollection = false
-        localDraft.disconnect()
         pendingBoardCapture?.cancel()
         pendingBoardCapture = nil
         pressedThumbnail?.abort()
@@ -791,15 +777,13 @@ public final class TrayModule: HostModule {
         automationPermissionState = .unavailable; checkedAttachmentBrowser = nil
         browserJavaScriptDenied = false
         exposureChanged?(false)
-        for task in settling.values { task.cancel() }
-        settling.removeAll()
         screenshotExpiry?.cancel(); screenshotExpiry = nil
         for (center, token) in lifecycleObservers { center.removeObserver(token) }
         lifecycleObservers = []
-        rows = []; warehouse = WarehouseSnapshot([]); exitingRows = []; sequence.reset(); historyScrollOffset = 0; browsingWarehouse = false
+        rows = []; warehouse = WarehouseSnapshot([]); sequence.reset(); historyScrollOffset = 0; browsingWarehouse = false
         warehouseScrollAnchor = nil
         reattachmentIntents = [:]
-        acceptedRows = [:]; swallowing = []; expanded = false
+        acceptedRows = [:]; expanded = false
         captureSelection = nil; captureSessionActive = false
         captureEntry = false; mayAttach = false; connected = false; connecting = false; generalIssue = nil; captureIssue = nil
         backgroundAttachmentIssue = nil; warehouseReadIssue = nil; dragPreparationIssue = nil
@@ -1124,22 +1108,14 @@ public final class TrayModule: HostModule {
         }
     }
 
-    func recomputeVisibleScreenshots(restoring returned: Set<UUID> = []) {
+    func recomputeVisibleScreenshots() {
         screenshotExpiry?.cancel(); screenshotExpiry = nil
         guard active, connected else { return }
         let now = visibilityNow()
         let current = warehouseRows.filter { displayPreferences.isCurrent($0, at: now) }
-        let ids = Set(current.map(\.id))
-        rows = (current + exitingRows.filter { swallowing.contains($0.id) && !ids.contains($0.id) })
-            .sorted(by: Self.newerCapture)
-        let chronology = warehouseRows.reversed().map(\.id)
-        sequence.update(chronology: chronology, eligible: Set(rows.map(\.id)))
-        if !returned.isEmpty {
-            sequence.retainAfterFailures(returned, chronology: chronology, eligible: ids)
-        }
-        // Only a current image can expire. Exit animations have their own
-        // completion, and a static history needs no recurring scan. Clock
-        // changes, wake and activation re-evaluate the absolute deadline.
+        rows = current
+        sequence.update(chronology: warehouseRows.reversed().map(\.id), eligible: Set(current.map(\.id)))
+        // A static archive needs no polling. Clock changes and wake re-evaluate deadlines.
         guard let duration = displayPreferences.screenshotSeconds,
               let first = current.lazy.map({ $0.image.importedAt }).min() else { return }
         let delay = max(0.02, min(86_400, first.addingTimeInterval(duration).timeIntervalSince(now)))
@@ -1149,13 +1125,6 @@ public final class TrayModule: HostModule {
         }
     }
 
-    /// Match QueueStore's immutable sort_at, sequence ordering. A late import or
-    /// journal recovery may receive a larger sequence without being a newer shot.
-    private nonisolated static func newerCapture(_ lhs: AssetRecord, _ rhs: AssetRecord) -> Bool {
-        let left = lhs.image.capturedAt ?? lhs.image.firstSeenAt
-        let right = rhs.image.capturedAt ?? rhs.image.firstSeenAt
-        return left == right ? lhs.sequence > rhs.sequence : left > right
-    }
 
     func cancelInteraction(preservingPointer: Bool = false) {
         interaction = UUID()
@@ -1427,24 +1396,12 @@ public final class TrayModule: HostModule {
     }
 
     func finishDrag(_ row: AssetRecord, session: UUID) async {
-        guard session == archiveSession, let owner, row.visibility == .visible else { return }
-        do {
-            // A destination-accepted copy shelves this image without claiming an
-            // attachment receipt. The existing visibility transaction preserves
-            // its status, original chronology and media and creates no operation.
-            try await owner.performWork {
-                let ticket = try await owner.store.beginTraySelection(assetID: row.id,
-                    expectedRevision: row.visibilityRevision, fromHistory: false, entireWarehouse: true)
-                await owner.store.endTraySelection(ticket)
-            }
-            guard self.owner === owner, session == archiveSession else { return }
-            reportDragPreparationIssue(nil, assetID: row.id, session: session)
-            await refresh()
-        } catch {
-            guard self.owner === owner, session == archiveSession else { return }
-            reportDragPreparationIssue("图片已拖出，但托盘显示暂时未能更新。", assetID: row.id, session: session, kind: .refresh)
-        }
+        // A successful system drag is a copy. Do not write a queue selection
+        // or advance a revision that a concurrent deletion is checking.
+        guard session == archiveSession, warehouse[row.id]?.image == row.image else { return }
+        reportDragPreparationIssue(nil, assetID: row.id, session: session)
     }
+
     func archivePage(offset: Int, session: UUID) async throws -> ScreenshotArchivePage {
         guard session == archiveSession, let owner = owner ?? archiveOwner else { throw CancellationError() }
         let batch = try await owner.store.historySnapshot(limit: ScreenshotArchivePage.size + 1, offset: offset)
@@ -1552,7 +1509,7 @@ public final class TrayModule: HostModule {
                     }
                     do {
                         try await awaitDragOriginals(record.id)
-                        try await retireArchiveImage(record, afterDrag: dragging.contains(record.id),
+                        try await retireArchiveImage(record,
                                                      owner: owner, batch: batch, move: move)
                         removed.insert(record.id)
                         archiveDeletions[record.id]?.finish(true)
@@ -1563,14 +1520,10 @@ public final class TrayModule: HostModule {
             }
             owner.thumbnails.clear()
             if session == archiveSession {
-                localDraft.invalidate(removed)
                 archiveRevision &+= 1
                 if active, connected {
                     // Do not expose a deleted URL even if the subsequent read fails.
                     warehouse = WarehouseSnapshot(warehouseRows.filter { !removed.contains($0.id) })
-                    for id in swallowing.intersection(removed) { settling.removeValue(forKey: id)?.cancel() }
-                    swallowing.subtract(removed)
-                    exitingRows.removeAll { removed.contains($0.id) }
                     acceptedRows = acceptedRows.filter { !removed.contains($0.key) }
                     recomputeVisibleScreenshots()
                     await refresh()
@@ -1592,7 +1545,7 @@ public final class TrayModule: HostModule {
         return removed
     }
 
-    private func retireArchiveImage(_ original: AssetRecord, afterDrag: Bool, owner: TrayOwner, batch: UUID,
+    private func retireArchiveImage(_ original: AssetRecord, owner: TrayOwner, batch: UUID,
                                     move: @Sendable (URL) throws -> Void) async throws {
         // Do not inspect a former pathname on a repeated delete: a new file
         // may already occupy that location. A failed database read still throws.
@@ -1604,9 +1557,7 @@ public final class TrayModule: HostModule {
             try await owner.store.dismissRetiredMediaFromHistory(original.id, batch: batch)
             return
         }
-        // A just-accepted drag can legitimately shelve this same occurrence.
-        // Otherwise keep the selected revision fence, including live inputs.
-        let revision = afterDrag ? current.visibilityRevision : original.visibilityRevision
+        let revision = original.visibilityRevision
         let media = ScreenshotArchiveMedia.shared
         let identity = try await media.deletionIdentity(current.image, root: owner.root)
         if let identity {
@@ -1628,7 +1579,7 @@ public final class TrayModule: HostModule {
     }
 
     struct ArchiveRestoration {
-        enum Action: String { case restore = "恢复到托盘", reattach = "核对后重新附加" }
+        enum Action: String { case reattach = "核对后重新附加" }
         let action: Action?
         var title: String? { action?.rawValue }
         let failure: ScreenshotArchiveMedia.RestoreFailure?
@@ -1642,12 +1593,8 @@ public final class TrayModule: HostModule {
     func archiveRestorationState(_ record: AssetRecord, session: UUID) async -> ArchiveRestoration? {
         guard session == archiveSession, !archiveDeletionIsPending(record.id), !Task.isCancelled,
               let owner = owner ?? archiveOwner else { return nil }
-        let ordinary = (try? await owner.store.canRestoreToQueue(record.id)) == true
-            && displayPreferences.isWithinScreenshotDisplayPeriod(record.image, at: visibilityNow())
-        if !ordinary {
-            guard let operation = record.activeOperationID,
-                  (try? await owner.store.attachmentRecoverySource(operationID: operation)) != nil else { return nil }
-        }
+        guard let operation = record.activeOperationID,
+              (try? await owner.store.attachmentRecoverySource(operationID: operation)) != nil else { return nil }
         let source: ScreenshotArchiveMedia.DragOriginal
         do {
             source = try await ScreenshotArchiveMedia.RestoreVerifier.shared.source(record.image, root: owner.root)
@@ -1659,27 +1606,23 @@ public final class TrayModule: HostModule {
               current.image == record.image, current.visibilityRevision == record.visibilityRevision,
               current.activeOperationID == record.activeOperationID, session == archiveSession,
               !Task.isCancelled, !archiveDeletionIsPending(record.id),
-              !ordinary || displayPreferences.isWithinScreenshotDisplayPeriod(record.image, at: visibilityNow())
+              (try? await owner.store.attachmentRecoverySource(operationID: operation)) != nil,
+              session == archiveSession, !Task.isCancelled, !archiveDeletionIsPending(record.id)
         else { return nil }
         guard source.isCurrent else { return .init(action: nil, failure: .replaced, source: nil) }
-        return .init(action: ordinary ? .restore : .reattach, failure: nil, source: source)
+        return .init(action: .reattach, failure: nil, source: source)
     }
 
     func restoreArchiveImage(_ record: AssetRecord, session: UUID, confirmedRecovery: Bool) async -> Bool {
-        // The UI's earlier offer can outlive the file or its visibility period.
+        // The UI's earlier offer can outlive the file or operation.
         // Verify a fresh source and recheck its descriptor identity after the last suspension.
         guard let state = await archiveRestorationState(record, session: session),
               let owner = owner ?? archiveOwner, session == archiveSession,
               !archiveDeletionIsPending(record.id), !Task.isCancelled, state.source?.isCurrent == true else { return false }
         do {
-            if state.action == .restore {
-                guard displayPreferences.isWithinScreenshotDisplayPeriod(record.image, at: visibilityNow()) else { return false }
-                try await owner.store.restoreToQueue(record.id)
-            } else {
-                guard confirmedRecovery, let operation = record.activeOperationID else { return false }
-                let staged = try await owner.store.stageAttachmentForReattach(operationID: operation)
-                reattachmentIntents[record.id] = (staged.visibilityRevision, operation)
-            }
+            guard confirmedRecovery, state.action == .reattach, let operation = record.activeOperationID else { return false }
+            let staged = try await owner.store.stageAttachmentForReattach(operationID: operation)
+            reattachmentIntents[record.id] = (staged.visibilityRevision, operation)
             archiveRevision &+= 1
             if active, connected {
                 // Restoring a record does not reset the continuous scroll anchor.
@@ -1720,7 +1663,6 @@ public final class TrayModule: HostModule {
                     opened.close(); await opened.finishWork(); return
                 }
                 loadDisplayPreferences(in: opened.root)
-                localDraft.bind(opened)
                 archiveOwner = opened
                 archiveRevision &+= 1
             } catch {
@@ -1732,15 +1674,9 @@ public final class TrayModule: HostModule {
         if token == archiveEpoch { archiveTask = nil; archiveOpening = false }
     }
 
-    func retryLocalDraft() {
-        guard let source = owner ?? archiveOwner else { return }
-        localDraft.bind(source)
-    }
-
     func closeArchive() {
         let reading = archiveOwner, opening = archiveTask, previous = archiveDrain
         archiveEpoch = UUID(); archiveOwner = nil; archiveTask = nil; archiveOpening = false
-        if reading != nil { localDraft.disconnect() }
         reading?.close()
         archiveDrain = Task {
             await previous?.value
@@ -1751,7 +1687,7 @@ public final class TrayModule: HostModule {
     func beginPress(_ row: AssetRecord, eventUptime: TimeInterval = ProcessInfo.processInfo.systemUptime) -> TrayPress? {
         let history = (row.visibility == .swallowed || row.visibility == .archived)
             && warehouse[row.id]?.visibilityRevision == row.visibilityRevision
-        guard active, !hidden, history || !swallowing.contains(row.id), let owner, history || acceptedRows[row.id] == row.visibilityRevision,
+        guard active, !hidden, let owner, history || acceptedRows[row.id] == row.visibilityRevision,
               row.status != .missing, history || (row.status != .used && row.status != .transferring) else { return nil }
         if owner.resolvesAttachmentTargetsOnClick { mayAttach = true }
         guard mayAttach else {
@@ -1935,9 +1871,7 @@ public final class TrayModule: HostModule {
             let cancelled = press.target.isCancelled || error is CancellationError
             owner.authority.cancel(id: click)
             abandonPressTarget(press.target)
-            if let ticket, (try? await owner.store.restoreUnsubmittedTraySelection(ticket)) == true {
-                retainAfterFailedAttachment(press.id)
-            }
+            if let ticket { _ = try? await owner.store.restoreUnsubmittedTraySelection(ticket) }
             guard interaction == press.epoch else { return }
             let notice = press.targetFailureNotice ?? (resolvedDestination
                 ? "暂未确认结果，请查看草稿或再次点击。"
@@ -2025,15 +1959,6 @@ public final class TrayModule: HostModule {
             let next = Array(try await owner.store.assets(includeUsed: true)
                 .filter { $0.visibility != .removed }
                 .reversed())
-            var starts = Set<UUID>()
-            let nextSnapshot = WarehouseSnapshot(next)
-            for previous in rows {
-                if let record = nextSnapshot[previous.id], record.visibility == .swallowed,
-                   record.visibilityReason == .uploadStarted, let operation = record.activeOperationID,
-                   try await owner.store.uploadStartReceipt(for: operation)?.outcome == .uploadStarted {
-                    starts.insert(previous.id)
-                }
-            }
             guard self.owner === owner, request == revision else { return }
             if productAttachments, let id = currentFeedbackAsset {
                 let feedback = try await owner.feedback(for: id, live: feedbackFromCurrentConnection)
@@ -2044,37 +1969,13 @@ public final class TrayModule: HostModule {
                 }
             }
             warehouseReadIssue = nil
-            // The admission index still describes the previous snapshot. Reuse
-            // it before publishing the new one so a batch restore only scans
-            // history once, even when thousands of items are user-restored.
-            var visible: [UUID: Int64] = [:]
-            var returned = Set<UUID>()
-            for row in next where row.visibility == .visible {
-                visible[row.id] = row.visibilityRevision
-                if row.visibilityReason == .userRestored, acceptedRows[row.id] == nil {
-                    returned.insert(row.id)
-                }
-            }
-            acceptedRows = visible
-            // A confirmed upload owns its short exit animation. A second
-            // refresh must not restart the timer, and a failed read must not
-            // strand a swallowed image. A restoration cancels just that exit.
-            exitingRows = rows.filter { starts.contains($0.id) }
-            warehouse = nextSnapshot
-            let exits = Set(exitingRows.map(\.id))
-            for id in swallowing.subtracting(exits) { settling.removeValue(forKey: id)?.cancel() }
-            for id in exits.subtracting(swallowing) {
-                settling[id] = Task { [weak self] in
-                    do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
-                    guard let self, !Task.isCancelled, self.owner === owner else { return }
-                    settling[id] = nil
-                    swallowing.remove(id)
-                    exitingRows.removeAll { $0.id == id }
-                    recomputeVisibleScreenshots()
-                }
-            }
-            swallowing = exits
-            recomputeVisibleScreenshots(restoring: returned)
+            // Visibility is still part of the attachment transaction. Presentation
+            // ignores legacy used markers but never resurrects removed records.
+            acceptedRows = Dictionary(uniqueKeysWithValues: next.compactMap { row in
+                row.visibility == .visible ? (row.id, row.visibilityRevision) : nil
+            })
+            warehouse = WarehouseSnapshot(next)
+            recomputeVisibleScreenshots()
             prepareAttachments()
         } catch {
             if self.owner === owner && request == revision {

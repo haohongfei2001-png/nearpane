@@ -49,9 +49,10 @@ struct ModuleManagementInventory {
     let disabled: [ModuleManifest]
     let available: [ModuleManifest]
     let buttons: [String]
+    var movableButtons: [String] { buttons.filter { $0 != DualSurfacePolicy.dot } }
 
     init(manifests: [ModuleManifest], preferences: [ModulePreference], missing: Set<String>,
-         removalOrigins: [String: ModuleManagementSection] = [:]) {
+         removalOrigins: [String: ModuleManagementSection] = [:], dotEnabled: Bool? = nil) {
         let catalog = Dictionary(uniqueKeysWithValues: manifests.map { ($0.id, $0) })
         var active: [ModuleManifest] = [], automatic: [ModuleManifest] = []
         var inactive: [ModuleManifest] = [], installable: [ModuleManifest] = []
@@ -66,6 +67,12 @@ struct ModuleManagementInventory {
             } else {
                 automatic.append(item)
             }
+        }
+        // Dot is a host workspace. Project its one existing preference here
+        // without registering a second service or writing a new module ID.
+        if let dotEnabled {
+            let dot = ModuleManifest(id: DualSurfacePolicy.dot, name: "Dot", symbol: "ellipsis.circle", actions: [:])
+            if dotEnabled { active.append(dot) } else { inactive.append(dot) }
         }
         // Automatic modules never become insertion points between buttons.
         enabled = active + automatic
@@ -155,7 +162,7 @@ struct ModuleManagementView: View {
         let missing = Set(PublicReleasePreset.moduleIDs.filter { modules?.installation?.isInstalled($0) == false })
         return ModuleManagementInventory(manifests: host.registry.manifests,
                                          preferences: host.registry.preferences, missing: missing,
-                                         removalOrigins: switches.removalOrigins)
+                                         removalOrigins: switches.removalOrigins, dotEnabled: host.configuration.showsDotShortcut)
     }
 
     var enabled: [ModuleManifest] { inventory.enabled }
@@ -164,6 +171,7 @@ struct ModuleManagementView: View {
 
     private func historyCandidates(in page: ModuleManagementInventory) -> Set<String> {
         var ids = Set((page.disabled + page.available).map(\.id))
+        ids.remove(DualSurfacePolicy.dot)
         #if canImport(NearpaneTray)
         if ids.contains(BuiltinCatalog.screenshots), modules?.tray.active == true {
             ids.remove(BuiltinCatalog.screenshots)
@@ -194,7 +202,7 @@ struct ModuleManagementView: View {
                                     ModuleCardLayout {
                                         ForEach(page.enabled) { manifest in
                                             row(manifest, enabled: true,
-                                                movable: page.buttons.count > 1 && page.buttons.contains(manifest.id),
+                                                movable: page.movableButtons.count > 1 && page.movableButtons.contains(manifest.id),
                                                 hasHistory: false, denseGallery: dense,
                                                 spansRow: page.enabled.count % 2 == 1 && manifest.id == page.enabled.last?.id)
                                         }
@@ -209,7 +217,7 @@ struct ModuleManagementView: View {
                             inactive("未启用", page.disabled, candidates: historyCandidates)
                         }
                     }
-                    if page.buttons.count > 1 {
+                    if page.movableButtons.count > 1 {
                         Button("恢复默认排列") { Task { await host.restoreDefaultModuleOrder() } }
                             .font(.system(size: 12)).buttonStyle(.plain).foregroundStyle(host.configuration.accent.color)
                             .disabled(host.configurationProtected)
@@ -239,7 +247,8 @@ struct ModuleManagementView: View {
     /// Reflect the live order. Moving a key to the menu must keep a way
     /// to bring it back, even when the last visible key has moved.
     private func entries(_ page: ModuleManagementInventory) -> some View {
-        let menuIDs = Set(host.registry.preferences.filter(\.inStatusMenu).map(\.id))
+        var menuIDs = Set(host.registry.preferences.filter(\.inStatusMenu).map(\.id))
+        if host.configuration.dotInStatusMenu { menuIDs.insert(DualSurfacePolicy.dot) }
         let buttons = page.enabled.filter { page.buttons.contains($0.id) }
         let board = buttons.filter { !menuIDs.contains($0.id) }
         let menu = buttons.filter { menuIDs.contains($0.id) }
@@ -251,7 +260,13 @@ struct ModuleManagementView: View {
                     Divider().frame(height: 22)
                 }
                 ModuleEntryPicker(id: item.id, title: ModulePresentation.title(item), symbol: item.symbol, inMenu: inMenu) { value in
-                    Task { await host.handle(.setInStatusMenu(item.id, value)) }
+                    Task {
+                        if item.id == DualSurfacePolicy.dot {
+                            await switches.setDotPlacement(value, host: host)
+                        } else {
+                            await host.handle(.setInStatusMenu(item.id, value))
+                        }
+                    }
                 }
                 .frame(width: keySize, height: keySize)
                 .disabled(host.configurationProtected || switches.changing.contains(item.id))
@@ -349,7 +364,8 @@ struct ModuleManagementRow: View {
     }
 
     private var hasDestination: Bool {
-        (!PublicReleasePreset.hostModuleIDs.contains(manifest.id) || enabled) && canOpen(manifest.id)
+        manifest.id != DualSurfacePolicy.dot &&
+            (!PublicReleasePreset.hostModuleIDs.contains(manifest.id) || enabled) && canOpen(manifest.id)
     }
     private var inMenu: Bool {
         host.registry.preferences.first { $0.id == manifest.id }?.inStatusMenu == true
@@ -543,7 +559,8 @@ struct ModuleManagementRow: View {
                 id: manifest.id, moduleTitle: ModulePresentation.title(manifest))
         } else {
             Toggle("启用" + ModulePresentation.title(manifest), isOn: Binding(get: {
-                host.registry.preferences.first(where: { $0.id == manifest.id })?.enabled == true
+                manifest.id == DualSurfacePolicy.dot ? host.configuration.showsDotShortcut :
+                    host.registry.preferences.first(where: { $0.id == manifest.id })?.enabled == true
             }, set: { value in Task { await switches.setEnabled(manifest.id, value, host: host, modules: modules) } }))
             .labelsHidden().toggleStyle(.switch).controlSize(.mini)
             .disabled(switches.changing.contains(manifest.id) || !switches.canSetEnabled(!enabled, host: host))
@@ -657,6 +674,7 @@ struct ModuleManagementRow: View {
         case BuiltinCatalog.spaceManagement:
             Text(enabled ? "窗口避让与分屏" : "窗口避开侧栏，双窗自动分屏并记住比例")
                     .fixedSize(horizontal: false, vertical: true)
+        case DualSurfacePolicy.dot: Text("在侧栏打开 ChatGPT")
         case BuiltinCatalog.tasks: Text("添加和处理待办")
         case BuiltinCatalog.memo: Text("连续记录")
         case BuiltinCatalog.screenshots: Text("截图与历史")

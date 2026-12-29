@@ -5,7 +5,6 @@ public enum DesktopObservationPause: Hashable { case screensAsleep, inactiveSess
 
 @Observable @MainActor
 public final class HostSession {
-    @ObservationIgnored public let usage = UsageMeter()
     public private(set) var workspaceMode = WorkspaceModeCoordinator()
     public private(set) var workspaceIssue: WorkspaceFailure?
     @ObservationIgnored private var workspaceGestures = WorkspaceGestureRouter()
@@ -173,7 +172,6 @@ public final class HostSession {
         guard starting == refreshGeneration else { return }
         guard !Task.isCancelled else { registry.stopAll(); return }
         isRunning = true
-        usage.resumeIfConfigured()
         providerFailed = false
         if let mock = provider as? MockDesktopObservationProvider { mock.fixture = configuration.fixture }
         diagnostics.record(.hostStarted)
@@ -182,8 +180,6 @@ public final class HostSession {
     }
 
     public func stop() {
-        // Usage can be configured before start() finishes.
-        usage.stop()
         refreshGeneration += 1
         guard isRunning else { registry.stopAll(); return }
         isRunning = false
@@ -458,7 +454,12 @@ public final class HostSession {
     }
 
     @discardableResult public func setShowsDotShortcut(_ visible: Bool) async -> Bool {
-        await persistSettings(change: { $0.showsDotShortcut = visible })
+        if !visible, isRunning, isPublicRelease, configurationProtected {
+            configuration.showsDotShortcut = false
+            presentationChanged?()
+            return false // stopped for this session only
+        }
+        return await persistSettings(change: { $0.showsDotShortcut = visible })
     }
 
     @discardableResult public func setShowsMenuBarIcon(_ visible: Bool) async -> Bool {

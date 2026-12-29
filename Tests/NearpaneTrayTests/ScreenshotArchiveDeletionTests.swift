@@ -133,7 +133,7 @@ struct ScreenshotArchiveDeletionTests {
         if accepted {
             try FileManager.default.copyItem(at: fixture.media, to: receiver)
             await fixture.module.finishDrag(row, session: session)
-            #expect(try await fixture.store.asset(id: row.id)?.visibility == .swallowed)
+            #expect(try await fixture.store.asset(id: row.id)?.visibility == .visible)
         }
         fixture.module.releaseDragOriginal(use)
         #expect(await deletion.value)
@@ -287,12 +287,8 @@ struct ScreenshotArchiveDeletionTests {
         #expect(removed == expected)
         #expect(Set(fixture.reported) == expected && fixture.reported.count == expected.count)
         #expect(try await fixture.module.archivePage(offset: 0, session: session).entries.map(\.id) == [blocked.id])
-        if initiallyVisible {
-            #expect(fixture.module.visibleIDs == [blocked.id])
-        } else {
-            // Never reinsert a previously folded historical item.
-            #expect(fixture.module.visibleIDs.isEmpty)
-        }
+        // It is now the only non-deleted, unexpired original.
+        #expect(fixture.module.visibleIDs == [blocked.id])
         #expect(try Data(contentsOf: blockedURL) == fixture.bytes)
         #expect(!FileManager.default.fileExists(atPath: owned.url.path))
         #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.trash.path) == [owned.url.lastPathComponent])

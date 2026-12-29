@@ -387,10 +387,10 @@ struct ArchiveNativeTransferTests {
             try #require(tray.pressedThumbnail?.activeDrag == nil && !tray.dragOriginalInUse(held.id))
         })
         try await wait("accepted sidebar copy released") {
-            !tray.dragOriginalInUse(held.id) && tray.warehouseRows.first { $0.id == held.id }?.visibility == .swallowed
+            !tray.dragOriginalInUse(held.id) && tray.warehouseRows.first { $0.id == held.id }?.visibility == .visible
         }
         let retained = try #require(try await store.asset(id: held.id))
-        #expect(retained.visibilityReason == .traySelection && retained.activeOperationID == nil)
+        #expect(retained.visibilityRevision == held.visibilityRevision && retained.activeOperationID == nil)
         #expect(try Data(contentsOf: original) == bytes)
         #expect(await !tray.updateRequiresTrayToFinish())
     }

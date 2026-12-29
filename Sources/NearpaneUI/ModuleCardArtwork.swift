@@ -66,6 +66,12 @@ struct ModuleCardArtwork: View {
                         }.fixedSize()
                         Spacer(minLength: 0)
                     }
+                case DualSurfacePolicy.dot:
+                    VStack(alignment: .leading, spacing: inline ? 4 : 8) {
+                        Text("几点出发能赶上日落？")
+                            .foregroundStyle(readingInk).lineLimit(1)
+                        Text("五点半出发，沿湖走到西岸。").lineLimit(1)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
                 case BuiltinCatalog.voice:
                     VStack(alignment: .leading, spacing: small ? 7 : 11) {
                         HStack(spacing: 9) {

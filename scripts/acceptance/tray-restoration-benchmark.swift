@@ -40,7 +40,7 @@ private enum RestorationBenchmark {
                 let elapsed = measure {
                     if old { return previous(initial.defaultIDs, restored, all, visible) }
                     var sequence = initial
-                    sequence.retainAfterFailures(Set(restored), chronology: all, eligible: visible)
+                    sequence.update(chronology: all, eligible: visible)
                     return sequence.defaultIDs
                 }
                 if iteration > 0 {

@@ -9,6 +9,7 @@ public struct WorkbenchGlyph: View {
         case about, basic, dot, look, modules, music, note, privacy, region, screen, settings, shots, side, storage, todo, voice, window
         public static func module(_ id: String) -> Self? {
             switch id {
+            case DualSurfacePolicy.dot: .dot
             case BuiltinCatalog.memo: .note
             case BuiltinCatalog.screenshots: .shots
             case BuiltinCatalog.lyrics: .music

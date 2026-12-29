@@ -3,17 +3,19 @@ import Testing
 @testable import NearpaneTray
 
 struct TrayLayoutTests {
-    @Test func batchRecoveryKeepsTheNewestEligibleOriginalsAndDoesNotRefillFromExpiredHistory() {
+    @Test func onlyTheNewestEligibleOriginalsAppearFromALargeHistory() {
         let history = (0..<10_000).map { _ in UUID() }
         let newest = history[9_999]
         var sequence = TraySequence()
         sequence.update(chronology: history, eligible: [newest])
         let eligible: Set<UUID> = [history[3], history[9_990], history[9_991], history[9_995], newest]
-        sequence.retainAfterFailures(Set(history.dropLast()), chronology: history, eligible: eligible)
+        sequence.update(chronology: history, eligible: eligible)
         #expect(sequence.defaultIDs == [history[9_990], history[9_991], history[9_995], newest])
-        #expect(sequence.displayOrder(chronology: history) == history)
         sequence.update(chronology: history, eligible: [newest])
-        sequence.retainAfterFailures([history[3]], chronology: history, eligible: [newest])
+        #expect(sequence.defaultIDs == [newest])
+        sequence.reset()
+        #expect(sequence.defaultIDs.isEmpty)
+        sequence.update(chronology: history, eligible: [newest])
         #expect(sequence.defaultIDs == [newest])
     }
 

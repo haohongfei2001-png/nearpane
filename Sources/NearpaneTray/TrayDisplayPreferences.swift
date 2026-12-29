@@ -159,7 +159,7 @@ struct TrayDisplayPreferences: Codable, Equatable {
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }
     func isCurrent(_ row: AssetRecord, at now: Date) -> Bool {
-        guard row.visibility == .visible else { return false }
+        guard row.visibility != .removed else { return false }
         return isWithinScreenshotDisplayPeriod(row.image, at: now)
     }
     func isWithinScreenshotDisplayPeriod(_ image: ImportedAsset, at now: Date) -> Bool {

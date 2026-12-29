@@ -41,7 +41,6 @@ import AppKit
             return false
         }
         if id == BuiltinCatalog.screenshots {
-            host.usage.used(.screenshot)
             #if canImport(NearpaneTray)
             if let tray = modules?.tray, tray.builtInCaptureDisabled || tray.captureSettingsUnavailable {
                 if selection.activeModuleID == id { modules?.retireScreenshotBoardPresentation() }
@@ -58,11 +57,6 @@ import AppKit
             modules?.tray.startBoardCapture()
             #endif
         } else {
-            if id == DualSurfacePolicy.dot { host.usage.used(.dot) }
-            if selection.activeModuleID != id {
-                if id == BuiltinCatalog.memo { host.usage.used(.notebook) }
-                if id == BuiltinCatalog.tasks { host.usage.used(.tasks) }
-            }
             selection.toggle(id)
             panels?.commitMenuSelection()
         }
@@ -163,11 +157,9 @@ public final class EmbeddedModules {
     }
     private var loadedNotebook: SidebarNotebook?
     public var hasPendingWriting: Bool { loadedNotebook?.hasUnsavedChanges == true }
-    private weak var usage: UsageMeter?
     var notebook: SidebarNotebook {
         if let loadedNotebook { return loadedNotebook }
         let value = SidebarNotebook(directory: supportDirectory, migrateOnLoad: false)
-        value.usage = usage
         loadedNotebook = value
         return value
     }
@@ -585,8 +577,6 @@ public final class EmbeddedModules {
             if let lyrics { host?.registry.reportFailure(BuiltinCatalog.lyrics, from: lyrics) }
         }
         #endif
-        usage = host.usage
-        loadedNotebook?.usage = host.usage
         return host
     }
 

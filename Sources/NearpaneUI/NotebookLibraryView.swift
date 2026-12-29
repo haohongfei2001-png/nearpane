@@ -49,7 +49,6 @@ struct NotebookLibraryView: View {
     @ViewState private var taskFindRequest: NotebookTextEditor.TaskFindRequest?
     @ViewState private var addedTaskID: UUID?
     @ViewState private var editingTaskID: UUID?
-    @ViewState private var newTaskID: UUID?
     @ViewState private var filteredAdditionID: UUID?
     @ViewState private var localTaskSession = TaskBoardSession()
     @ViewState private var localEditorSession = NotebookTextEditor.Session()
@@ -278,10 +277,6 @@ struct NotebookLibraryView: View {
                 identifier: "notebook-editor-document",
                 fontSize: 15, lineSpacing: compact ? 6 : 8, foreground: SidebarTextColor.primary,
                 startsAtEnd: true,
-                contextMenuActions: [.init(id: "notebook-insert-text", title: "插入文本文件…",
-                                           enabled: notebook.readable) { [weak editorSession, weak notebook] in
-                    if let notebook { editorSession?.choosePlainText(for: notebook) }
-                }],
                 revision: notebook.textRevision,
                 dateMarkers: notebook.documentDateMarkers, showsWritingDate: true, position: notebook.editingPosition,
                 session: editorSession,
@@ -525,14 +520,6 @@ struct NotebookLibraryView: View {
     private func finishTask(_ id: UUID) {
         if editingTaskID == id { editingTaskID = nil }
         if addedTaskID == id { addedTaskID = nil }
-        guard newTaskID == id else { return }
-        newTaskID = nil
-        guard let task = notebook.record(id), !task.isEmpty else { return }
-        let request = taskSearchRequest
-        if !request.filter.includes(task) || (!request.query.isEmpty &&
-            (taskResults.request != request || taskResults.ranges[id] == nil)) {
-            filteredAdditionID = id
-        }
     }
 
     private var tasks: some View {
@@ -557,8 +544,7 @@ struct NotebookLibraryView: View {
                 Spacer(minLength: 6)
                 searchBar {
                     LibrarySearchField(text: Binding(get: { query }, set: { editTaskQuery($0) }),
-                                       prompt: "搜索待办", identifier: "tasks-search",
-                                       reference: (navigation?.taskBoardSession ?? localTaskSession).composer) {
+                                       prompt: "搜索待办", identifier: "tasks-search") {
                         guard !taskSearchRequest.query.isEmpty else { return }
                         if taskResults.request == taskSearchRequest { selectTaskMatch(taskResults, step: 1) }
                         else {
@@ -575,23 +561,6 @@ struct NotebookLibraryView: View {
                 }
                 NotebookExportButton(notebook: notebook, tasks: true)
                     .frame(width: 32, height: 32).modifier(LibrarySearchChrome())
-                Button {
-                    let board = navigation?.taskBoardSession ?? localTaskSession
-                    guard let id = board.beginAddition(in: notebook) else { return }
-                    restoredTaskScrollID = nil
-                    // Pin the new row while editing, even in a filtered list.
-                    // The query and status still describe the surrounding rows.
-                    filteredAdditionID = nil
-                    newTaskID = id
-                    editingTaskID = id
-                    targetBlockID = id
-                    addedTaskID = id
-                    focusRevision &+= 1
-                } label: {
-                    writingLabel("添加", symbol: "plus")
-                }
-                .buttonStyle(.plain).accessibilityLabel("添加待办")
-                .accessibilityIdentifier("tasks-add")
             }.frame(height: layout.headerHeight)
             HStack(spacing: 8) {
                 Picker("待办状态", selection: Binding(get: { taskFilter }, set: {
@@ -642,9 +611,21 @@ struct NotebookLibraryView: View {
                     })
                     .frame(width: 36, height: 28)
                 }
-                TaskRecoveryNotice(notebook: notebook)
             }
             .frame(minHeight: 28)
+            TaskComposer(notebook: notebook, session: navigation?.taskBoardSession ?? localTaskSession,
+                         sidebar: false) { id in
+                guard let task = notebook.record(id) else { return }
+                restoredTaskScrollID = nil
+                addedTaskID = nil
+                filteredAdditionID = nil
+                if !taskSearchRequest.filter.includes(task) || !taskSearchRequest.query.isEmpty {
+                    filteredAdditionID = id
+                } else {
+                    targetBlockID = id
+                    focusRevision &+= 1
+                }
+            }
             GeometryReader { geometry in
                 ScrollViewReader { proxy in
                     let visible = (notebook.currentTasks + notebook.completedTasks).filter {

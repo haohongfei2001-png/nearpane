@@ -31,23 +31,25 @@ import NearpaneUI
 
         func state() -> QuickNotesVerificationState { modules.quickNotesVerificationState }
 
-        // Blank additions exist only as editable drafts. Identify the new row
-        // through its actual input focus, then require that same ID to be
-        // committed by the first native edit and survive readback.
-        func focusedDraftID(in main: NSWindow, checkName: String) async throws -> UUID {
-            let prefix = "task-board-editor-"
-            let deadline = ContinuousClock.now.advanced(by: .seconds(3))
-            repeat {
-                if let editor = main.firstResponder as? NSTextView, editor.isEditable,
-                   editor.accessibilityIdentifier().hasPrefix(prefix),
-                   let id = UUID(uuidString: String(editor.accessibilityIdentifier().dropFirst(prefix.count))) {
-                    try check(checkName, editor.string.isEmpty && !state().records.contains { $0.id == id },
-                        "The new task owns input focus and has no committed empty record.", evidence: "AppKit-NSTextView-input")
-                    return id
-                }
-                try await Task.sleep(for: .milliseconds(20))
-            } while ContinuousClock.now < deadline
-            throw Failure("Adding a task did not focus a native task editor.")
+        func enterTask(_ text: String, in main: NSWindow, checkName: String, focusCheck: String) async throws -> UUID {
+            let previous = Set(state().records.map(\.id))
+            let opened = try await UnifiedWorkbenchAcceptance.press("tasks-add", in: main, diagnostics: output)
+            guard let input = main.firstResponder as? NSTextView, input.isEditable, input.isFieldEditor,
+                  let field = input.delegate as? NSTextField, field.accessibilityIdentifier() == "tasks-draft"
+                else { throw Failure("The fixed task composer did not take focus.") }
+            try check(focusCheck, opened && input.string.isEmpty && Set(state().records.map(\.id)) == previous,
+                "The fixed native composer takes focus without adding an empty task.", evidence: "AppKit-NSTextView-input")
+            input.insertText(text, replacementRange: input.selectedRange())
+            guard input.string == text, Set(state().records.map(\.id)) == previous else {
+                throw Failure("Unsubmitted text escaped the task composer.")
+            }
+            let accepted = try await UnifiedWorkbenchAcceptance.press("tasks-add", in: main, diagnostics: output)
+            let additions = state().records.filter { !previous.contains($0.id) }
+            try check(checkName, accepted && additions.count == 1 && additions.first?.body == text &&
+                main.firstResponder === input && input.string.isEmpty,
+                "One explicit submission creates one task and keeps focus for the next.", evidence: "native-accessibility-press")
+            guard let id = additions.first?.id else { throw Failure("No task was accepted.") }
+            return id
         }
 
         func enableTaskRepository() async throws {
@@ -140,16 +142,10 @@ import NearpaneUI
 
             navigation.showNotebookLibrary("tasks")
             try await Task.sleep(for: .milliseconds(150))
-            let addTask = try await UnifiedWorkbenchAcceptance.press("tasks-add", in: main, diagnostics: output)
-            try check("task-insertion-control", addTask, "The independent task repository creates a task without changing notebook paragraphs.", evidence: "native-accessibility-press")
-            let taskID = try await focusedDraftID(in: main, checkName: "new-task-focus")
-
             let taskText = "Nearpane 原生待办验收"
-            let typedTask = try await UnifiedWorkbenchAcceptance.replaceText(taskText,
-                identifier: "task-board-editor-" + taskID.uuidString, in: main, diagnostics: output)
-            try check("native-task-text-input", typedTask && state().records.first(where: { $0.id == taskID })?.body == taskText,
-                "Task text was entered through its production NSTextView.", evidence: "AppKit-NSTextView-input")
-            guard typedTask else { throw Failure("Native task input failed.") }
+            let taskID = try await enterTask(taskText, in: main, checkName: "task-insertion-control", focusCheck: "new-task-focus")
+            try check("native-task-text-input", state().records.first(where: { $0.id == taskID })?.body == taskText,
+                "Task text was entered through its production composer.", evidence: "AppKit-NSTextView-input")
 
             let toggled = try await UnifiedWorkbenchAcceptance.press("task-board-toggle-" + taskID.uuidString,
                 in: main, diagnostics: output)
@@ -225,12 +221,9 @@ import NearpaneUI
                 "Actual AppKit input is synchronised before the crash.", evidence: "AppKit-NSTextView-input")
             navigation.showNotebookLibrary("tasks")
             try await Task.sleep(for: .milliseconds(150))
-            let added = try await UnifiedWorkbenchAcceptance.press("tasks-add", in: main, diagnostics: output)
-            try check("crash-add-task", added, "The independent task repository created the task.", evidence: "native-accessibility-press")
-            let taskID = try await focusedDraftID(in: main, checkName: "crash-new-task-focus")
             let taskText = "SIGKILL 后仍保留的待办"
-            let taskTyped = try await UnifiedWorkbenchAcceptance.replaceText(taskText, identifier: "task-board-editor-" + taskID.uuidString, in: main, diagnostics: output)
-            try check("crash-task-input", taskTyped && state().records.first(where: { $0.id == taskID })?.body == taskText,
+            let taskID = try await enterTask(taskText, in: main, checkName: "crash-add-task", focusCheck: "crash-new-task-focus")
+            try check("crash-task-input", state().records.first(where: { $0.id == taskID })?.body == taskText,
                 "Actual task text was persisted.", evidence: "AppKit-NSTextView-input")
             let completed = try await UnifiedWorkbenchAcceptance.press("task-board-toggle-" + taskID.uuidString, in: main, diagnostics: output)
             try check("crash-write-task", completed && state().records.first(where: { $0.id == taskID })?.isCompleted == true,

@@ -640,15 +640,6 @@ def make_modules(app, output, seal, distribution, reuse_riftlet_from=None, reuse
     return catalog
 
 
-def usage_eligible(distribution, state):
-    # Shipping alone must never enable collection. Require an explicit, reviewed
-    # deployment receipt for this build and the endpoint compiled into the client.
-    usage = ROOT / "services/usage/verified.json"
-    return distribution and state == "clean" and usage.is_file() and json.loads(usage.read_text()) == {
-        "build": BUILD, "endpoint": "https://nearpane-usage.haohongfei2001.workers.dev/v1/daily"
-    }
-
-
 def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_from=None):
     require(sys.platform == "darwin", "Native public packaging requires macOS")
     require("NearpaneReleasePreset" not in RELEASE_IDENTITY,
@@ -711,8 +702,6 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
     # Preserve the shared native purpose strings and verify them before packaging.
     verify_host_voice_usage(metadata)
     metadata.pop("NearpaneUsageChannel", None)
-    if usage_eligible(distribution, state):
-        metadata["NearpaneUsageChannel"] = "stable"
     metadata.update({"CFBundleIdentifier": HOST_ID, "CFBundleName": "Nearpane", "CFBundleDisplayName": "Nearpane",
         "CFBundleShortVersionString": VERSION, "CFBundleVersion": str(BUILD), "LSMinimumSystemVersion": "26.0",
         "LSMultipleInstancesProhibited": True, "NearpaneReleasePreset": VERSION,

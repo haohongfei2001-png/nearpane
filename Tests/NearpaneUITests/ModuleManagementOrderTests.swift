@@ -33,6 +33,31 @@ import NearpaneCore
         }
     }
 
+    @Test func dotUsesOneHostPreferenceAcrossModuleGroupsAndPlacementChanges() async throws {
+        let store = MemoryConfigurationStore(HostConfiguration())
+        let host = HostSession(store: store, publicRelease: true)
+        await host.start()
+        defer { host.stop() }
+        let switches = ModuleSwitchCoordinator()
+        let dot = DualSurfacePolicy.dot
+        let page = ModuleManagementView(host: host, modules: nil, switches: switches,
+            open: { _ in }, canOpen: { _ in false })
+        #expect(page.disabled.filter { $0.id == dot }.count == 1)
+        await switches.setEnabled(dot, true, host: host, modules: nil)
+        #expect(page.enabled.filter { $0.id == dot }.count == 1 && !page.disabled.contains { $0.id == dot })
+        await switches.setDotPlacement(true, host: host)
+        #expect(host.hasMenuTools && store.value.dotInStatusMenu)
+        await switches.setEnabled(dot, false, host: host, modules: nil)
+        #expect(!host.hasMenuTools && !store.value.showsDotShortcut && store.value.dotInStatusMenu)
+        await switches.setEnabled(dot, true, host: host, modules: nil)
+        #expect(host.hasMenuTools)
+        await switches.setDotPlacement(false, host: host)
+        #expect(!store.value.dotInStatusMenu && store.value.showsDotShortcut)
+        #expect(!store.value.modules.contains { $0.id == dot })
+        #expect(!host.registry.manifests.contains { $0.id == dot })
+        #expect(WorkbenchGlyph.Kind.module(dot) == .dot)
+    }
+
     @Test func recoveryKeyKeepsActualButtonNumbersUntilDisabled() async throws {
         let camera = BuiltinCatalog.screenshots, memo = BuiltinCatalog.memo, tasks = BuiltinCatalog.tasks
         var config = HostConfiguration()

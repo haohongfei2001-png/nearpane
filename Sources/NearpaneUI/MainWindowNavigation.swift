@@ -231,7 +231,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     private var lastSettings = Destination(page: .general)
     @ObservationIgnored private let defaults: UserDefaults?
     private static let lastLibraryKey = "NearpaneLastLibraryPage"
-    private var hasNavigated = false
+
     // A transient section of the live permission page, never a saved route.
     private(set) var showsGettingStarted = false
     public func showGettingStarted() {
@@ -239,7 +239,10 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         showsGettingStarted = true
     }
     func dismissGettingStarted() { showsGettingStarted = false }
-    private let restoredLibrary: Bool
+    // Persist a page only, never a command, selection, draft or permission prompt.
+    @ObservationIgnored private var restoringFirstPage: SettingsPage?
+    private static let lastPageKey = "NearpaneLastMainPage"
+    @ObservationIgnored private var openingPage: SettingsPage?
 
     var page: SettingsPage {
         get { destination.page }
@@ -272,7 +275,17 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         self.defaults = defaults
         let restored = defaults?.string(forKey: Self.lastLibraryKey).flatMap(SettingsPage.init(rawValue:))
         let page = restored.flatMap { $0.section == .library ? $0 : nil } ?? .memoArchive
-        restoredLibrary = restored?.section == .library
+        // Older builds persisted only the archive bookmark. An invalid new
+        // destination must not accidentally reopen an unrelated old archive.
+        let saved = defaults?.string(forKey: Self.lastPageKey)
+        let candidate = saved == nil ? restored : saved.flatMap(SettingsPage.init(rawValue:))
+        let ordinary = candidate.flatMap { page -> SettingsPage? in
+            switch page {
+            case .module, .diagnostics, .windowRules, .desktop: nil
+            default: page
+            }
+        } ?? .modules
+        openingPage = ordinary
         let initial = Destination(page: page)
         lastLibrary = initial
         destination = initial
@@ -297,7 +310,13 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         }
         if history.contains(where: unavailable) { history.removeAll(where: unavailable) }
         originHistory.removeAll(where: unavailable)
+        let requested = restoringFirstPage
+        restoringFirstPage = nil
         guard !availablePages.contains(destination.page) else { return }
+        if requested == destination.page, availablePages.contains(.modules) {
+            select(.modules)
+            return
+        }
         let fallback: SettingsPage?
         if destination.page.section == .library || destination.page == .data {
             fallback = [.screenshotArchive, .memoArchive, .tasksArchive, .voiceArchive, .wordArchive, .lyricReader]
@@ -338,7 +357,8 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         let workspace = leavingSettings && !openingContent ? origin : nil
         if leavingSettings { history = originHistory }
         crossing(to: next)
-        hasNavigated = true
+        openingPage = nil
+        restoringFirstPage = nil
         if !rememberingOrigin { history.removeAll() }
         guard next != destination else {
             destination = next
@@ -354,6 +374,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     }
     private func remember(_ next: Destination) {
         showsGettingStarted = false
+        defaults?.set(next.page.rawValue, forKey: Self.lastPageKey)
         if next.page.section == .library {
             lastLibrary = next
             defaults?.set(next.page.rawValue, forKey: Self.lastLibraryKey)
@@ -381,13 +402,10 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     var managedModuleID: String? { page == .modules ? destination.moduleID : nil }
     var workspaceModuleID: String? { workspacePage == .modules ? (origin ?? destination).moduleID : nil }
     func manageModule(_ id: String) { navigate(Destination(page: .modules, moduleID: id)) }
-    public func prepareFirstOpen(currentModuleID: String?) {
-        guard !hasNavigated else { return }
-        hasNavigated = true
-        guard !restoredLibrary, let currentModuleID else { return }
-        let page = Self.contentPage(for: currentModuleID)
-        guard page.section == .library else { return }
-        navigate(Destination(page: page), rememberingOrigin: false)
+    public func prepareFirstOpen() {
+        guard let target = openingPage else { return }
+        navigate(Destination(page: target), rememberingOrigin: false)
+        restoringFirstPage = target
     }
     public func showLibrary() { navigate(lastLibrary) }
     public func showLibrary(for moduleID: String?) {

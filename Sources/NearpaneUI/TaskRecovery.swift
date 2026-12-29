@@ -9,14 +9,6 @@ import SwiftUI
         case delete = "删除待办"
         case complete = "完成待办"
         case reopen = "取消完成"
-
-        var message: String {
-            switch self {
-            case .delete: "已删除待办"
-            case .complete: "已完成待办"
-            case .reopen: "已取消完成"
-            }
-        }
     }
     private struct DeletedTask {
         let record: SidebarNotebook.Record
@@ -27,8 +19,6 @@ import SwiftUI
     @ObservationIgnored private weak var notebook: SidebarNotebook?
     @ObservationIgnored let undoManager = UndoManager()
     @ObservationIgnored private var contexts: [WeakContext] = []
-    @ObservationIgnored private var noticeExpiry: Task<Void, Never>?
-    private(set) var notice: String?
     private var revision: UInt64 = 0
 
     init(notebook: SidebarNotebook) {
@@ -129,8 +119,6 @@ import SwiftUI
             MainActor.assumeIsolated {
                 if target.undoManager.isUndoing {
                     target.currentTarget = previous
-                    target.noticeExpiry?.cancel()
-                    target.notice = nil
                 }
                 action(target)
                 target.revision &+= 1
@@ -139,15 +127,6 @@ import SwiftUI
         undoManager.setActionName(operation.rawValue)
         if needsGroup { undoManager.endUndoGrouping() }
         revision &+= 1
-        noticeExpiry?.cancel()
-        notice = undoManager.isUndoing ? nil : operation.message
-        if notice != nil {
-            noticeExpiry = Task { @MainActor [weak self] in
-                do { try await Task.sleep(for: .seconds(4)) } catch { return }
-                guard !Task.isCancelled else { return }
-                self?.notice = nil
-            }
-        }
     }
 
     func undo() { if canUndo { undoManager.undo(); revision &+= 1 } }
@@ -199,24 +178,13 @@ struct TaskUndoContext: NSViewRepresentable {
 
 struct TaskRecoveryNotice: View {
     let notebook: SidebarNotebook
-    var dedicatedRow = false
-    var compact = false
 
     var body: some View {
         let history = notebook.taskRecovery
         if let target = history.undoTarget {
             let title = history.title(for: target)
             let label = "撤销" + target.action.rawValue + "「" + title + "」"
-            HStack(spacing: 4) {
-                if dedicatedRow {
-                    Text((history.notice ?? target.action.message) + " · " + title)
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    Spacer(minLength: 0)
-                } else if !compact, let notice = history.notice {
-                    Text(notice).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                }
-                NativeActionButton(symbol: compact ? "arrow.uturn.backward" : nil,
-                    title: compact ? "" : "撤销", label: label,
+            NativeActionButton(symbol: "arrow.uturn.backward", title: "", label: label,
                     identifier: target.action == .delete ? "tasks-undo-delete" : "tasks-undo-completion",
                     windowAction: { window in
                     guard history.undoTarget?.token == target.token else { return false }
@@ -225,9 +193,8 @@ struct TaskRecoveryNotice: View {
                     history.undo()
                     return true
                 })
-                .frame(width: compact ? 24 : 36, height: 28)
-                .help(label)
-            }
+            .frame(width: 24, height: 28)
+            .help(label)
         }
     }
 }

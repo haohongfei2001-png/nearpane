@@ -113,7 +113,7 @@ struct ScreenshotArchiveScrollTests {
         #expect(navigation.selectedID == row.id)
     }
 
-    @Test func gridAndListActOnOriginalWithoutOpeningOrSelectingIt() async throws {
+    @Test func adaptiveGridActsOnOriginalWithoutOpeningOrSelectingIt() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -147,23 +147,21 @@ struct ScreenshotArchiveScrollTests {
             node("screenshot-inline-\(name)-\(row.id.uuidString)", in: window)
         }
         func diagnostics() -> String {
-            "list=\(navigation.listMode), selected=\(String(describing: navigation.selectedID)), issue=\(String(describing: module.issue))"
+            "selected=\(String(describing: navigation.selectedID)), issue=\(String(describing: module.issue))"
         }
         let tile = "archive-capture-" + row.id.uuidString
         try await until("grid actions", diagnostics: diagnostics) {
-            action("copy") != nil && action("export") != nil && action("restore") != nil && node(tile, in: window) != nil
+            action("copy") != nil && action("export") != nil && action("restore") == nil && node(tile, in: window) != nil
         }
         let grid = frame(try #require(node(tile, in: window)))
         try #require(press(try #require(action("copy"))))
         try await until("original PNG copied", diagnostics: diagnostics) { board.data(forType: .png) == original }
         #expect(navigation.selectedID == nil && navigation.selection.ids.isEmpty)
 
-        navigation.listMode = true
-        try await until("list actions", diagnostics: diagnostics) {
-            guard let cell = node(tile, in: window) else { return false }
-            return frame(cell).width > grid.width && action("copy") != nil && action("export") != nil && action("restore") != nil
-        }
-        let stale = try #require(action("restore"))
+        #expect(grid.width > 0)
+        #expect(node("screenshot-archive-presentation", in: window) == nil)
+        let stale = try #require(action("copy"))
+        board.clearContents()
         navigation.selecting = true
         _ = press(stale)
         try await until("batch mode hides single actions", diagnostics: diagnostics) {
@@ -171,16 +169,16 @@ struct ScreenshotArchiveScrollTests {
         }
         #expect(try await store.asset(id: row.id)?.visibility != .visible)
         navigation.finishSelection()
-        try await until("restore available", diagnostics: diagnostics) { action("restore") != nil }
-        try #require(press(try #require(action("restore"))))
-        try await until("restored in list", diagnostics: diagnostics) {
+        try await until("normal grid actions", diagnostics: diagnostics) {
             action("restore") == nil && action("copy") != nil
         }
-        #expect(try await store.asset(id: row.id)?.visibility == .visible)
-        #expect(navigation.listMode && navigation.selectedID == nil && navigation.selection.ids.isEmpty)
+        #expect(board.data(forType: .png) == nil)
+        #expect(try await store.asset(id: row.id)?.visibility != .visible)
+        #expect(module.visibleIDs == [row.id])
+        #expect(navigation.selectedID == nil && navigation.selection.ids.isEmpty)
     }
 
-    @Test func openDetailRetractsExpiredRestoreWithoutChangingSelectionOrHistory() async throws {
+    @Test func openDetailTracksExpiryWithoutRestoringOrChangingSelection() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -212,14 +210,19 @@ struct ScreenshotArchiveScrollTests {
         defer { window.orderOut(nil); window.close(); module.stop(); module.closeArchive() }
         func offered() -> Bool { node("screenshot-library-restore", in: window) != nil }
         func diagnostics() -> String { "selected=\(String(describing: navigation.selectedID)), now=\(now)" }
-        try await until("unexpired detail", diagnostics: diagnostics) { offered() }
+        try await until("unexpired detail", diagnostics: diagnostics) {
+            node("screenshot-library-copy", in: window) != nil && module.visibleIDs == [row.id]
+        }
+        #expect(!offered())
         module.setScreenshotDisplaySeconds(30)
-        try await until("shorter duration retires restoration", diagnostics: diagnostics) { !offered() }
+        try await until("shorter duration", diagnostics: diagnostics) { module.visibleIDs.isEmpty }
         now = row.image.importedAt.addingTimeInterval(59.25)
         module.setScreenshotDisplaySeconds(60)
-        try await until("longer duration permits restoration", diagnostics: diagnostics) { offered() }
+        try await until("longer duration", diagnostics: diagnostics) { module.visibleIDs == [row.id] }
+        #expect(!offered())
         now = row.image.importedAt.addingTimeInterval(60)
-        try await until("open detail reaches deadline", diagnostics: diagnostics) { !offered() }
+        try await until("open detail reaches deadline", diagnostics: diagnostics) { module.visibleIDs.isEmpty }
+        #expect(!offered())
         #expect(navigation.selectedID == row.id)
         #expect(node("screenshot-library-copy", in: window) != nil)
         #expect(try await store.asset(id: row.id)?.visibilityRevision == saved.visibilityRevision)

@@ -27,8 +27,17 @@ struct NativeSearchField: NSViewRepresentable {
         field.drawsBackground = false
         field.focusRingType = .none
         field.font = .systemFont(ofSize: NSFont.systemFontSize)
-        field.cell?.usesSingleLineMode = true
-        field.cell?.isScrollable = true
+        // Only the task composer accepts multiple lines. Keep the native
+        // field editor for IME, accessibility, paste and clipping to its slot.
+        let composingTask = retainVisibleDraft != nil
+        field.cell?.usesSingleLineMode = !composingTask
+        field.cell?.isScrollable = !composingTask
+        if composingTask {
+            field.cell?.wraps = true
+            field.lineBreakMode = .byWordWrapping
+            field.maximumNumberOfLines = 0
+            field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        }
         field.setContentHuggingPriority(.defaultLow, for: .horizontal)
         // A restored query must already exist when AppKit installs its
         // field editor, even if attachment precedes the first SwiftUI update.
@@ -90,8 +99,18 @@ struct NativeSearchField: NSViewRepresentable {
         }
 
         func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+            if parent.retainVisibleDraft != nil, commandSelector == #selector(NSResponder.cancelOperation(_:)),
+               let field = control as? NSTextField, !textView.hasMarkedText(), field.currentEditor() === textView {
+                // Leave drafting without discarding text or creating an empty row.
+                retainDraft(from: field)
+                return control.window?.makeFirstResponder(nil) == true
+            }
             guard commandSelector == Selector(("insertNewline:")),
                   !textView.hasMarkedText(), control.currentEditor() === textView else { return false }
+            if parent.retainVisibleDraft != nil, NSApp.currentEvent?.modifierFlags.contains(.shift) == true {
+                textView.insertNewlineIgnoringFieldEditor(nil)
+                return true
+            }
             parent.onSubmit()
             return true
         }

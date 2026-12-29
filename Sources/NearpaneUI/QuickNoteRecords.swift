@@ -589,7 +589,6 @@ extension SidebarNotebook {
             return .init(revision: !reconciled && record(id)?.body == body ? textRevision : nil)
         }
         guard updateTaskBody(existing, body: acceptedBody, change: resolved, asynchronously: true) else { return nil }
-        usage?.used(.tasks)
         return .init(revision: reconciled ? nil : taskRevision)
     }
 
@@ -680,7 +679,6 @@ extension SidebarNotebook {
             data.taskRecords[index].completedAt = completedAt
             data.taskRecords[index].updatedAt = updatedAt
         }
-        if accepted { usage?.used(.tasks) }
         return accepted
     }
 

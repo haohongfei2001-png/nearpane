@@ -29,7 +29,6 @@ private extension View {
     // must never turn a retry into a deletion of unrelated selected rows.
     fileprivate var deletionFailures = Set<UUID>()
     fileprivate var deleting = false
-    var listMode = false
     private var unfiltered: (anchor: UUID?, newest: Bool, limit: Int, ceiling: Int64?)?
     private(set) var parked = Set<UUID>()
 
@@ -374,7 +373,7 @@ enum ArchiveBrowserFeedback: Equatable {
         .confirmationDialog("核对后重新附加", isPresented: Binding(
             get: { recoveryTarget != nil }, set: { if !$0 { recoveryTarget = nil } }
         ), presenting: recoveryTarget) { target in
-            Button("已核对，允许再次附加") { restore(target, confirmedRecovery: true) }
+            Button("已核对，允许再次附加") { restore(target) }
             Button("取消", role: .cancel) {}
         } message: { target in
             Text("截图 \(target.entry.record.sequence) · 先检查原草稿，避免重复。确认后回到目标草稿，点托盘里的原图附加。")
@@ -542,11 +541,6 @@ enum ArchiveBrowserFeedback: Equatable {
             .frame(minHeight: 32)
             .modifier(LibrarySearchChrome())
             .frame(maxWidth: layout.searchWidth)
-            Picker("显示方式", selection: $navigation.listMode) {
-                Image(systemName: "square.grid.2x2").accessibilityLabel("网格").tag(false)
-                Image(systemName: "list.bullet").accessibilityLabel("列表").tag(true)
-            }.pickerStyle(.segmented).labelsHidden().frame(width: 70)
-                .accessibilityIdentifier("screenshot-archive-presentation")
             if currentSnapshot && hasNewCaptures {
                 Button {
                     // Keep the old anchor until the new snapshot is readable.
@@ -801,7 +795,7 @@ enum ArchiveBrowserFeedback: Equatable {
         let columnSpacing: CGFloat = 16
         let padding: CGFloat = 4
         let presentation = LibraryPresentation(selectedID: selectedEntry?.id,
-            columns: navigation.listMode ? 1 : max(1, Int((layout.libraryWidth - padding * 2 + columnSpacing)
+            columns: max(1, Int((layout.libraryWidth - padding * 2 + columnSpacing)
                 / (minimumColumnWidth + columnSpacing))), visible: layout.showsLibrary)
         let available = layout.libraryWidth - 2 * padding - CGFloat(presentation.columns - 1) * columnSpacing
         // On short windows leave room for the date heading, row gap and
@@ -811,7 +805,7 @@ enum ArchiveBrowserFeedback: Equatable {
         let previewHeight = max(88, min(180, natural, twoRows))
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 8) {
-                LazyVGrid(columns: navigation.listMode ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: minimumColumnWidth), spacing: columnSpacing)], alignment: .leading, spacing: 14) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: minimumColumnWidth), spacing: columnSpacing)], alignment: .leading, spacing: 14) {
                     ForEach(gridSnapshot.sections()) { section in
                         Section {
                             ForEach(section.entries) { entry in
@@ -892,13 +886,10 @@ enum ArchiveBrowserFeedback: Equatable {
         Button {
             select(entry, flags: ArchiveSelectionInput.currentModifiers())
         } label: {
-            let layout = navigation.listMode
-                ? AnyLayout(HStackLayout(spacing: 16))
-                : AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
-            layout {
+            VStack(alignment: .leading, spacing: 3) {
                 ArchiveImage(module: module, session: session, entry: entry, pixels: 480, thumbnail: true,
                     selected: navigation.selection.ids.contains(entry.id))
-                    .frame(width: navigation.listMode ? 92 : nil, height: navigation.listMode ? 60 : previewHeight)
+                    .frame(height: previewHeight)
                     .padding(.bottom, 2)
                     .overlay(alignment: .topTrailing) {
                         if navigation.selecting {
@@ -916,30 +907,13 @@ enum ArchiveBrowserFeedback: Equatable {
                                 .padding(8)
                         }
                     }
-                if navigation.listMode {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("截图 \(entry.record.sequence)").font(.body).foregroundStyle(.primary)
-                        Text("\(entry.record.image.pixelWidth) × \(entry.record.image.pixelHeight)").monospacedDigit()
-                    }.layoutPriority(1)
-                }
-                let time = Text(entry.date.formatted(date: .omitted, time: navigation.listMode ? .standard : .shortened))
+                let time = Text(entry.date.formatted(date: .omitted, time: .shortened))
                     .monospacedDigit().fontWeight(.medium).foregroundStyle(.primary)
                 let status = Group {
                     if let notice = entry.attachment {
                         Text(notice)
                     }
                 }
-                if navigation.listMode {
-                    // Keep one trailing time column even with mixed sequence
-                    // lengths. An attachment never shifts another row's time.
-                    VStack(alignment: .trailing, spacing: 5) {
-                        time
-                        status.fixedSize(horizontal: false, vertical: true)
-                    }
-                    .multilineTextAlignment(.trailing)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .padding(.trailing, 3)
-                } else {
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 8) {
                             time
@@ -951,7 +925,6 @@ enum ArchiveBrowserFeedback: Equatable {
                             status.fixedSize(horizontal: false, vertical: true)
                         }
                     }.padding(.horizontal, 3)
-                }
             }
             .foregroundStyle(.secondary).font(.caption).contentShape(Rectangle())
         }
@@ -964,7 +937,7 @@ enum ArchiveBrowserFeedback: Equatable {
         .accessibilityLabel("截图 \(entry.record.sequence)，\(entry.date.formatted())\(entry.attachment.map { "，" + $0 } ?? "")")
         .accessibilityIdentifier("archive-capture-\(entry.id.uuidString)")
         .accessibilityAction { select(entry, flags: []) }
-        .modifier(ArchiveTileTools(listMode: navigation.listMode,
+        .modifier(ArchiveTileTools(
             enabled: visible && !showingSelectionControls && !navigation.dragging &&
                 !confirmingDelete && !deleting) {
             let target = actionTarget(entry, inline: true)
@@ -1066,14 +1039,14 @@ enum ArchiveBrowserFeedback: Equatable {
 
     private func restoreButton(_ target: ActionTarget) -> some View {
         ArchiveRestoreButton(module: module, session: session, entry: target.entry, inline: target.inline,
-                             retry: restorationRetry) { requiresReview in
+                             retry: restorationRetry) {
             guard isCurrent(target), !readOnly else { return }
-            if target.inline && requiresReview { recoveryTarget = target }
-            else { restore(target, confirmedRecovery: requiresReview) }
+            if target.inline { recoveryTarget = target }
+            else { restore(target) }
         }.disabled(restoring || !currentSnapshot || confirmingDelete || deleting)
     }
 
-    private func restore(_ target: ActionTarget, confirmedRecovery: Bool) {
+    private func restore(_ target: ActionTarget) {
         guard !readOnly, !restoring, isCurrent(target) else { return }
         restoring = true
         Task {
@@ -1082,10 +1055,10 @@ enum ArchiveBrowserFeedback: Equatable {
             let current = target.inline ? gridSnapshot.index(of: target.entry.id).map { entries[$0] } : selectedEntry
             guard current?.record == target.entry.record else { return }
             let restored = await module.restoreArchiveImage(target.entry.record, session: session,
-                                                            confirmedRecovery: confirmedRecovery)
+                                                            confirmedRecovery: true)
             guard isCurrent(target) else { return }
             copyNotice = restored
-                ? (confirmedRecovery ? "请回到目标草稿，点原图附加。" : "已恢复到托盘")
+                ? "请回到目标草稿，点原图附加。"
                 : "未能恢复，请重新检查原图和截图状态。"
         }
     }
@@ -1192,7 +1165,7 @@ enum ArchiveBrowserFeedback: Equatable {
                 } label: {
                     Label("选择", systemImage: "checkmark.circle").archiveGlyph()
                 }
-                .help("选中这张截图，返回列表继续选择")
+                .help("选中这张截图，返回网格继续选择")
                 .accessibilityIdentifier("screenshot-archive-select")
                 if !readOnly {
                     Button {
@@ -1330,7 +1303,6 @@ enum ArchiveBrowserFeedback: Equatable {
 /// The preview and its actions are sibling controls. Only the preview selects
 /// or starts a drag. Revealing an action never changes the scroll geometry.
 @MainActor private struct ArchiveTileTools<Actions: View>: ViewModifier {
-    let listMode: Bool
     let enabled: Bool
     @ViewBuilder var actions: () -> Actions
     @ViewState private var hovered = false
@@ -1341,7 +1313,7 @@ enum ArchiveBrowserFeedback: Equatable {
         content
             .overlay(alignment: .topLeading) {
                 if enabled && (hovered || focused || accessibilityEnabled) {
-                    actions().padding(listMode ? 4 : 7)
+                    actions().padding(7)
                 }
             }
             .focused($focused)
@@ -1373,53 +1345,48 @@ enum ArchiveBrowserFeedback: Equatable {
     let entry: ScreenshotArchiveEntry
     let inline: Bool
     let retry: Int
-    let action: (Bool) -> Void
+    let action: () -> Void
 
     private struct RestorationKey: Equatable {
         let id: UUID
         let revision: Int64
         let operation: UUID?
-        let duration: TimeInterval?
         let retry: Int
     }
     @ViewState private var restoration: (key: RestorationKey, title: String)?
     @ViewState private var sourceFailure: (key: RestorationKey, message: String)?
-    @ViewState private var clockChanges = 0
+    @ViewState private var sourceRetry = 0
 
     var body: some View {
         let key = RestorationKey(id: entry.id, revision: entry.record.visibilityRevision,
-            operation: entry.record.activeOperationID, duration: module.screenshotDisplaySeconds, retry: retry + clockChanges)
+            operation: entry.record.activeOperationID, retry: retry + sourceRetry)
         VStack(alignment: .leading, spacing: 8) {
             if let failure = sourceFailure, failure.key == key {
                 if inline {
                     ArchiveTileButton(title: failure.message + " 重新检查原图", icon: "arrow.clockwise",
-                                      id: "check-original", entry: entry) { clockChanges += 1 }
+                                      id: "check-original", entry: entry) { sourceRetry += 1 }
                 } else {
                     Text(failure.message).font(.caption).foregroundStyle(.secondary)
-                    Button("重新检查原图") { clockChanges += 1 }
+                    Button("重新检查原图") { sourceRetry += 1 }
                         .accessibilityIdentifier("screenshot-library-check-original")
                 }
             } else if let offer = restoration, offer.key == key {
-                let requiresReview = offer.title == "核对后重新附加"
                 if inline {
                     ArchiveTileButton(title: offer.title, icon: "tray.and.arrow.down", id: "restore", entry: entry) {
                         guard restoration?.key == key else { return }
-                        action(requiresReview)
+                        action()
                     }
                 } else {
-                    if requiresReview {
-                        Text("先检查原草稿，避免重复。确认后回到目标草稿，点托盘里的原图附加。")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                    Button(requiresReview ? "已核对，允许再次附加" : offer.title) {
+                    Text("先检查原草稿，避免重复。确认后回到目标草稿，点托盘里的原图附加。")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Button("已核对，允许再次附加") {
                         guard restoration?.key == key else { return }
-                        action(requiresReview)
+                        action()
                     }
                     .accessibilityIdentifier("screenshot-library-restore")
                 }
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .NSSystemClockDidChange)) { _ in clockChanges += 1 }
         .task(id: key) {
             restoration = nil
             sourceFailure = nil
@@ -1431,14 +1398,6 @@ enum ArchiveBrowserFeedback: Equatable {
             }
             guard let title = state.title else { return }
             restoration = (key, title)
-            // Expiry neither advances the stored revision nor reloads the archive.
-            guard title == "恢复到托盘", let duration = key.duration else { return }
-            let remaining = entry.record.image.importedAt.addingTimeInterval(duration).timeIntervalSince(module.visibilityNow())
-            do { try await Task.sleep(for: .seconds(max(0, min(86_400, remaining)))) } catch { return }
-            guard restoration?.key == key else { return }
-            let current = await module.archiveRestoration(entry.record, session: session)
-            guard !Task.isCancelled, module.archiveSession == session, restoration?.key == key else { return }
-            restoration = current.map { (key, $0) }
         }
     }
 }

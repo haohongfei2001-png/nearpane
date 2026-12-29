@@ -134,7 +134,7 @@ private enum DelayedAttachmentFeedback: CaseIterable, Sendable {
 
 @MainActor @Suite(.serialized)
 struct TrayDomainTests {
-    @Test func successfulDragShelvesOnlyItsFrozenImageWithoutChangingChronologyOrAttachments() async throws {
+    @Test func successfulDragIsACopyWithoutChangingVisibilityChronologyOrAttachments() async throws {
         let dir = root()
         defer { try? FileManager.default.removeItem(at: dir) }
         let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
@@ -188,9 +188,9 @@ struct TrayDomainTests {
         await completed.value
         #expect(view.finishDrag(.copy) == nil)
         let shelved = try #require(try await store.asset(id: dragged.id))
-        #expect(shelved.visibility == .swallowed && shelved.visibilityReason == .traySelection)
+        #expect(shelved.visibility == .visible && shelved.visibilityRevision == dragged.visibilityRevision)
         #expect(shelved.status == .pending && shelved.activeOperationID == nil)
-        #expect(module.rows.map(\.id) == motherOrder.filter { $0 != dragged.id })
+        #expect(module.rows.map(\.id) == motherOrder)
         #expect(module.warehouseRows.map(\.id) == motherOrder)
         #expect(try await store.asset(id: replacement.id)?.visibility == .visible)
         let after = try await store.assets(includeUsed: true)
@@ -452,7 +452,7 @@ struct TrayDomainTests {
         #expect(await adapter.observations == 0)
         module.stop(); await module.finishStopping()
     }
-    @Test func failedHistoryReadDoesNotLeaveAConfirmedUploadPermanentlyInTheTray() async throws {
+    @Test func failedHistoryReadKeepsConfirmedUploadInPlaceWithoutReplaying() async throws {
         let dir = root()
         defer { try? FileManager.default.removeItem(at: dir) }
         let database = dir.appendingPathComponent("queue.sqlite")
@@ -477,15 +477,11 @@ struct TrayDomainTests {
         let row = try #require(tray.rows.first)
         let click = try #require(tray.beginPress(row))
         await tray.finishPress(click)
-        #expect(tray.swallowing == [image.id])
+        #expect(tray.visibleIDs == [image.id])
         try mutateTrayFixture(database, sql: "ALTER TABLE assets RENAME TO unavailable_assets")
         await tray.refresh()
         #expect(tray.boardFeedbackRecovery == .reloadWarehouse)
-        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
-        while !tray.swallowing.isEmpty, ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        #expect(tray.swallowing.isEmpty && tray.visibleIDs.isEmpty && tray.rows.isEmpty)
+        #expect(tray.visibleIDs == [image.id] && tray.rows.map(\.id) == [image.id])
         #expect(tray.displayedRow(image.id)?.visibility == .swallowed)
         try mutateTrayFixture(database, sql: "ALTER TABLE unavailable_assets RENAME TO assets")
         await tray.refresh()
@@ -494,7 +490,7 @@ struct TrayDomainTests {
         tray.stop(); await tray.finishStopping()
     }
 
-    @Test func oneStoreOwnsUnknownReconciliationRevivalRetryAndPositiveSwallow() async throws {
+    @Test func oneStoreOwnsReconciliationAndKeepsAcceptedInputInPlace() async throws {
         let dir = root()
         defer { try? FileManager.default.removeItem(at: dir) }
         let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
@@ -522,7 +518,7 @@ struct TrayDomainTests {
         }
         try await click()
         #expect(try await store.asset(id: image.id)?.status == .unknown)
-        #expect(module.rows.map(\.id) == [image.id] && module.swallowing.isEmpty)
+        #expect(module.rows.map(\.id) == [image.id])
         let old = try #require(try await store.asset(id: image.id)?.activeOperationID)
         try await click()
         #expect(await adapter.appends == 1)
@@ -535,20 +531,12 @@ struct TrayDomainTests {
         try await click()
         #expect(await adapter.appends == 2)
         #expect(try await store.asset(id: image.id)?.visibilityReason == .uploadStarted)
-        #expect(module.swallowing == [image.id])
-        // The swallow animation settles in a separately scheduled MainActor task.
-        // Await its terminal presentation state, not an assumed scheduler latency.
-        let settledBy = ContinuousClock.now.advanced(by: .seconds(2))
-        while (!module.rows.isEmpty || !module.swallowing.isEmpty), ContinuousClock.now < settledBy {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        #expect(module.rows.isEmpty)
-        #expect(module.swallowing.isEmpty)
+        #expect(module.visibleIDs == [image.id] && module.rows.map(\.id) == [image.id])
         #expect(try await store.history().count == 1)
         #expect(try await store.asset(id: image.id)?.status != .used)
         module.disconnect()
         await module.connect()
-        #expect(module.rows.isEmpty && !module.mayAttach)
+        #expect(module.visibleIDs == [image.id] && !module.mayAttach)
         #expect(await adapter.appends == 2)
         module.stop()
     }
@@ -1992,7 +1980,7 @@ extension TrayDomainTests {
         #expect(pins == (initiallyDisabled ? 1 : 2))
         #expect(await transport.appends == 1)
         #expect(try await store.asset(id: image.id)?.activeOperationID != nil)
-        #expect(tray.visibleIDs.isEmpty)
+        #expect(tray.visibleIDs == [image.id])
         tray.stop(); await tray.finishStopping()
     }
 
@@ -2556,7 +2544,7 @@ extension TrayDomainTests {
         let completion = view.finishDrag(operation)
         await completion?.value
         #expect(await !tray.updateRequiresTrayToFinish())
-        #expect(try await store.asset(id: row.id)?.visibility == (operation == .copy ? .swallowed : .visible))
+        #expect(try await store.asset(id: row.id)?.visibility == .visible)
         #expect(try await store.historySnapshot().allSatisfy { $0.operation == nil })
         tray.stop(); await tray.finishStopping()
     }

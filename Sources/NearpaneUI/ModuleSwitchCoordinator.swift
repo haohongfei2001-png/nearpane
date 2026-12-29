@@ -42,6 +42,14 @@ final class ModuleSwitchCoordinator {
         prepareSpacesOverride = prepareSpaces
     }
 
+    func setDotPlacement(_ inMenu: Bool, host: HostSession) async {
+        let id = DualSurfacePolicy.dot
+        guard host.configuration.showsDotShortcut, !host.configurationProtected,
+              changing.insert(id).inserted else { return }
+        defer { changing.remove(id) }
+        issues[id] = await host.setDotInStatusMenu(inMenu) ? nil : "未能保存 Dot 入口位置，已保留原位置。"
+    }
+
     func setEnabled(_ id: String, _ enabled: Bool, host: HostSession, modules: EmbeddedModules?) async {
         guard !changing.contains(id) else { return }
         guard canSetEnabled(enabled, host: host) else {
@@ -49,6 +57,14 @@ final class ModuleSwitchCoordinator {
             return
         }
         issues[id] = nil
+        if id == DualSurfacePolicy.dot {
+            changing.insert(id)
+            defer { changing.remove(id) }
+            if !(await host.setShowsDotShortcut(enabled)) {
+                issues[id] = host.configurationProtected ? Self.protectedMessage : "未能保存 Dot 设置，已保留原选择。"
+            }
+            return
+        }
         if enabled, PublicReleasePreset.moduleIDs.contains(id),
            let installation = modules?.installation, !installation.isInstalled(id) {
             issues[id] = "请先安装模块。"

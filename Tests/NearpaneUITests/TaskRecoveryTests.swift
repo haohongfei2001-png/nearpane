@@ -146,7 +146,7 @@ import Testing
         #expect(history.undoAction == .delete)
         history.undo()
         #expect(notebook.record(first) == edited)
-        #expect(history.notice == nil && history.undoAction == .reopen)
+        #expect(history.undoTarget?.id == first && history.undoAction == .reopen)
         history.undo()
         #expect(notebook.record(first)?.completedAt == completed)
         #expect(notebook.record(first)?.updatedAt == edited.updatedAt)
@@ -167,7 +167,7 @@ import Testing
         #expect(SidebarNotebook(directory: directory).taskRecords == notebook.taskRecords)
     }
 
-    @Test func filteredCompletionCanBeUndoneAfterChangingSurfaceAndNoticeExpiry() async throws {
+    @Test func filteredCompletionKeepsTheSameUndoTargetAcrossSurfaceChanges() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -198,15 +198,15 @@ import Testing
         let toggle = try #require(button(in: host, id: control))
         #expect(toggle.accessibilityPerformPress())
         #expect(notebook.record(old.id)?.isCompleted == true)
-        #expect(notebook.taskRecovery.notice != nil)
+        let token = try #require(notebook.taskRecovery.undoTarget?.token)
         try await settle([host], "task leaves the filtered library with immediate undo") {
             self.button(in: host, id: control) == nil &&
                 self.button(in: host, id: "tasks-undo-completion") != nil
         }
         host.rootView = AnyView(TaskBoardCard(notebook: notebook).environment(\.accessibilityEnabled, true))
         try #require(notebook.updateRecord(other.id, body: "keep this edit", asynchronously: true))
-        try await settle([host], "notice expires but mouse undo survives remount", timeout: .seconds(6)) {
-            notebook.taskRecovery.notice == nil && self.button(in: host, id: "tasks-undo-completion") != nil
+        try await settle([host], "same undo target survives remount") {
+            notebook.taskRecovery.undoTarget?.token == token && self.button(in: host, id: "tasks-undo-completion") != nil
         }
         #expect(button(in: host, id: control) == nil)
         let undo = try #require(button(in: host, id: "tasks-undo-completion"))

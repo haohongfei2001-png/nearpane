@@ -220,9 +220,10 @@ import NearpaneCore
         #expect(global.union(voice).union(spaces) == [.panelWidth, .textSize, .labelSize])
     }
 
-    @Test func firstOpenStartsWithContentAndSectionSwitchesKeepTheirPlace() {
+    @Test func firstOpenStartsWithModulesAndSectionSwitchesKeepTheirPlace() {
         let navigation = SettingsNavigation()
-        #expect(navigation.page == .memoArchive)
+        navigation.prepareFirstOpen()
+        #expect(navigation.page == .modules && !navigation.canGoBack)
         navigation.showScreenshotArchive()
         navigation.showAppearance()
         navigation.showModule(BuiltinCatalog.lyrics)
@@ -234,12 +235,10 @@ import NearpaneCore
         #expect(navigation.page == .modules && navigation.moduleID == nil)
     }
 
-    @Test func firstOpenFollowsTheCurrentDomainWithoutOverridingAnExplicitRoute() {
+    @Test func firstOpenNeverOverridesAnExplicitRoute() {
         let navigation = SettingsNavigation()
-        navigation.prepareFirstOpen(currentModuleID: BuiltinCatalog.tasks)
-        #expect(navigation.page == .tasksArchive)
         navigation.showPermissions()
-        navigation.prepareFirstOpen(currentModuleID: BuiltinCatalog.memo)
+        navigation.prepareFirstOpen()
         #expect(navigation.page == .permissions)
         navigation.showModuleContent(BuiltinCatalog.screenshots)
         #expect(navigation.page == .screenshotArchive)
@@ -255,10 +254,9 @@ import NearpaneCore
         let navigation = SettingsNavigation(defaults: defaults)
         #expect(SettingsPage(rawValue: "fileArchive") == nil)
         #expect(SettingsPage(rawValue: "files") == nil)
-        #expect(navigation.page == .memoArchive)
-        navigation.prepareFirstOpen(currentModuleID: BuiltinCatalog.tasks)
-        #expect(navigation.page == .tasksArchive)
-        #expect(defaults.string(forKey: "NearpaneLastLibraryPage") == "tasksArchive")
+        navigation.prepareFirstOpen()
+        #expect(navigation.page == .modules)
+        #expect(defaults.string(forKey: "NearpaneLastLibraryPage") == "fileArchive")
         #expect(!navigation.canGoBack)
     }
 
@@ -270,10 +268,14 @@ import NearpaneCore
         first.showScreenshotArchive()
         first.showGeneral()
         let reopened = SettingsNavigation(defaults: defaults)
-        reopened.prepareFirstOpen(currentModuleID: BuiltinCatalog.memo)
+        reopened.prepareFirstOpen()
+        #expect(reopened.page == .general)
+        reopened.select(.library)
         #expect(reopened.page == .screenshotArchive)
-        reopened.recoverUnavailableDestination(availablePages: [.memoArchive, .general])
-        #expect(reopened.page == .memoArchive)
+        let unavailable = SettingsNavigation(defaults: defaults)
+        unavailable.prepareFirstOpen()
+        unavailable.recoverUnavailableDestination(availablePages: [.modules, .memoArchive, .general])
+        #expect(unavailable.page == .modules && !unavailable.canGoBack)
         #expect(defaults.string(forKey: "NearpaneLastLibraryPage") == "screenshotArchive")
     }
 
