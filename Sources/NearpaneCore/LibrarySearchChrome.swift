@@ -59,7 +59,10 @@ package struct WorkbenchLayout: Equatable, Sendable {
     // The 920 × 660 reference uses two 218 pt cards per column. Reserve
     // room for the fifth module without shrinking the native targets.
     package var modulePreviewHeight: CGFloat { 62 + 49 * vertical }
-    package var modulePreviewReduction: CGFloat { 7 + 28 * vertical }
+    // The compact header, last row and key strip already take less room.
+    // Return that space to the examples so the next section title doesn't
+    // sit by itself below the strip at the default 790 × 604 size.
+    package var modulePreviewReduction: CGFloat { 7 + (compact ? 6 : 28) * vertical }
     package var moduleTopInset: CGFloat { 12 + 9 * vertical }
     package var moduleLead: CGFloat { 18 * vertical }
     package var cardInset: CGFloat { 14 + 3 * horizontal }

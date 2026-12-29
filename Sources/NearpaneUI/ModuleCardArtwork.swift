@@ -7,13 +7,12 @@ import NearpaneCore
 struct ModuleCardArtwork: View {
     let id: String
     var inline = false
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.paneAppearance) private var appearance
 
     private var secondary: Color {
         if contrast == .increased || appearance.highContrast { return .primary }
-        return scheme == .dark ? .white.opacity(0.82) : Color(red: 0.275, green: 0.32, blue: 0.40)
+        return Color(nsColor: SidebarTextColor.secondary)
     }
 
     var body: some View {
@@ -24,7 +23,7 @@ struct ModuleCardArtwork: View {
             Group {
                 switch id {
                 case BuiltinCatalog.memo:
-                    Text("在湖边坐了一会儿。\n风从对岸吹来，先吹皱远处的水，再一点点把松树的倒影送到脚边。…")
+                    Text(inline ? "在湖边坐了一会儿。\n风从对岸吹来。" : "在湖边坐了一会儿。\n风从对岸吹来，先吹皱远处的水，再把松树的倒影送到脚边。")
                         .lineSpacing(max(2, step - 18)).lineLimit(inline ? 2 : 3)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 case BuiltinCatalog.tasks:
@@ -40,9 +39,9 @@ struct ModuleCardArtwork: View {
                 case BuiltinCatalog.screenshots:
                     let width = min(w * 0.43, h * 1.16)
                     ZStack {
-                        printCard(.print, width: width, angle: 12, x: 0.56)
-                        printCard(.chart, width: width, angle: -12, x: -0.55)
-                        printCard(.lake, width: width, angle: -2, x: 0)
+                        printCard(.print, width: width, angle: 7, x: 0.60)
+                        printCard(.chart, width: width, angle: -7, x: -0.60)
+                        printCard(.lake, width: width, angle: 0, x: 0)
                     }
                 case BuiltinCatalog.lyrics:
                     let side = min(82, h - 6, w * 0.32)
@@ -50,19 +49,13 @@ struct ModuleCardArtwork: View {
                         SamplePhoto.night.image.resizable().scaledToFill()
                             .frame(width: side, height: side)
                             .clipShape(.rect(cornerRadius: side * 0.18))
-                            .overlay(RoundedRectangle(cornerRadius: side * 0.18).stroke(.white.opacity(0.5), lineWidth: 0.8))
-                            .shadow(color: .black.opacity(0.14), radius: 6, y: 4)
+                            .overlay(RoundedRectangle(cornerRadius: side * 0.18).strokeBorder(.primary.opacity(0.12), lineWidth: 0.5))
                         VStack(alignment: .leading, spacing: 3) {
                             Text("岸边的信").font(.system(size: small ? 14 : 15, weight: .semibold))
                                 .foregroundStyle(Color(nsColor: .labelColor))
                             Text("远岸乐队").font(.system(size: 12))
                         }.fixedSize()
-                        if !inline {
-                            Spacer(minLength: 0)
-                            Image(systemName: "pause.fill").font(.system(size: small ? 12 : 14))
-                                .frame(width: small ? 34 : 42, height: small ? 34 : 42)
-                                .background { ModuleGlassDisc() }
-                        }
+                        Spacer(minLength: 0)
                     }
                 case BuiltinCatalog.voice:
                     VStack(alignment: .leading, spacing: small ? 7 : 11) {
@@ -96,8 +89,8 @@ struct ModuleCardArtwork: View {
     private func printCard(_ photo: SamplePhoto, width: CGFloat, angle: Double, x: CGFloat) -> some View {
         let shape = RoundedRectangle(cornerRadius: width * 0.075, style: .continuous)
         return photo.image.resizable().scaledToFit().frame(width: width).clipShape(shape)
-            .overlay(shape.stroke(.white.opacity(0.88), lineWidth: 1.8))
-            .shadow(color: Color(red: 0.07, green: 0.12, blue: 0.23).opacity(0.18), radius: 6, y: 5)
+            .overlay(shape.strokeBorder(.primary.opacity(0.1), lineWidth: 0.5))
+            .shadow(color: .black.opacity(0.14), radius: 3, y: 2)
             .rotationEffect(.degrees(angle))
             .offset(x: x * width, y: (x == 0 ? -0.025 : 0.05) * width)
     }
@@ -129,27 +122,14 @@ struct ModuleWindowGlyph: View {
     let kind: WorkbenchGlyph.Kind?
     let size: CGFloat
     let fallback: String
+    var selected = false
 
     var body: some View {
-        if let kind, let template = WorkbenchGlyph.template(kind, size: size, selected: false) {
+        if let kind, let template = WorkbenchGlyph.template(kind, size: size, selected: selected) {
             Image(nsImage: template).renderingMode(.template).resizable()
                 .frame(width: size, height: size).accessibilityHidden(true)
         } else {
-            WorkbenchGlyph(kind, size: size, fallback: fallback)
+            WorkbenchGlyph(kind, size: size, selected: selected, fallback: fallback)
         }
-    }
-}
-
-struct ModuleGlassDisc: View {
-    @Environment(\.colorScheme) private var scheme
-    var body: some View {
-        let dark = scheme == .dark
-        Circle().fill(LinearGradient(colors: [.white.opacity(dark ? 0.16 : 0.75),
-                                             .white.opacity(dark ? 0.07 : 0.34),
-                                             Color.blue.opacity(dark ? 0.11 : 0.07)],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing))
-            .overlay(Circle().strokeBorder(.white.opacity(dark ? 0.28 : 0.88), lineWidth: 1))
-            .shadow(color: .black.opacity(0.08), radius: 1, y: 1)
-            .shadow(color: Color(red: 0.17, green: 0.30, blue: 0.53).opacity(0.15), radius: 7, y: 5)
     }
 }

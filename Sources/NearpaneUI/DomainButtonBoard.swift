@@ -332,8 +332,10 @@ private struct DotBoardKey: View {
             if let tray = modules?.tray {
                 Button("打开本地截图草稿") {
                     prepare()
-                    tray.presentLocalDraft(from: anchor.window, edge: edge) { [weak host] in
+                    tray.presentLocalDraft(from: anchor.window, edge: edge, appearance: { [weak host] in
                         host?.configuration.paneAppearance ?? .init()
+                    }) { [weak host] screen in
+                        SurfaceGlass(settings: screen.paneDisplayID.flatMap { host?.panelPresentationSettings(on: $0).glass } ?? .init())
                     }
                 }
             }

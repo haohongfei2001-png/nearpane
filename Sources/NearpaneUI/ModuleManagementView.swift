@@ -128,7 +128,6 @@ struct ModuleManagementView: View {
     let canOpen: (String) -> Bool
     var initialModuleID: String? = nil
     var prepareVoice: (() -> Void)? = nil
-    @Environment(\.colorScheme) private var scheme
     @ViewState private var historyIDs = Set<String>()
     @ViewState private var history: ModuleManifest?
 
@@ -171,7 +170,7 @@ struct ModuleManagementView: View {
                                     .font(.callout).foregroundStyle(.secondary).padding(.vertical, 6)
                             } else {
                                 let dense = page.enabled.count > 4
-                                VStack(alignment: .leading, spacing: dense ? 10 : layout.navigationInset) {
+                                VStack(alignment: .leading, spacing: dense && !layout.compact ? 10 : layout.navigationInset) {
                                     ModuleCardLayout {
                                         ForEach(page.enabled) { manifest in
                                             row(manifest, enabled: true,
@@ -246,13 +245,7 @@ struct ModuleManagementView: View {
         }
         .padding(.horizontal, layout.compact ? 14 : 20)
         .padding(.vertical, 4)
-        .background {
-            let shape = Capsule()
-            shape.fill(.white.opacity(scheme == .dark ? 0.12 : 0.54))
-                .overlay(shape.strokeBorder(.white.opacity(scheme == .dark ? 0.20 : 0.85), lineWidth: 1))
-                .shadow(color: .black.opacity(0.055), radius: 1, y: 1)
-                .shadow(color: .blue.opacity(0.08), radius: 7, y: 5)
-        }
+        .background { ModuleSurface(shape: Capsule()) }
         .frame(maxWidth: .infinity)
     }
 
@@ -306,7 +299,6 @@ struct ModuleManagementRow: View {
     let switches: ModuleSwitchCoordinator
     let manifest: ModuleManifest
     let enabled: Bool
-    @Environment(\.colorScheme) private var scheme
     private let denseGallery: Bool
     private let spansRow: Bool
     private let permitsMove: Bool
@@ -405,11 +397,14 @@ struct ModuleManagementRow: View {
         return awaitingRecovery || installation.pendingCleanup.contains(manifest.id) || (layout.compact && openHistory != nil)
     }
 
-    private var badgeSize: CGFloat {
+    // Separate the optical width from the target's height. The title and
+    // its descriptor stay one button, including the air above and below.
+    private let markWidth: CGFloat = 33
+    private let markGap: CGFloat = 12
+    private var headingHeight: CGFloat {
         if !enabled || prepareVoice != nil { return 36 }
         return layout.compact || spansRow ? 40 : 46
     }
-    private var badgeGap: CGFloat { enabled && !layout.compact && prepareVoice == nil ? 12 : 9 }
 
     var body: some View {
         let expanded = separateActions
@@ -439,7 +434,7 @@ struct ModuleManagementRow: View {
                 setupButton(prepareVoice).padding(.vertical, 6)
             } else if paired {
                 ModuleCardArtwork(id: manifest.id)
-                    .padding(.horizontal, 5)
+                    .padding(.horizontal, 6)
                     .frame(height: layout.modulePreviewHeight - (denseGallery ? layout.modulePreviewReduction : 0))
             }
             if expanded {
@@ -464,7 +459,7 @@ struct ModuleManagementRow: View {
                     Spacer(minLength: 0)
                     if paired { moreActions }
                 }
-                .padding(.horizontal, -4)
+                .padding(.horizontal, -3)
                 .frame(minHeight: 28)
                 .fixedSize(horizontal: false, vertical: true)
             }
@@ -473,8 +468,7 @@ struct ModuleManagementRow: View {
         .padding(.horizontal, inset)
         .padding(.top, paired ? layout.moduleTopInset : 10)
         .padding(.bottom, paired ? layout.cardSpacing - 2 : 10)
-        .modifier(ModuleCardFinish(enabled: enabled, targeted: targeted, accent: host.configuration.accent.color,
-                                   music: enabled && manifest.id == BuiltinCatalog.lyrics))
+        .modifier(ModuleCardFinish(enabled: enabled, targeted: targeted, accent: host.configuration.accent.color))
         .contentShape(Rectangle())
         .dropDestination(for: String.self) { ids, _ in
             guard movable, ids.count == 1, let id = ids.first,
@@ -495,7 +489,7 @@ struct ModuleManagementRow: View {
             .foregroundStyle(host.configuration.accent.color)
             .accessibilityIdentifier("voice-prepare-local")
             .fixedSize()
-            .padding(.leading, badgeSize + badgeGap)
+            .padding(.leading, markWidth + markGap)
     }
 
     private func handle(number: Int) -> some View {
@@ -614,11 +608,10 @@ struct ModuleManagementRow: View {
     }
 
     private var detailLabel: some View {
-        HStack(spacing: badgeGap) {
+        HStack(spacing: markGap) {
             ModuleWindowGlyph(kind: .module(manifest.id), size: enabled ? 24 : 20, fallback: manifest.symbol)
             .foregroundStyle(Color(nsColor: enabled ? SidebarTextColor.primary : SidebarTextColor.secondary))
-            .frame(width: badgeSize, height: badgeSize)
-            .background { if enabled { ModuleGlassDisc() } }
+            .frame(width: markWidth, height: headingHeight)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 8) {
                     Text(ModulePresentation.title(manifest)).font(.system(size: enabled ? 16 : 14, weight: .semibold))
@@ -731,51 +724,45 @@ private struct ModuleActionMenu: ViewModifier {
     }
 }
 
-/// Pointer crossings while scrolling only update the card finish.
+/// The button strip and the cards sit on the same plane. Only a real
+/// drag destination acquires an accent outline. Previews never tint the card.
+private struct ModuleSurface<S: InsettableShape>: View {
+    let shape: S
+    var hovered = false
+    var target: Color? = nil
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.displayScale) private var scale
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.paneAppearance) private var appearance
+
+    var body: some View {
+        let dark = scheme == .dark
+        let strong = contrast == .increased || appearance.highContrast
+        let solid = opaque || appearance.opaque || strong
+        let paper = dark ? Color(white: 0.195) : .white
+        let edge = Color.primary.opacity(strong ? 0.68 : (hovered ? 0.21 : (dark ? 0.10 : 0.135)))
+        shape.fill(paper.opacity(solid ? 1 : 0.84))
+            .overlay(shape.strokeBorder(target ?? edge, lineWidth: target != nil ? 2 : (strong ? 1 : 1 / max(1, scale))))
+            .shadow(color: .black.opacity(solid ? 0 : (dark ? 0.08 : 0.035)), radius: 3, y: 1)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
 private struct ModuleCardFinish: ViewModifier {
     let enabled: Bool
     let targeted: Bool
     let accent: Color
-    let music: Bool
-    @Environment(\.accessibilityReduceTransparency) private var opaque
     @ViewState private var hovered = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorSchemeContrast) private var contrast
-
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.paneAppearance) private var appearance
 
     func body(content: Content) -> some View {
-        let strong = contrast == .increased || appearance.highContrast
-        let dark = scheme == .dark
-        let flat = strong || opaque || appearance.opaque
         let shape = RoundedRectangle(cornerRadius: enabled ? WorkbenchVisualPolicy.panelRadius : 16, style: .continuous)
-        let edge: Color = strong ? .primary.opacity(0.68) : .white.opacity(dark ? 0.20 : 0.80)
-        let top = dark ? 0.125 : 0.66
-        let bottom = dark ? 0.052 : 0.38
-        let surface = LinearGradient(colors: [.white.opacity(top), .white.opacity(bottom)],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing)
         content
             .background {
-                shape.fill(flat ? AnyShapeStyle(Color(nsColor: .controlBackgroundColor)) : AnyShapeStyle(surface))
-                    .shadow(color: .black.opacity(flat ? 0 : (hovered ? 0.08 : 0.035)), radius: hovered ? 7 : 4, y: 2)
-                    .overlay {
-                        if music && !flat {
-                            GeometryReader { bounds in
-                                SamplePhoto.night.image.resizable().scaledToFill()
-                                    .blur(radius: 29).saturation(1.4).opacity(dark ? 0.25 : 0.27)
-                                    .frame(width: bounds.size.width, height: bounds.size.height)
-                                    .background(LinearGradient(colors: [.clear, .purple.opacity(0.09), .orange.opacity(0.09)],
-                                                               startPoint: .topLeading, endPoint: .bottomTrailing))
-                            }
-                            .clipShape(shape)
-                        }
-                    }
-                    .overlay(shape.fill(Color.white.opacity(hovered ? (dark ? 0.044 : 0.13) : 0)))
-                    .overlay(shape.strokeBorder(targeted ? accent : edge,
-                                                 lineWidth: targeted ? 2 : (strong ? 1 : 0.9)))
+                ModuleSurface(shape: shape, hovered: hovered, target: targeted ? accent : nil)
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)
-                    .allowsHitTesting(false)
             }
             .onHover { hovered = $0 }
     }

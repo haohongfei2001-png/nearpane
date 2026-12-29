@@ -106,7 +106,7 @@ enum DraftPlacement {
     @ObservationIgnored private var checkTask: Task<Void, Never>?
     var text = ""
     var feedback: String?
-    @ObservationIgnored private var window: NSPanel?
+    @ObservationIgnored fileprivate private(set) var window: NSPanel?
     @ObservationIgnored private var reset: Task<Void, Never>?
 
     var acceptsClick: Bool {
@@ -114,8 +114,9 @@ enum DraftPlacement {
         return route != nil && window.isVisible && window.isOnActiveSpace && window.occlusionState.contains(.visible)
     }
 
-    func show(module: TrayModule, anchor: NSWindow?, edge: SurfaceEdge,
-              appearance: @escaping @MainActor () -> PaneAppearance = { .init() }) {
+    func show<Surface: View>(module: TrayModule, anchor: NSWindow?, edge: SurfaceEdge,
+                            appearance: @escaping @MainActor () -> PaneAppearance,
+                            surface: @escaping @MainActor (NSScreen) -> Surface) {
         guard let screen = anchor?.screen ?? NSScreen.main else { return }
         let area = screen.visibleFrame
         let frame = DraftPlacement.frame(in: area, beside: anchor?.frame ?? area, edge: edge)
@@ -132,7 +133,8 @@ enum DraftPlacement {
         panel.level = .floating
         panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         panel.setFrame(frame, display: false)
-        let view = NSHostingView(rootView: LocalDraftView(draft: self, module: module, appearance: appearance))
+        let view = NSHostingView(rootView: LocalDraftView(draft: self, module: module, appearance: appearance,
+                                                        surface: surface, screen: panel.screen ?? screen))
         view.sizingOptions = []
         panel.contentView = view
         window = panel
@@ -263,37 +265,24 @@ enum DraftPlacement {
 }
 
 extension TrayModule {
-    public func presentLocalDraft(from window: NSWindow?, edge: SurfaceEdge,
-                                  appearance: @escaping @MainActor () -> PaneAppearance = { .init() }) {
-        localDraft.show(module: self, anchor: window, edge: edge, appearance: appearance)
+    public func presentLocalDraft<Surface: View>(from window: NSWindow?, edge: SurfaceEdge,
+                                                appearance: @escaping @MainActor () -> PaneAppearance,
+                                                @ViewBuilder surface: @escaping @MainActor (NSScreen) -> Surface) {
+        localDraft.show(module: self, anchor: window, edge: edge, appearance: appearance, surface: surface)
     }
     public func hideLocalDraft() { localDraft.hide() }
 }
 
 private typealias DraftState<Value> = State<Value>
 
-private struct DraftMaterial: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
-        view.blendingMode = .behindWindow
-        view.material = .sidebar
-        view.state = .active
-        view.wantsLayer = true
-        view.layer?.cornerCurve = .continuous
-        view.layer?.cornerRadius = 29
-        view.layer?.masksToBounds = true
-        view.setAccessibilityElement(false)
-        return view
-    }
-    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
-}
-
-private struct LocalDraftView: View {
+// The host owns the native material and the per-display transparency.
+private struct LocalDraftView<Surface: View>: View {
     @Bindable var draft: LocalScreenshotDraft
     let module: TrayModule
     let appearance: @MainActor () -> PaneAppearance
+    let surface: @MainActor (NSScreen) -> Surface
+    @DraftState var screen: NSScreen
     @DraftState private var confirm = false
-    @Environment(\.accessibilityReduceTransparency) private var systemOpaque
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.colorScheme) private var systemScheme
 
@@ -305,19 +294,11 @@ private struct LocalDraftView: View {
         case .light: .light
         }
         let strong = saved.highContrast || contrast == .increased
-        let solid = saved.opaque || systemOpaque
         let dark = scheme == .dark
-        let tint = dark ? Color(white: 0.14) : .white
-        let shape = RoundedRectangle(cornerRadius: 29, style: .continuous)
         let paper = RoundedRectangle(cornerRadius: 19, style: .continuous)
         VStack(spacing: 10) {
             HStack(spacing: 8) {
-                Circle().fill(RadialGradient(colors: [.init(red: 0.51, green: 0.80, blue: 1),
-                    .init(red: 0.15, green: 0.52, blue: 0.98), .init(red: 0.08, green: 0.29, blue: 0.93)],
-                    center: .init(x: 0.38, y: 0.18), startRadius: 0, endRadius: 19))
-                    .frame(width: 21, height: 21)
-                    .overlay { Image(systemName: "ellipsis").font(.system(size: 12, weight: .bold)).foregroundStyle(.white) }
-                    .shadow(color: .blue.opacity(0.18), radius: 3, y: 2).accessibilityHidden(true)
+                WorkbenchGlyph(.dot, size: 21).accessibilityHidden(true)
                 Text("dot").font(.system(size: 16, weight: .semibold))
                 Text("本地草稿").font(.system(size: 12, weight: .medium))
                     .foregroundStyle(strong ? Color.primary : .secondary)
@@ -371,8 +352,8 @@ private struct LocalDraftView: View {
             }
             .scrollIndicators(.never)
             .padding(10)
-            .background(paper.fill(.white.opacity(dark ? 0.075 : 0.68)))
-            .overlay(paper.strokeBorder(.primary.opacity(strong ? 0.50 : 0.10), lineWidth: strong ? 1 : 0.6)
+            .background(paper.fill(.primary.opacity(dark ? 0.04 : 0.025)))
+            .overlay(paper.strokeBorder(.primary.opacity(strong ? 0.50 : 0.08), lineWidth: strong ? 1 : 0.5)
                 .allowsHitTesting(false))
             HStack {
                 Text(draft.feedback ?? draft.warning ?? (draft.selection.ids.isEmpty ? "本地草稿" : "\(draft.selection.ids.count) 张，可拖出原图"))
@@ -387,17 +368,12 @@ private struct LocalDraftView: View {
             }.font(.system(size: 12)).foregroundStyle(strong ? Color.primary : .secondary).padding(.horizontal, 6)
         }
         .padding(12)
-        .background {
-            ZStack {
-                if !solid { DraftMaterial() }
-                let stops = dark ? [0.64, 0.76, 0.80, 0.62] : [0.47, 0.71, 0.78, 0.52]
-                shape.fill(LinearGradient(colors: stops.map { tint.opacity(solid ? 1 : $0) },
-                    startPoint: .topLeading, endPoint: .bottomTrailing))
-                shape.strokeBorder(LinearGradient(colors: strong ? [.primary, .primary] :
-                    [.white.opacity(dark ? 0.31 : 0.84), .black.opacity(dark ? 0.30 : 0.11)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: strong ? 1 : 0.7)
-            }.allowsHitTesting(false)
+        .background { surface(screen) }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeScreenNotification)) { event in
+            guard let owner = event.object as? NSWindow, owner === draft.window, let next = owner.screen else { return }
+            screen = next
         }
+        .environment(\.paneAppearance, saved)
         // Keep the hosting window on the system scheme. A preferredColorScheme
         // override can feed its own last value back into "Follow System".
         .environment(\.colorScheme, scheme)
@@ -407,9 +383,12 @@ private struct LocalDraftView: View {
         Button(action: perform) {
             Image(systemName: symbol).font(.system(size: 14, weight: .medium))
                 .frame(width: 29, height: 29).contentShape(Circle())
-                .background(.background.opacity(0.64), in: Circle())
-                .overlay(Circle().strokeBorder(.primary.opacity(0.11), lineWidth: 0.6))
-                .shadow(color: .black.opacity(0.05), radius: 1.5, y: 1)
+                .background(.primary.opacity(0.055), in: Circle())
+                .overlay {
+                    if contrast == .increased || appearance().highContrast {
+                        Circle().strokeBorder(.primary.opacity(0.65)).allowsHitTesting(false)
+                    }
+                }
         }.buttonStyle(.plain).help(title).accessibilityLabel(title)
     }
 }
