@@ -627,100 +627,97 @@ struct NotebookLibraryView: View {
                 }
             }
             GeometryReader { geometry in
-                ScrollViewReader { proxy in
-                    let visible = (notebook.currentTasks + notebook.completedTasks).filter {
-                        editingTaskID == $0.id || addedTaskID == $0.id ||
-                            (term.isEmpty || (pending && !previousList && restoredTaskScrollID == nil)
-                                ? request.filter.includes($0) : taskResults.ranges[$0.id] != nil)
-                    }
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 4) {
-                            if visible.isEmpty && !pending {
-                                Text(term.isEmpty ? (taskFilter == .completed ? "还没有已完成的待办" : "没有待办") : "没有匹配的待办")
-                                    .foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 48)
-                            }
-                            ForEach(visible) { task in
-                                TaskBoardRow(notebook: notebook, task: task, width: min(760, max(1, geometry.size.width - 32)),
-                                    isSidebar: false, compact: geometry.size.height < 400, completedOnly: taskFilter == .completed,
-                                    // The same native row may still be cached
-                                    // after it stopped matching the filter.
-                                    focusRequest: addedTaskID == task.id ? Int(clamping: focusRevision) : 0,
-                                    onFocusRequestFinished: { if addedTaskID == task.id { addedTaskID = nil } },
-                                    onFocusChanged: { editing in
-                                        // A search result remains an editor until its native
-                                        // session ends, even if the replacement no longer matches.
-                                        if editing { editingTaskID = task.id }
-                                        else { finishTask(task.id) }
-                                    },
-                                    searchHighlights: results.ranges[task.id] ?? [],
-                                    activeHighlight: active?.id == task.id ? active?.range : nil,
-                                    findRequest: taskFindKey == request && taskFindRequest?.id == task.id ? taskFindRequest : nil,
-                                    editorSession: (navigation?.taskBoardSession ?? localTaskSession).editor(for: task.id))
-                                .id(task.id)
-                            }
+                let visible = (notebook.currentTasks + notebook.completedTasks).filter {
+                    editingTaskID == $0.id || addedTaskID == $0.id ||
+                        (term.isEmpty || (pending && !previousList && restoredTaskScrollID == nil)
+                            ? request.filter.includes($0) : taskResults.ranges[$0.id] != nil)
+                }
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 4) {
+                        if visible.isEmpty && !pending {
+                            Text(term.isEmpty ? (taskFilter == .completed ? "还没有已完成的待办" : "没有待办") : "没有匹配的待办")
+                                .foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 48)
                         }
-                        .scrollTargetLayout()
-                        .frame(maxWidth: 760, alignment: .leading)
-                        .padding(.horizontal, compact ? 4 : 8).padding(.vertical, compact ? 6 : 10)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                    }
-                    .scrollIndicators(.never)
-                    .scrollPosition($taskPosition)
-                    .onScrollGeometryChange(for: CGFloat.self) { scroll in
-                        max(0, scroll.contentOffset.y + scroll.contentInsets.top)
-                    } action: { _, y in
-                        guard !pending, request == taskSearchRequest, restoredTaskScrollID == nil,
-                              navigation == nil || navigation?.page == archivePage else { return }
-                        taskViewport = .init(request: request, size: geometry.size, y: y)
-                    }
-                    .onScrollTargetVisibilityChange(idType: UUID.self, threshold: 0.01) { ids in
-                        guard !ids.isEmpty, !pending, request == taskSearchRequest,
-                              restoredTaskScrollID == nil, navigation == nil || navigation?.page == archivePage else { return }
-                        let shown = Set(ids)
-                        if let first = visible.first(where: { shown.contains($0.id) }), taskScrollID != first.id {
-                            taskScrollID = first.id
+                        ForEach(visible) { task in
+                            TaskBoardRow(notebook: notebook, task: task, width: min(760, max(1, geometry.size.width - 32)),
+                                isSidebar: false, compact: geometry.size.height < 400, completedOnly: taskFilter == .completed,
+                                // The same native row may still be cached
+                                // after it stopped matching the filter.
+                                focusRequest: addedTaskID == task.id ? Int(clamping: focusRevision) : 0,
+                                onFocusRequestFinished: { if addedTaskID == task.id { addedTaskID = nil } },
+                                onFocusChanged: { editing in
+                                    // A search result remains an editor until its native
+                                    // session ends, even if the replacement no longer matches.
+                                    if editing { editingTaskID = task.id }
+                                    else { finishTask(task.id) }
+                                },
+                                searchHighlights: results.ranges[task.id] ?? [],
+                                activeHighlight: active?.id == task.id ? active?.range : nil,
+                                findRequest: taskFindKey == request && taskFindRequest?.id == task.id ? taskFindRequest : nil,
+                                editorSession: (navigation?.taskBoardSession ?? localTaskSession).editor(for: task.id))
+                            .id(task.id)
                         }
                     }
-                    // Rebuild only for a different filter or a lost bookmark.
-                    .id(taskViewportRevision)
-                    .onAppear {
-                        DispatchQueue.main.async {
-                            if taskScrollID == nil && restoredTaskScrollID == nil { scrollToSelection(proxy) }
-                        }
+                    .scrollTargetLayout()
+                    .frame(maxWidth: 760, alignment: .leading)
+                    .padding(.horizontal, compact ? 4 : 8).padding(.vertical, compact ? 6 : 10)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                }
+                .scrollIndicators(.never)
+                .scrollPosition($taskPosition)
+                .onScrollGeometryChange(for: CGFloat.self) { scroll in
+                    max(0, scroll.contentOffset.y + scroll.contentInsets.top)
+                } action: { _, y in
+                    guard !pending, request == taskSearchRequest, restoredTaskScrollID == nil,
+                          navigation == nil || navigation?.page == archivePage else { return }
+                    taskViewport = .init(request: request, size: geometry.size, y: y)
+                }
+                .onScrollTargetVisibilityChange(idType: UUID.self, threshold: 0.01) { ids in
+                    guard !ids.isEmpty, !pending, request == taskSearchRequest,
+                          restoredTaskScrollID == nil, navigation == nil || navigation?.page == archivePage else { return }
+                    let shown = Set(ids)
+                    if let first = visible.first(where: { shown.contains($0.id) }), taskScrollID != first.id {
+                        taskScrollID = first.id
                     }
-                    .task(id: !pending && restoredTaskScrollID != nil ? request : nil) {
-                        // A row can be many screens tall. Restore the actual reading
-                        // offset once the same rows are mounted, otherwise use identity.
-                        guard !pending, let saved = restoredTaskScrollID else { return }
-                        await Task.yield()
-                        guard !Task.isCancelled, restoredTaskScrollID == saved,
-                              request == taskSearchRequest,
-                              navigation == nil || navigation?.page == archivePage else { return }
-                        restoredTaskScrollID = nil
-                        guard let row = visible.firstIndex(where: { $0.id == saved }) else {
-                            taskViewport = nil
-                            taskViewportRevision &+= 1
-                            return
-                        }
-                        taskScrollID = saved
-                        if let savedView = taskViewport, savedView.request == request,
-                           savedView.size == geometry.size {
-                            taskPosition.scrollTo(y: savedView.y)
-                        } else {
-                            taskViewport = nil
-                            // Align the list itself for the first row so its
-                            // normal top inset survives a reflow or edit.
-                            if row == visible.startIndex { taskPosition.scrollTo(edge: .top) }
-                            else { taskPosition.scrollTo(id: saved, anchor: .top) }
-                        }
+                }
+                // Rebuild only for a different filter or a lost bookmark.
+                .id(taskViewportRevision)
+                .task(id: !pending && restoredTaskScrollID != nil ? request : nil) {
+                    // A row can be many screens tall. Restore the actual reading
+                    // offset once the same rows are mounted, otherwise use identity.
+                    guard !pending, let saved = restoredTaskScrollID else { return }
+                    await Task.yield()
+                    guard !Task.isCancelled, restoredTaskScrollID == saved,
+                          request == taskSearchRequest,
+                          navigation == nil || navigation?.page == archivePage else { return }
+                    restoredTaskScrollID = nil
+                    guard let row = visible.firstIndex(where: { $0.id == saved }) else {
+                        taskViewport = nil
+                        taskViewportRevision &+= 1
+                        return
                     }
-                    .onChange(of: focusRevision) { _, _ in
-                        if let addedTaskID, visible.first?.id == addedTaskID {
-                            // The draft is first. Reveal it in the same layout
-                            // without racing a center animation or old bookmark.
-                            taskPosition.scrollTo(edge: .top)
-                        } else {
-                            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) { scrollToSelection(proxy) }
+                    taskScrollID = saved
+                    if let savedView = taskViewport, savedView.request == request,
+                       savedView.size == geometry.size {
+                        taskPosition.scrollTo(y: savedView.y)
+                    } else {
+                        taskViewport = nil
+                        // Align the list itself for the first row so its
+                        // normal top inset survives a reflow or edit.
+                        if row == visible.startIndex { taskPosition.scrollTo(edge: .top) }
+                        else { taskPosition.scrollTo(id: saved, anchor: .top) }
+                    }
+                }
+                .onChange(of: focusRevision) { _, _ in
+                    // Appending keeps the composer focused. The newly committed
+                    // row owns the scroll destination even when no editor is requested.
+                    guard let id = targetBlockID, restoredTaskScrollID == nil,
+                          visible.contains(where: { $0.id == id }) else { return }
+                    if visible.first?.id == id {
+                        taskPosition.scrollTo(edge: .top)
+                    } else {
+                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
+                            taskPosition.scrollTo(id: id, anchor: .center)
                         }
                     }
                 }
@@ -903,21 +900,6 @@ struct NotebookLibraryView: View {
         targetBlockID = id
         selectedDate = record.localDayKey.flatMap { Self.date(from: $0) }
         focusRevision &+= 1
-    }
-
-    private func scrollToSelection(_ proxy: ScrollViewProxy) {
-        if let targetBlockID, notebook.record(targetBlockID) != nil {
-            proxy.scrollTo(targetBlockID, anchor: .center)
-        } else if kind == .notes {
-            if let selectedDate {
-                let key = Self.dayKey(selectedDate)
-                if let day = notebook.days.first(where: { $0.dateKey == key }) {
-                    proxy.scrollTo("day-" + day.id, anchor: .top)
-                }
-            } else if let id = notebook.days.last?.blocks.last?.id {
-                proxy.scrollTo(id, anchor: .bottom)
-            }
-        }
     }
 
     private static func dayKey(_ date: Date) -> String {
