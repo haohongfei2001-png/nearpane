@@ -242,6 +242,36 @@ class Smoke:
                        'certificate leaf[field.1.2.840.113635.100.6.1.13] exists')
         self.run("strict_Developer_ID", ["/usr/bin/codesign", "--verify", "--strict", "--deep", "-R=" + requirement, path])
 
+    def copy_from_disk_image(self, enclosed):
+        # The real installer is a Finder copy. A command-line copy of the
+        # quarantined bundle can remain translocated even after first open.
+        # Preserve quarantine, Gatekeeper and the observer's exact task path.
+        require(os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted" and self.console_ready,
+                "Finder installation requires a fresh hosted desktop")
+        require(enclosed == self.work / "mount/Nearpane.app" and enclosed.resolve(strict=True) == enclosed and
+                self.app == self.work / "Applications/Nearpane.app" and not self.app.parent.is_symlink(),
+                "Unexpected installation path")
+        self.app.parent.mkdir(mode=0o700)
+        command = """on run argv
+    set sourceApp to (POSIX file (item 1 of argv)) as alias
+    set installFolder to (POSIX file (item 2 of argv)) as alias
+    tell application id "com.apple.finder"
+        set installedApp to duplicate sourceApp to installFolder without replacing
+        return POSIX path of (installedApp as alias)
+    end tell
+end run"""
+        try:
+            result = self.run("finder_copy_from_verified_image",
+                              ["/usr/bin/osascript", "-e", command, enclosed, self.app.parent],
+                              timeout=90, required=False)
+        except subprocess.TimeoutExpired as exc:
+            raise Blocked("Finder did not complete the isolated copy; no settings changed") from exc
+        if result.returncode:
+            raise Blocked("Finder could not complete the isolated copy; see commands.log")
+        require(Path(result.stdout.decode().strip()) == self.app and self.app.is_dir() and
+                self.app.resolve(strict=True) == self.app, "Finder installed a different copy")
+        self.receipt["installMethod"] = "Finder"
+
     def install(self, dmg):
         assessment = self.run("Gatekeeper_status", ["/usr/sbin/spctl", "--status"], required=False)
         if assessment.returncode != 0 or "assessments enabled" not in (assessment.stdout + assessment.stderr).decode(errors="replace"):
@@ -265,8 +295,7 @@ class Smoke:
             self.run("enclosed_app_staple", ["xcrun", "stapler", "validate", enclosed])
             info = plistlib.loads((enclosed / "Contents/Info.plist").read_bytes())
             validate_app_identity(info, self.args.expected_source)
-            self.app.parent.mkdir(mode=0o700)
-            self.run("copy_to_task_owned_Applications", ["/usr/bin/ditto", enclosed, self.app], timeout=60)
+            self.copy_from_disk_image(enclosed)
             require(digest(self.app / "Contents/MacOS/NearpaneHost") == digest(enclosed / "Contents/MacOS/NearpaneHost"),
                     "Installed executable changed")
         finally:
