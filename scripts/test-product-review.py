@@ -390,7 +390,7 @@ class ProductReviewTests(unittest.TestCase):
                 authority.write_text("Keep first click focus.\n")
                 Path("PRODUCT_DEFINITION.md").write_text("Sidebar\n")
                 Path("design/proposals/README.md").write_text("Draft\n")
-                protected = ["AGENTS.md", "IMPLEMENTATION_CENTER.md", "Resources/Nearpane.icns",
+                protected = ["AGENTS.md", "DEVELOPMENT_CENTER.md", "Resources/Nearpane.icns",
                              "design/assets/brand-20261205/brand-reference-approved.png"]
                 for name in protected:
                     Path(name).parent.mkdir(parents=True, exist_ok=True)

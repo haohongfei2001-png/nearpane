@@ -1,6 +1,6 @@
 # Nearpane 审美中心
 
-[产品宪章](PRODUCT_CONSTITUTION.md)、[长期设计原则](design/NEARPANE-DESIGN-FOUNDATION.md)与[现行专项](docs/governance/README.md)界定边界。本页帮助负责人在边界内自主设计。只查相关判断、案例与[实现入口](#已有实现入口)。未定细节可以探索，经验随证据修正，数值和发行条件回到各自的权威来源。
+[产品宪章](PRODUCT_CONSTITUTION.md)、[长期设计原则](design/NEARPANE-DESIGN-FOUNDATION.md)与[现行专项](docs/governance/README.md)界定边界。由[开发中心](DEVELOPMENT_CENTER.md)统筹，在边界内自主设计。只查相关判断、案例与[实现入口](#已有实现入口)。未定细节可以探索，经验随证据修正，数值和发行条件回到各自的权威来源。
 
 ## 产品自己的审美坐标
 
