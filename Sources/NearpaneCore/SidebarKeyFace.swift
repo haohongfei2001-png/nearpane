@@ -93,7 +93,7 @@ package struct SidebarKeyStyle: ButtonStyle {
                 if selected {
                     // Remain visible on white paper, even with transparency
                     // reduced. The accent belongs to the mark alone.
-                    face.fill(Color(white: dark ? 0.275 : 0.91))
+                    face.fill(Color(white: dark ? 0.325 : 0.875))
                 } else {
                     face.fill(Color.primary.opacity(pressed ? 0.11 : (solid ? 0.045 : 0.035)))
                 }

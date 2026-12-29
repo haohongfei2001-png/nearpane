@@ -233,7 +233,7 @@ struct SidebarVisualV2RenderTests {
         }
     }
 
-    @Test(arguments: [false, true], ["all", "mixed", "none", "initial", "study"])
+    @Test(arguments: [false, true], ["all", "mixed", "none", "initial", "study", "short"])
     func moduleManagementLayout(compact: Bool, profile: String) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -241,7 +241,7 @@ struct SidebarVisualV2RenderTests {
         let host = HostSession(store: MemoryConfigurationStore(), provider: UnavailableDesktopProvider(),
             includeSampleModules: false, coreFactories: modules.factories, publicRelease: true)
         let initial = profile == "initial"
-        let study = profile == "study"
+        let study = profile == "study" || profile == "short"
         let ids = study ? [BuiltinCatalog.memo, BuiltinCatalog.screenshots, BuiltinCatalog.tasks, BuiltinCatalog.lyrics]
             : initial ? [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.voice, BuiltinCatalog.screenshots,
                          BuiltinCatalog.lyrics, BuiltinCatalog.spaceManagement]
@@ -254,7 +254,8 @@ struct SidebarVisualV2RenderTests {
         if initial { nav.select(.modules) } else { nav.showModules() }
         let settings = SettingsView(host: host, inventory: SettingsScreenInventory(),
             previewExposure: SettingsPreviewExposure(), navigation: nav, domains: modules, placementChanged: {})
-        let size = initial ? CGSize(width: 790, height: 604)
+        let size = profile == "short" ? CGSize(width: 740, height: 520)
+            : initial ? CGSize(width: 790, height: 604)
             : (compact && !study ? CGSize(width: 740, height: 520) : CGSize(width: 920, height: 660))
         let (panel, view) = try await mounted(settings, size: size, dark: !compact, publishAccessibility: true)
         defer { panel.close() }
@@ -281,6 +282,12 @@ struct SidebarVisualV2RenderTests {
                 // Every location control lives in the same on-page strip
                 // beneath the gallery. It must never cover any card control.
                 #expect(location.width >= 44 && location.height >= 44)
+                if study || initial {
+                    // Keep the strip fully visible with enough air underneath
+                    // and avoid a lone next-section heading in the first view.
+                    let bottom = location.minY - panel.frame.minY - 4
+                    #expect((10...29).contains(bottom), "Bottom clearance: \(bottom)")
+                }
                 #expect(rect.minY - location.maxY >= 32)
                 if let open { #expect(!location.intersects(open.accessibilityFrame())) }
                 #expect(frames.allSatisfy { !$0.intersects(location) })
@@ -293,7 +300,7 @@ struct SidebarVisualV2RenderTests {
         let name = initial ? (compact ? "initial-light" : "initial-dark")
             : (compact ? "compact-" : "regular-") + profile
         let rendered = try bitmap(view, name: "modules-" + name)
-        if study {
+        if profile == "study" {
             // Sample the actual 920 × 660 four-card study, not a color token.
             // Keep accent, photos, text, toggles and accessibility outlines out
             // of these regions. The source bitmap may be premultiplied.
