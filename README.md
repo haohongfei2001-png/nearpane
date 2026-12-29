@@ -12,7 +12,7 @@ Nearpane 是 macOS 桌面伴随式工作台。侧栏提供截图、音乐、连�
 
 ## 开发导航
 
-当前开发统一在 [dev/stable-023](https://github.com/haohongfei2001-png/nearpane/tree/dev/stable-023)。以下操作适用于开发版。
+当前开发统一在 [dev/stable-024](https://github.com/haohongfei2001-png/nearpane/tree/dev/stable-024)。24 版起沿用[统一视觉规范与基准图](design/NEARPANE-VISUAL-AUTHORITY.md#全产品统一设计)。以下操作适用于开发版。
 
 **按钮板**　新资料从记事本、待办、语音、截图开始，音乐跟随播放自动显示。横向至少四键宽，竖向至少两键高。沿按钮板滑动可查看其余功能。在主窗口「模块」把入口移到状态栏菜单，点菜单中的功能即可切换侧栏内容。Dot 入口在「通用」管理。升级保留原来的选择。
 

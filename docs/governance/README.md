@@ -8,7 +8,7 @@
 | 哪些设计理念和裁决长期稳定 | [设计基础](../../design/NEARPANE-DESIGN-FOUNDATION.md)及下列专项规则 |
 | 如何自主探索、精修、学习优秀案例和复用成熟实现 | [审美中心](../../AESTHETIC_CENTER.md)（会随实践进化，不是新的硬性设计规范） |
 | 如何切板、取景、收音、保留草稿及在仓库原位检索和编辑 | [交互与会话](../../design/INTERACTION-SPEC.md) |
-| 控件形状、材质、默认板幅、横竖几何与无障碍 | [统一视觉](../../design/NEARPANE-VISUAL-AUTHORITY.md#全产品统一设计) |
+| 24 版及后续版本的设计基准、控件形状、材质、默认板幅、横竖几何与无障碍 | [统一视觉与基准图](../../design/NEARPANE-VISUAL-AUTHORITY.md#全产品统一设计) |
 | 调宽、四边、多屏、留白、紧凑、最小化与全屏 | [自适应工作台](../../design/ADAPTIVE-WORKBENCH-013.md) |
 | 连续正文、换日、待办、保存和恢复 | [连续记事本](../../design/CONTINUOUS-NOTEBOOK.md) |
 | 首次使用、设置、模块管理和权限 | [设置](../../design/SETTINGS.md) |

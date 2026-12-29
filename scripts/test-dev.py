@@ -32,6 +32,9 @@ CASES = {
                                      "settingReceivesOneClickAcrossTheLabelAndSwitch"],
     "DesktopRosterPresentationTests": ["onlyRemovedScrollPositionsReturnToTheFirstCard"],
     "ScreenshotArchiveScrollTests": ["copyTextFromTheActualDetailKeepsOriginalAndRespectsCancellation"],
+    "SidebarVisualV2RenderTests": ["moduleManagementLayout", "sidebarReadingPairKeepsTheSameScaleAndFrame"],
+    "DomainButtonBoardTests": ["selectionOutweighsHoverAndKeepsPressedSymbolsLegible"],
+    "SurfaceGlassTests": ["backgroundWashHasOnlyNeutralComponentsAtBothMaterialDensities"],
 }
 TOTAL = len(SUITES) + sum(map(len, CASES.values()))
 
@@ -216,10 +219,13 @@ class DevTests(unittest.TestCase):
     def test_missing_case_despite_other_passes_in_same_suite(self):
         original = self.runner.read_text()
         for suite, group in (("TrayWarehouseTests", "screenshot"), ("ScreenshotArchiveScrollTests", "screenshot"),
-                             ("PreferenceAccessibilityTests", "visual"), ("DesktopRosterPresentationTests", "visual")):
-            case = CASES[suite][-1]
-            self.runner.write_text(original.replace(case + "()", "unrelated()"))
-            self.assertIn(f"{group}/{suite}/{case}", self.cli("verify", group, code=1))
+                             ("PreferenceAccessibilityTests", "visual"), ("DesktopRosterPresentationTests", "visual"),
+                             ("SidebarVisualV2RenderTests", "visual"), ("DomainButtonBoardTests", "visual"),
+                             ("SurfaceGlassTests", "visual")):
+            for case in CASES[suite]:
+                with self.subTest(suite=suite, case=case):
+                    self.runner.write_text(original.replace(case + "()", "unrelated()"))
+                    self.assertIn(f"{group}/{suite}/{case}", self.cli("verify", group, code=1))
         self.runner.write_text(original)
         case = CASES["WorkspacePanelTests"][0]
         self.cli("verify", "panel")
