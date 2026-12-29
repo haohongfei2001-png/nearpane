@@ -255,9 +255,13 @@ public final class VoiceModule: HostModule {
     @ObservationIgnored private var updates: Task<Void, Never>?
     @ObservationIgnored private var draftWrite: Task<Bool, Never>?
     @ObservationIgnored private var draftSearchRefresh: Task<Void, Never>?
-    // Only failed autosaves live here. The serial writer is the sole owner of
-    // settlement, so a later edit can clear only its own recording's failure.
-    private var failedDrafts: [UUID: String] = [:]
+    // One durable slot per recording, but a failed write belongs to an editor.
+    // Keep its opening snapshot and text together until that editor settles.
+    private struct PendingDraft {
+        let text: String
+        let opening: BoardEditBase?
+    }
+    private var failedDrafts: [UUID: [PendingDraft]] = [:]
     // An identical starting revision does not identify the writer of a draft.
     @ObservationIgnored private var writtenDrafts: [UUID: (text: String, opening: BoardEditBase)] = [:]
     // A nil preferred revision is itself a meaningful starting version.
@@ -273,7 +277,6 @@ public final class VoiceModule: HostModule {
         let local: String
     }
     @ObservationIgnored private var boardEditBases: [UUID: BoardEditBase] = [:]
-    @ObservationIgnored private var failedDraftBases: [UUID: BoardEditBase] = [:]
     private(set) var boardEditConflicts: [UUID: BoardEditConflict] = [:]
     private(set) var boardEditFailures: [UUID: String] = [:]
     // Archive corrections and independent recording drafts have different lifetimes.
@@ -283,7 +286,7 @@ public final class VoiceModule: HostModule {
     }
 
     public var pendingDraftCopy: String? {
-        var drafts = failedDrafts.sorted { $0.key.uuidString < $1.key.uuidString }.map(\.value)
+        var drafts = failedDrafts.sorted { $0.key.uuidString < $1.key.uuidString }.flatMap { $0.value.map(\.text) }
         for edit in failedArchiveEdits {
             drafts.append(edit.text.isEmpty ? "（语音段落 \(edit.id) 的正文已清空，尚未保存）" : edit.text)
         }
@@ -1252,7 +1255,7 @@ public final class VoiceModule: HostModule {
 
     func currentDraft(_ id: UUID, in store: SaytileStore) async throws -> String? {
         _ = await draftWrite?.value
-        if let retained = failedDrafts[id] { return retained }
+        if let retained = failedDrafts[id]?.last { return retained.text }
         return try await store.loadDraft(recordingID: id)
     }
 
@@ -1265,9 +1268,10 @@ public final class VoiceModule: HostModule {
                 guard let row = try await store.recording(id: id) else { return nil }
                 let draft = try await store.archiveDraft(recordingID: id)
                 guard active, generation == epoch, !Task.isCancelled else { return nil }
-                let base = failedDraftBases[id] ?? draft.map { BoardEditBase(revision: $0.base, draftAtOpen: $0.text) }
+                let pending = failedDrafts[id]?.last
+                let base = pending?.opening ?? draft.map { BoardEditBase(revision: $0.base, draftAtOpen: $0.text) }
                     ?? BoardEditBase(revision: row.preferredRevisionID)
-                return (failedDrafts[id] ?? draft?.text ?? row.text, base)
+                return (pending?.text ?? draft?.text ?? row.text, base)
             }
         } catch { if generation == epoch { issue = "暂时无法读取修改草稿。" }; return nil }
     }
@@ -1279,7 +1283,8 @@ public final class VoiceModule: HostModule {
     }
 
     private func persistBoardDraft(_ id: UUID, text: String, base: BoardEditBase?, store: SaytileStore) async throws {
-        var opening = base ?? failedDraftBases[id] ?? writtenDrafts[id]?.opening
+        let pending = pendingIndex(id, for: base)
+        var opening = base ?? failedDrafts[id]?.last?.opening ?? writtenDrafts[id]?.opening
         do {
             // Draft-only callers may have no explicit editor snapshot. Resolve
             // their base before the write so an aborted INSERT cannot lose it.
@@ -1295,14 +1300,14 @@ public final class VoiceModule: HostModule {
             let expected = prior?.opening.session == opening.session ? prior?.text : opening.draftAtOpen
             try await store.saveBoardDraft(recordingID: id, text: text, basedOn: opening.revision,
                 checkingCurrent: true, previousText: expected)
-            settleDraft(id)
+            removeFailure(id, at: pending)
             // Admitted saves still run after stop(). Retire ownership only after
             // the existing drain barrier has finished all queued edits.
             writtenDrafts[id] = (text, opening)
             refreshDraftSearch()
         } catch {
-            failedDrafts[id] = text
-            failedDraftBases[id] = opening
+            removeFailure(id, at: pending)
+            failedDrafts[id, default: []].append(PendingDraft(text: text, opening: opening))
             throw error
         }
     }
@@ -1314,7 +1319,7 @@ public final class VoiceModule: HostModule {
         boardEditConflicts[id] = nil
         acceptanceEvent?("userEdit")
         _ = queueEdit(failure: nil) { [self] store in
-            defer { draftChanges.send((id, text)) }
+            defer { draftChanges.send((id, failedDrafts[id]?.last?.text ?? text)) }
             try await persistBoardDraft(id, text: text, base: starting, store: store)
         }
     }
@@ -1336,19 +1341,19 @@ public final class VoiceModule: HostModule {
                     throw StoreError.archiveEditingConflict(saved)
                 }
             } else {
-                let opening = starting ?? failedDraftBases[id]
+                let opening = starting ?? failedDrafts[id]?.last?.opening
                 let previous = writtenDrafts[id]
                 let useWrite = opening == nil || previous?.opening.session == opening?.session
                 remaining = try await store.discardMatchingBoardDraft(recordingID: id,
                     previousText: useWrite ? previous?.text : opening?.draftAtOpen,
                     base: useWrite ? previous?.opening.revision : opening?.revision)
             }
-            settleDraft(id)
+            settleDraft(id, for: starting)
             boardEditBases[id] = nil
             boardEditConflicts[id] = nil
             draftSearchRefresh?.cancel(); draftSearchRefresh = nil
             if !archiveLocation.query.isEmpty { archiveRevision += 1 }
-            draftChanges.send((id, remaining))
+            draftChanges.send((id, failedDrafts[id]?.last?.text ?? remaining))
         }) else { return false }
         let saved = await change.value
         return saved && epoch == generation
@@ -1364,16 +1369,19 @@ public final class VoiceModule: HostModule {
         }
         guard let change = queueEdit(failure: "修改尚未保存，请重试。", recording: id, { [self] store in
             let draft = try await store.archiveDraft(recordingID: id)
-            // A broken autosave path must not block an explicit revision.
-            // Retire only the exact older draft from the same failed session.
+            // A rejected first keystroke leaves the draft seen at open in SQLite.
+            // A manual save may retire that exact draft or our last write, never a replacement.
+            let opening = starting ?? failedDrafts[id]?.last?.opening
             let prior = writtenDrafts[id]
-            let ownsDraft = (starting == nil || prior?.opening.session == starting?.session) &&
-                prior?.opening.revision == draft?.base &&
-                prior.map { saved in draft?.text.utf16.elementsEqual(saved.text.utf16) == true } == true
-            let replacesDraft = ownsDraft && (starting == nil || failedDrafts[id] != nil)
-            let submittedDraft = replacesDraft ? (prior?.text ?? text) : text
+            let ownWrite = opening == nil || prior?.opening.session == opening?.session
+            let expected = ownWrite ? prior?.text : opening?.draftAtOpen
+            let expectedBase = ownWrite ? prior?.opening.revision : opening?.revision
+            let matching = draft?.base == expectedBase &&
+                expected.map { draft?.text.utf16.elementsEqual($0.utf16) == true } == true
+            let replacesDraft = matching && (starting == nil || pendingIndex(id, for: starting) != nil)
+            let submittedDraft = replacesDraft ? (expected ?? text) : text
             let revision = reviewed.map { BoardEditBase(revision: $0.saved.preferredRevisionID) }
-                ?? starting ?? failedDraftBases[id] ?? BoardEditBase(revision: draft?.base)
+                ?? opening ?? BoardEditBase(revision: draft?.base)
             do {
                 // Saytile checks the latest human revision inside the same
                 // SQLite transaction that appends and conditionally clears.
@@ -1391,24 +1399,40 @@ public final class VoiceModule: HostModule {
             }
             boardEditBases[id] = nil
             boardEditConflicts[id] = nil
-            settleDraft(id)
+            settleDraft(id, for: starting)
             draftSearchRefresh?.cancel(); draftSearchRefresh = nil
             let remaining = draft?.text.utf16.elementsEqual(submittedDraft.utf16) == false ? draft?.text : nil
-            draftChanges.send((id, remaining))
+            draftChanges.send((id, failedDrafts[id]?.last?.text ?? remaining))
         }), await change.value, epoch == generation else { return false }
         await refreshPublishedRevision(epoch)
         return epoch == generation
     }
 
-    private func settleDraft(_ id: UUID) {
-        writtenDrafts[id] = nil
-        failedDrafts[id] = nil
-        failedDraftBases[id] = nil
+    private func pendingIndex(_ id: UUID, for opening: BoardEditBase?) -> Int? {
+        guard let failures = failedDrafts[id] else { return nil }
+        guard let opening else { return failures.indices.last }
+        return failures.lastIndex { $0.opening?.session == opening.session }
+    }
+
+    private func removeFailure(_ id: UUID, at index: Int?) {
+        guard let index else { return }
+        failedDrafts[id]?.remove(at: index)
+        if failedDrafts[id]?.isEmpty == true { failedDrafts[id] = nil }
+    }
+
+    private func settleDraft(_ id: UUID, for starting: BoardEditBase?) {
+        let opening = starting ?? failedDrafts[id]?.last?.opening
+        if opening == nil || writtenDrafts[id]?.opening.session == opening?.session {
+            writtenDrafts[id] = nil
+        }
+        removeFailure(id, at: pendingIndex(id, for: starting))
     }
 
     private func retryFailedDrafts(in store: SaytileStore) async {
-        for (id, text) in failedDrafts {
-            try? await persistBoardDraft(id, text: text, base: failedDraftBases[id], store: store)
+        for (id, drafts) in failedDrafts {
+            for draft in drafts {
+                try? await persistBoardDraft(id, text: draft.text, base: draft.opening, store: store)
+            }
         }
     }
 

@@ -1212,6 +1212,63 @@ extension VoiceArchiveTests {
         try await reopened.close()
     }
 
+    @Test(arguments: ["save-recovered", "late-cancel", "late-save", "two-failures", "late-type", "replaced"])
+    func failedDraftSettlementBelongsToItsEditor(action: String) async throws {
+        let dir = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try SaytileStore(directory: dir)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, notify in ScriptedInput(notify) })
+        try module.start()
+        await module.waitForTransition()
+        let id = try await store.createRecording().id
+        try await store.finishRecording(id: id)
+        let original = try await store.saveEdit(recordingID: id, text: "正文")
+        try await store.saveBoardDraft(recordingID: id, text: "上次的草稿", basedOn: original.id)
+        let earlier = try #require(await module.boardEdit(id))
+        let active = try #require(await module.boardEdit(id))
+        let db = try StoreDatabase(url: dir.appendingPathComponent("Saytile.sqlite"))
+        try db.execute("CREATE TRIGGER deny_draft BEFORE INSERT ON editing_drafts BEGIN SELECT RAISE(ABORT, 'fixture'); END")
+        module.stageDraft(id, text: "正在修改", base: active.base)
+        #expect(await module.finishDraftSaving() == false)
+        if action == "two-failures" {
+            module.stageDraft(id, text: "另一份修改", base: earlier.base)
+            #expect(await module.finishDraftSaving() == false)
+            #expect(module.pendingDraftCopy?.contains("正在修改") == true)
+            #expect(module.pendingDraftCopy?.contains("另一份修改") == true)
+        }
+        if action == "late-cancel" || action == "two-failures" {
+            #expect(await module.discardDraft(id, base: earlier.base))
+        } else if action == "late-save" {
+            #expect(await module.saveEdit(id, text: earlier.text, base: earlier.base))
+        }
+        try db.execute("DROP TRIGGER deny_draft")
+        try db.close()
+        if action == "late-type" {
+            module.stageDraft(id, text: "另一份修改", base: earlier.base)
+            #expect(await module.finishDraftSaving() == false)
+        }
+        if action == "replaced" {
+            try await store.saveBoardDraft(recordingID: id, text: "另一份修改", basedOn: original.id)
+        }
+        #expect(module.pendingDraftCopy == "正在修改")
+        if action == "late-save" {
+            #expect(await module.saveEdit(id, text: "正在修改", base: active.base) == false)
+            let conflict = try #require(module.boardEditConflicts[id])
+            #expect(await module.saveEdit(id, text: "正在修改", base: active.base, reviewed: conflict))
+        } else {
+            #expect(await module.saveEdit(id, text: "正在修改", base: active.base))
+        }
+        #expect(await module.finishDraftSaving())
+        #expect(module.pendingDraftCopy == nil)
+        module.stop()
+        await module.waitForTransition()
+        let reopened = try SaytileStore(directory: dir)
+        #expect(try await reopened.recording(id: id)?.text == "正在修改")
+        let expected = ["late-type", "replaced"].contains(action) ? "另一份修改" : nil
+        #expect(try await reopened.loadDraft(recordingID: id) == expected)
+        try await reopened.close()
+    }
+
     @Test func revisionFailuresBelongToTheRecordingAndClearIndependently() async throws {
         let dir = VoiceTests().directory()
         defer { try? FileManager.default.removeItem(at: dir) }
