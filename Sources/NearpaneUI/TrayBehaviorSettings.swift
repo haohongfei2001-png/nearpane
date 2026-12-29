@@ -40,6 +40,9 @@ struct TrayBehaviorSettings: View {
                 if let issue = module.preferencesIssue {
                     Text(issue).font(.caption).foregroundStyle(.secondary)
                         .accessibilityIdentifier("settings-tray-save-issue")
+                    if module.hoverDisablePending {
+                        Button("重试保存") { module.setScreenshotHoverPreview(false) }
+                    }
                 }
             } footer: {
                 Text("到期后截图从默认视图收起，仍可在侧栏下滑查看。仓库中的原图会保留。")

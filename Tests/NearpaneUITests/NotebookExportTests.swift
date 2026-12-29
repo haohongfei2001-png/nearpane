@@ -88,7 +88,13 @@ import Testing
         defer { try? FileManager.default.removeItem(at: root) }
         let notebook = SidebarNotebook(directory: root)
         _ = try #require(notebook.appendTaskBlock(body: "已核验的文字"))
+        try #require(notebook.updateContinuousText("正文🧪"))
+        let good = NotebookExport.Snapshot(notebook: notebook).plainText
         try #require(notebook.edit { $0.partialJournalRecovery = true })
+        let notes = NotebookExport.Snapshot(notebook: notebook).plainText
+        #expect(notes.hasPrefix("Nearpane 当前记事本文字副本（不完整）"))
+        #expect(notes.hasSuffix(good) && good.contains("正文🧪"))
+        #expect(notebook.hasPartialJournalRecovery)
         let snapshot = NotebookExport.taskSnapshot(notebook: notebook)
         #expect(snapshot.plainText.hasPrefix("Nearpane 当前待办文字副本（不完整）"))
         #expect(snapshot.plainText.hasSuffix("[ ] 已核验的文字"))

@@ -173,12 +173,14 @@ public final class TrayModule: HostModule {
     public var canRepairCapturePreferences: Bool { damagedCapturePreferences != nil }
     public private(set) var captureSettingsUnavailable = false
     private var displayPreferencesIssue: String?
+    public private(set) var hoverDisablePending = false
     @ObservationIgnored private var damagedDisplayDocument: Data?
     public var preferencesIssue: String? {
-        let issues = [capturePreferencesIssue, displayPreferencesIssue].compactMap { $0 }
+        let pending = hoverDisablePending ? "本次已关闭悬停预览。设置未保存，重启后可能重新开启。" : nil
+        let issues = [capturePreferencesIssue, displayPreferencesIssue, pending].compactMap { $0 }
         return issues.isEmpty ? nil : issues.joined(separator: "\n")
     }
-    public var screenshotHoverPreview: Bool { displayPreferences.screenshotHoverPreview }
+    public var screenshotHoverPreview: Bool { !hoverDisablePending && displayPreferences.screenshotHoverPreview }
     var permitsHoverPreview: Bool {
         screenshotHoverPreview && active && connected && !hidden && !presentationPaused && !privatePresentation
             && !captureSessionActive
@@ -998,7 +1000,11 @@ public final class TrayModule: HostModule {
     }
 
     public func setScreenshotHoverPreview(_ enabled: Bool) {
-        setScreenshotDisplay(.hoverPreview(enabled), fallback: "未能保存悬停预览设置，原设置保持不变。")
+        if !enabled {
+            hoverDisablePending = true
+            previewThumbnail?.endPreview()
+        }
+        setScreenshotDisplay(.hoverPreview(enabled), fallback: enabled ? "未能保存悬停预览设置，原设置保持不变。" : "")
     }
 
     private func setScreenshotDisplay(_ edit: TrayDisplayPreferences.ScreenshotEdit, fallback: String) {
@@ -1008,6 +1014,7 @@ public final class TrayModule: HostModule {
                 displayPreferences = try TrayDisplayPreferences.saveScreenshotSetting(
                     edit, in: root, repair: damagedDisplayDocument)
             }
+            if case .hoverPreview = edit { hoverDisablePending = false }
             damagedDisplayDocument = nil
             if generalIssue == displayPreferencesIssue { generalIssue = nil }
             displayPreferencesIssue = nil
@@ -1089,7 +1096,7 @@ public final class TrayModule: HostModule {
         case TrayDisplayPreferences.DisplayReadError.unsupported:
             displayPreferencesIssue = "当前版本不支持这份截图显示设置，原文件已保留。"
         default:
-            displayPreferencesIssue = fallback
+            displayPreferencesIssue = fallback.isEmpty ? nil : fallback
         }
     }
 

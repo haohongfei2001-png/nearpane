@@ -94,9 +94,7 @@ enum NotebookExport {
     /// a created/deleted task. Keep the actual persistent order and checkbox
     /// semantics used by the portable recovery text.
     @MainActor static func taskSnapshot(notebook: SidebarNotebook) -> Snapshot {
-        let notice = notebook.hasPartialJournalRecovery
-            ? "Nearpane 当前待办文字副本（不完整）\n部分增量记录无法读取。以下仅包含当前可读取的待办。\n\n" : ""
-        return Snapshot(body: notice, dateMarkers: [], tasks: notebook.taskRecords)
+        Snapshot(body: "", dateMarkers: [], tasks: notebook.taskRecords, partial: notebook.hasPartialJournalRecovery)
     }
 
     /// Immutable content from the same projection the repository displays. Dates
@@ -113,19 +111,28 @@ enum NotebookExport {
         // Capture value-semantic records at confirmation. The writer formats
         // long task collections away from the UI thread.
         private var tasks: [SidebarNotebook.Record]?
+        private let partial: Bool
 
-        init(body: String, dateMarkers: [DateMarker], tasks: [SidebarNotebook.Record]? = nil) {
+        init(body: String, dateMarkers: [DateMarker], tasks: [SidebarNotebook.Record]? = nil, partial: Bool = false) {
+            self.partial = partial
             self.tasks = tasks
             self.body = body
             self.dateMarkers = dateMarkers
         }
 
         @MainActor init(notebook: SidebarNotebook) {
+            partial = notebook.hasPartialJournalRecovery
             body = notebook.continuousText
             dateMarkers = notebook.documentDateMarkers.map { .init(offset: $0.offset, title: $0.title) }
         }
 
         var plainText: String {
+            guard partial else { return formattedText }
+            let name = tasks == nil ? "记事本" : "待办"
+            return "Nearpane 当前\(name)文字副本（不完整）\n部分增量记录无法读取。以下仅包含当前可读取的\(name)。\n\n" + formattedText
+        }
+
+        private var formattedText: String {
             if let tasks {
                 var output = body
                 for (index, task) in tasks.enumerated() {
@@ -199,9 +206,9 @@ enum NotebookExport {
             panel.message = "仅导出本次打开时已核验的\(name)，不含其他资料。请选择新文件名，不会覆盖已有文件。"
         } else if tasks {
             panel.message = "导出全部已建立的待办（包括已完成项），不受当前搜索和筛选影响。"
-            if notebook.hasPartialJournalRecovery {
-                panel.message += " 当前资料可能不完整，副本会标明。"
-            }
+        }
+        if isolated == nil, notebook.hasPartialJournalRecovery {
+            panel.message += " 当前资料可能不完整，副本会标明。"
         }
 
         let completion: @MainActor @Sendable (NSApplication.ModalResponse) -> Void = { response in

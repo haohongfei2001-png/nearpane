@@ -123,7 +123,7 @@ struct RetainedWritingReadback: Sendable {
     private static func taskText(_ records: [SidebarNotebook.Record]) -> String {
         let newest = records.reversed().filter { !$0.isEmpty }
         return (newest.filter { !$0.isCompleted } + newest.filter(\.isCompleted)).map {
-            ($0.isCompleted ? "✓ " : "○ ") + $0.body
+            NotebookRecoveryText.taskText($0, marker: $0.isCompleted ? "✓ " : "○ ")
         }.joined(separator: "\n\n")
     }
 }

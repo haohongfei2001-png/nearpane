@@ -582,11 +582,11 @@ struct NotebookLibraryView: View {
                 .accessibilityLabel("待办状态")
                 .accessibilityIdentifier("tasks-status-filter")
                 Spacer(minLength: 0)
-                if pending && noticeID == nil {
+                if pending {
                     ProgressView().controlSize(.small).accessibilityLabel("正在搜索待办")
                         .accessibilityIdentifier("tasks-search-pending")
                 }
-                if active != nil && noticeID == nil {
+                if active != nil {
                     searchControls(prefix: "tasks", index: min(selectedMatchIndex, results.hits.count - 1),
                                    count: results.hits.count) {
                         guard results.request == taskSearchRequest else { return false }
@@ -595,7 +595,8 @@ struct NotebookLibraryView: View {
                     }
                 }
                 if let id = noticeID {
-                    Text("已添加，不在当前结果中").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(active == nil ? "已添加，不在当前结果中" : "已添加").font(.caption)
+                        .foregroundStyle(.secondary).lineLimit(1).accessibilityLabel("已添加，不在当前结果中")
                     NativeActionButton(title: "查看", label: "查看刚添加的待办",
                         identifier: "tasks-show-filtered-addition", windowAction: { window in
                         // Reuse the existing pin and focus request. Neither

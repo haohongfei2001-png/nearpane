@@ -66,7 +66,11 @@ public enum NotebookRecoveryText {
     // A checkbox at column zero always starts a new task. Prefix each
     // continuation, including blank and already-indented lines, exactly once.
     static func taskText(_ record: SidebarNotebook.Record) -> String {
-        var line = record.isCompleted ? "[x] " : "[ ] "
+        taskText(record, marker: record.isCompleted ? "[x] " : "[ ] ")
+    }
+
+    static func taskText(_ record: SidebarNotebook.Record, marker: String) -> String {
+        var line = marker
         for character in record.body {
             line.append(character)
             if character.isNewline { line += "    " }

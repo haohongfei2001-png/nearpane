@@ -136,8 +136,8 @@ struct NearpaneGettingStarted: View {
               language.text("点收音键才开始录音。切板后右键点波形，选择「暂停收音」。取景时若看不到波形，右键点取景按钮板。复制时优先取选中文字，否则复制当前整段。",
                 "Click the microphone to start recording. On another board, right-click the waveform and choose 暂停收音. If capture controls replace the waveform, right-click the capture toolbar instead. Copy takes the selection or the current paragraph."))
         topic(language.text("dot 对话", "Chat with dot"),
-              language.text("在「设置 → 通用」开启 dot 按钮。登录后会回到原来的板幅。右键点按钮板上的 dot 可打开本地截图草稿。网页使用麦克风后，收起会结束录音并关闭该页面。",
-                "Enable dot under 设置 → 通用. Click to sign in on the web, or right-click the dot button on the strip for a local screenshot draft. After granting microphone access, hiding the page stops recording and closes it."))
+              language.text("在「设置 → 模块」中启用 Dot，点按钮板上的 Dot 进入对话。首次使用时按网页提示登录。网页使用麦克风后，收起会结束录音并关闭该页面。",
+                "Turn on Dot in Settings → Modules (设置 → 模块), then click Dot on the button board. Sign in on the web if prompted. Hiding a page that has used the microphone stops recording and closes it."))
         topic(language.text("权限与附加", "Permissions and attachments"),
               language.text("辅助功能用于窗口避让和全屏识别，屏幕录制用于主动截图。浏览器与播放器分别授权。回到这里检查状态。网页附加不可用时，可以直接拖入图片。",
                 "Accessibility (辅助功能) lets Nearpane adjust windows and detect full screen. Screen Recording (屏幕录制) enables capture. Approve browser and player access separately. Return here to check status. If a web attachment fails, drag the image into your draft."))

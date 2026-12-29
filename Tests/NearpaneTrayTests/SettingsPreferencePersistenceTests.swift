@@ -285,6 +285,25 @@ struct SettingsPreferencePersistenceTests {
         #expect(!tray.active && !tray.collectionEnabled)
     }
 
+    @Test func failedPrivacyChangeSurvivesUnrelatedPreferencesUntilRetried() throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let tray = TrayModule(existingRoot: root, productAttachments: true)
+        tray.setScreenshotHoverPreview(true)
+        let url = root.appendingPathComponent(TrayDisplayPreferences.filename)
+        let original = try Data(contentsOf: url)
+        try Data("unreadable".utf8).write(to: url)
+        tray.setScreenshotHoverPreview(false)
+        #expect(tray.hoverDisablePending && !tray.screenshotHoverPreview && !tray.permitsHoverPreview)
+        #expect(tray.preferencesIssue?.contains("重启") == true)
+        try original.write(to: url)
+        tray.setScreenshotDisplaySeconds(300)
+        #expect(tray.screenshotDisplaySeconds == 300 && !tray.screenshotHoverPreview)
+        tray.setScreenshotHoverPreview(false)
+        #expect(!tray.hoverDisablePending && tray.preferencesIssue == nil)
+        #expect(!TrayModule(existingRoot: root, productAttachments: true).screenshotHoverPreview)
+    }
+
     @Test func failedPreferenceWritesPreserveTheEffectiveChoiceAndCanBeRetried() throws {
         let root = temporaryRoot()
         defer { try? FileManager.default.removeItem(at: root) }

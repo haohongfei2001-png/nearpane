@@ -322,6 +322,10 @@ struct TaskAdditionFocusTests {
             try #require(performPress(try #require(accessibilityNode(host, identifier: "tasks-add"))))
             let id = try #require(notebook.currentTasks.first?.id)
             try await settle(host) { button("tasks-show-filtered-addition") != nil }
+            let forward = try #require(button("tasks-search-next"))
+            let backward = try #require(button("tasks-search-previous"))
+            #expect(forward.accessibilityPerformPress())
+            #expect(backward.accessibilityPerformPress())
             if mode == "deleted" { try #require(notebook.deleteRecord(id)) }
             else { try #require(notebook.updateRecord(id, body: "周报也在这里")) }
         }
