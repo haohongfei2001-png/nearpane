@@ -112,6 +112,14 @@ class UpdateNavigationTests(unittest.TestCase):
 
 
 class RecoveryTransportTests(unittest.TestCase):
+    def test_local_records_are_unambiguous_and_leave_original_hosts_intact(self):
+        original = b"127.0.0.1 localhost\n# nearpane.com (unused)"
+        self.assertEqual(upgrade.isolated_hosts(original),
+                         b"127.0.0.1\tnearpane.com\n::1\tnearpane.com\n" + original)
+        for record in [b"::1 nearpane.com", b"127.0.0.1 localhost NEARPANE.COM"]:
+            with self.assertRaises(ValueError):
+                upgrade.isolated_hosts(original + b"\n" + record)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="nearpane-recovery-http-")
         self.work = Path(self.temp.name)
