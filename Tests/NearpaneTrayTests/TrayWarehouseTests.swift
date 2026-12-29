@@ -499,6 +499,29 @@ struct TrayWarehouseTests {
         #expect(original.anchor(at: 8.25) != original.anchor(at: 16.5))
     }
 
+    @Test(arguments: [true, false])
+    func firstHistoryMovementSurvivesDelayedViewportGrowth(imagesOnly: Bool) async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-first-scroll-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        for index in 0..<10 { _ = try await store.importAsset(image(index, at: .now.addingTimeInterval(Double(index) - 300))) }
+        let tray = module(root, store: store)
+        try tray.start(); await tray.connect()
+        let native = NativeWarehouse(tray, imagesOnly: imagesOnly)
+        defer { native.close(); tray.stop() }
+        native.update(height: imagesOnly ? 76 : 52)
+        // AppKit delivered the first movement before SwiftUI enlarged the board.
+        native.coordinator.startedLiveScroll()
+        native.sample(native.latestOffset - 35)
+        let before = native.latestOffset - native.scroll.contentView.bounds.minY
+        #expect(abs(before - 35) <= 0.5)
+        native.update(height: 144)
+        #expect(tray.browsingWarehouse)
+        #expect(abs(native.latestOffset - native.scroll.contentView.bounds.minY - before) <= 0.5)
+        native.update(height: 144)
+        #expect(abs(native.latestOffset - native.scroll.contentView.bounds.minY - before) <= 0.5)
+    }
+
     @Test func nativeGestureKeepsHistoryExpandedDuringTrackingAndSettlesOnlyAtTheCameraEnd() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-gesture-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

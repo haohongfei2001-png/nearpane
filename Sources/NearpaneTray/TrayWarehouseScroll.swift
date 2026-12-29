@@ -447,6 +447,18 @@ struct TrayWarehouseScroll: NSViewRepresentable {
                     .init(slot: $0, offsetWithinRow: saved.offsetWithinRow)
                 }
             }
+            // The first native wheel movement can precede the taller SwiftUI
+            // viewport. If the old top anchor would clamp to the newest end,
+            // carry the actual distance scrolled instead of losing that input.
+            // An anchor that still fits (or a changed collection) keeps its row.
+            if unfolded, !force, !changed, value.viewport.height > lastViewport.height,
+               let geometry, geometry.columns == next.columns,
+               let top = next.offset(for: retained) {
+                let end = next.captureOffset(viewport: value.viewport.height)
+                if top >= end {
+                    retained = next.anchor(at: max(0, end - distanceFromLatest(in: scroll)))
+                }
+            }
             slots = projected
             geometry = next
             if layoutChanged {
