@@ -55,7 +55,7 @@ class SignedUpgradeCandidateAdmission(unittest.TestCase):
         self.assertEqual((asset["assetID"], asset["byteCount"], asset["sha256"], asset["anonymousReadback"]),
                          (upgrade.BASE_ASSET, upgrade.BASE_BYTES, upgrade.BASE_SHA, "PASS"))
         self.assertEqual(publication["feedURL"], f"https://{upgrade.HOSTNAME}{upgrade.FEED_PATH}")
-        self.assertEqual(publication["feedSHA256"], "79c65c27795cc65963db1fcebb17a8def28a0a4ae4f9a25d62afe88c1349fd50")
+        self.assertEqual(publication["feedSHA256"], "4f1d2e8969bbdfa85431aff1598fa0aa63d33fb2f87496ebb7fa9f2c6f047896")
         self.assertEqual(publication["signatureVerification"], "PASS")
 
     def test_historical_136_public_distribution_record(self):

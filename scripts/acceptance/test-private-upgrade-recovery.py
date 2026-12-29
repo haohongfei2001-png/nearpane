@@ -67,7 +67,7 @@ class UpdateNavigationTests(unittest.TestCase):
 
     def test_published_predecessors_match_frozen_hosts_and_workflow(self):
         root = Path(__file__).resolve().parents[2]
-        for build, version in (("141", "0.0.20"), ("143", "0.0.21"), ("145", "0.0.22")):
+        for build, version in (("141", "0.0.20"), ("143", "0.0.21"), ("145", "0.0.22"), ("147", "0.0.23")):
             with self.subTest(build=build):
                 folder = root / "docs/release" / version
                 publication = json.loads((folder / "PUBLICATION.json").read_bytes())
@@ -76,7 +76,7 @@ class UpdateNavigationTests(unittest.TestCase):
                 self.assertEqual(upgrade.BASELINES[build], (
                     version, publication["sourceRevision"], asset["assetID"], asset["byteCount"],
                     asset["sha256"], package["executableSHA256"]))
-        self.assertEqual(upgrade.BASE_BUILD, "145")
+        self.assertEqual(upgrade.BASE_BUILD, "147")
         self.assertGreater(int(upgrade.TARGET_BUILD), int(upgrade.BASE_BUILD))
         workflow = (root / ".github/workflows/public-release-000.yml").read_text()
         inputs = workflow.split("upgrade_baseline_build:", 1)[1].split("upgrade_install_mode:", 1)[0]
@@ -84,14 +84,17 @@ class UpdateNavigationTests(unittest.TestCase):
         for build in upgrade.BASELINES:
             self.assertIn(f"'{build}'", inputs.split("options:", 1)[1].splitlines()[0])
 
-    def test_22_to_23_preserves_user_menu_location_order_and_disabled_modules(self):
+    def test_upgrades_preserve_user_menu_location_order_and_disabled_modules(self):
         choices = [dict(id=upgrade.install.TASKS, enabled=True, pinned=False, inStatusMenu=True),
                    dict(id=upgrade.install.SPACE_MANAGEMENT, enabled=False, pinned=False)]
-        same = lambda items: upgrade.preserved_choices(choices, items, "145", "147")
-        self.assertTrue(same([choices[0], dict(choices[1], inStatusMenu=False)]))
-        self.assertFalse(same([dict(choices[0], inStatusMenu=False), choices[1]]))
-        self.assertFalse(same(choices[::-1]))
-        self.assertFalse(same([choices[0], dict(choices[1], enabled=True)]))
+        for source, target in (("145", "147"), ("147", "149")):
+            with self.subTest(source=source, target=target):
+                same = lambda items: upgrade.preserved_choices(choices, items, source, target)
+                self.assertTrue(same([choices[0], dict(choices[1], inStatusMenu=False)]))
+                self.assertFalse(same([dict(choices[0], inStatusMenu=False), choices[1]]))
+                self.assertFalse(same(choices[::-1]))
+                self.assertFalse(same([choices[0], dict(choices[1], enabled=True)]))
+                self.assertFalse(same(choices[:1]))
 
     def test_upgrade_only_allows_the_new_disabled_space_preference(self):
         memo = {"id": upgrade.install.NOTEBOOK, "enabled": True, "pinned": False}

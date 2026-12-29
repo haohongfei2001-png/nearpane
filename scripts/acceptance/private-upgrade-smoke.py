@@ -57,6 +57,9 @@ BASELINES = {
     "145": ("0.0.22", "c4e072a1e3e29460c840c0157d0ecb43e63fedf4", 951216203, 189239673,
             "afa1095f760efc50a72c44b668ab2d7ae3e59ef8440999d1beffac07b80f2b49",
             "0a142c9e407673542bb1d398b6448931dad04896a6bd89f954530bea69dacd72"),
+    "147": ("0.0.23", "f4367346a46922f7f3a110ff86d48797f13732e1", 957346258, 189694149,
+            "877ccd8581ffbe1488ff7a8aabb956add12956199b94370eb3538070196aa823",
+            "c622fd91a59608b53370b7394976c0f3690e0e011e6418c946c3034354e5d35f"),
 }
 # The predecessor is a frozen public release. Bind the target independently
 # to the expected product revision, checked-in product identity and two caller-
@@ -104,7 +107,7 @@ def select_baseline(build):
     MARKER = f"NP_PRIVATE_SIGNED_UPGRADE_{BASE_BUILD}_TO_{TARGET_BUILD}"
 
 
-select_baseline("145")  # Published 22. Keep older baselines available for explicit cross-version runs.
+select_baseline("147")  # Published 23. Older baselines remain available for cross-version checks.
 
 
 def target_path(source):
