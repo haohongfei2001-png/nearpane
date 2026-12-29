@@ -58,11 +58,19 @@ struct AsyncConfigurationSavingTests {
         let original = host.configuration
         control.failNext()
         #expect(await host.setPlacement(edge: .left, displayID: nil) == false)
+        #expect(host.configurationSaveFailed && host.configuration == original)
+        // Only a privacy stop takes effect despite a rejected write. A later
+        // failed edit must neither reopen Dot nor change anything else.
+        try #require(original.showsDotShortcut)
+        var stopped = original
+        stopped.showsDotShortcut = false
         control.failNext()
         #expect(await host.setShowsDotShortcut(false) == false)
+        #expect(host.dotDisablePending && host.configuration == stopped)
+        #expect(try Data(contentsOf: store.url) == durable)
         control.failNext()
         #expect(await host.setShowsMenuBarIcon(false) == false)
-        #expect(host.configurationSaveFailed && host.configuration == original)
+        #expect(host.configurationSaveFailed && host.dotDisablePending && host.configuration == stopped)
         let count = control.writeCount
         control.failNext()
         for _ in 0..<2 { #expect(await host.finishConfigurationSaving(retryFailed: true)) }
