@@ -2,6 +2,22 @@ import AppKit
 import CryptoKit
 import Foundation
 
+// The document helper starts before the candidate. Only account for an
+// already running side dock on the local Mac. Never fit to the candidate's
+// response, or a bad frame could pass its own geometry check.
+func documentArea(safe: CGRect, horizontal: Bool, existingDocks: [CGRect]) -> CGRect {
+    let requested = CGRect(x: safe.minX + 28, y: safe.minY + (horizontal ? 228 : 28),
+                           width: safe.width - (horizontal ? 56 : 300),
+                           height: safe.height - (horizontal ? 256 : 56))
+    var left = requested.minX, right = requested.maxX
+    for frame in existingDocks where frame.intersects(safe) && frame.width < safe.width / 2 {
+        if abs(frame.minX - safe.minX) <= 1 { left = max(left, ceil(frame.maxX + 8)) }
+        if abs(frame.maxX - safe.maxX) <= 1 { right = min(right, floor(frame.minX - 8)) }
+    }
+    guard right - left >= 640 else { return requested }
+    return CGRect(x: left, y: requested.minY, width: right - left, height: requested.height)
+}
+
 // Disposable native documents. These are real AppKit windows containing original
 // fixture text, never a bitmap of an imagined application or a user's document.
 final class Documents: NSObject, NSApplicationDelegate {
@@ -10,6 +26,20 @@ final class Documents: NSObject, NSApplicationDelegate {
     var timer: Timer?
     var previous = Data()
     var requestedFrames: [NSRect] = []
+    private var initialDocks: [CGRect] = []
+    private func localDockFrames() -> [CGRect] {
+        guard localGallery, let top = NSScreen.screens.first?.frame.maxY,
+              let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0)
+                as? [[String: Any]] else { return [] }
+        return rows.compactMap { row in
+            guard row[kCGWindowLayer as String] as? Int == Int(CGWindowLevelForKey(.floatingWindow)),
+                  let pid = row[kCGWindowOwnerPID as String] as? Int32,
+                  NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.holdsnow.nearpane.alpha",
+                  let raw = row[kCGWindowBounds as String] as? NSDictionary,
+                  let frame = CGRect(dictionaryRepresentation: raw) else { return nil }
+            return CGRect(x: frame.minX, y: top - frame.maxY, width: frame.width, height: frame.height)
+        }
+    }
     let titles = ["工作札记", "Layout.swift", "本周观察", "材料与边界", "阅读清单", "实验记录", "窗口关系", "明日计划"]
     let texts = [
         """
@@ -86,6 +116,7 @@ final class Documents: NSObject, NSApplicationDelegate {
     init(directory: URL) { self.directory = directory }
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard NSApp.activationPolicy() == .regular else { fputs("Visual Documents is not a regular application.\n", stderr); exit(3) }
+        initialDocks = localDockFrames()
         update()
         timer = Timer.scheduledTimer(withTimeInterval: 0.12, repeats: true) { [weak self] _ in self?.update() }
     }
@@ -105,9 +136,7 @@ final class Documents: NSObject, NSApplicationDelegate {
         NSApp.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         while windows.count > count { windows.removeLast().close() }
         while windows.count < count { windows.append(makeWindow(windows.count)) }
-        let safe = screen.visibleFrame
-        let area = NSRect(x: safe.minX + 28, y: safe.minY + (horizontal ? 228 : 28),
-                          width: safe.width - (horizontal ? 56 : 300), height: safe.height - (horizontal ? 256 : 56))
+        let area = documentArea(safe: screen.visibleFrame, horizontal: horizontal, existingDocks: initialDocks)
         let groupSizes = command["groupSizes"] as? [Int]
         let frames: [NSRect]
         if let groups = groupSizes, !groups.isEmpty, groups.allSatisfy({ $0 > 0 }), groups.reduce(0, +) == count {
