@@ -102,7 +102,42 @@ exports.styles = `
 // Serialized into an isolated world in the top-level conversation document.
 // No messages or drafts leave the page. Do not clone or synthesize an editor,
 // click any provider action, retain a transcript, or intercept typing.
-exports.mount = function mountQuestionRow(enabled) {
+// Run in the isolated document. Do not read clipboardData or retain a copy.
+// The host's focus check cannot distinguish two editors in the same frame.
+exports.pasteGuard = function pasteGuard(listen, scope, valid) {
+  let request, delivery
+  const invalidate = () => {
+    request = undefined
+    if (delivery) delivery.invalid = true
+  }
+  for (const type of ['blur', 'focusout', 'compositionstart', 'beforeinput', 'input']) {
+    listen(scope, type, invalidate, true)
+  }
+  listen(scope, 'paste', event => {
+    if (!delivery || !event.isTrusted) return
+    const current = delivery
+    delivery = undefined
+    if (current.invalid || performance.now() > current.until ||
+        !current.field.contains(event.target) || !valid(current.field)) {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    }
+  }, true)
+  return {
+    request(field) { request = field },
+    invalidate,
+    cancel() { request = delivery = undefined },
+    consume() {
+      const field = request
+      request = undefined
+      if (!field || !valid(field)) return false
+      delivery = {field, until:performance.now() + 1500}
+      return true
+    }
+  }
+}
+
+exports.mount = function mountQuestionRow(enabled, guardPaste) {
   globalThis.stopQuestionRow?.()
   if (!enabled) return
   const life = new AbortController()
@@ -155,7 +190,7 @@ exports.mount = function mountQuestionRow(enabled) {
   })
   more.setAttribute('aria-label','更多操作')
   let pane, field, footer, log, list, spacer, route
-  let tools = false, composing = false, frame, pasteReady, pasteRequest
+  let tools = false, composing = false, frame, pasteReady
   const routeKey = () => location.pathname + '?' + (new URL(location.href).searchParams.get('id') || '')
   const size = matchMedia('(min-width: 176px) and (min-height: 96px)')
   const empty = () => !field.textContent.trim() && !field.querySelector('img,video,[contenteditable=false]')
@@ -189,7 +224,6 @@ exports.mount = function mountQuestionRow(enabled) {
   // The host receives a single trusted gesture bit, never the pasteboard.
   // Recheck focus in both processes before invoking the native paste command.
   globalThis.waitForDotPaste = () => new Promise(resolve => {
-    pasteRequest = undefined
     pasteReady = resolve
     if (pane) render()
   })
@@ -209,21 +243,21 @@ exports.mount = function mountQuestionRow(enabled) {
     const selection = window.getSelection()
     if (!inEditor(selection)) selection?.collapse(field.querySelector('p') || field, 0)
     if (!inEditor(selection)) return
-    pasteRequest = field
+    pasteGuard.request(field)
     pasteReady(true)
     pasteReady = undefined
     paste.hidden = true
   }
-  globalThis.consumeDotPaste = () => {
-    const target = pasteRequest
-    pasteRequest = undefined
-    return !!target && target === field && field.isConnected && field.isContentEditable && document.hasFocus() &&
-      document.activeElement === field && routeKey() === route && empty() && !composing && !busy() &&
-      inEditor(window.getSelection())
-  }
+  const pasteGuard = guardPaste(listen, window, target =>
+    target === field && field.isConnected && field.isContentEditable && document.hasFocus() &&
+    document.activeElement === field && routeKey() === route && empty() && !composing && !busy() &&
+    inEditor(window.getSelection()))
+  globalThis.consumeDotPaste = pasteGuard.consume
+  globalThis.cancelDotPaste = pasteGuard.cancel
   function release() {
     tools = composing = false
-    pasteRequest = route = undefined
+    pasteGuard.invalidate()
+    route = undefined
     resize.disconnect()
     host.remove()
     field?.removeAttribute('data-np-hint')
@@ -250,7 +284,7 @@ exports.mount = function mountQuestionRow(enabled) {
       if (nextFooter.parentElement !== pane) release()
       else {
         field?.removeAttribute('data-np-hint')
-        pasteRequest = undefined
+        pasteGuard.invalidate()
         composing = false
       }
       field = next
@@ -260,7 +294,7 @@ exports.mount = function mountQuestionRow(enabled) {
     if (host.parentElement !== pane) pane.append(host)
     if (routeKey() !== route) {
       tools = false
-      pasteRequest = undefined
+      pasteGuard.invalidate()
       route = routeKey()
     }
     const thread = pane.querySelector('.messages-scroll')
@@ -299,14 +333,14 @@ exports.mount = function mountQuestionRow(enabled) {
   listen(document, 'compositionstart', e => {
     if (field?.contains(e.target)) {
       composing = true
-      pasteRequest = undefined
+      pasteGuard.invalidate()
       render()
     }
   }, true)
   listen(document, 'compositionend', e => { if (field?.contains(e.target)) { composing = false; queue() } }, true)
   listen(document, 'input', e => {
     if (field?.contains(e.target)) {
-      pasteRequest = undefined
+      pasteGuard.invalidate()
       queue()
     }
   }, true)
@@ -338,6 +372,7 @@ exports.mount = function mountQuestionRow(enabled) {
     cancelAnimationFrame(frame)
     release()
     pasteReady?.(false)
+    delete globalThis.cancelDotPaste
     delete globalThis.consumeDotPaste
     delete globalThis.waitForDotPaste
     delete globalThis.stopQuestionRow

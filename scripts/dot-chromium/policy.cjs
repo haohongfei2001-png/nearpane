@@ -403,7 +403,7 @@ exports.boardStyleSync = (wc, styleFor, paste) => {
   const trackFooter = async enabled => {
     try {
       await wc.executeJavaScriptInIsolatedWorld(1001, [{
-        code: `(${observeFooter})(${enabled});(${questionRow.mount})(${enabled})`
+        code: `(${observeFooter})(${enabled});(${questionRow.mount})(${enabled},${questionRow.pasteGuard})`
       }])
       if (enabled && paste && key) void listenForPaste(key)
     } catch { /* Navigation or an unavailable observer leaves the CSS fallback. */ }

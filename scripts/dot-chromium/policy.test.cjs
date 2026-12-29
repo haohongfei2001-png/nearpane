@@ -1667,7 +1667,9 @@ test('compact CSS follows same-document navigation and consent, without duplicat
     },
     removeInsertedCSS: async key => { history.push(['remove', key]) },
     executeJavaScriptInIsolatedWorld: async (world, [{ code }]) => {
-      trackers.push([world, code.endsWith('(true)')])
+      const enabled = code.includes(')(true,function pasteGuard(')
+      assert.ok(enabled || code.includes(')(false,function pasteGuard('))
+      trackers.push([world, enabled])
     }
   }
   const sync = boardStyleSync(wc, url => url.pathname === '/dots' ? 'compact' : '')
@@ -1772,6 +1774,50 @@ test('unchanged geometry does not trigger another Chromium view resize', () => {
   assert.equal(run('resizeCount'), 0)
   run("panel.getContentSize = () => [236,153]; layout(); layout()")
   assert.equal(run('resizeCount'), 1)
+})
+
+test('an intervening notice leaves the current microphone revocation actionable', () => {
+  const {context} = shellFixture(async () => {})
+  const run = code => require('node:vm').runInContext(code, context)
+  run('panel.isVisible = () => true; panel.setTitle = () => {}; panel.getContentSize = () => [240,144]; panel.contentView.addChildView = () => {}; createPage(); root.painted = micAllowed = true; render()')
+  const revision = run('actionRevision')
+  for (const text of ['附件已保存', '下载中断']) {
+    context.text = text
+    run('notify(text)')
+    assert.equal(run('actionRevision'), revision)
+    assert.equal(run('JSON.parse(actionIdentity)[3]'), 'revoke')
+  }
+  assert.equal(run("micAllowed = false; render(); JSON.parse(actionIdentity)[3]"), 'dismiss')
+})
+
+test('a delayed native paste cannot follow focus, a remount, input or composition', () => {
+  const handlers = {}
+  const a = {contains: element => element === a}, b = {}
+  let focused = a, current = a
+  const guard = require('./question-row.cjs').pasteGuard((scope, type, fn, capture) => {
+    assert.equal(capture, true)
+    handlers[type] = fn
+  }, {}, field => focused === field && field === current)
+  const paste = target => {
+    let prevented = false, stopped = false
+    handlers.paste({isTrusted:true, target, preventDefault(){ prevented = true }, stopImmediatePropagation(){ stopped = true }})
+    assert.equal(prevented, stopped)
+    return !prevented
+  }
+  for (const event of ['focusout','blur','compositionstart','beforeinput','input','remount','switch','ok']) {
+    focused = current = a
+    guard.request(a)
+    assert.equal(guard.consume(), true)
+    assert.equal(guard.consume(), false)
+    if (event === 'switch') focused = b
+    else if (event === 'remount') current = b
+    else if (event !== 'ok') handlers[event]()
+    assert.equal(paste(focused), event === 'ok', event)
+    assert.equal(paste(b), true, 'ordinary native paste remains independent')
+  }
+  guard.request(a)
+  handlers.focusout()
+  assert.equal(guard.consume(), false)
 })
 
 test('the explicit paste gesture stays in the active and focused Dot document', async () => {

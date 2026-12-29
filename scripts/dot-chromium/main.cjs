@@ -466,15 +466,15 @@ function render() {
     inBoard && page.login ? [page.host, page.hint].filter(Boolean).join(' · ') : page.hint
   // A microphone grant outlives a call. It is not a recording indicator.
   const notice = message || page.stalled || page.slow || provider || (micAllowed ? '本页可用麦克风' : '')
-  const label = message ? '知道了' : micAllowed ? '撤销并重载' : popup ? '返回' : page.paintingError ? '重新打开' :
+  const label = micAllowed ? '撤销并重载' : message ? '知道了' : popup ? '返回' : page.paintingError ? '重新打开' :
     page.login && notice ? '返回 dot' :
     (page.stalled || page.slow) && page.resumeURL ? '重新载入' : page.hint || page.stalled ? '重新开始' : notice ? '返回 dot' : ''
   panel.setTitle(page.host ? 'dot · ' + page.host : 'Nearpane · dot')
-  const action = message ? 'dismiss' : micAllowed ? 'revoke' : 'back'
+  const action = micAllowed ? 'revoke' : message ? 'dismiss' : 'back'
   const loading = !page.painted && !page.paintingError
   if (!controlsParked && (loading || label)) ensureControls()
   // A queued action only belongs to the document and notice that offered it.
-  const identity = label ? JSON.stringify([page.webContents.id, notice, label, action, editRevision]) : undefined
+  const identity = label ? JSON.stringify([page.webContents.id, micAllowed ? voiceEpoch : notice, label, action, editRevision]) : undefined
   if (identity !== actionIdentity) {
     actionIdentity = identity
     actionRevision++
@@ -614,7 +614,7 @@ function panelShown() {
   showDownloadResult()
 }
 function notify(text) {
-  actionIdentity = undefined
+  if (!micAllowed) actionIdentity = undefined
   clearTimeout(notify.timer)
   notify.timer = undefined
   message = text
@@ -667,7 +667,17 @@ async function pasteIntoQuestion(wc) {
   const ready = await wc.executeJavaScriptInIsolatedWorld(1001, [
     {code:'globalThis.consumeDotPaste?.()'}
   ])
-  if (ready === true && valid()) wc.paste()
+  if (ready !== true) return
+  let issued = false
+  try {
+    if (!valid()) return
+    wc.paste()
+    issued = true
+  } finally {
+    if (!issued && !wc.isDestroyed() && wc.mainFrame === frame) {
+      await wc.executeJavaScriptInIsolatedWorld(1001, [{code:'globalThis.cancelDotPaste?.()'}])
+    }
+  }
 }
 
 function createPage(options = {}, child = false) {
@@ -1047,16 +1057,15 @@ app.whenReady().then(() => {
     if (!controls || e.sender !== controls.webContents || e.senderFrame !== e.sender.mainFrame || !root) return
     // A delayed dismiss click must never revoke access or reload a draft.
     if (action === 'dismiss') {
-      if (!message) return
+      if (!message || micAllowed) return
       message = ''
       render()
       focusPage()
-    } else if (message) return
-    else if (action === 'revoke') {
+    } else if (action === 'revoke') {
       if (!micAllowed) return
       concealed()
       if (!root && !quitting) restoreConversation()
-    } else if (micAllowed || action !== 'back') return
+    } else if (message || micAllowed || action !== 'back') return
     else if (popup) dismissChild(popup)
     else if (root) void recoverPage()
   })
