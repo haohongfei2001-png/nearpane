@@ -462,7 +462,8 @@ function render() {
   if (opening) syncBackdrop(page)
   fitLogin()
   if (!opening) syncBackdrop(page)
-  const provider = inBoard && page.login ? [page.host, page.hint].filter(Boolean).join(' · ') : page.hint
+  const provider = page.login?.handoff && !page.painted ? '正在打开登录页…' :
+    inBoard && page.login ? [page.host, page.hint].filter(Boolean).join(' · ') : page.hint
   // A microphone grant outlives a call. It is not a recording indicator.
   const notice = message || page.stalled || page.slow || provider || (micAllowed ? '本页可用麦克风' : '')
   const label = message ? '知道了' : micAllowed ? '撤销并重载' : popup ? '返回' : page.paintingError ? '重新打开' :
@@ -749,6 +750,7 @@ function createPage(options = {}, child = false) {
       presentDocument()
     }
   }
+  let authorizing = false
   function started() {
     // Keep observing the old document until it is actually replaced.
     // A provisional request can fail or be cancelled without a new DOM.
@@ -774,6 +776,9 @@ function createPage(options = {}, child = false) {
   function committed(url, sameDocument = false) {
     if (sameDocument) editRevision++
     else {
+      authorizing = false
+      clearTimeout(page.reveal)
+      page.reveal = undefined
       ++documentID
       if (page === root) revokeVoice()
     }
@@ -807,7 +812,8 @@ function createPage(options = {}, child = false) {
     if (sameDocument) presentDocument()
     else if (page === active()) render()
   }
-  function failed(lost = false) {
+  function failed(lost = false, reason = '') {
+    authorizing = false
     page.navigating = false
     clearDelay()
     // A failed provisional navigation may leave the previous interactive
@@ -827,7 +833,7 @@ function createPage(options = {}, child = false) {
     page.stalled = ''
     page.login = null
     page.paintingError = true
-    page.hint = lost ? '页面已中断，未发送的内容可能丢失。' : '页面未能载入，请检查网络后重试。'
+    page.hint = reason || (lost ? '页面已中断，未发送的内容可能丢失。' : '页面未能载入，请检查网络后重试。')
     if (page === active()) render()
   }
   wc.on('did-start-navigation', e => { if (e.isMainFrame && !e.isSameDocument) started() })
@@ -851,11 +857,31 @@ function createPage(options = {}, child = false) {
     updateStyle(true)
     // Let eagerly loaded artwork finish before showing an auth document.
     // Never hold an interactive form indefinitely for a slow asset.
-    if (page.login && wc.isLoading()) page.reveal = setTimeout(reveal, 150)
+    // /auth/login_with renders a fallback link as it starts the same
+    // navigation itself. Keep the existing loading surface through that
+    // handoff, but reveal the official link if automatic navigation stalls.
+    if (page.login?.handoff) {
+      if (!authorizing) page.reveal = setTimeout(reveal, 10000)
+    } else if (page.login && wc.isLoading()) page.reveal = setTimeout(reveal, 150)
     else reveal()
   })
-  wc.on('did-finish-load', () => { if (page.reveal) reveal() })
+  wc.on('did-finish-load', () => {
+    if (!page.reveal) return
+    if (!page.login?.handoff) return reveal()
+    // Let the provider's scripts finish starting the redirect. The DOM
+    // can be ready several seconds before those scripts have loaded.
+    clearTimeout(page.reveal)
+    page.reveal = setTimeout(reveal, 4000)
+  })
   wc.on('did-stop-loading', () => {
+    if (authorizing && !wc.isDestroyed() && !wc.isLoadingMainFrame()) {
+      authorizing = false
+      // Chromium can stop the old navigation immediately before it starts
+      // a replacement. Don't flash a clickable link between those events.
+      clearDelay()
+      page.reveal = setTimeout(reveal, 150)
+      return
+    }
     // ERR_ABORTED may precede the replacement navigation. Retire the slow
     // hint only once Chromium has actually stopped on the existing document.
     if (!page.painted || !page.navigating || page.reveal || wc.isDestroyed() || wc.isLoadingMainFrame()) return
@@ -886,17 +912,37 @@ function createPage(options = {}, child = false) {
   })
   wc.on('destroyed', clearDelay)
   wc.on('will-attach-webview', event => event.preventDefault())
+  function denyNavigation(event, notice) {
+    event.preventDefault()
+    if (!event.isMainFrame || page !== active()) return
+    if (!page.login?.handoff) return notify(notice)
+    // Don't leave the user on an expired Continue link. Only the origin's
+    // hostname belongs in the local UI, never the path or OAuth parameters.
+    let host
+    try {
+      const url = new URL(event.url)
+      if (url.protocol === 'https:' && /^[a-z0-9.-]{1,80}$/.test(url.hostname)) host = url.hostname
+    } catch {}
+    failed(false, host ? `登录已中断，未允许跳转至 ${host}。` : '登录已中断，未允许打开此链接。')
+  }
   wc.on('will-frame-navigate', event => {
     if (event.isMainFrame ? !(trusted(event.url) || (child && event.url === 'about:blank'))
       : !/^(https:|about:|blob:|data:)/i.test(event.url)) {
-      event.preventDefault()
-      if (event.isMainFrame && page === active()) notify('此链接不在 dot 登录范围内。')
+      return denyNavigation(event, '此链接不在 dot 登录范围内。')
     }
+    if (!event.isMainFrame || !page.login?.handoff) return
+    const target = new URL(event.url)
+    if (target.hostname !== 'auth.openai.com' || target.pathname !== '/oauth/authorize') return
+    if (authorizing) return event.preventDefault()
+    authorizing = true
+    clearTimeout(page.reveal)
+    page.reveal = undefined
+    page.painted = false
+    if (page === active()) render()
   })
   wc.on('will-redirect', event => {
     if (event.isMainFrame ? !trusted(event.url) : !event.url.startsWith('https:')) {
-      event.preventDefault()
-      if (event.isMainFrame && page === active()) notify('已停止前往登录范围外的页面。')
+      denyNavigation(event, '已停止前往登录范围外的页面。')
     }
   })
   wc.setWindowOpenHandler(({ url, referrer }) => {
