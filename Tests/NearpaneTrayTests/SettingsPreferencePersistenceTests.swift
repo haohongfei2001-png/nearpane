@@ -285,6 +285,35 @@ struct SettingsPreferencePersistenceTests {
         #expect(!tray.active && !tray.collectionEnabled)
     }
 
+    @Test func failedCaptureDisableSurvivesReconnectAndModeChange() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = try ExistingLibrary.open(root, createIfMissing: true)
+        library.lock.close()
+        let url = root.appendingPathComponent("capture-entry-settings.json")
+        try ScreenshotEntryPreferences(defaultMode: .window, builtInScreenshotEnabled: true).save(to: url)
+        let module = TrayModule(existingRoot: root, localOnly: true)
+        try module.start()
+        await module.connect()
+        try #require(module.captureEntry)
+        let original = try Data(contentsOf: url)
+        try Data("unreadable".utf8).write(to: url)
+        module.setBuiltInCaptureEnabled(false)
+        #expect(!module.captureEntry && module.captureDisablePending && module.builtInCaptureDisabled)
+        #expect(module.preferencesIssue?.contains("重启") == true)
+        try original.write(to: url)
+        module.disconnect()
+        await module.finishStopping()
+        await module.connect()
+        #expect(!module.captureEntry && !module.collectionEnabled)
+        module.setDefaultCapture(.region)
+        #expect(!module.captureEntry && !module.captureDisablePending && module.defaultCapture == .region)
+        let saved = try ScreenshotEntryPreferences.load(from: url)
+        #expect(!saved.builtInScreenshotEnabled)
+        module.stop()
+        await module.finishStopping()
+    }
+
     @Test func failedPrivacyChangeSurvivesUnrelatedPreferencesUntilRetried() throws {
         let root = temporaryRoot()
         defer { try? FileManager.default.removeItem(at: root) }

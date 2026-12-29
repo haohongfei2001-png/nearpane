@@ -10,6 +10,9 @@ struct TrayBehaviorSettings: View {
     var body: some View {
         Form {
             Section {
+                if module.captureDisablePending {
+                    Button("重新保存关闭内置截图") { module.setBuiltInCaptureEnabled(false) }
+                }
                 if module.canRepairCapturePreferences {
                     Button("保留原件并开启内置截图") { module.setBuiltInCaptureEnabled(true) }
                 } else if !module.captureSettingsUnavailable {

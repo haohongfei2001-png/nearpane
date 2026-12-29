@@ -262,6 +262,8 @@ final class TrayOwner {
             })
     }
 
+    func disableCaptureEntry() { captureEntry = false }
+
     func applyCapturePreferences(_ saved: ScreenshotEntryPreferences) {
         captureEntry = saved.builtInScreenshotEnabled
         defaultMode = saved.defaultMode

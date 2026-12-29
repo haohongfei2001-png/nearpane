@@ -20,14 +20,23 @@ private extension View {
     public var selectedID: UUID? {
         didSet {
             if selectedID != oldValue {
-                deletionFailures.removeAll()
+                if !selecting { deletionFailures.removeAll() }
                 if selectedID != nil { clearReturnedDetailProtection() }
             }
         }
     }
     // Retry scope lives as long as the selection. Recreating the archive
     // must never turn a retry into a deletion of unrelated selected rows.
-    fileprivate var deletionFailures = Set<UUID>()
+    private(set) var deletionFailures = Set<UUID>()
+    var batchDeletionIDs: Set<UUID> {
+        deletionFailures.isEmpty ? selection.ids : selection.ids.intersection(deletionFailures)
+    }
+
+    func recordFailedDeletion(_ failed: Set<UUID>) {
+        var retained = parked.union(selection.ids)
+        if let selectedID { retained.insert(selectedID) }
+        deletionFailures.formUnion(failed.intersection(retained))
+    }
     fileprivate var deleting = false
     private var unfiltered: (anchor: UUID?, newest: Bool, limit: Int, ceiling: Int64?)?
     private(set) var parked = Set<UUID>()
@@ -55,6 +64,7 @@ private extension View {
         guard !removed.isEmpty else { return }
         if let id = returnedDetailAnchor, removed.contains(id) { clearReturnedDetailProtection() }
         parked.subtract(removed)
+        deletionFailures.subtract(removed)
         selection.ids.subtract(removed)
         if let id = selection.anchor, removed.contains(id) { selection.anchor = nil }
         if let id = selectedID, removed.contains(id) { selectedID = nil }
@@ -69,7 +79,7 @@ private extension View {
             clearReturnedDetailProtection()
             parked.formUnion(selection.ids)
             queryGeneration = UUID()
-            deletionFailures.removeAll()
+            if !selecting { deletionFailures.removeAll() }
             atNewest = true
             throughSequence = nil
             loadedCount = 200
@@ -440,7 +450,7 @@ enum ArchiveBrowserFeedback: Equatable {
                 }.padding(10).background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 14))
             } else if showingSelectionControls { selectionToolbar }
             if !deletionFailures.isEmpty {
-                Text("还有 \(deletionFailures.count) 张截图未能删除。点垃圾桶只重试删除这些截图。")
+                Text("还有 \(deletionFailures.count) 张截图未能删除。只重试当前选中的失败项，结束选择后可重新选择。")
                     .font(.caption).foregroundStyle(.secondary)
                     .accessibilityIdentifier("screenshot-archive-deletion-notice")
             } else if let copyNotice {
@@ -463,9 +473,8 @@ enum ArchiveBrowserFeedback: Equatable {
         .onChange(of: hasNewCaptures && navigation.followsArrivals) { _, ready in
             if ready { retry += 1 }
         }
-        .onChange(of: navigation.selection.ids) { _, ids in
+        .onChange(of: navigation.selection.ids) { _, _ in
             cancelDelete()
-            if navigation.selectedID == nil { navigation.deletionFailures.formIntersection(ids) }
         }
         .onChange(of: navigation.queryGeneration) { _, _ in
             cancelTextCopy()
@@ -576,8 +585,7 @@ enum ArchiveBrowserFeedback: Equatable {
 
     // A retry owns only failed IDs that are still selected, even after Select All.
     private var batchDeletionIDs: Set<UUID> {
-        let selected = navigation.selection.ids
-        return deletionFailures.isEmpty ? selected : selected.intersection(deletionFailures)
+        navigation.batchDeletionIDs
     }
 
     private var selectionToolbar: some View {
@@ -1089,7 +1097,6 @@ enum ArchiveBrowserFeedback: Equatable {
         readToken = UUID()
         navigation.deleting = true
         copyNotice = nil
-        navigation.deletionFailures = []
         Task { @MainActor in
             // A newly mounted page also waits for the accepted move before
             // reading. Ending the operation invalidates that page's load key.
@@ -1109,8 +1116,9 @@ enum ArchiveBrowserFeedback: Equatable {
                 beforeDragWait: applyCommitted)
             guard module.archiveSession == session else { return }
             applyCommitted(removed)
-            guard generation == navigation.queryGeneration else { return }
             let unsuccessful = requested.subtracting(removed)
+            navigation.recordFailedDeletion(unsuccessful)
+            guard generation == navigation.queryGeneration else { return }
             if !unsuccessful.isEmpty {
                 // Rollback restores the record but advances its revision to
                 // fence old clicks. Refresh both the grid and the detail before
@@ -1120,7 +1128,6 @@ enum ArchiveBrowserFeedback: Equatable {
             }
             var current = navigation.selection.ids
             if let detail = navigation.selectedID { current.insert(detail) }
-            navigation.deletionFailures = unsuccessful.intersection(current)
             if current.isEmpty && !removed.isEmpty { navigation.selecting = !navigation.parked.isEmpty }
         }
     }

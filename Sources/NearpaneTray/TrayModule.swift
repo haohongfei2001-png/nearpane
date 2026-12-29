@@ -170,6 +170,7 @@ public final class TrayModule: HostModule {
     private var capturePreferencesIssue: String?
     private var damagedCapturePreferences: Data?
     public private(set) var builtInCaptureDisabled = false
+    public private(set) var captureDisablePending = false
     public var canRepairCapturePreferences: Bool { damagedCapturePreferences != nil }
     public private(set) var captureSettingsUnavailable = false
     private var displayPreferencesIssue: String?
@@ -177,7 +178,8 @@ public final class TrayModule: HostModule {
     @ObservationIgnored private var damagedDisplayDocument: Data?
     public var preferencesIssue: String? {
         let pending = hoverDisablePending ? "本次已关闭悬停预览。设置未保存，重启后可能重新开启。" : nil
-        let issues = [capturePreferencesIssue, displayPreferencesIssue, pending].compactMap { $0 }
+        let capture = captureDisablePending ? "本次已关闭内置截图。设置未保存，重启后可能重新开启。" : nil
+        let issues = [capturePreferencesIssue, displayPreferencesIssue, pending, capture].compactMap { $0 }
         return issues.isEmpty ? nil : issues.joined(separator: "\n")
     }
     public var screenshotHoverPreview: Bool { !hoverDisablePending && displayPreferences.screenshotHoverPreview }
@@ -713,6 +715,7 @@ public final class TrayModule: HostModule {
                     ? "重新检查草稿附加权限后可继续。" : nil
                 currentFeedbackAsset = last.flatMap { UUID(uuidString: String(decoding: $0, as: UTF8.self)) }
             }
+            if captureDisablePending { value.disableCaptureEntry() }
             owner = value; connected = true; captureEntry = value.captureEntry
             preferencesRoot = value.root
             loadDisplayPreferences(in: value.root)
@@ -1053,7 +1056,8 @@ public final class TrayModule: HostModule {
 
     private func loadCapturePreferences(in root: URL) {
         do {
-            let saved = try ScreenshotEntryPreferences.checked(in: root)
+            var saved = try ScreenshotEntryPreferences.checked(in: root)
+            if captureDisablePending { saved.builtInScreenshotEnabled = false }
             builtInCaptureDisabled = !saved.builtInScreenshotEnabled
             captureSettingsUnavailable = false
             damagedCapturePreferences = nil
@@ -1066,7 +1070,7 @@ public final class TrayModule: HostModule {
             if case CaptureSettingsFailure.damaged(let data) = error { damagedCapturePreferences = data }
             else { damagedCapturePreferences = nil }
             captureEntry = false
-            builtInCaptureDisabled = false
+            builtInCaptureDisabled = captureDisablePending
             captureSettingsUnavailable = true
             capturePreferencesIssue = canRepairCapturePreferences
                 ? "默认截图方式损坏，已暂停内置截图。重新开启时会先保留原件。"
@@ -1184,7 +1188,7 @@ public final class TrayModule: HostModule {
     /// Only a physical camera press starts capture. Mounting the image board,
     /// restoring the window or receiving a new image must never take a shot.
     public func startBoardCapture() {
-        guard active, !hidden, !presentationPaused, !captureSessionActive, pendingBoardCapture == nil else { return }
+        guard active, !hidden, !builtInCaptureDisabled, !presentationPaused, !captureSessionActive, pendingBoardCapture == nil else { return }
         if connected {
             beginBoardCapture()
             return
@@ -1252,6 +1256,13 @@ public final class TrayModule: HostModule {
         dismissBoardAttachmentFeedback()
     }
     public func setBuiltInCaptureEnabled(_ enabled: Bool) {
+        if !enabled {
+            captureDisablePending = true
+            builtInCaptureDisabled = true
+            captureEntry = false
+            owner?.disableCaptureEntry()
+            endBoardCapture()
+        }
         saveCaptureChoice(enabled: enabled)
     }
 
@@ -1278,7 +1289,9 @@ public final class TrayModule: HostModule {
                 }
                 if let mode = action?.mode { preferences.defaultMode = mode }
                 if let enabled { preferences.builtInScreenshotEnabled = enabled }
+                else if captureDisablePending { preferences.builtInScreenshotEnabled = false }
                 try preferences.save(to: url)
+                captureDisablePending = false
                 defaultCapture = TrayCapture.allCases.first { $0.mode == preferences.defaultMode } ?? .window
                 owner?.applyCapturePreferences(preferences)
                 if connected { captureEntry = preferences.builtInScreenshotEnabled }
@@ -1290,6 +1303,11 @@ public final class TrayModule: HostModule {
             if generalIssue == capturePreferencesIssue { generalIssue = nil }
             capturePreferencesIssue = nil
         } catch {
+            if enabled == false {
+                if generalIssue == capturePreferencesIssue { generalIssue = nil }
+                capturePreferencesIssue = nil
+                return
+            }
             capturePreferencesIssue = enabled == nil ? "未能保存默认截图方式，原设置保持不变。"
                 : "未能保存内置截图开关，原设置保持不变。"
             generalIssue = capturePreferencesIssue

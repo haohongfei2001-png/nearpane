@@ -23,6 +23,28 @@ func restorationFixture(root: URL, key: String, imported: Date) throws -> Import
 }
 
 @MainActor struct ScreenshotArchiveBrowsingTests {
+    @Test func searchAndDetailCannotBroadenABatchRetry() {
+        let page = ScreenshotArchiveNavigationState()
+        let a = UUID(), b = UUID(), c = UUID()
+        page.selecting = true
+        page.selection.ids = [a, b]
+        page.forget(a)
+        page.recordFailedDeletion([b])
+        page.selection.ids.insert(c)
+        #expect(page.batchDeletionIDs == [b])
+        page.query = "C"
+        page.reconcile([c], hasOlder: false)
+        #expect(page.batchDeletionIDs.isEmpty)
+        page.selectedID = c
+        page.selectedID = nil
+        page.query = ""
+        page.reconcile([b, c], hasOlder: false)
+        #expect(page.selection.ids == [b, c] && page.batchDeletionIDs == [b])
+        page.finishSelection()
+        page.selection.ids = [c]
+        #expect(page.batchDeletionIDs == [c])
+    }
+
     @Test func successfulPageRetryClearsOnlyItsOwnFailure() {
         var feedback: ArchiveBrowserFeedback? = .pageFailure
         feedback = .pageFailure
