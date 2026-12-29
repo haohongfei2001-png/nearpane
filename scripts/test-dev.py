@@ -389,6 +389,36 @@ class DevTests(unittest.TestCase):
         self.assertEqual(self.receipt()["steps"][1]["command"][-2:], ["--filter", "DotWebPanelTests|Dot.*Tests"])
         self.assertEqual(len(self.receipt()["steps"]), 2)
 
+    def test_gallery_pairs_only_hosted_desktop_pixels_with_their_native_panel(self):
+        import base64
+        import hashlib
+        from acceptance.native_process_diagnostics import verify_native_captures as verify
+        raw = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")
+        bounds = dict(width=1, height=1, scale=1)
+        meta = dict(sha256=hashlib.sha256(raw).hexdigest(), pixelsWide=1, pixelsHigh=1)
+        panel = dict(meta, file="one-sidebar.png", scene="one", captureBoundary=dict(passed=True),
+                     method="WindowServer screencapture", captureWidth=1, captureHeight=1, captureScale=1)
+        desktop = dict(meta, file="one-desktop.png")
+        pair = dict(panel, desktop=desktop)
+        (self.root / panel["file"]).write_bytes(raw)
+        self.assertEqual(verify(self.root, [panel], gallery=True), (1, []))
+        with self.assertRaises(ValueError):
+            verify(self.root, [pair], gallery=True, hosted_display=bounds)
+        (self.root / desktop["file"]).write_bytes(raw)
+        for row in (panel, pair):
+            with self.assertRaises(ValueError):
+                verify(self.root, [row], gallery=True)
+        self.assertEqual(verify(self.root, [pair], gallery=True, hosted_display=bounds), (1, []))
+        for row in (panel, dict(pair, scene="other"), dict(pair, desktop=dict(desktop, sha256="altered")),
+                    dict(pair, desktop=dict(desktop, file="../one-desktop.png"))):
+            with self.assertRaises(ValueError):
+                verify(self.root, [row], gallery=True, hosted_display=bounds)
+        with self.assertRaises(ValueError):
+            verify(self.root, [pair], gallery=True, hosted_display=dict(bounds, width=2))
+        (self.root / "extra-desktop.png").write_bytes(raw)
+        with self.assertRaises(ValueError):
+            verify(self.root, [pair], gallery=True, hosted_display=bounds)
+
     def test_native_window_pixels_match_receipt_and_content_at_one_scale(self):
         from acceptance.native_process_diagnostics import verify_capture_size as verify
         import struct

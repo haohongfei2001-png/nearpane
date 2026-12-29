@@ -58,7 +58,7 @@ def verify_capture_size(data, row):
         raise ValueError(f"Non-native window capture {pixels} px for {points} pt at {scale}x: {row['file']}")
 
 
-def verify_native_captures(native: Path, shots, *, gallery=False):
+def verify_native_captures(native: Path, shots, *, gallery=False, hosted_display=None):
     """Use the same on-disk pixels for the first verdict and every later review."""
     def require(ok, detail):
         if not ok:
@@ -86,12 +86,30 @@ def verify_native_captures(native: Path, shots, *, gallery=False):
         if not gallery:
             require(row.get("windowServerVisible") is True, f"window was not visible for {file}")
 
-    require(not any(p.name.endswith(("-desktop.png", "-context.png", "-composited.png"))
-                    for p in native.glob("*.png")), "external desktop pixels")
+    # Local evidence is window-only. The disposable runner pairs each panel with
+    # its own desktop. Check those bytes too, without counting them as windows.
+    hosted = hosted_display is not None
+    if hosted:
+        require(gallery and isinstance(hosted_display, dict), "unexpected desktop scope")
+        width, height, scale = (hosted_display.get(k) for k in ("width", "height", "scale"))
+        require(all(type(n) in (float, int) and 0 < n < 2**31 for n in (width, height, scale))
+                and scale in (1, 2), "invalid desktop geometry")
+    external = {p.name for p in native.glob("*.png")
+                if p.name.endswith(("-desktop.png", "-context.png", "-composited.png"))}
+    require(hosted or not external, "external desktop pixels")
     for row in shots:
-        require(isinstance(row, dict) and not {"context", "desktop", "composited"}.intersection(row),
-                "invalid or external screenshot")
+        require(isinstance(row, dict) and not {"context", "composited"}.intersection(row)
+                and ("desktop" in row) == hosted, "invalid or external screenshot")
         image(row)
+        if hosted:
+            scene, desktop = row.get("scene"), row["desktop"]
+            require(isinstance(scene, str) and scene and row["file"] == scene + "-sidebar.png"
+                    and isinstance(desktop, dict) and desktop.get("file") == scene + "-desktop.png"
+                    and desktop["file"] in external, "unpaired desktop")
+            require((desktop.get("pixelsWide"), desktop.get("pixelsHigh")) == (width * scale, height * scale),
+                    "desktop size differs from display")
+            external.remove(desktop["file"])
+            image(dict(desktop, captureWidth=width, captureHeight=height, captureScale=scale), nested=True)
         if gallery:
             boundary = row.get("captureBoundary")
             require(isinstance(boundary, dict) and boundary.get("passed") is True, "missing capture boundary")
@@ -100,7 +118,8 @@ def verify_native_captures(native: Path, shots, *, gallery=False):
                     image(row[key].get("screenshot") if isinstance(row[key], dict) else None, nested=True)
             if "scrolledSidebar" in row:
                 image(row["scrolledSidebar"], nested=True)
-    return len(seen) - len(snapshots), snapshots
+    require(not external, "unclaimed desktop pixels")
+    return len(seen) - len(snapshots) - (len(shots) if hosted else 0), snapshots
 
 
 def verify_native_result(session: Path, receipt: dict, relative: str, *, compact_tray=False) -> None:

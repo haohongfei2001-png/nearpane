@@ -180,7 +180,11 @@ def run(repo: Path, output: Path, candidate: Path, args: argparse.Namespace) -> 
             write_report(report, output)
             receipt["workspaceStudy"] = "workspace-area-study.json"
         else:
-            verify_native_captures(session / "desktop-visual", native["screenshots"], gallery=True)
+            hosted = not local_gallery and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
+            if native.get("fullDesktopCaptured") is not hosted:
+                raise RuntimeError("Desktop capture scope does not match the runner")
+            verify_native_captures(session / "desktop-visual", native["screenshots"], gallery=True,
+                                   hosted_display=native["display"] if hosted else None)
         receipt["status"] = "PASS"
         receipt["sceneCount"] = len(native["screenshots"])
         receipt["fullDesktopCaptured"] = native["fullDesktopCaptured"]
