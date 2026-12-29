@@ -119,6 +119,26 @@ struct ModuleCardLayout: Layout {
     }
 }
 
+private extension WorkbenchLayout {
+    var entrySide: CGFloat { compact ? 44 : 56 }
+    var cardHeading: CGFloat { compact ? 40 : 46 }
+    var cardActions: CGFloat { 28 }
+    var lastPreview: CGFloat { compact ? 44 : 56 }
+    func stripSpacing(dense: Bool) -> CGFloat { dense && !compact ? 10 : navigationInset }
+
+    // Give the two gallery rows the space left by the real controls. A
+    // fifth module uses one inline row. Tall windows can reveal more content.
+    // Additional actions and notices always flow into the native scroll view.
+    func artworkHeight(dense: Bool) -> CGFloat {
+        let strip = stripSpacing(dense: dense) + entrySide + 8
+        let extra = dense ? ModuleCardLayout.gap + lastPreview + 20 + navigationInset
+                          : moduleLead + sectionSpacing
+        let rows = viewportHeight - headerHeight - strip - extra - ModuleCardLayout.gap
+        let chrome = moduleTopInset + cardHeading + cardActions + cardSpacing - 2
+        return max(55, floor(rows / 2 - chrome))
+    }
+}
+
 /// Management lives here, leaving the desktop surface entirely about its content.
 struct ModuleManagementView: View {
     let host: HostSession
@@ -170,7 +190,7 @@ struct ModuleManagementView: View {
                                     .font(.callout).foregroundStyle(.secondary).padding(.vertical, 6)
                             } else {
                                 let dense = page.enabled.count > 4
-                                VStack(alignment: .leading, spacing: dense && !layout.compact ? 10 : layout.navigationInset) {
+                                VStack(alignment: .leading, spacing: layout.stripSpacing(dense: dense)) {
                                     ModuleCardLayout {
                                         ForEach(page.enabled) { manifest in
                                             row(manifest, enabled: true,
@@ -223,7 +243,7 @@ struct ModuleManagementView: View {
         let buttons = page.enabled.filter { page.buttons.contains($0.id) }
         let board = buttons.filter { !menuIDs.contains($0.id) }
         let menu = buttons.filter { menuIDs.contains($0.id) }
-        let keySize: CGFloat = layout.compact || buttons.count > 6 ? 44 : 56
+        let keySize: CGFloat = buttons.count > 6 ? 44 : layout.entrySide
         return HStack(spacing: layout.compact ? 9 : 16) {
             ForEach(board + menu) { item in
                 let inMenu = menuIDs.contains(item.id)
@@ -403,7 +423,7 @@ struct ModuleManagementRow: View {
     private let markGap: CGFloat = 12
     private var headingHeight: CGFloat {
         if !enabled || prepareVoice != nil { return 36 }
-        return layout.compact || spansRow ? 40 : 46
+        return spansRow ? 40 : layout.cardHeading
     }
 
     var body: some View {
@@ -416,7 +436,7 @@ struct ModuleManagementRow: View {
                 detail
                 if spansRow && enabled {
                     ModuleCardArtwork(id: manifest.id, inline: true)
-                        .frame(width: layout.compact ? 154 : 182, height: layout.compact ? 44 : 56)
+                        .frame(width: layout.compact ? 154 : 182, height: layout.lastPreview)
                         .padding(.trailing, 8)
                 }
                 if let openHistory {
@@ -435,7 +455,7 @@ struct ModuleManagementRow: View {
             } else if paired {
                 ModuleCardArtwork(id: manifest.id)
                     .padding(.horizontal, 6)
-                    .frame(height: layout.modulePreviewHeight - (denseGallery ? layout.modulePreviewReduction : 0))
+                    .frame(height: layout.artworkHeight(dense: denseGallery))
             }
             if expanded {
                 controls.frame(maxWidth: .infinity, alignment: .trailing).padding(.top, 4)
@@ -460,7 +480,7 @@ struct ModuleManagementRow: View {
                     if paired { moreActions }
                 }
                 .padding(.horizontal, -3)
-                .frame(minHeight: 28)
+                .frame(minHeight: layout.cardActions)
                 .fixedSize(horizontal: false, vertical: true)
             }
         }

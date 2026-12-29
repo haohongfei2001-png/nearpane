@@ -15,6 +15,11 @@ struct ModuleCardArtwork: View {
         return Color(nsColor: SidebarTextColor.secondary)
     }
 
+    private var readingInk: Color {
+        if contrast == .increased || appearance.highContrast { return .primary }
+        return Color(nsColor: SidebarTextColor.primary).opacity(0.85)
+    }
+
     var body: some View {
         GeometryReader { area in
             let w = area.size.width, h = area.size.height
@@ -24,6 +29,7 @@ struct ModuleCardArtwork: View {
                 switch id {
                 case BuiltinCatalog.memo:
                     Text(inline ? "在湖边坐了一会儿。\n风从对岸吹来。" : "在湖边坐了一会儿。\n风从对岸吹来，先吹皱远处的水，再把松树的倒影送到脚边。")
+                        .foregroundStyle(readingInk)
                         .lineSpacing(max(2, step - 18)).lineLimit(inline ? 2 : 3)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 case BuiltinCatalog.tasks:
@@ -32,7 +38,7 @@ struct ModuleCardArtwork: View {
                             HStack(spacing: small ? 8 : 11) {
                                 Circle().strokeBorder(secondary.opacity(0.8), lineWidth: 1)
                                     .frame(width: small ? 14 : 16, height: small ? 14 : 16)
-                                Text(label).lineLimit(1)
+                                Text(label).lineLimit(1).foregroundStyle(readingInk)
                             }.frame(height: inline ? 19 : step)
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
@@ -46,7 +52,10 @@ struct ModuleCardArtwork: View {
                 case BuiltinCatalog.lyrics:
                     let side = min(82, h - 6, w * 0.32)
                     HStack(spacing: small ? 9 : 14) {
+                        // Preserve the shoreline at thumbnail scale. This treatment
+                        // belongs only to the bundled night sample, never a live cover.
                         SamplePhoto.night.image.resizable().scaledToFill()
+                            .brightness(0.20).contrast(1.6)
                             .frame(width: side, height: side)
                             .clipShape(.rect(cornerRadius: side * 0.18))
                             .overlay(RoundedRectangle(cornerRadius: side * 0.18).strokeBorder(.primary.opacity(0.12), lineWidth: 0.5))
@@ -63,7 +72,7 @@ struct ModuleCardArtwork: View {
                             Image(systemName: "waveform").font(.system(size: 19))
                             Text("00:06").monospacedDigit().font(.system(size: 12))
                         }
-                        Text("雨停了。沿街的树叶还挂着水珠。").lineLimit(1)
+                        Text("雨停了。沿街的树叶还挂着水珠。").lineLimit(1).foregroundStyle(readingInk)
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 case BuiltinCatalog.spaceManagement, BuiltinCatalog.desktop:
                     HStack(spacing: 4) {

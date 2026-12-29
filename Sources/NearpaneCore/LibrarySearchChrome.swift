@@ -41,11 +41,13 @@ public struct LibrarySearchGlyph: View {
 /// must not move the search field, rewrap text or hide a toolbar action.
 package struct WorkbenchLayout: Equatable, Sendable {
     package let compact: Bool
+    package let viewportHeight: CGFloat
     private let horizontal: CGFloat
     private let vertical: CGFloat
 
     package init(size: CGSize) {
         compact = size.width < 850
+        viewportHeight = min(660, max(520, size.height))
         horizontal = min(1, max(0, (size.width - 790) / 130))
         vertical = min(1, max(0, (size.height - 540) / 120))
     }
@@ -56,13 +58,6 @@ package struct WorkbenchLayout: Equatable, Sendable {
     package var navigationInset: CGFloat { 12 + 8 * vertical }
     package var sectionSpacing: CGFloat { 18 + 6 * vertical }
     package var cardSpacing: CGFloat { 10 + 4 * vertical }
-    // The 920 × 660 reference uses two 218 pt cards per column. Reserve
-    // room for the fifth module without shrinking the native targets.
-    package var modulePreviewHeight: CGFloat { 62 + 49 * vertical }
-    // The compact header, last row and key strip already take less room.
-    // Return that space to the examples so the next section title doesn't
-    // sit by itself below the strip at the default 790 × 604 size.
-    package var modulePreviewReduction: CGFloat { 7 + (compact ? 6 : 28) * vertical }
     package var moduleTopInset: CGFloat { 12 + 9 * vertical }
     package var moduleLead: CGFloat { 18 * vertical }
     package var cardInset: CGFloat { 14 + 3 * horizontal }
