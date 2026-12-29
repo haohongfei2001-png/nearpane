@@ -1,4 +1,5 @@
 import AppKit
+import NearpaneCore
 import Foundation
 import ImageIO
 import Testing
@@ -6,6 +7,20 @@ import UniformTypeIdentifiers
 @testable import NearpaneTray
 
 @MainActor struct ArchiveCopyFormatTests {
+    @Test func invalidOrOutdatedRepresentationsNeverClaimTheBoard() throws {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        try #require(ClipboardCopyIntent.writeText("A", to: board))
+        let original = board.changeCount
+        #expect(!ClipboardCopyIntent.publish(NSPasteboardItem(), to: board, expected: original))
+        #expect(board.changeCount == original && board.string(forType: .string) == "A")
+        try #require(ClipboardCopyIntent.writeText("B", to: board))
+        let attempted = NSPasteboardItem()
+        try #require(attempted.setString("C", forType: .string))
+        #expect(!ClipboardCopyIntent.publish(attempted, to: board, expected: original))
+        #expect(board.string(forType: .string) == "B")
+    }
+
     @Test func textCopyPreservesExistingClipboardOnFailureAndSupersession() throws {
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }

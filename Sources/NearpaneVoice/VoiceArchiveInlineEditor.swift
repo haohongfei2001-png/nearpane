@@ -1,4 +1,5 @@
 import AppKit
+import NearpaneCore
 import Observation
 import SwiftUI
 import SaytileKit
@@ -582,8 +583,7 @@ final class VoiceArchiveTextView: NSTextView, NSTextViewDelegate {
 
     private func writeSelection(_ text: String) -> Bool {
         let board = clipboard ?? .general
-        board.clearContents()
-        return board.setString(text, forType: .string)
+        return ClipboardCopyIntent.writeText(text, to: board)
     }
 
     override func copy(_ sender: Any?) {

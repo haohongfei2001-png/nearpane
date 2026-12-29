@@ -428,9 +428,7 @@ public struct VoiceSurface: View {
     }
 
     func copy(_ text: String, to pasteboard: NSPasteboard) -> Bool {
-        guard !text.isEmpty else { return false }
-        pasteboard.clearContents()
-        return pasteboard.setString(text, forType: .string)
+        ClipboardCopyIntent.writeText(text, to: pasteboard)
     }
 }
 

@@ -37,6 +37,7 @@ private final class ArchiveImageWriter: NSObject, NSPasteboardWriting {
     var id: UUID { intent.id }
     let board: NSPasteboard
     private(set) var superseded = false
+    private(set) var deliveryFailed = false
 
     init(_ board: NSPasteboard) {
         self.board = board
@@ -48,8 +49,8 @@ private final class ArchiveImageWriter: NSObject, NSPasteboardWriting {
         superseded = !intent.finish(changeCount: board.changeCount)
         guard !superseded, let image, let bytes else { return false }
         let writer: NSPasteboardWriting = ArchiveImageWriter(image: image, original: bytes) ?? image
-        board.clearContents()
-        return board.writeObjects([writer])
+        deliveryFailed = !ClipboardCopyIntent.publish(writer, to: board, expected: board.changeCount)
+        return !deliveryFailed
     }
 
     /// Share the existing copy intent order with image, voice and notebook
@@ -58,8 +59,8 @@ private final class ArchiveImageWriter: NSObject, NSPasteboardWriting {
     func commitText(_ text: String?) -> Bool {
         superseded = !intent.finish(changeCount: board.changeCount)
         guard !superseded, let text, !text.isEmpty else { return false }
-        board.clearContents()
-        return board.setString(text, forType: .string)
+        deliveryFailed = !ClipboardCopyIntent.writeText(text, to: board)
+        return !deliveryFailed
     }
 }
 

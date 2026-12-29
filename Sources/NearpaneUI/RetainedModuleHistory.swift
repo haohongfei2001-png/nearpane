@@ -277,8 +277,7 @@ private struct RetainedTextReader: View {
                     }).frame(width: 44, height: 28).disabled(text.isEmpty)
                 Button(copied ? "已复制" : "复制全文") {
                     guard !text.isEmpty else { return }
-                    pasteboard.clearContents()
-                    copied = pasteboard.setString(text, forType: .string)
+                    copied = ClipboardCopyIntent.writeText(text, to: pasteboard)
                 }
                 .disabled(text.isEmpty)
                 .accessibilityIdentifier("history-copy")

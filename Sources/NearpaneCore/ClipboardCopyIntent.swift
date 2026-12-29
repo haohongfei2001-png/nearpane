@@ -24,3 +24,28 @@ public struct ClipboardCopyIntent: Sendable {
         return initialChange == changeCount && !Task.isCancelled
     }
 }
+
+#if canImport(AppKit)
+import AppKit
+
+extension ClipboardCopyIntent {
+    /// Materialize the new representation before taking ownership. Never fetch,
+    /// retain or replay the previous user's data to simulate a rollback.
+    @MainActor public static func writeText(_ text: String, to board: NSPasteboard) -> Bool {
+        guard !text.isEmpty else { return false }
+        let expected = board.changeCount
+        let item = NSPasteboardItem()
+        guard item.setString(text, forType: .string) else { return false }
+        return publish(item, to: board, expected: expected)
+    }
+
+    @MainActor public static func publish(_ writer: any NSPasteboardWriting, to board: NSPasteboard,
+                                          expected: Int) -> Bool {
+        guard !writer.writableTypes(for: board).isEmpty, !Task.isCancelled,
+              board.changeCount == expected else { return false }
+        let ownership = board.clearContents()
+        guard board.changeCount == ownership else { return false }
+        return board.writeObjects([writer])
+    }
+}
+#endif

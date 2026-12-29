@@ -987,7 +987,9 @@ enum ArchiveBrowserFeedback: Equatable {
             let copied = await module.copyArchiveImage(target.entry.record.image, session: session, request: request)
             guard copyID == request.id, isCurrent(target) else { return }
             if copied { copyNotice = "已复制原图" }
-            else if !request.superseded { copyNotice = "原图暂时不可用" }
+            else if !request.superseded {
+                copyNotice = request.deliveryFailed ? "未能写入剪贴板，请重试。" : "原图暂时不可用"
+            }
         }
     }
 

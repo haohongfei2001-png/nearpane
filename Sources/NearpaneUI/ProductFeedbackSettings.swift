@@ -208,8 +208,9 @@ public final class ProductFeedbackController: ObservableObject {
 
     func copyOversizedText(to pasteboard: NSPasteboard = .general) {
         guard oversizedRevision != nil, !busy, !stopping else { return }
-        pasteboard.clearContents()
-        notice = pasteboard.setString(content.text, forType: .string) ? "已复制完整正文。" : "复制失败，请重试。"
+        let intent = ClipboardCopyIntent(board: pasteboard.name.rawValue, changeCount: pasteboard.changeCount)
+        let copied = intent.finish(changeCount: pasteboard.changeCount) && ClipboardCopyIntent.writeText(content.text, to: pasteboard)
+        notice = copied ? "已复制完整正文。" : "复制失败，请重试。"
     }
 
     func discardOversizedEdit(confirming confirmed: Int64) async {
