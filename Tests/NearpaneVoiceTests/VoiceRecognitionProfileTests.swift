@@ -8,6 +8,7 @@ private final class MemoryVoiceKeys: VoiceCredentialAccess {
     var failFor: CloudProvider?
     var unavailable = false
     var presenceChecks = 0
+    var onCheck: (() -> Void)?
 
     func save(_ secret: String, for model: ModelConfiguration) throws {
         if model.provider == failFor { throw CocoaError(.fileWriteNoPermission) }
@@ -16,6 +17,7 @@ private final class MemoryVoiceKeys: VoiceCredentialAccess {
     func remove(_ model: ModelConfiguration) throws { values.removeValue(forKey: model.id) }
     func presence(_ model: ModelConfiguration) -> CloudCredentialPresence {
         presenceChecks += 1
+        onCheck?()
         return unavailable ? .unavailable(-1) : (values[model.id] == nil ? .missing : .saved)
     }
 }
@@ -75,6 +77,46 @@ private final class MemoryVoiceKeys: VoiceCredentialAccess {
             #expect(try Data(contentsOf: preserved) == data)
         }
         #expect(!profile.enabled && keys.values.isEmpty)
+    }
+
+    @Test(arguments: ["deleted", "overwritten", "changedWhileChecking", "retry", "disabledElsewhere"])
+    func staleGrantCannotAuthorizeAnotherTransmission(change: String) async throws {
+        let dir = root()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let keys = MemoryVoiceKeys()
+        let profile = VoiceRecognitionProfile(directory: dir, credentials: keys)
+        let store = try SaytileStore(directory: dir)
+        let record = try await store.createRecording()
+        let config = try profile.enable(language: .english, workspace: "", region: "",
+                                        expertKey: "test-1", fusionKey: "test-2", consent: true)
+        try await store.authorizeCloudRecovery(recordingID: record.id, configuration: config)
+        let file = dir.appendingPathComponent("nearpane-voice-api.json")
+        let original = try Data(contentsOf: file)
+        let replacement = Data("unrelated".utf8)
+        switch change {
+        case "deleted": try FileManager.default.removeItem(at: file)
+        case "changedWhileChecking":
+            keys.onCheck = { try? replacement.write(to: file, options: .atomic) }
+        case "disabledElsewhere":
+            var grant = try #require(JSONSerialization.jsonObject(with: original) as? [String: Any])
+            grant["enabled"] = false
+            try JSONSerialization.data(withJSONObject: grant).write(to: file, options: .atomic)
+        default: try replacement.write(to: file, options: .atomic)
+        }
+        if change == "retry" {
+            await #expect(throws: (any Error).self) {
+                try await profile.retryConfiguration(for: record.id, in: store)
+            }
+        } else {
+            #expect(throws: (any Error).self) { try profile.configurationForInput() }
+        }
+        #expect(!profile.enabled && profile.needsCleanup && profile.issue != nil)
+        #expect(try !profile.configurationForInput().cloudEnabled)
+        if change != "changedWhileChecking" { #expect(keys.presenceChecks == 0) }
+        if change == "changedWhileChecking" || change == "overwritten" || change == "retry" {
+            #expect(try Data(contentsOf: file) == replacement)
+        }
+        try await store.close()
     }
 
     @Test func storageIdentitySurvivesCreationOfMissingAncestors() throws {

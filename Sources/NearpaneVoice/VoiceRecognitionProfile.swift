@@ -97,8 +97,18 @@ final class VoiceRecognitionProfile {
         } catch { issue = "此资料的 API 授权无法验证，已停用。可清除授权后重新配置。" }
     }
 
+    // The profile may have been restored, removed or disabled since opening
+    // settings. Do not let the in-memory grant outlive its on-disk consent.
+    private func requireCurrentGrant() throws {
+        if let metadata, (try? readMetadata()) == metadata { return }
+        let message = "API 授权记录已变化或无法读取，已停用。请核对资料后重新配置。"
+        issue = message
+        throw AudioFailure.message(message)
+    }
+
     func configurationForInput() throws -> RecognitionConfiguration {
         guard let grant, enabled else { return RecognitionConfiguration() }
+        try requireCurrentGrant()
         let config = try grant.configuration()
         for model in config.activeModels {
             let presence = credentials.presence(model)
@@ -106,6 +116,9 @@ final class VoiceRecognitionProfile {
                 throw AudioFailure.message(model.provider.label + "：" + presence.label + "。请检查钥匙串，或在语音设置中切回本机。")
             }
         }
+        // Keychain availability checks can block while another process
+        // changes the profile. Validate again before returning a cloud route.
+        try requireCurrentGrant()
         return config
     }
 
