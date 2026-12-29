@@ -1,6 +1,6 @@
 # Nearpane
 
-Nearpane 是 macOS 桌面伴随式工作台。侧栏提供截图、音乐、连续记事本、待办、语音板、空间管理和可选的 dot 入口。主窗口管理模块、历史和设置。
+Nearpane 是 macOS 桌面伴随式工作台。在主应用旁记事、处理待办、截图、转写、读歌词或使用 Dot。主窗口管理模块、历史与设置。
 
 ## 使用与发行
 
@@ -14,7 +14,7 @@ Nearpane 是 macOS 桌面伴随式工作台。侧栏提供截图、音乐、连�
 
 当前开发统一在 [dev/stable-024](https://github.com/haohongfei2001-png/nearpane/tree/dev/stable-024)。24 版起沿用[统一视觉规范与基准图](design/NEARPANE-VISUAL-AUTHORITY.md#全产品统一设计)。以下操作适用于开发版。
 
-**按钮板**　新资料从记事本、待办、语音、截图开始，音乐跟随播放自动显示。横向至少四键宽，竖向至少两键高。沿按钮板滑动可查看其余功能。在主窗口「模块」把入口移到状态栏菜单，点菜单中的功能即可切换侧栏内容。Dot 入口在「通用」管理。升级保留原来的选择。
+**24 版目标，尚未按新定义验收。** [产品定义](PRODUCT_DEFINITION.md)与[实际进度](ISSUE_CENTER.md)分开查看。内置能力随应用更新。新资料的按钮板依次为记事本、待办、语音、截图。音乐随播放自动显示。Dot 与其他入口在「模块」管理。横向至少四键宽，竖向至少两键高。沿按钮板滑动，或把入口移到状态栏菜单。窗口行为统一在[空间管理](design/INTERACTION-SPEC.md#空间管理)选择。
 
 使用 macOS 台前调度时，侧栏优先避开缩略图。原边连两键高的按钮板都放不下时，侧栏会临时悬浮在缩略图上方。可沿原边拖开，空位恢复后自动避让。
 
@@ -26,7 +26,7 @@ Nearpane 是 macOS 桌面伴随式工作台。侧栏提供截图、音乐、连�
 
 **dot**　打开 dot 后，在顶行输入或点「粘贴」，确认内容后点发送。网页显示新消息后，首行变成题目。读完回复，点题目或「再问」继续输入。点右上角的省略号可使用附件和个人菜单。
 
-从[开发入口](AGENTS.md)进入，由[实现中心](IMPLEMENTATION_CENTER.md)统筹，按[产品定义](PRODUCT_DEFINITION.md)和[规范索引](docs/governance/README.md)查适用标准。[问题中心](ISSUE_CENTER.md)保留实测缺口。
+从[开发入口](AGENTS.md)进入，由[实现中心](IMPLEMENTATION_CENTER.md)统筹，按[规范索引](docs/governance/README.md)查适用标准。
 
 `main` 是长期集成与正式发行基线。独立的 [Beta R4](https://github.com/haohongfei2001-png/nearpane/pull/16) 不进入 Stable 发行范围。
 
