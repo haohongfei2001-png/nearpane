@@ -35,8 +35,15 @@ import SwiftUI
         let id: UUID
         let title: String
     }
-    private var currentTarget: Target?
-    var undoTarget: Target? { canUndo ? currentTarget : nil }
+    // The native groups retain their own record identity, even on the redo side.
+    // Keep only lightweight labels for the bounded list of undoable actions.
+    private final class RecordOwner: NSObject, Sendable {
+        let id: UUID
+        init(_ id: UUID) { self.id = id }
+    }
+    @ObservationIgnored private let owners = NSHashTable<RecordOwner>.weakObjects()
+    private var undoTargets: [Target] = []
+    var undoTarget: Target? { canUndo ? undoTargets.last : nil }
     var undoAction: Action? { undoTarget?.action }
 
     private static func title(_ record: SidebarNotebook.Record) -> String {
@@ -106,26 +113,39 @@ import SwiftUI
 
     private func register(_ operation: Action, record: SidebarNotebook.Record,
                           _ action: @escaping @MainActor (TaskRecovery) -> Void) {
-        // Capture the previous target on the real undo item. This survives
-        // direct menu undo/redo, branch replacement and the history limit.
-        // Keep the task text out of the application's global Edit menu.
-        let previous = undoTarget
         if !undoManager.isUndoing {
-            currentTarget = Target(action: operation, id: record.id, title: Self.title(record))
+            if !undoManager.canUndo { undoTargets.removeAll(keepingCapacity: true) }
+            undoTargets.append(Target(action: operation, id: record.id, title: Self.title(record)))
+            if undoManager.levelsOfUndo > 0, undoTargets.count > undoManager.levelsOfUndo {
+                undoTargets.removeFirst(undoTargets.count - undoManager.levelsOfUndo)
+            }
         }
+        let owner = RecordOwner(record.id)
+        owners.add(owner)
         let needsGroup = !undoManager.isUndoing && !undoManager.isRedoing
         if needsGroup { undoManager.beginUndoGrouping() }
-        undoManager.registerUndo(withTarget: self) { target in
+        undoManager.registerUndo(withTarget: owner) { [weak self, owner] _ in
             MainActor.assumeIsolated {
-                if target.undoManager.isUndoing {
-                    target.currentTarget = previous
+                guard let self else { return }
+                if self.undoManager.isUndoing {
+                    guard self.undoTargets.last?.id == owner.id else { return }
+                    self.undoTargets.removeLast()
                 }
-                action(target)
-                target.revision &+= 1
+                action(self)
+                self.revision &+= 1
             }
         }
         undoManager.setActionName(operation.rawValue)
         if needsGroup { undoManager.endUndoGrouping() }
+        revision &+= 1
+    }
+
+    func retireImportedRecords(_ ids: Set<UUID>) {
+        guard !ids.isEmpty else { return }
+        for owner in owners.allObjects where ids.contains(owner.id) {
+            undoManager.removeAllActions(withTarget: owner)
+        }
+        undoTargets.removeAll { ids.contains($0.id) }
         revision &+= 1
     }
 

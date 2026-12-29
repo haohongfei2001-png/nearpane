@@ -67,6 +67,37 @@ import Testing
         #expect(SidebarNotebook(directory: old).record(task)?.body == "带回的待办")
     }
 
+    @Test func importedTasksRetireStaleUndoButNotesAloneLeaveTaskUndoIntact() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = SidebarNotebook(directory: root.appendingPathComponent("source"))
+        let live = SidebarNotebook(directory: root.appendingPathComponent("live"))
+        let old = try #require(live.appendTaskBlock(body: "保留撤销"))
+        try #require(live.taskRecovery.delete(old))
+        try #require(await live.finishSaving())
+        try #require(source.updateContinuousText("只补笔记"))
+        let archive = try RecoveredWriting(directory: root.appendingPathComponent("source"))
+        let notes = try await live.reviewWriting(archive)
+        try await live.addWriting(notes)
+        #expect(live.taskRecovery.canUndo)
+        let task = try #require(source.appendTaskBlock(body: "取回这条"))
+        let backup = try RecoveredWriting(directory: root.appendingPathComponent("source"))
+        let original = try await live.reviewWriting(backup)
+        try await live.addWriting(original)
+        try #require(live.taskRecovery.delete(task))
+        try #require(await live.finishSaving())
+        try #require(live.taskRecovery.canUndo)
+        let restore = try await live.reviewWriting(backup)
+        try await live.addWriting(restore)
+        #expect(live.taskRecovery.undoTarget?.id == old && live.record(old) == nil)
+        #expect(live.record(task)?.body == "取回这条")
+        live.taskRecovery.undoManager.undo()
+        #expect(live.record(old)?.body == "保留撤销" && !live.taskRecovery.canUndo)
+        try #require(await live.finishSaving())
+        let reopened = SidebarNotebook(directory: root.appendingPathComponent("live"))
+        #expect(reopened.record(old)?.body == "保留撤销" && reopened.record(task)?.body == "取回这条")
+    }
+
     @Test func conflictsKeepJoinedTextTogetherAndRespectAnOpenTaskDraft() async throws {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)

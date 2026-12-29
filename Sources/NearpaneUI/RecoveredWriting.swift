@@ -168,6 +168,7 @@ extension SidebarNotebook {
         }
         guard readable, taskDrafts.isEmpty, !hasUnsavedChanges,
               !documentHistory.manager.isUndoing, !documentHistory.manager.isRedoing,
+              !taskRecovery.undoManager.isUndoing, !taskRecovery.undoManager.isRedoing,
               (NSApp?.keyWindow?.firstResponder as? NSTextView)?.hasMarkedText() != true
         else { throw RecoveredWriting.Failure.editing }
         try Task.checkCancellation()
@@ -177,6 +178,10 @@ extension SidebarNotebook {
         // the ordered snapshot. A failed write remains visibly retryable.
         guard edit(asynchronously: true, { $0 = plan.after }) else { throw RecoveredWriting.Failure.unsafe }
         if plan.notes > 0 { documentHistory.discardHistory() }
+        if plan.tasks > 0 {
+            let previous = Set(plan.before.taskRecords.map(\.id))
+            taskRecovery.retireImportedRecords(Set(plan.after.taskRecords.map(\.id)).subtracting(previous))
+        }
         guard await finishSaving() else { throw RecoveredWriting.Failure.pending }
     }
 }

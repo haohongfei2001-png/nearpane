@@ -68,8 +68,8 @@ import AppKit
 @MainActor
 public final class EmbeddedModules {
     /// Applied alongside, but independently of, system lock/sleep state.
-    public func setPresentationPause(active: Bool, privacy: Bool, pauseAvoidance: Bool) {
-        boundary?.setUserPaused(pauseAvoidance)
+    public func setPresentationPause(active: Bool, privacy: Bool) {
+        boundary?.setUserPaused(active)
         #if canImport(NearpaneVoice)
         tray.setPresentationPause(active: active, privacy: privacy)
         #endif
@@ -409,12 +409,15 @@ public final class EmbeddedModules {
         }
         if enabled.contains(BuiltinCatalog.lyrics) {
             #if canImport(NearpaneLyricsModule)
-            if lyrics?.module.model.settings.requiresPlayerChoice == true { return requirements }
+            if !management, lyrics?.module.model.settings.requiresPlayerChoice == true { return requirements }
             let preferred = lyrics?.module.model.settings.player?.bundleID
             #else
             let preferred: String? = nil
             #endif
-            for (bundle, title) in Self.playerAutomationTargets(preferred: preferred, management: false, includes: includesTarget) {
+            let players = Self.playerAutomationTargets(preferred: preferred, management: management) { bundle in
+                includesTarget(bundle) || (management && NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) != nil)
+            }
+            for (bundle, title) in players {
                 requirements.append(.init(.automation(bundle), title: title + " 自动化",
                     purpose: "读取当前歌曲，并响应你在音乐板上的播放控制。", modules: [BuiltinCatalog.lyrics]))
             }

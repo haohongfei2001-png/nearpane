@@ -811,8 +811,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
                                       candidate: candidate, boundDraft: boundDraft, installation: installation)
         self.modules = modules
         if presentationPause.isActive {
-            modules.setPresentationPause(active: true, privacy: presentationPause.isPrivate,
-                                         pauseAvoidance: presentationPause.pausesAvoidance)
+            modules.setPresentationPause(active: true, privacy: presentationPause.isPrivate)
         }
         connectManagementNavigation(modules)
         if independent { modules.connectIndependentStageObservation() }
@@ -1581,8 +1580,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             NearpaneDataPanel.shared.concealForPresentation()
             settings?.window?.orderOut(nil)
         }
-        modules?.setPresentationPause(active: presentationPause.isActive, privacy: presentationPause.isPrivate,
-                                      pauseAvoidance: presentationPause.pausesAvoidance)
+        modules?.setPresentationPause(active: presentationPause.isActive, privacy: presentationPause.isPrivate)
         if sessionUnavailable { selectionService?.invalidateSelectionContext() }
         if sessionUnavailable { modules?.stopWindowContentPreview(reason: "session-unavailable") }
         #if canImport(SaytileKit)
