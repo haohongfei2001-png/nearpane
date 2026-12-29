@@ -630,7 +630,7 @@ struct ProductFeedbackUITests {
         controller.preparePreview()
         await controller.sendPreview()
         #expect(controller.records.first?.state == .queued)
-        #expect(controller.submissionStatus?.contains("等待服务确认") == true)
+        #expect(controller.submissionStatus?.contains("结果未确认") == true)
         #expect(controller.records.first?.attempts == 1)
         #expect(await transport.requests.count == 1)
         #expect(await controller.prepareForTermination())
@@ -669,7 +669,7 @@ struct ProductFeedbackUITests {
         #expect(await controller.prepareForTermination())
     }
 
-    @Test func interruptedDeliveryReopensWithOriginalIdentityAndPayload() async throws {
+    @Test func interruptedDeliveryKeepsOriginalWithoutReplayOnOpenRefreshOrNewSubmission() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try FeedbackStore(directory: root)
@@ -684,11 +684,21 @@ struct ProductFeedbackUITests {
         let controller = ProductFeedbackController(directory: root, appVersion: "0.0.20", systemVersion: "27",
             transport: transport, secrets: secrets)
         await controller.start()
+        #expect(await transport.requests.isEmpty)
+        #expect(controller.records.first?.bytes == record.bytes)
+        #expect(controller.records.first?.attempts == 1)
+        await controller.retryUnsent(id: id)
+        #expect(await transport.requests.isEmpty)
+        controller.edit { $0.text = "仅发送新反馈" }
+        controller.preparePreview()
+        await controller.sendPreview()
+        let newID = try #require(controller.records.first(where: { $0.id != id })?.id)
+        await controller.refresh(id: newID)
         let requests = await transport.requests
-        #expect(requests.count == 1)
-        #expect(requests.first?.0 == .submit && requests.first?.1 == id && requests.first?.2 == record.bytes)
-        #expect(controller.records.map(\.id) == [id])
-        #expect(controller.records.first?.state == .received && controller.content.text.isEmpty)
+        #expect(requests.map { $0.0 } == [.submit, .status])
+        #expect(requests.allSatisfy { $0.1 == newID })
+        #expect(controller.records.first(where: { $0.id == id })?.bytes == record.bytes)
+        #expect(controller.records.first(where: { $0.id == id })?.attempts == 1)
         #expect(await controller.prepareForTermination())
     }
 

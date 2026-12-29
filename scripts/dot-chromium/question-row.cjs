@@ -75,6 +75,16 @@ exports.styles = `
         }
         &[data-np-dot="empty"] > .conversation-footer { padding-inline-end: 110px !important }
         &[data-np-dot="empty"] .composer-wrap .justify-self-end { display: none !important }
+        &[data-np-busy] .justify-self-end:has(> button:is([data-testid*="stop" i],[aria-label*="停止"],[aria-label^="stop" i],[title^="stop" i],[title*="停止"])) {
+          gap: 2px !important;
+          & > button {
+            appearance: none !important; border: 0 !important; color: inherit !important;
+            background-color: transparent !important;
+            &:enabled { cursor: pointer }
+            &:last-child { background-color: color-mix(in srgb, currentColor 9%, transparent) !important }
+            &:enabled:hover { background-color: color-mix(in srgb, currentColor 16%, transparent) !important }
+          }
+        }
       }
       &[data-np-tools] > .conversation-footer > .h-0 > button {
         position: fixed !important; inset: 1px 4px auto auto !important

@@ -6,12 +6,43 @@ import RiftletFeedback
 
 private typealias ViewState<Value> = State<Value>
 
+private extension FeedbackRecord {
+    var localResult: String {
+        switch state {
+        case .queued, .blocked:
+            return attempts == 0 ? "尚未发送，原文已保存在本机。" : "发送结果未确认，原文已保留，不会自动重发。"
+        case .deletionQueued: return "删除结果未确认，不会自动重试。"
+        default: return label
+        }
+    }
+}
+
 private extension FeedbackEngine {
-    // Keep the check for an idle engine and the start of the query on the
-    // same actor. A hop back through the UI would let a retry take the slot.
-    func refreshAfterDelivery(id: String) async throws {
-        await finishCurrentFlight()
-        try await refresh(id: id)
+    // The legacy pump also replays unrelated reports after a status query.
+    // Only the ID chosen in this interaction may leave the device.
+    func performOnce(_ action: FeedbackRequest, id: String, using transport: any FeedbackTransport,
+                     credentials: any FeedbackSecretStorage) async throws {
+        guard transport.configured,
+              let record = try await store.records().first(where: { $0.id == id }) else { return }
+        switch action {
+        case .submit: guard record.state == .queued, record.attempts == 0 else { return }
+        case .delete: guard record.state == .deletionQueued else { return }
+        case .status: guard record.attempts > 0, record.state != .cancelled, record.state != .deleted else { return }
+        }
+        let secret: String
+        do { secret = try credentials.secret(for: id, create: false) }
+        catch {
+            if action != .status {
+                try await store.reschedule(id: id, expected: record.state, after: 0, blocked: true)
+            }
+            throw error
+        }
+        if action != .status {
+            guard try await store.beginAttempt(id: id, expected: record.state) else { return }
+        }
+        let receipt = try await transport.perform(action, record: record, secret: secret)
+        try receipt.validate(for: id)
+        try await store.apply(receipt)
     }
 }
 
@@ -63,18 +94,19 @@ public final class ProductFeedbackController: ObservableObject {
     @Published private(set) var refreshingID: String?
     @Published private var submittedID: String?
 
-    // Read from the very same receipt as the history row, including after
-    // retries. An unrelated older delivery never describes the next draft.
+    // Editing a new draft detaches it from the preceding result.
     var submissionStatus: String? {
         guard let submittedID, let record = records.first(where: { $0.id == submittedID }) else { return nil }
         switch record.state {
-        case .queued: return "反馈已保存在本机，等待服务确认。"
+        case .queued where transmittingID == submittedID: return "正在发送…"
         case .received: return "服务已收到反馈。"
         case .delivered: return "反馈已送达。"
-        default: return record.label
+        default: return record.localResult
         }
     }
-    private var priorFlight: Task<Void, Never>?
+    @Published private(set) var transmittingID: String?
+    private var flight: Task<Void, Never>?
+    var networkInUse: Bool { transmittingID != nil || refreshingID != nil }
     private var saveTask: Task<Void, Never>?
 
     public convenience init(directory: URL, appVersion: String, networkAllowed: Bool) {
@@ -133,7 +165,6 @@ public final class ProductFeedbackController: ObservableObject {
                 return
             }
             await refreshRecords()
-            await deliver(active)
         } catch { notice = "无法打开本机反馈记录。草稿尚未发送，请稍后重试。" }
     }
 
@@ -219,7 +250,8 @@ public final class ProductFeedbackController: ObservableObject {
     // The button is confirmed synchronously, before its MainActor task runs.
     // Never transfer that click to a different preview prepared in the interim.
     func sendPreview(confirming preview: ProductFeedbackPreview) async {
-        guard ready, networkAllowed, !busy, !stopping, let engine, self.preview == preview else { return }
+        guard ready, networkAllowed, !busy, !stopping, !networkInUse, let engine, self.preview == preview else { return }
+        let id: String
         do {
             guard preview == (try content.preview(appVersion: appVersion, systemVersion: systemVersion, revision: revision)) else {
                 throw ProductFeedbackError.stalePreview
@@ -233,7 +265,7 @@ public final class ProductFeedbackController: ObservableObject {
             acceptedSave?.cancel()
             await acceptedSave?.value
             let draft = FeedbackDraft(kind: FeedbackKind(rawValue: preview.kind.rawValue)!, text: preview.body, revision: preview.revision)
-            let id = try await engine.enqueue(draft, appVersion: preview.appVersion)
+            id = try await engine.enqueue(draft, appVersion: preview.appVersion)
             let fresh = try await engine.store.draft()
             revision = fresh.revision
             savedDraftRevision = fresh.revision
@@ -249,30 +281,35 @@ public final class ProductFeedbackController: ObservableObject {
             scheduleDraftSave()
             return
         }
-        await refreshRecords()
-        await deliver(engine)
+        await perform(.submit, id: id, engine: engine)
     }
 
-    private func deliver(_ active: FeedbackEngine) async {
-        await priorFlight?.value
-        guard !stopping, engine === active else { return }
-        await active.pump()
-        guard !stopping, engine === active else { return }
+    private func perform(_ action: FeedbackRequest, id: String, engine: FeedbackEngine) async {
+        guard !stopping, networkAllowed, !networkInUse else { return }
+        transmittingID = id
+        defer { transmittingID = nil; flight = nil }
+        await refreshRecords()
+        guard !stopping else { return }
+        let request = Task<Void, Never> { [transport, secrets] in
+            // Missing receipts stay uncertain. Never infer success or initiate another POST.
+            _ = try? await engine.performOnce(action, id: id, using: transport, credentials: secrets)
+        }
+        flight = request
+        await request.value
         await refreshRecords()
     }
 
     public func refresh(id: String) async {
-        guard networkAllowed, !busy, !stopping, refreshingID == nil, let engine else { return }
+        guard networkAllowed, !busy, !stopping, refreshingID == nil,
+              transmittingID == nil || flight != nil, let engine else { return }
         refreshingID = id
         defer { refreshingID = nil }
         let requestedRevision = revision
-        await priorFlight?.value
+        await flight?.value
         guard !stopping, self.engine === engine, !Task.isCancelled else { return }
         let unavailable = "暂时无法取得最新回执，本机记录已保留。"
         do {
-            // The pinned engine checks its own stopped state before querying.
-            // Isolate its wait from cancellation of a disappearing settings view.
-            try await Task { try await engine.refreshAfterDelivery(id: id) }.value
+            try await engine.performOnce(.status, id: id, using: transport, credentials: secrets)
             if !stopping, self.engine === engine, revision == requestedRevision, notice == unavailable {
                 notice = nil
             }
@@ -287,22 +324,21 @@ public final class ProductFeedbackController: ObservableObject {
     }
 
     func retryUnsent(id: String) async {
-        guard ready, networkAllowed, !busy, !stopping, refreshingID == nil, let engine,
-              records.contains(where: { $0.id == id && $0.state == .blocked && $0.attempts == 0 }) else { return }
-        busy = true
-        defer { busy = false }
-        do {
-            guard try await engine.store.retryUnattempted(id: id), !stopping, self.engine === engine else {
-                await refreshRecords()
-                return
-            }
-            notice = nil
-            await deliver(engine)
-            if !stopping, self.engine === engine,
-               records.contains(where: { $0.id == id && $0.state == .blocked && $0.attempts == 0 }) {
-                notice = "暂时无法读取本机凭据，反馈尚未发送。请稍后重试。"
-            }
-        } catch { notice = "反馈尚未重试，本机记录已保留。" }
+        guard ready, networkAllowed, !busy, !stopping, !networkInUse, let engine,
+              let record = records.first(where: { $0.id == id }), record.attempts == 0,
+              record.state == .blocked || record.state == .queued else { return }
+        if record.state == .blocked {
+            busy = true
+            defer { busy = false }
+            do {
+                guard try await engine.store.retryUnattempted(id: id) else {
+                    await refreshRecords()
+                    return
+                }
+            } catch { notice = "反馈尚未重试，本机记录已保留。"; return }
+        }
+        notice = nil
+        await perform(.submit, id: id, engine: engine)
     }
 
     func cancelUnsent(id: String) async {
@@ -321,7 +357,7 @@ public final class ProductFeedbackController: ObservableObject {
     }
 
     public func delete(id: String) async {
-        guard !busy, !stopping, let engine else { return }
+        guard !busy, !stopping, !networkInUse, networkAllowed, let engine else { return }
         do {
             busy = true
             defer { busy = false }
@@ -331,7 +367,7 @@ public final class ProductFeedbackController: ObservableObject {
                 ? "已取消投递，内容未发送。" : "删除状态将显示在这条反馈下方。"
         }
         catch { notice = "删除申请尚未完成，本机记录和原状态已保留。"; return }
-        await deliver(engine)
+        await perform(.delete, id: id, engine: engine)
     }
 
     public func forget(id: String) async {
@@ -359,9 +395,7 @@ public final class ProductFeedbackController: ObservableObject {
             return false
         }
         if let engine {
-            // Enqueue and deletion intent are already durable. A missing response
-            // is retried with the same ID. The running marker is advisory only.
-            await engine.stop()
+            // An in-flight receipt may finish independently. Never resume an interrupted POST.
             try? await markClean(engine.store)
         }
         return true
@@ -370,29 +404,9 @@ public final class ProductFeedbackController: ObservableObject {
     /// A fresh capture or window action can defer the updater after the feedback store drained.
     public func resumeAfterDeferredUpdate() async {
         guard stopping else { return }
-        guard let old = engine else {
-            stopping = false
-            if expanded && !starting { Task { [weak self] in await self?.start() } }
-            return
-        }
-        // Keep the locked store and editable draft. Only network work waits for
-        // earlier requests, including across multiple cancelled installations.
-        let previous = priorFlight
-        priorFlight = Task {
-            await previous?.value
-            await old.finishCurrentFlight()
-        }
-        let replacement = FeedbackEngine(store: await old.store, secrets: secrets, transport: transport)
-        engine = replacement
         stopping = false
-        Task { [weak self] in await self?.deliver(replacement) }
-    }
-
-    public func observeVisibleRecords() async {
-        while expanded, ready, !Task.isCancelled {
-            if !stopping { await refreshRecords() }
-            do { try await Task.sleep(for: .seconds(5)) } catch { return }
-        }
+        if engine == nil && expanded && !starting { await start() }
+        else if engine != nil { await refreshRecords() }
     }
 
     private func saveDraft() async -> Bool {
@@ -441,9 +455,6 @@ public struct ProductFeedbackSettings: View {
             if controller.expanded {
                 feedbackContent
                     .task { await controller.start() }
-                    .task(id: controller.ready) {
-                        if controller.ready { await controller.observeVisibleRecords() }
-                    }
             }
         }
         .confirmationDialog("申请删除这条反馈？",
@@ -517,7 +528,7 @@ public struct ProductFeedbackSettings: View {
                     ForEach(controller.records, id: \.id) { record in
                         VStack(alignment: .leading, spacing: 5) {
                             Text(record.created, style: .date).font(.caption)
-                            Text(record.label).font(.callout)
+                            Text(controller.transmittingID == record.id ? "正在处理…" : record.localResult).font(.callout)
                             DisclosureGroup("查看内容") {
                                 VStack(alignment: .leading, spacing: 6) {
                                     Text(record.envelope.text)
@@ -529,10 +540,10 @@ public struct ProductFeedbackSettings: View {
                             HStack {
                                 if record.state == .cancelled || record.state == .deleted {
                                     Button("移除本机记录") { Task { await controller.forget(id: record.id) } }
-                                } else {
-                                    if record.state == .blocked && record.attempts == 0 {
-                                        Button("重试投递") { Task { await controller.retryUnsent(id: record.id) } }
-                                            .disabled(!controller.networkAllowed || controller.busy || controller.refreshingID != nil)
+                                } else if controller.transmittingID != record.id {
+                                    if (record.state == .blocked || record.state == .queued) && record.attempts == 0 {
+                                        Button("重新发送") { Task { await controller.retryUnsent(id: record.id) } }
+                                            .disabled(!controller.networkAllowed || controller.busy || controller.networkInUse)
                                             .accessibilityIdentifier("np.feedback.retry-unsent")
                                     } else {
                                         Button(controller.refreshingID == record.id ? "正在查询…" : "刷新状态") {
@@ -541,10 +552,10 @@ public struct ProductFeedbackSettings: View {
                                     }
                                     if record.attempts == 0 && (record.state == .queued || record.state == .blocked) {
                                         Button("取消投递") { Task { await controller.cancelUnsent(id: record.id) } }
-                                    } else if record.state != .deletionPending && record.state != .deletionQueued {
-                                        Button(record.state == .deletionBlocked ? "重试删除申请" : "申请删除") {
+                                    } else if record.state != .deletionPending {
+                                        Button(record.state == .deletionBlocked || record.state == .deletionQueued ? "重试删除申请" : "申请删除") {
                                             deletionID = record.id
-                                        }
+                                        }.disabled(!controller.networkAllowed || controller.networkInUse)
                                     }
                                 }
                             }
@@ -593,7 +604,7 @@ public struct ProductFeedbackSettings: View {
                 }
                 FeedbackAction(title: controller.busy ? "正在处理…" : "确认发送反馈", identifier: "np.feedback.send") {
                     Task { await controller.sendPreview(confirming: preview) }
-                }.disabled(!controller.networkAllowed)
+                }.disabled(!controller.networkAllowed || controller.networkInUse)
             }
             draftWarning
             Text("Nearpane \(preview.appVersion) · \(preview.kind.label) · \(preview.area.label) · \(preview.systemVersion.map { "附上 macOS " + $0 } ?? "不附上 macOS 版本")")
