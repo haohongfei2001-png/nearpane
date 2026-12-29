@@ -688,6 +688,7 @@ struct ArchiveTransferIntegrityTests {
             try Data("asset".utf8).write(to: source.appendingPathComponent("Riftlet/media/a.png"))
             let original = target.appendingPathComponent("moved")
             let concurrent = PersonalArchive(root: root) { destination in
+                let fm = FileManager.default
                 let files = try fm.contentsOfDirectory(at: destination, includingPropertiesForKeys: nil)
                 guard let path = files.first(where: { $0.lastPathComponent.hasPrefix("Nearpane Incomplete ") })
                 else { return Int64.max }

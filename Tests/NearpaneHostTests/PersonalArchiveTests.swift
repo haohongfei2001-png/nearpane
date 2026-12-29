@@ -110,6 +110,7 @@ struct PersonalArchiveTests {
         let moved = target.appendingPathComponent("moved")
         await #expect(throws: PersonalArchive.Failure.incomplete) {
             _ = try await PersonalArchive(root: root).backup(to: target, voiceBytes: 1) { speech in
+                let fm = FileManager.default
                 let original = speech.deletingLastPathComponent()
                 try Data([1]).write(to: speech.appendingPathComponent("part"))
                 try fm.moveItem(at: original, to: moved)
