@@ -588,7 +588,13 @@ extension SidebarNotebook {
             guard updateSidebarBody(id, body: acceptedBody, asynchronously: true) else { return nil }
             return .init(revision: !reconciled && record(id)?.body == body ? textRevision : nil)
         }
+        let previous = taskRevision
         guard updateTaskBody(existing, body: acceptedBody, change: resolved, asynchronously: true) else { return nil }
+        if previous != taskRevision {
+            for editor in taskEditors.allObjects where editor.taskID == id {
+                editor.trackPeerEdit(resolved, source: change.undoSource, from: previous, to: taskRevision)
+            }
+        }
         return .init(revision: reconciled ? nil : taskRevision)
     }
 

@@ -55,6 +55,64 @@ import Testing
             from: "序甲乙丙丁", to: initial) == NSRange(location: 1, length: 2))
     }
 
+    @Test(arguments: [0, 2])
+    func repeatedTaskTextUsesTheActualInsertionPoint(offset: Int) async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        let id = try #require(notebook.appendTaskBlock(body: "甲乙"))
+        let owner = NotebookTextEditor(text: Binding(get: { notebook.record(id)?.body ?? "" },
+            set: { _ = notebook.updateRecord(id, body: $0, asynchronously: true) }), identifier: "task-board-editor-" + id.uuidString,
+            revision: notebook.taskRevision, liveTaskRevision: { notebook.taskRevision },
+            onTextEdit: { notebook.acceptRecordEdit(id, change: $0, body: $1) }).makeCoordinator()
+        let editor = NotebookTextEditor.TextView(frame: CGRect(x: 0, y: 0, width: 280, height: 120))
+        editor.isRichText = false
+        editor.string = "甲乙"
+        editor.delegate = owner
+        editor.bindTask((id, notebook))
+        owner.displayedRevision = notebook.taskRevision
+        editor.setSelectedRange(NSRange(location: 0, length: 1))
+        let change = NotebookTextChange(range: NSRange(location: offset, length: 0), replacement: "甲乙")
+        _ = try #require(notebook.acceptRecordEdit(id, change: change, body: "甲乙甲乙"))
+        editor.deleteForward(nil)
+        let expected = offset == 0 ? "甲乙乙" : "乙甲乙"
+        #expect(editor.string == expected)
+        try #require(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: root).record(id)?.body == expected)
+    }
+
+    @Test func allSelectedRangesMoveTogetherAndAnInvalidatedPasteCannotFallThrough() throws {
+        _ = NSApplication.shared
+        var body = "甲乙丙丁"
+        var revision: UInt64 = 0
+        let owner = NotebookTextEditor(text: Binding(get: { body }, set: { body = $0 }),
+            identifier: "task-board-editor-test", revision: 0, liveTaskRevision: { revision }).makeCoordinator()
+        let editor = NotebookTextEditor.TextView(frame: CGRect(x: 0, y: 0, width: 280, height: 120))
+        editor.isRichText = false
+        editor.string = body
+        editor.delegate = owner
+        owner.displayedRevision = revision
+        editor.selectedRanges = [0, 2].map { NSValue(range: NSRange(location: $0, length: 1)) }
+        body = "新甲乙丙丁"
+        revision += 1
+        #expect(owner.synchronizeModelText(in: editor))
+        #expect(editor.selectedRanges.map { $0.rangeValue.location } == [1, 3])
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        try #require(board.setString("另", forType: .string))
+        body = "新甲乙戊丁"
+        revision += 1
+        #expect(!editor.readSelection(from: board))
+        #expect(editor.string == "新甲乙戊丁" && editor.selectedRange().length == 0)
+        #expect(board.string(forType: .string) == "另")
+        editor.setSelectedRange(NSRange(location: 1, length: 1))
+        body = "新己乙戊丁"
+        revision += 1
+        editor.insertText("另", replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(editor.string == "新己乙戊丁")
+    }
+
     @Test func filteredTaskKeepsItsNativeEditorDuringReplacementAndUsesTheActualWindowWidth() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("task-filter-editor-" + UUID().uuidString)

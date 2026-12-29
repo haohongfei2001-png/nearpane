@@ -71,6 +71,7 @@ import SwiftUI
     @ObservationIgnored var continuousProjectionCache: NotebookTextProjection?
     @ObservationIgnored let editingPosition = NotebookTextEditor.Position()
     @ObservationIgnored lazy var taskRecovery = TaskRecovery(notebook: self)
+    @ObservationIgnored let taskEditors = NSHashTable<NotebookTextEditor.TextView>.weakObjects()
     @ObservationIgnored let documentHistory = NotebookDocumentHistory()
     @ObservationIgnored var lastStructuralEdit: NotebookStructuralEdit?
     private(set) var contents = Contents()

@@ -216,6 +216,7 @@ struct NotebookTextEditor: NSViewRepresentable {
     // The rendered revision can lag a peer's edit by one SwiftUI update.
     // Task rows have their own native history and no documentHistory.
     var liveTaskRevision: (() -> UInt64)? = nil
+    var taskPeer: (id: UUID, notebook: SidebarNotebook)? = nil
     private var liveRevision: UInt64? { documentHistory?.notebook?.textRevision ?? liveTaskRevision?() }
     var dateMarkers: [DateMarker] = []
     var showsWritingDate = false
@@ -284,6 +285,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         if let session, let scroll = session.scroll, let editor = scroll.documentView as? TextView {
             editor.allowsEditingFocus = context.environment.isEnabled
             editor.useDocumentHistory(documentHistory)
+            editor.bindTask(taskPeer)
             editor.attachCoordinator(context.coordinator)
             scroll.restoredOrigin = session.scrollOrigin
             if isSidebarEditor || showsWritingDate, let notebook = documentHistory?.notebook {
@@ -303,6 +305,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         editor.allowsEditingFocus = context.environment.isEnabled
         editor.editingSession = session
         editor.useDocumentHistory(documentHistory)
+        editor.bindTask(taskPeer)
         editor.isRichText = false
         editor.importsGraphics = false
         editor.drawsBackground = false
@@ -443,6 +446,11 @@ struct NotebookTextEditor: NSViewRepresentable {
         private weak var documentHistory: NotebookDocumentHistory?
         private let compositionHistory = UndoManager()
         fileprivate let undoSource = UUID()
+        private(set) var taskID: UUID?
+        func bindTask(_ task: (id: UUID, notebook: SidebarNotebook)?) {
+            taskID = task?.id
+            task?.notebook.taskEditors.add(self)
+        }
         // AppKit can register provisional IME actions even with allowsUndo=false.
         // Its view-local coalescing must never see the committed document stack.
         override var undoManager: UndoManager? {
@@ -746,9 +754,9 @@ struct NotebookTextEditor: NSViewRepresentable {
 
         @discardableResult private func synchronizePendingEdit() -> Bool {
             guard hasPendingPeerEdit else { return true }
-            let wasSelected = selectedRange().length > 0
+            let lengths = selectedRanges.map { $0.rangeValue.length }
             synchronizeBeforeInput()
-            return !wasSelected || selectedRange().length > 0
+            return selectedRanges.map { $0.rangeValue.length } == lengths
         }
 
         override func copy(_ sender: Any?) {
@@ -815,16 +823,17 @@ struct NotebookTextEditor: NSViewRepresentable {
         }
 
         override func readSelection(from pboard: NSPasteboard) -> Bool {
-            acceptsOriginalCopy(pboard) || super.readSelection(from: pboard)
+            synchronizePendingEdit() && (acceptsOriginalCopy(pboard) || super.readSelection(from: pboard))
         }
 
         override func readSelection(from pboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
+            guard synchronizePendingEdit() else { return false }
             if (type == .string || type.rawValue == "NSStringPboardType"), acceptsOriginalCopy(pboard) { return true }
             return super.readSelection(from: pboard, type: type)
         }
 
         override func paste(_ sender: Any?) {
-            synchronizePendingEdit()
+            guard synchronizePendingEdit() else { return }
             if !acceptsOriginalCopy(.general) { super.paste(sender) }
         }
 
@@ -858,8 +867,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         private func synchronizedReplacement(_ requested: NSRange) -> NSRange? {
             guard hasPendingPeerEdit else { return requested }
             if requested.location == NSNotFound {
-                synchronizeBeforeInput()
-                return requested
+                return synchronizePendingEdit() ? requested : nil
             }
             if requested == selectedRange() {
                 return synchronizePendingEdit() ? selectedRange() : nil
@@ -1556,26 +1564,43 @@ struct NotebookTextEditor: NSViewRepresentable {
             guard !editor.hasMarkedText() else { return false }
             let value = parent.text
             let revision = parent.liveRevision ?? parent.revision
+            let old = editor.string
+            let changed = !old.utf16.elementsEqual(value.utf16)
+            let originals = editor.selectedRanges.map { $0.rangeValue }
+            let movingSearchMatch = originals.count == 1 && searchSelection == originals.first
             let pending = pendingSelection
+            let tracksSelection = pending != nil && pending?.original == originals.first && pending?.revision == revision
+            let moves = peerMoves
+            let complete = !discontinuous && peerRevision == revision
             pendingSelection = nil
             peerMoves.removeAll(keepingCapacity: true)
             peerRevision = nil
             discontinuous = false
-            let old = editor.string
-            let changed = !old.utf16.elementsEqual(value.utf16)
-            let original = editor.selectedRange()
-            let movingSearchMatch = searchSelection == original
-            let selection: NSRange
-            if let pending, pending.original == original, pending.revision == revision {
-                selection = NotebookTextProjection.selection(original, from: old, to: value, tracked: pending.mapped)
-            } else if changed {
-                // Covers detached editors, untracked replacements, native
-                // composition reconciliation and independent task rows.
-                selection = NotebookTextProjection.selection(original, from: old, to: value)
-            } else {
-                // Another task changed. Leave this row's selection and undo intact.
+            guard changed || tracksSelection || !moves.isEmpty else {
                 displayedRevision = revision
                 return false
+            }
+            // Map every range from the same revision before changing text storage.
+            // A broken edit chain must never authorize an inferred replacement.
+            let fallback = moves.isEmpty && changed ? NotebookTextProjection.difference(from: old, to: value) : nil
+            var selections: [NSRange] = []
+            for (index, original) in originals.enumerated() {
+                let target: NSRange
+                if !moves.isEmpty {
+                    target = complete ? moves.reduce(original) { $1.relocating($0) }
+                        : NSRange(location: min(original.location, value.utf16.count), length: 0)
+                } else if index == 0, tracksSelection, let pending {
+                    target = pending.mapped
+                } else {
+                    target = fallback?.relocating(original) ?? original
+                }
+                let mapped = NotebookTextProjection.selection(original, from: old, to: value, tracked: target)
+                if mapped.length != original.length || selections.last.map({ NSMaxRange($0) >= mapped.location }) == true {
+                    // A partial multi-range replacement could destroy just the surviving spans.
+                    selections = [NSRange(location: mapped.location, length: 0)]
+                    break
+                }
+                selections.append(mapped)
             }
             reconcilingStorage = true
             defer { reconcilingStorage = false }
@@ -1587,9 +1612,9 @@ struct NotebookTextEditor: NSViewRepresentable {
                     native.taskBeforeEditing = value
                 }
             }
-            let count = (value as NSString).length
-            let start = min(selection.location, count)
-            editor.setSelectedRange(NSRange(location: start, length: min(selection.length, count - start)))
+            if !selections.isEmpty {
+                editor.setSelectedRanges(selections.map { NSValue(range: $0) }, affinity: editor.selectionAffinity, stillSelecting: false)
+            }
             searchSelection = movingSearchMatch && editor.selectedRange().length > 0 ? editor.selectedRange() : nil
             displayedRevision = revision
             guard changed else { return false }
@@ -1678,7 +1703,7 @@ struct NotebookTextEditor: NSViewRepresentable {
                 if insertedLength >= 0, range.location <= native.length,
                    insertedLength <= native.length - range.location {
                     let replacement = native.substring(with: NSRange(location: range.location, length: insertedLength))
-                    let source = parent.documentHistory == nil ? nil : (editor as? TextView)?.undoSource
+                    let source = (editor as? TextView)?.undoSource
                     if let acceptance = accept(NotebookTextChange(range: range, replacement: replacement,
                         isUndoRedo: undoing, undoSource: source), value) {
                         displayedRevision = acceptance.revision
@@ -1711,7 +1736,7 @@ struct NotebookTextEditor: NSViewRepresentable {
                     }
                 }
                 change.isUndoRedo = undoing
-                change.undoSource = parent.documentHistory == nil ? nil : (editor as? TextView)?.undoSource
+                change.undoSource = (editor as? TextView)?.undoSource
                 if let accept = parent.onTextEdit, let acceptance = accept(change, value) {
                     displayedRevision = acceptance.revision
                     if let mappedCaret, let revision = parent.documentHistory?.notebook?.textRevision {

@@ -261,6 +261,7 @@ struct TaskBoardRow: View {
                     onFocusChanged(false)
                 },
                 revision: notebook.taskRevision, liveTaskRevision: { [notebook] in notebook.taskRevision },
+                taskPeer: (task.id, notebook),
                 session: editorSession, taskHighlights: searchHighlights,
                 activeTaskHighlight: activeHighlight, taskFindRequest: findRequest,
                 onTextEdit: { [notebook, id = task.id] in notebook.acceptRecordEdit(id, change: $0, body: $1) })
