@@ -19,7 +19,12 @@ public struct PublicBoundaryReservation: Equatable, Sendable {
     }
 
     public func overlapsReservedStrip(_ frame: SurfaceRect) -> Bool {
-        ordinary != usable && frame.geometry.intersection(strip.geometry) != nil
+        (ordinary != usable && frame.geometry.intersection(strip.geometry) != nil) ||
+            railClearance.map { frame.geometry.intersection($0.geometry) != nil } == true
+    }
+
+    fileprivate var railClearance: SurfaceRect? {
+        displacedRail.map { SpaceManagementLayout.clearance(around: $0) }
     }
 
     public var edge: SurfaceEdge {
@@ -285,14 +290,25 @@ public enum PublicBoundaryPolicy {
         let cx = frame.x + frame.width / 2, cy = frame.y + frame.height / 2
         let centeredHere = cx >= reservation.screen.x && cx < reservation.screen.x + reservation.screen.width &&
             cy >= reservation.screen.y && cy < reservation.screen.y + reservation.screen.height
-        let strip = reservation.strip
-        // Avoidance owns the reserved strip, not the rest of this display.
-        // A valid cross-display window that leaves the strip clear is already
-        // usable; do not force it back inside the center display.
-        guard frame.geometry.intersection(strip.geometry) != nil else { return nil }
+        guard reservation.overlapsReservedStrip(frame) else { return nil }
         if centeredHere {
-            return try ManagedWindowBoundary.correction(frame: frame, in: reservation.ordinary, minimum: minimum)
+            let proposed = try ManagedWindowBoundary.correction(frame: frame, in: reservation.ordinary, minimum: minimum) ?? frame
+            guard let clear = reservation.railClearance, proposed.geometry.intersection(clear.geometry) != nil else { return proposed }
+            // Keep the full window if any slot can hold it. When a trim is
+            // unavoidable retain the most area, then move as little as possible.
+            let candidates = SpaceManagementLayout.freeSlots(in: reservation.ordinary, outside: clear)
+                .compactMap { slot -> SurfaceRect? in
+                    guard slot.width >= minimum.width, slot.height >= minimum.height else { return nil }
+                    return try? ManagedWindowBoundary.correction(frame: frame, in: slot, minimum: minimum)
+                }
+            guard let best = candidates.max(by: { a, b in
+                if a.geometry.area != b.geometry.area { return a.geometry.area < b.geometry.area }
+                return abs(a.x - frame.x) + abs(a.y - frame.y) > abs(b.x - frame.x) + abs(b.y - frame.y)
+            }) else { throw WorkspaceFailure.minimumSize }
+            return best
         }
+        let strip = frame.geometry.intersection(reservation.strip.geometry) == nil
+            ? (reservation.railClearance ?? reservation.strip) : reservation.strip
         // Pull the crossing edge back toward the display holding the centre.
         // The strip's normal can point off the entire desktop, e.g. a short
         // window crossing horizontally into the next screen's top strip.
@@ -376,10 +392,11 @@ public enum PublicBoundaryPolicy {
                     xs.formUnion([area.x, area.geometry.maxX - frame.width])
                     ys.formUnion([area.y, area.geometry.maxY - frame.height])
                 }
-                for boundary in ordered where boundary.ordinary != boundary.usable {
-                    let strip = boundary.strip
-                    xs.formUnion([strip.x - frame.width, strip.geometry.maxX])
-                    ys.formUnion([strip.y - frame.height, strip.geometry.maxY])
+                for boundary in ordered {
+                    for strip in [boundary.ordinary == boundary.usable ? nil : boundary.strip, boundary.railClearance].compactMap({ $0 }) {
+                        xs.formUnion([strip.x - frame.width, strip.geometry.maxX])
+                        ys.formUnion([strip.y - frame.height, strip.geometry.maxY])
+                    }
                 }
                 var best: SurfaceRect?
                 var distance = Double.infinity
@@ -400,9 +417,13 @@ public enum PublicBoundaryPolicy {
                 // The input has positive strip overlap. AX readback
                 // tolerance must not discard a valid one-point correction.
                 if let best { return best }
-                return try ManagedWindowBoundary.correction(frame: frame, in: home, minimum: minimum)
+                let fit = try ManagedWindowBoundary.correction(frame: frame, in: home, minimum: minimum) ?? frame
+                if let owner = ordered.first(where: { $0.ordinary == home && $0.overlapsReservedStrip(fit) }) {
+                    return try correction(fit, reservation: owner, minimum: minimum)
+                }
+                return fit == frame ? nil : fit
             }
-            if let next = try correction(result, reservation: reservation, minimum: minimum), !close(result, next) {
+            if let next = try correction(result, reservation: reservation, minimum: minimum) {
                 result = next
             }
         }
@@ -458,7 +479,7 @@ public enum PublicBoundaryPolicy {
         }
         let target = try correction(original, reservations: reservations, minimum: minimum,
                                     visibleAreas: visibleAreas) ?? original
-        return close(frame, target) ? nil : target
+        return close(frame, target) && !reservations.contains { $0.overlapsReservedStrip(frame) } ? nil : target
     }
 
     /// Reclaiming a left or top strip can grow a window past the far edge

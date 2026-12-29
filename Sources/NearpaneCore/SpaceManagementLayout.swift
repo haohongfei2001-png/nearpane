@@ -4,6 +4,23 @@ import WindowGeometryCore
 /// The ordinary work area already excludes the panel and its clearance.
 /// Split only the remaining area, in order of appearance, in Quartz points.
 public struct SpaceManagementLayout: Equatable, Sendable {
+    static func clearance(around rail: SurfaceRect) -> SurfaceRect {
+        let gap = DesktopWorkArea.avoidanceClearance
+        return SurfaceRect(x: rail.x - gap, y: rail.y - gap,
+                        width: rail.width + 2 * gap, height: rail.height + 2 * gap)
+    }
+
+    static func freeSlots(in slot: SurfaceRect, outside clear: SurfaceRect) -> [SurfaceRect] {
+        let left = floor(clear.x), right = ceil(clear.geometry.maxX)
+        let top = floor(clear.y), bottom = ceil(clear.geometry.maxY)
+        return [
+            .init(x: slot.x, y: slot.y, width: left - slot.x, height: slot.height),
+            .init(x: right, y: slot.y, width: slot.geometry.maxX - right, height: slot.height),
+            .init(x: slot.x, y: slot.y, width: slot.width, height: top - slot.y),
+            .init(x: slot.x, y: bottom, width: slot.width, height: slot.geometry.maxY - bottom)
+        ]
+    }
+
     public enum Size: Equatable, Sendable {
         case flexible(minimum: SurfaceRect)
         case fixed(SurfaceRect)
@@ -31,18 +48,9 @@ public struct SpaceManagementLayout: Equatable, Sendable {
         fileprivate func placed(in slot: SurfaceRect, avoiding rail: SurfaceRect?) -> SurfaceRect? {
             let original = placed(in: slot)
             guard let rail else { return original }
-            let gap = DesktopWorkArea.avoidanceClearance
-            let clear = SurfaceRect(x: rail.x - gap, y: rail.y - gap,
-                                    width: rail.width + 2 * gap, height: rail.height + 2 * gap)
+            let clear = SpaceManagementLayout.clearance(around: rail)
             guard clear.geometry.intersection(original.geometry) != nil else { return original }
-            let left = floor(clear.x), right = ceil(clear.geometry.maxX)
-            let top = floor(clear.y), bottom = ceil(clear.geometry.maxY)
-            let candidates: [SurfaceRect] = [
-                .init(x: slot.x, y: slot.y, width: left - slot.x, height: slot.height),
-                .init(x: right, y: slot.y, width: slot.geometry.maxX - right, height: slot.height),
-                .init(x: slot.x, y: slot.y, width: slot.width, height: top - slot.y),
-                .init(x: slot.x, y: bottom, width: slot.width, height: slot.geometry.maxY - bottom)
-            ]
+            let candidates = SpaceManagementLayout.freeSlots(in: slot, outside: clear)
             let size = minimum
             let best = candidates.filter { $0.width >= size.width && $0.height >= size.height }
                 .max { $0.width * $0.height < $1.width * $1.height }

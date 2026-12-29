@@ -1142,18 +1142,19 @@ private extension PublicBoundaryWorker {
                 continue
             }
 
-            let members = group.map { window -> SpaceManagementMember in
+            let members = group.compactMap { window -> SpaceManagementMember? in
                 let size: SpaceManagementLayout.Size
                 if group.count == 2 {
                     var writable = DarwinBoolean(false)
-                    let writableSize = AXUIElementIsAttributeSettable(window.element, kAXSizeAttribute as CFString,
-                        &writable) == .success && writable.boolValue
+                    guard AXUIElementIsAttributeSettable(window.element, kAXSizeAttribute as CFString,
+                        &writable) == .success else { return nil }
+                    let writableSize = writable.boolValue
                     if let refusal = fixedWindows[window.id], !refusal.applies(to: window.frame) {
                         fixedWindows[window.id] = nil
                     }
                     let resizable = writableSize && fixedWindows[window.id] == nil
                     var demand = windowDemands[window.id]?.demand ?? .init(frame: window.frame)
-                    demand.observe(frame: window.frame, declared: writableSize ? minimum(window.element) : window.frame)
+                    demand.observe(frame: window.frame, declared: minimum(window.element))
                     rememberDemand(demand, window: window)
                     size = resizable ? .flexible(minimum: demand.minimum) : .fixed(window.frame)
                 } else {
@@ -1162,6 +1163,9 @@ private extension PublicBoundaryWorker {
                 }
                 return .init(id: window.id, bundle: window.bundle, number: window.number, frame: window.frame, size: size)
             }
+            // An unreadable AX capability is neither a fixed window nor a
+            // declared minimum. Leave the pair intact for the next observation.
+            guard members.count == group.count else { continue }
             var session = sessions[id] ?? SpaceManagementSession()
             defer { sessions[id] = session }
             let decision = session.propose(members, area: reservation.ordinary, displacedRail: reservation.displacedRail, drag: input.drag,
@@ -1208,7 +1212,7 @@ private extension PublicBoundaryWorker {
                     result: inout SplitResult) throws -> Bool {
         let targets = [(a, plan.layout.first), (b, plan.layout.second)]
         let work = targets.filter { window, target in
-            !PublicBoundaryPolicy.close(window.frame, target) ||
+            !PublicBoundarySurface.acceptsAdjustment(window.frame, to: target, clearing: lastReservations) ||
                 plan.layout.workArea.geometry.intersection(window.frame.geometry) != window.frame.geometry
         }
         guard !work.isEmpty else { return true }
@@ -1238,7 +1242,8 @@ private extension PublicBoundaryWorker {
                     return false
                 }
                 guard let actual = frame(window.element) else { throw WindowWriteError.inaccessible }
-                guard plan.layout.workArea.geometry.intersection(actual.geometry) == actual.geometry else {
+                guard PublicBoundarySurface.acceptsAdjustment(actual, to: target, clearing: lastReservations),
+                      plan.layout.workArea.geometry.intersection(actual.geometry) == actual.geometry else {
                     throw WindowWriteError.refused(actual)
                 }
                 result.adjusted += 1

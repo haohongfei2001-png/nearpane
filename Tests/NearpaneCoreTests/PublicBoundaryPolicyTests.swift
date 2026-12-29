@@ -3,6 +3,39 @@ import Testing
 @testable import NearpaneCore
 
 struct PublicBoundaryPolicyTests {
+    @Test(arguments: [0.0, 0.5, 1.0, 2.0])
+    func actualOverlapAlwaysRequiresCorrection(inset: Double) throws {
+        let screen = SurfaceRect(width: 1200, height: 900)
+        let cases: [(SurfaceRect, SurfaceRect)] = [
+            (.init(x: 248, y: 0, width: 952, height: 900), .init(x: 248 - inset, y: 50, width: 600, height: 400)),
+            (.init(width: 952, height: 900), .init(x: 352 + inset, y: 50, width: 600, height: 400)),
+            (.init(x: 0, y: 248, width: 1200, height: 652), .init(x: 50, y: 248 - inset, width: 600, height: 400)),
+            (.init(width: 1200, height: 652), .init(x: 50, y: 252 + inset, width: 600, height: 400))
+        ]
+        for (area, window) in cases {
+            let rule = PublicBoundaryReservation(displayID: "one", screen: screen, usable: screen, ordinary: area)
+            let fit = try PublicBoundaryPolicy.correction(window, reservations: [rule])
+            #expect((fit == nil) == (inset == 0))
+            #expect(!rule.overlapsReservedStrip(fit ?? window))
+            #expect(try PublicBoundaryPolicy.correction(fit ?? window, reservations: [rule]) == nil)
+        }
+    }
+
+    @Test(arguments: [true, false])
+    func ordinaryWindowsAvoidOnlyTheSettledRail(top: Bool) throws {
+        let screen = SurfaceRect(width: 1200, height: 900)
+        let area = SurfaceRect(x: 0, y: top ? 248 : 0, width: 1200, height: 652)
+        let rail = SurfaceRect(x: 520, y: top ? 86 : 574, width: 80, height: 240)
+        let rule = PublicBoundaryReservation(displayID: "one", screen: screen, usable: screen,
+                                             ordinary: area, displacedRail: rail)
+        let window = SurfaceRect(x: 330, y: top ? 248 : 252, width: 600, height: 400)
+        let fit = try #require(try PublicBoundaryPolicy.correction(window, reservations: [rule]))
+        #expect(fit.width == window.width && fit.height == window.height && !rule.overlapsReservedStrip(fit))
+        #expect(try PublicBoundaryPolicy.correction(fit, reservations: [rule]) == nil)
+        let neighbor = SurfaceRect(x: 30, y: window.y, width: 300, height: 400)
+        #expect(try PublicBoundaryPolicy.correction(neighbor, reservations: [rule]) == nil)
+    }
+
     @Test func closedWindowProofDoesNotDiscardUnreadableRecovery() {
         let record = PublicBoundaryRecord(pid: 42, launch: 1, window: 7, bundle: "test.application",
                                           original: .init(width: 800, height: 600), applied: .init(width: 700, height: 600))
