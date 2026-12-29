@@ -461,7 +461,7 @@ def git(*args):
 
 BRAND = "design/assets/brand-20261205/"
 DEFINITIONS = ("PRODUCT_CONSTITUTION.md", "PRODUCT_DEFINITION.md", "docs/governance/README.md",
-               "AGENTS.md", "IMPLEMENTATION_CENTER.md", "Resources/Nearpane.icns")
+               "AGENTS.md", "DEVELOPMENT_CENTER.md", "Resources/Nearpane.icns")
 
 
 def changes(base, target=None):

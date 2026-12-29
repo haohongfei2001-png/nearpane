@@ -61,7 +61,7 @@ def git(*args):
 # Only top-level editorial files. Packaged docs, fixtures, scripts, resources,
 # dependencies and every nested tree (including design assets) remain inputs.
 EDITORIAL = {b"ISSUE_CENTER.md", b"ISSUE_HISTORY.md", b"AGENTS.md", b"DEVELOPMENT_STANDARD.md",
-             b"IMPLEMENTATION_CENTER.md", b"AESTHETIC_CENTER.md",
+             b"DEVELOPMENT_CENTER.md", b"AESTHETIC_CENTER.md",
              b"EFFICIENCY_CENTER.md", b"REVIEW_CENTER.md", b"PRODUCT_CONSTITUTION.md",
              b"PERFORMANCE_EXPERIENCE_CENTER.md", b"PRODUCT_DEFINITION.md", b"README.md"}
 

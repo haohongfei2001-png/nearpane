@@ -26,7 +26,7 @@ Nearpane 是 macOS 桌面伴随式工作台。在主应用旁记事、处理待�
 
 **Dot**　在首行输入或点「粘贴」，确认后点发送，继续在原处提问。原问题留在对话里。右上角省略号提供附件与个人菜单。
 
-从[开发入口](AGENTS.md)进入，由[实现中心](IMPLEMENTATION_CENTER.md)统筹，按[规范索引](docs/governance/README.md)查适用标准。
+**每次开发先读[开发中心](DEVELOPMENT_CENTER.md)**，按[开发入口](AGENTS.md)接续，以[规范索引](docs/governance/README.md)定位负责的中心与专项。
 
 `main` 是长期集成与正式发行基线。独立的 [Beta R4](https://github.com/haohongfei2001-png/nearpane/pull/16) 不进入 Stable 发行范围。
 
