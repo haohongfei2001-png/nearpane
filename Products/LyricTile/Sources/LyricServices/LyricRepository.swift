@@ -371,18 +371,7 @@ public actor LyricRepository {
             fetchedAt: Date(), revisionOrETag: nil, contributorCredit: nil, rights: rights)
         let document = try parser.parse(data, format: format, recording: selection.recording, source: source)
         try ensureCurrent(selection)
-        // A repeat import is already durable. Validate the indexed body before
-        // reusing it. Don't replace it or remove protected earlier revisions.
-        if let file = index.bindings[selection.recording.fingerprint],
-           let existing = try? readDocument(file: file, protected: true, for: selection.recording),
-           existing.source.providerID == "local", existing.originalFormat == format,
-           existing.contentHash == document.contentHash, existing.lanes == document.lanes,
-           existing.instrumental == document.instrumental, existing.sourceTiming == document.sourceTiming {
-            selectionRevision &+= 1
-            return existing
-        }
-        try storeBinding(document, raw: .init(format: format, bytes: data), for: selection.recording)
-        return document
+        return try storeBinding(document, raw: .init(format: format, bytes: data), for: selection.recording)
     }
 
     public func bind(_ document: LyricDomain.Document, to recording: LyricDomain.RecordingIdentity) async throws {
@@ -414,7 +403,7 @@ public actor LyricRepository {
         index.notFoundUntil.removeValue(forKey: negativeCacheKey(recording))
         do { try saveIndex(reclaimAutomaticSpace: true) }
         catch { index = previous; throw error }
-        if let automatic, !index.bindings.values.contains(automatic.file),
+        if let automatic,
            !index.automatic.values.contains(where: { $0.file == automatic.file }) {
             try? removeEnvelope(file: automatic.file)
         }
@@ -455,9 +444,7 @@ public actor LyricRepository {
         cacheEpoch &+= 1
         do {
             try createPrivateDirectory(automaticURL)
-            let protectedNames = Set(index.bindings.values)
-            for file in try FileManager.default.contentsOfDirectory(at: automaticURL, includingPropertiesForKeys: nil)
-                where !protectedNames.contains(file.lastPathComponent) {
+            for file in try FileManager.default.contentsOfDirectory(at: automaticURL, includingPropertiesForKeys: nil) {
                 try removeEnvelope(file: file.lastPathComponent)
             }
         } catch { throw LyricRepositoryError.storageUnavailable }
@@ -665,7 +652,7 @@ public actor LyricRepository {
             // durable. Failed repair must preserve the old on-disk evidence.
             if !index.discardedCacheMetadata,
                let files = try? FileManager.default.contentsOfDirectory(at: automaticURL, includingPropertiesForKeys: nil) {
-                let referenced = Set(index.automatic.values.map(\.file)).union(index.bindings.values)
+                let referenced = Set(index.automatic.values.map(\.file))
                 for file in files where !referenced.contains(file.lastPathComponent) {
                     // This directory may contain unrelated recovery files;
                     // only reap names created by the automatic envelope store.
@@ -736,7 +723,6 @@ public actor LyricRepository {
             guard rename(temp.path, indexURL.path) == 0 else { throw LyricRepositoryError.storageUnavailable }
             let obsolete = Set(index.automatic.values.map(\.file))
                 .subtracting(replacement.automatic.values.map(\.file))
-                .subtracting(replacement.bindings.values)
             index = replacement
             for file in obsolete { try? removeEnvelope(file: file) }
         } catch let error as LyricRepositoryError { throw error }
@@ -775,8 +761,8 @@ public actor LyricRepository {
         var file = filename(document)
         // Never overwrite a committed body before the index is published,
         // even for identical bytes parsed with different settings or metadata.
-        let alreadyReferenced = index.bindings.values.contains(file) ||
-            (!protected && index.automatic.values.contains(where: { $0.file == file }))
+        let alreadyReferenced = protected ? index.bindings.values.contains(file)
+            : index.automatic.values.contains(where: { $0.file == file })
         if alreadyReferenced {
             file = ContentDigest.sha256(file + UUID().uuidString) + ".json"
         }
@@ -784,6 +770,10 @@ public actor LyricRepository {
             try createPrivateDirectory(protected ? protectedURL : automaticURL)
             let data = try JSONEncoder().encode(Envelope(document: document, raw: raw))
             guard data.count <= Self.maximumDocumentBytes else { throw LyricRepositoryError.storageUnavailable }
+            // A detached manual revision may still occupy its original name.
+            if protected, FileManager.default.fileExists(atPath: try safeURL(file: file, protected: true).path) {
+                file = ContentDigest.sha256(file + UUID().uuidString) + ".json"
+            }
             try data.write(to: safeURL(file: file, protected: protected), options: .atomic)
             return (file, data.count)
         } catch { throw LyricRepositoryError.storageUnavailable }
@@ -915,14 +905,26 @@ public actor LyricRepository {
         }
         // Delete superseded/evicted files only once the replacement index
         // is durable. A crash before cleanup is handled on the next open.
-        let retained = Set(index.automatic.values.map(\.file)).union(index.bindings.values)
+        let retained = Set(index.automatic.values.map(\.file))
         for obsolete in Set(previous.automatic.values.map(\.file)).union([file]).subtracting(retained) {
             try? removeEnvelope(file: obsolete)
         }
     }
-    private func storeBinding(_ document: LyricDomain.Document, raw: RawLyricPayload?,
-                              for recording: LyricDomain.RecordingIdentity) throws {
+    @discardableResult private func storeBinding(_ document: LyricDomain.Document, raw: RawLyricPayload?,
+                              for recording: LyricDomain.RecordingIdentity) throws -> LyricDomain.Document {
         let rebound = rebind(document, to: recording)
+        // Both import and online selection are idempotent for a verified
+        // current version. Fetch timestamps are not a content revision.
+        if let file = index.bindings[recording.fingerprint],
+           let saved = try? readDocument(file: file, protected: true, for: recording),
+           saved.source.providerID == rebound.source.providerID,
+           saved.source.providerRecordID == rebound.source.providerRecordID,
+           saved.originalFormat == rebound.originalFormat, saved.contentHash == rebound.contentHash,
+           saved.lanes == rebound.lanes, saved.instrumental == rebound.instrumental,
+           saved.sourceTiming == rebound.sourceTiming, saved.timingLevel == rebound.timingLevel {
+            if active?.fingerprint == recording.fingerprint { selectionRevision &+= 1 }
+            return saved
+        }
         let (file, _) = try writeEnvelope(rebound, raw: raw, protected: true)
         let previous = index
         index.bindings[recording.fingerprint] = file
@@ -937,6 +939,7 @@ public actor LyricRepository {
         }
         // Explicit user ownership wins over an automatic request already suspended on the provider.
         if active?.fingerprint == recording.fingerprint { selectionRevision &+= 1 }
+        return rebound
     }
     private func pruneAutomatic() {
         let now = Date()

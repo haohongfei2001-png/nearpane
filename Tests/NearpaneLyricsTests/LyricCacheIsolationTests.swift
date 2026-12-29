@@ -51,6 +51,32 @@ struct LyricCacheIsolationTests {
         #expect((try? Data(contentsOf: saved)) == bytes)
     }
 
+    @Test func repeatedOnlineChoiceAndClearingNamesakeCachePreserveOneBinding() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+        let store = LyricRepository(storageURL: root, provider: .init(transport: FixtureTransport()))
+        guard case .document(let document) = try await store.resolve(song) else {
+            Issue.record("Missing automatic fixture")
+            return
+        }
+        let saved = root.appendingPathComponent("Bindings")
+        let automatic = root.appendingPathComponent("Automatic")
+        for _ in 0..<12 { try await store.bind(document, to: song.recording) }
+        try await store.setAdvance(300, for: song.recording, document: document)
+        let files = try fm.contentsOfDirectory(atPath: saved.path)
+        try #require(files.count == 1)
+        let original = try Data(contentsOf: saved.appendingPathComponent(files[0]))
+        #expect(fm.fileExists(atPath: automatic.appendingPathComponent(files[0]).path))
+        try await store.clearCache()
+        #expect(!fm.fileExists(atPath: automatic.appendingPathComponent(files[0]).path))
+        let reopened = LyricRepository(storageURL: root, onlineEnabled: false)
+        try await reopened.bind(document, to: song.recording)
+        #expect(try fm.contentsOfDirectory(atPath: saved.path) == files)
+        #expect(try Data(contentsOf: saved.appendingPathComponent(files[0])) == original)
+        #expect(await reopened.adjustment(for: song.recording, document: document)?.userAdvanceMS == 300)
+    }
+
     @Test func redirectedCacheDoesNotPublishAutomaticLyricsAsUserFiles() async throws {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
