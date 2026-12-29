@@ -1049,6 +1049,80 @@ struct TrayDomainTests {
 }
 
 extension TrayDomainTests {
+    @Test(arguments: [ImportBoundary.journalRenamed, .journalSynced, .mediaRenamed, .mediaSynced, .databaseCommitted])
+    func directCaptureReopensWithExactlyOneOriginal(boundary: ImportBoundary) async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let db = dir.appendingPathComponent("queue.sqlite")
+        let output = dir.appendingPathComponent("captures", isDirectory: true)
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        let url = output.appendingPathComponent("." + UUID().uuidString + ".png")
+        try makePNG(url)
+        let bytes = try Data(contentsOf: url)
+        let delivery = try #require(ScreenshotArchiveMedia.PrivateCapture(url, root: dir))
+        let seen = Date(timeIntervalSince1970: 500)
+        do {
+            let store = try QueueStore(databaseURL: db)
+            let importer = PrivateAssetImporter(privateRoot: dir, store: store, fault: { info in
+                if info.boundary == boundary { throw SimulatedImportInterruption(boundary: boundary) }
+            })
+            do {
+                _ = try await importer.adoptCapture(at: url, firstSeenAt: seen) {
+                    ScreenshotArchiveMedia.PrivateCapture(url, root: dir) == delivery
+                }
+                Issue.record("Failed to exercise interrupted capture")
+            } catch let failure as SimulatedImportInterruption { #expect(failure.boundary == boundary) }
+        }
+        let reopened = try QueueStore(databaseURL: db)
+        let importer = PrivateAssetImporter(privateRoot: dir, store: reopened)
+        let report = try await importer.recover()
+        #expect(report.invalid.isEmpty && report.missing.isEmpty)
+        #expect(try await importer.recover().adopted == 0)
+        let rows = try await reopened.assets()
+        #expect(rows.count == 1)
+        let image = try #require(rows.first?.image)
+        #expect(image.firstSeenAt == seen)
+        #expect(await ScreenshotArchiveMedia.shared.originalBytes(image, root: dir) == bytes)
+        let media = dir.appendingPathComponent("media").appendingPathComponent(image.fileName)
+        let attrs = try FileManager.default.attributesOfItem(atPath: media.path)
+        #expect((attrs[.systemFileNumber] as? NSNumber)?.uint64Value == delivery.file.identity.inode)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: output.path).isEmpty)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: dir.appendingPathComponent("staging").path).isEmpty)
+
+        // A separate, deliberate capture of identical pixels is a new occurrence.
+        let next = output.appendingPathComponent(UUID().uuidString + ".png")
+        try bytes.write(to: next)
+        let nextDelivery = try #require(ScreenshotArchiveMedia.PrivateCapture(next, root: dir))
+        let another = try await importer.adoptCapture(at: next, firstSeenAt: seen) {
+            ScreenshotArchiveMedia.PrivateCapture(next, root: dir) == nextDelivery
+        }
+        #expect(another.id != image.id && another.image.sha256 == image.sha256)
+        #expect(try await reopened.assets().count == 2)
+    }
+
+    @Test func interruptedDirectCaptureNeverTakesAnIdenticalReplacement() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let output = dir.appendingPathComponent("captures", isDirectory: true)
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        let url = output.appendingPathComponent(UUID().uuidString + ".png")
+        try makePNG(url)
+        let bytes = try Data(contentsOf: url)
+        let admitted = try #require(ScreenshotArchiveMedia.PrivateCapture(url, root: dir))
+        let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"))
+        let importer = PrivateAssetImporter(privateRoot: dir, store: store, fault: { info in
+            if info.boundary == .journalSynced { try bytes.write(to: url, options: .atomic) }
+        })
+        do {
+            _ = try await importer.adoptCapture(at: url, firstSeenAt: Date()) {
+                ScreenshotArchiveMedia.PrivateCapture(url, root: dir) == admitted
+            }
+            Issue.record("A replacement PNG was moved")
+        } catch CaptureError.unstableFile {}
+        let reopened = PrivateAssetImporter(privateRoot: dir, store: store)
+        #expect(try await reopened.recover().invalid.count == 1)
+        #expect(try await store.assets().isEmpty)
+        #expect(try Data(contentsOf: url) == bytes)
+    }
+
     @Test(arguments: [false, true])
     func privateCaptureRetiresOnlyTheAdmittedOriginalAndSurvivesReopen(hidden: Bool) async throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
@@ -1215,7 +1289,9 @@ extension TrayDomainTests {
             makeSystemCapture: { child }, pin: { throw CancellationError() }, permission: { _,_ in .denied },
             notify: { notifications += 1; await withCheckedContinuation { finish = $0 } }, report: { _ in })
         owner.capture(.system)
-        try makePNG(try #require(child.output))
+        let png = try #require(child.output)
+        try makePNG(png)
+        let capture = try #require(ScreenshotArchiveMedia.PrivateCapture(png, root: dir))
         let end = try #require(child.ended)
         let waiter = Task { await owner.finishWork(); drained = true }
         let callback = Task { await end(0) }
@@ -1226,7 +1302,13 @@ extension TrayDomainTests {
         #expect(owner.hasPendingWork && !drained && child.terminations == 0 && notifications == 1)
         release.resume(); await callback.value; await waiter.value
         #expect(drained && !owner.hasPendingWork)
-        #expect(try await store.assets().count == 1)
+        let saved = try await store.assets()
+        #expect(saved.count == 1)
+        let row = try #require(saved.first)
+        let media = dir.appendingPathComponent("media").appendingPathComponent(row.image.fileName)
+        let attrs = try FileManager.default.attributesOfItem(atPath: media.path)
+        #expect((attrs[.systemFileNumber] as? NSNumber)?.uint64Value == capture.file.identity.inode)
+        #expect(!FileManager.default.fileExists(atPath: png.path))
     }
 
     @Test func disconnectAndImmediateReconnectWaitForTheActualChildExit() async throws {

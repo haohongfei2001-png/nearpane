@@ -559,7 +559,7 @@ actor ScreenshotArchiveMedia {
 extension ScreenshotArchiveMedia {
     /// A capture delivery authorizes at most this one temporary inode. This
     /// snapshot is made in the callback, before scheduling the import task.
-    struct PrivateCapture: Sendable {
+    struct PrivateCapture: Sendable, Equatable {
         let root: URL
         let name: String
         let parent: TrayFileFingerprint.Identity

@@ -739,7 +739,19 @@ struct DomainButtonBoardTests {
             }
             #expect(Self.press(entry))
         }
-        #expect(Self.nodes(in: panel).contains { Self.identifier($0) == "module-reset-order" } == twoButtons)
+        // The reset action follows the disabled cards. AX may only expose
+        // visible children, so inspect the bottom of the actual scroll view.
+        if let content = panel.contentView {
+            for scroll in Self.nativeViews(content).compactMap({ $0 as? NSScrollView }) {
+                guard let doc = scroll.documentView, doc.bounds.height > scroll.contentSize.height else { continue }
+                doc.scrollToEndOfDocument(nil)
+            }
+        }
+        if twoButtons {
+            _ = try await requireNode("module-reset-order", in: panel)
+        } else {
+            #expect(!Self.nodes(in: panel).contains { Self.identifier($0) == "module-reset-order" })
+        }
         #expect(destinations == [BuiltinCatalog.screenshots, BuiltinCatalog.lyrics])
         #expect(!Self.nodes(in: panel).contains { Self.identifier($0)?.hasPrefix("module-favorite-") == true })
     }

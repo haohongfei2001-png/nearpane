@@ -382,9 +382,14 @@
             "patch": "riftlet-presentation-privacy.patch",
             "patchSHA256": "a50514a28463fe97e2e8a17c19c20416ed697f58230d2b56ae8172fd6740b41d",
             "compiledSHA256": "37009bb8397caf02add134445c2a2d7bce56906f6fb08b24379d2cfb6496f0f9"
+          },
+          "PrivateAssetImporter.swift": {
+            "patch": "riftlet-private-capture.patch",
+            "patchSHA256": "f3c8aa05397890b58915cca6c4c2fa2da418a8989262bd2a0a9bfa7573f09871",
+            "compiledSHA256": "ee7841c7be3c762b83d0feb92500058fc1229fa758e818057c89895330696ec0"
           }
         },
-        "compiledSHA256": "f562790c1c511e6229fd2893c148b17e16df070c8fe5b5809a5bda48e80cdeb2"
+        "compiledSHA256": "08fe15ad866a5e1068baa76dec4fcbbdce40cb4f97ec90ae76cf33156b699321"
       },
       "feedbackRetry": {
         "patchSHA256": "ed9705b47ad9668f41110f391254aa5165cbd7bb01d3f0eaade22625288d9ee5",

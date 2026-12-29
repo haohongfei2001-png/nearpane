@@ -414,7 +414,7 @@ final class TrayOwner {
                             return
                         }
                         let delivery = ScreenshotArchiveMedia.PrivateCapture(target, root: self.root)
-                        await self.importCapture(target, directory: output, delivery: delivery, firstSeenAt: Date(),
+                        await self.importCapture(target, delivery: delivery, firstSeenAt: Date(),
                                                  issueRevision: self.captureIssueOrder.admit())
                     }
                     activeCapture = .system
@@ -455,7 +455,7 @@ final class TrayOwner {
                 workCount += 1
                 Task {
                     defer { self.endWork() }
-                    await self.importCapture(capture.sourceURL, directory: output, delivery: delivery, firstSeenAt: firstSeenAt,
+                    await self.importCapture(capture.sourceURL, delivery: delivery, firstSeenAt: firstSeenAt,
                                              source: source, issueRevision: issueRevision)
                 }
                 // This exact PNG is already admitted. Retiring the next
@@ -534,22 +534,16 @@ final class TrayOwner {
         else if let message { report(message) }
     }
 
-    private func importCapture(_ url: URL, directory: URL, delivery: ScreenshotArchiveMedia.PrivateCapture?,
+    private func importCapture(_ url: URL, delivery: ScreenshotArchiveMedia.PrivateCapture?,
                                firstSeenAt: Date, source: RiftArrivalSource? = nil, issueRevision: UInt64) async {
         // Both callers already admitted this completed image and retain a work
         // count. Closing cancels future capture, never a PNG handed over to us.
         do {
-            let row = try await importer.importBuiltInScreenshot(original: url, outputDirectory: directory,
-                                                                firstSeenAt: firstSeenAt)
-            // An earlier import must not dismiss a later capture failure.
-            // Attachment feedback has its own lifetime in the module.
-            let cleaned: Bool
-            if let delivery {
-                cleaned = await ScreenshotArchiveMedia.shared.retireCapture(delivery, image: row.image)
-            } else { cleaned = false }
-            if !cancelled {
-                publishCaptureIssue(cleaned ? nil : "截图已收录，临时原件未能安全清理。", delivery: issueRevision)
+            guard let delivery else { throw CaptureError.privatePathUnsafe }
+            let row = try await importer.adoptCapture(at: url, firstSeenAt: firstSeenAt) {
+                ScreenshotArchiveMedia.PrivateCapture(url, root: delivery.root) == delivery
             }
+            if !cancelled { publishCaptureIssue(nil, delivery: issueRevision) }
             if !cancelled, magnetEnabled, let source {
                 arrived?(.init(id: row.id, ready: ProcessInfo.processInfo.systemUptime, source: .selected(source)))
             }

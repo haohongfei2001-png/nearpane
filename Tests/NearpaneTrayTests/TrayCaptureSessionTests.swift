@@ -1369,11 +1369,15 @@ struct TrayCaptureSessionTests {
         let ticket = try await f.store.beginTraySelection(assetID: id, expectedRevision: row.visibilityRevision, fromHistory: false)
         await f.store.endTraySelection(ticket)
         await f.module.refresh()
-        try #require(f.module.hasRecentHistory)
+        // Using a screenshot no longer removes or reorders it. It becomes
+        // overflow only at its original deadline, with the selector still active.
+        #expect(f.module.visibleIDs == [id])
+        #expect(!f.module.hasRecentHistory)
         let session = f.controller.activeSessionID
         f.module.dismissCaptureMenuIfIdle()
         f.module.visibilityNow = { Date().addingTimeInterval(3600) }
         f.module.recomputeVisibleScreenshots()
+        #expect(f.module.visibleIDs.isEmpty && f.module.hasRecentHistory)
         #expect(f.controller.activeSessionID == session && f.controller.isActive)
         #expect(f.module.expanded && f.module.captureSelection == .region)
         #expect(f.module.slots.contains(.camera))

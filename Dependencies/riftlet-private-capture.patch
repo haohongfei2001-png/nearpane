@@ -1,0 +1,109 @@
+--- PrivateAssetImporter.swift
++++ PrivateAssetImporter.swift
+@@ -29,2 +29,3 @@
+     var externalSource: URL?
++    var captureName: String? // Only a journaled, host-owned PNG may be moved on recovery.
+ }
+@@ -53,3 +54,3 @@
+ /// Durable staging -> durable manifest -> atomic media rename -> SQLite insert.
+-/// The original screenshot is never moved, modified or deleted.
++/// External originals never move. An admitted private PNG is already a complete stage.
+ public actor PrivateAssetImporter {
+@@ -114,2 +115,28 @@
+
++    /// Only the host's completed, privately owned delivery can opt into promotion.
++    /// External imports and the legacy built-in API retain copy semantics.
++    public func adoptCapture(at url: URL, firstSeenAt: Date,
++                             stillOwned: @escaping @Sendable () -> Bool) async throws -> AssetRecord {
++        let signature = try FileSignature.read(at: url)
++        guard try captureStage(url.lastPathComponent, sourceKey: signature.sourceKey).path == url.path,
++              stillOwned() else { throw CaptureError.privatePathUnsafe }
++        let record = try await importStableFile(at: url, signature: signature, origin: .applicationScreenshot,
++                                                firstSeenAt: firstSeenAt, stillOwned: stillOwned)
++        guard record.image.origin == .applicationScreenshot else { throw RiftletError.modeMismatch }
++        return record
++    }
++
++    private func captureStage(_ name: String, sourceKey: String) throws -> URL {
++        let stem = name.dropFirst(name.hasPrefix(".") ? 1 : 0).dropLast(4)
++        let folder = privateRoot.appendingPathComponent("captures", isDirectory: true)
++        let file = folder.appendingPathComponent(name)
++        var parent = stat(), leaf = stat()
++        guard name.hasSuffix(".png"), stem.count == 36, UUID(uuidString: String(stem)) != nil,
++              folder.resolvingSymlinksInPath().path == privateRoot.resolvingSymlinksInPath().appendingPathComponent("captures").path,
++              lstat(folder.path, &parent) == 0, parent.st_mode & S_IFMT == S_IFDIR, parent.st_uid == geteuid(),
++              lstat(file.path, &leaf) == 0, leaf.st_mode & S_IFMT == S_IFREG, leaf.st_uid == geteuid(), leaf.st_nlink == 1,
++              try FileSignature.read(at: file).sourceKey == sourceKey else { throw CaptureError.privatePathUnsafe }
++        return file
++    }
++
+     @discardableResult
+@@ -117,3 +144,3 @@
+                           origin: AssetOrigin = .systemScreenshot,
+-                          firstSeenAt: Date) async throws -> AssetRecord {
++                          firstSeenAt: Date, stillOwned: (@Sendable () -> Bool)? = nil) async throws -> AssetRecord {
+         guard await store.mode != .simulation || origin == .synthetic else { throw RiftletError.modeMismatch }
+@@ -150,6 +177,6 @@
+         }
+-        try capacityCheck(stagingDirectory, signature.size)
++        if stillOwned == nil { try capacityCheck(stagingDirectory, signature.size) }
+
+         let id = UUID()
+-        let stageURL = stagingDirectory.appendingPathComponent(id.uuidString.lowercased() + ".part")
++        let stageURL = stillOwned != nil ? url : stagingDirectory.appendingPathComponent(id.uuidString.lowercased() + ".part")
+         var hasManifest = false
+@@ -159,3 +186,3 @@
+             // Once the durable manifest exists, recovery owns it even if DB/promote fails.
+-            if !hasManifest && !simulatedAbruptExit { try? FileManager.default.removeItem(at: stageURL) }
++            if stillOwned == nil && !hasManifest && !simulatedAbruptExit { try? FileManager.default.removeItem(at: stageURL) }
+         }
+@@ -167,4 +194,12 @@
+             }
+-            let hash = try PrivateFiles.copyAndHash(sourceDescriptor: descriptor, destination: stageURL,
++            let hash: String
++            if let stillOwned {
++                guard stillOwned() else { throw CaptureError.unstableFile }
++                hash = try PrivateFiles.hashContents(descriptor: descriptor, operation: "hash-capture")
++                guard fsync(descriptor) == 0 else { throw CaptureError.io("sync-capture", errno) }
++                try PrivateFiles.syncDirectory(url.deletingLastPathComponent())
++            } else {
++                hash = try PrivateFiles.copyAndHash(sourceDescriptor: descriptor, destination: stageURL,
+                                                     maximumBytes: ValidatedImage.maximumBytes, probe: copyProbe)
++            }
+             guard try FileSignature.read(descriptor: descriptor) == signature,
+@@ -181,3 +216,5 @@
+             // File birthtime is useful for scan order, but is not mislabeled as capture time.
+-            let manifest = ImportManifest(version: 1, image: image, externalSource: origin == .systemScreenshot ? url.standardizedFileURL : nil)
++            let manifest = ImportManifest(version: 1, image: image,
++                externalSource: origin == .systemScreenshot ? url.standardizedFileURL : nil,
++                captureName: stillOwned == nil ? nil : url.lastPathComponent)
+             let manifestURL = journalDirectory.appendingPathComponent(id.uuidString.lowercased() + ".json")
+@@ -191,3 +228,7 @@
+             journaledSources.insert(signature.sourceKey)
++            if let stillOwned {
++                guard stillOwned(), try FileSignature.read(at: url) == signature else { throw CaptureError.unstableFile }
++            }
+             try PrivateFiles.promote(stageURL, to: mediaURL, probe: commitProbe)
++            if stillOwned != nil, try FileSignature.read(at: mediaURL) != signature { throw CaptureError.unstableFile }
+             let record = try await store.importAsset(image)
+@@ -275,3 +316,8 @@
+                 let mediaURL = mediaDirectory.appendingPathComponent(asset.fileName)
+-                let stageURL = stagingDirectory.appendingPathComponent(asset.id.uuidString.lowercased() + ".part")
++                var stageURL = stagingDirectory.appendingPathComponent(asset.id.uuidString.lowercased() + ".part")
++                if let name = manifest.captureName, !FileManager.default.fileExists(atPath: mediaURL.path) {
++                    guard asset.origin == .applicationScreenshot, manifest.externalSource == nil,
++                          try await store.asset(id: asset.id) == nil else { throw CaptureError.invalidManifest }
++                    stageURL = try captureStage(name, sourceKey: asset.sourceKey)
++                }
+                 if verifyUsedMedia, !FileManager.default.fileExists(atPath: mediaURL.path),
+@@ -314,3 +360,10 @@
+                     }
++                    if let name = manifest.captureName {
++                        _ = try captureStage(name, sourceKey: asset.sourceKey)
++                        guard try FileSignature.read(at: stageURL) == signature else { throw CaptureError.unstableFile }
++                    }
+                     try PrivateFiles.promote(stageURL, to: mediaURL, probe: probe)
++                    if manifest.captureName != nil, try FileSignature.read(at: mediaURL) != signature {
++                        throw CaptureError.unstableFile
++                    }
+                 }
