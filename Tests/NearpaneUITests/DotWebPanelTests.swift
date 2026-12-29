@@ -17,7 +17,7 @@ struct DotWebPanelTests {
         }
     }
 
-    @Test func hidingShortcutSuspendsTheBoardWithoutDiscardingTheWebSession() async {
+    @Test func disablingDotStopsTheRendererButTemporarySuspensionOnlyHidesIt() async {
         @MainActor final class Recorder: DotPanelLifecycle {
             var events: [String] = []
             func hide() { events.append("hide") }
@@ -35,9 +35,9 @@ struct DotWebPanelTests {
             #expect(changed)
             panels.update(screens: [])
         }
-        #expect(renderer.events == ["hide"])
+        #expect(renderer.events == ["stop"])
         panels.setSuspended(true)
-        #expect(renderer.events == ["hide", "hide"])
+        #expect(renderer.events == ["stop", "hide"])
         panels.withdrawForTermination()
         #expect(renderer.events.last == "stop")
     }

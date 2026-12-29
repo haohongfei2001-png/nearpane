@@ -91,6 +91,11 @@ import NearpaneCore
     private var process: Process?
     private var input: DotBoardCommands?
     private var shown = false
+    private var moduleEnabled = true
+    func setModuleEnabled(_ enabled: Bool) {
+        moduleEnabled = enabled
+        if !enabled { stop() }
+    }
     private var lastShow = ""
     private weak var boardOwner: DotBoardAnchorView?
     // One complete rail key leaves 58 pt after the 2 + 8 pt surface insets.
@@ -103,6 +108,7 @@ import NearpaneCore
     }
 
     func attach(_ owner: DotBoardAnchorView, command: String) -> Bool {
+        guard moduleEnabled else { return false }
         if boardOwner === owner && isVisible && lastShow == command { return true }
         if let previous = boardOwner, previous !== owner, previous.selection !== owner.selection {
             previous.yieldToAnotherBoard()

@@ -54,6 +54,8 @@ public final class HostSession {
     public private(set) var isRunning = false
     public private(set) var configurationProtected = false
     public private(set) var configurationSaveFailed = false
+    public private(set) var dotDisablePending = false
+    @ObservationIgnored private var dotStopRevision: UInt64 = 0
     public private(set) var providerFailed = false
     public private(set) var lastAction: ActionResult?
     @ObservationIgnored private let store: any ConfigurationStore
@@ -152,6 +154,7 @@ public final class HostSession {
             }
             diagnostics.record(.configurationReadFailed)
         }
+        if dotDisablePending { configuration.showsDotShortcut = false }
         pendingModulePreferences = nil
         modulePreferencesSaveFailed = false
         let storedModules = configuration.modules
@@ -354,7 +357,8 @@ public final class HostSession {
                 var current = modulesToSave.makeIterator()
                 next.modules = next.modules.compactMap { inactive.contains($0.id) ? $0 : current.next() } + Array(current)
             }
-            if next == old, !(clockOnly && clockNeedsAttention) {
+            let stopAtSnapshot = dotStopRevision
+            if next == old, !(clockOnly && clockNeedsAttention), clockOnly || !dotDisablePending {
                 if let modulesToSave, pendingModulePreferences == modulesToSave {
                     pendingModulePreferences = nil
                     if modulePreferencesSaveFailed { configurationSaveFailed = false }
@@ -366,14 +370,19 @@ public final class HostSession {
             do {
                 let valid = try next.validated()
                 if clockOnly { try await store.saveClock(valid) } else { try await store.save(valid) }
-                configuration = valid
+                // An older save may finish after a stop. Never publish its enabled
+                // bit, and never let a clock-only sidecar settle the main file.
+                var effective = valid
+                if !clockOnly && stopAtSnapshot == dotStopRevision { dotDisablePending = false }
+                if dotDisablePending { effective.showsDotShortcut = false }
+                configuration = effective
                 if let modulesToSave, pendingModulePreferences == modulesToSave {
                     pendingModulePreferences = nil
                     modulePreferencesSaveFailed = false
                 }
                 // A clock sidecar write never saved pending module preferences.
-                configurationSaveFailed = modulePreferencesSaveFailed
-                committed(old, valid)
+                configurationSaveFailed = modulePreferencesSaveFailed || dotDisablePending
+                committed(old, effective)
                 if updatePresentation, isRunning { presentationChanged?() }
                 return true
             } catch {
@@ -454,12 +463,19 @@ public final class HostSession {
     }
 
     @discardableResult public func setShowsDotShortcut(_ visible: Bool) async -> Bool {
-        if !visible, isRunning, isPublicRelease, configurationProtected {
+        guard isRunning else { return false }
+        if !visible, !configurationProtected || isPublicRelease {
+            guard configuration.showsDotShortcut || dotDisablePending || configurationSave != nil else { return true }
+            dotStopRevision &+= 1
+            dotDisablePending = true
             configuration.showsDotShortcut = false
             presentationChanged?()
-            return false // stopped for this session only
         }
-        return await persistSettings(change: { $0.showsDotShortcut = visible })
+        let revision = dotStopRevision
+        let saved = await persistSettings(change: { [self] next in
+            next.showsDotShortcut = visible && dotStopRevision == revision
+        })
+        return saved && configuration.showsDotShortcut == visible
     }
 
     @discardableResult public func setShowsMenuBarIcon(_ visible: Bool) async -> Bool {

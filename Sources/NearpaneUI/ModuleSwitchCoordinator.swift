@@ -29,6 +29,9 @@ final class ModuleSwitchCoordinator {
     }
 
     func visibleIssue(_ id: String, host: HostSession) -> String? {
+        if id == DualSurfacePolicy.dot, host.dotDisablePending {
+            return "本次已停用 Dot。设置未保存，重启后可能重新开启。"
+        }
         let issue = issues[id]
         if issue == Self.unsavedPreferenceMessage,
            host.registry.preferences.first(where: { $0.id == id }) == host.configuration.modules.first(where: { $0.id == id }) {
@@ -61,7 +64,9 @@ final class ModuleSwitchCoordinator {
             changing.insert(id)
             defer { changing.remove(id) }
             if !(await host.setShowsDotShortcut(enabled)) {
-                issues[id] = host.configurationProtected ? Self.protectedMessage : "未能保存 Dot 设置，已保留原选择。"
+                if !host.dotDisablePending {
+                    issues[id] = host.configurationProtected ? Self.protectedMessage : "未能保存 Dot 设置，已保留原选择。"
+                }
             }
             return
         }

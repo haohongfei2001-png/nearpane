@@ -5,6 +5,7 @@ import NearpaneCore
 /// All panels share one Host. Secondary controllers are deliberately constructed without domain modules.
 @MainActor public final class DisplayPanels {
     private let dotPanel: any DotPanelLifecycle
+    private var dotModuleEnabled: Bool?
     private let host: HostSession, primary: EdgeWindowController
     private let pointer = WorkspacePointerRegistry()
     private var coordinator = MultiDisplayPresentationCoordinator()
@@ -721,9 +722,12 @@ import NearpaneCore
 
     public func update(screens: [ScreenGeometry], presentingOnly displayID: String? = nil) {
         guard !stopped, !withdrawingForTermination else { return }
-        if !host.configuration.showsDotShortcut || suspended || host.configuration.surfaceHidden {
-            dotPanel.hide()
+        let dotEnabled = host.configuration.showsDotShortcut
+        if dotModuleEnabled != dotEnabled {
+            dotModuleEnabled = dotEnabled
+            dotPanel.setModuleEnabled(dotEnabled)
         }
+        if dotEnabled && (suspended || host.configuration.surfaceHidden) { dotPanel.hide() }
         // A click may unfold the panel once. Later observation ticks must leave it
         // folded if the user subsequently closes the temporary expansion.
         let explicitOpenings = pendingSpaceOpenings

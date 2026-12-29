@@ -425,6 +425,24 @@ struct ConfigurationTests {
         #expect(try Data(contentsOf: url) == corrupt)
     }
 
+    @Test func dotStopsBeforeWritingAndOnlyAFullSuccessfulSaveSettlesTheChoice() async throws {
+        let store = DotWriteFixture()
+        let host = HostSession(store: store, includeSampleModules: false, publicRelease: true)
+        await host.start()
+        defer { host.stop() }
+        try #require(host.configuration.showsDotShortcut)
+        store.reject = true
+        #expect(await !host.setShowsDotShortcut(false))
+        #expect(!host.configuration.showsDotShortcut && host.dotDisablePending)
+        #expect(await !host.setShowsDotShortcut(true))
+        #expect(!host.configuration.showsDotShortcut && host.dotDisablePending)
+        store.reject = false
+        #expect(await host.setShowsMenuBarIcon(!host.configuration.showsMenuBarIcon))
+        #expect(!host.dotDisablePending && !store.value.showsDotShortcut)
+        #expect(await host.setShowsDotShortcut(true))
+        #expect(host.configuration.showsDotShortcut && store.value.showsDotShortcut)
+    }
+
     @Test func testSaveFailureDoesNotTerminateHostOrChangeEffectiveConfiguration() async {
         let host = HostSession(store: FailingSaveStore())
         await host.start()
@@ -435,6 +453,17 @@ struct ConfigurationTests {
         #expect(host.isRunning)
         #expect(host.configuration == before)
         host.stop()
+    }
+}
+
+@MainActor private final class DotWriteFixture: ConfigurationStore {
+    var reject = false
+    var value = HostConfiguration()
+    init() { value.showsDotShortcut = true }
+    func load() async throws -> HostConfiguration { value }
+    func save(_ configuration: HostConfiguration) async throws {
+        if reject { throw SampleFailure.injected }
+        value = configuration
     }
 }
 
