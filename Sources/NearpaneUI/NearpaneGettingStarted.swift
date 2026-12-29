@@ -145,8 +145,8 @@ struct NearpaneGettingStarted: View {
               language.text("记事本和待办保存在本机。随应用提供的截图板和音乐板可在「模块」中离线恢复。停用保留本机历史。在线歌词和更新需要联网。",
                 "Notes and tasks are stored on this Mac. In Modules, you can restore the bundled screenshot and music tools offline. Turning a tool off keeps its history. Online lyrics and updates need a connection."))
         topic(language.text("共享屏幕", "Share your screen"),
-              language.text("共享前从「设置 → 关于与更新」打开「演示模式」，隐藏侧栏和主窗口。请自行检查其他应用和已经共享的画面。",
-                "Before sharing, choose 演示模式 in 设置 → 关于与更新 to hide the sidebar and main window. Check other apps and anything already shared separately."))
+              language.text("共享前从 Nearpane 菜单选择「开始演示模式」，隐藏侧栏和主窗口。请自行检查其他应用和已经共享的画面。",
+                "Before sharing, choose Start Presentation (开始演示模式) in the Nearpane menu to hide the sidebar and main window. Check other apps and anything already shared separately."))
         topic(language.text("保存与重装", "Back up, uninstall or reinstall"),
               language.text("请在「设置 → 数据与存储」备份。语音默认不备份，可另选已保存的文字或文字与原音，不含草稿和历史修订。正常退出后，在「应用程序」中将 Nearpane 移到废纸篓。移除应用会保留本机资料。重装时把官网安装包中的 Nearpane 拖回「应用程序」。",
                 "Back up in 设置 → 数据与存储. Saved transcripts and audio are optional. Drafts and previous revisions are excluded. Quit normally and move Nearpane from Applications to the Trash. This leaves local data in place. To reinstall, drag Nearpane from the official download back into Applications."))

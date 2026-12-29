@@ -1315,6 +1315,13 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
 
     private func installMenu() {
         let menu = makeStatusMenu()
+        if let app = NSApp.mainMenu?.items.first?.submenu, app.title == "Nearpane",
+           !app.items.contains(where: { $0.identifier == Self.surfaceCommandID }) {
+            // Keep AppKit's Quit command and keyboard equivalents. The same
+            // commands remain reachable when the status icon is hidden.
+            app.delegate = self
+            installSurfaceCommands(in: app, at: 0)
+        }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NearpaneMenuBarIcon.image()
         item.button?.toolTip = "Nearpane"
@@ -1341,6 +1348,39 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
 
     private static let surfaceCommandID = NSUserInterfaceItemIdentifier("nearpane.surface")
 
+    private static let pauseCommandID = NSUserInterfaceItemIdentifier("nearpane.pause")
+    private static let privacyCommandID = NSUserInterfaceItemIdentifier("nearpane.presentation")
+
+    func installSurfaceCommands(in menu: NSMenu, at index: Int) {
+        func command(_ offset: Int, _ id: NSUserInterfaceItemIdentifier, _ title: String, _ action: Selector?) -> NSMenuItem {
+            let item = menu.insertItem(withTitle: title, action: action, keyEquivalent: "", at: index + offset)
+            item.target = self
+            item.identifier = id
+            return item
+        }
+        _ = command(0, Self.surfaceCommandID, "侧栏最小化", #selector(minimizeSidebar))
+        let pause = command(1, Self.pauseCommandID, "暂停侧栏与避让", nil)
+        pause.submenu = pauseDurations()
+        _ = command(2, Self.privacyCommandID, "开始演示模式", #selector(beginPresentation))
+    }
+
+    private func pauseDurations() -> NSMenu {
+        let menu = NSMenu()
+        for (label, seconds) in [("15 分钟", 900), ("1 小时", 3600), ("直到重新启动", 0)] {
+            let item = menu.addItem(withTitle: label, action: #selector(startPause(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = seconds
+        }
+        return menu
+    }
+
+    @objc private func startPause(_ item: NSMenuItem) {
+        guard !presentationPause.isActive, [0, 900, 3600].contains(item.tag) else { return }
+        pauseSidebar(for: item.tag == 0 ? nil : .seconds(item.tag))
+    }
+
+    @objc private func beginPresentation() { pauseSidebar(for: nil, privacy: true) }
+
     func makeStatusMenu() -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
@@ -1352,7 +1392,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
         _ = action("打开 Nearpane", #selector(openMainWindow))
         _ = action("设置", #selector(showGeneralSettings))
-        action("侧栏最小化", #selector(minimizeSidebar)).identifier = Self.surfaceCommandID
+        installSurfaceCommands(in: menu, at: menu.numberOfItems)
         presentationPause.changed = { [weak self] in self?.applyDesktopSessionState() }
         menu.addItem(.separator())
         _ = action("检查更新", #selector(checkForUpdates))
@@ -1409,9 +1449,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
-        updateEntryGroup(in: menu)
+        if menu.supermenu == nil { updateEntryGroup(in: menu) }
         for item in menu.items {
-            item.isHidden = presentationPause.isPrivate && item.identifier != Self.surfaceCommandID && item.action != #selector(quit)
+            item.isHidden = presentationPause.isPrivate && item.identifier != Self.privacyCommandID
+                && item.action != #selector(quit) && item.action != #selector(NSApplication.terminate(_:))
         }
         if let settings = menu.items.first(where: { $0.action == #selector(showGeneralSettings) }) {
             let issue = modules?.boundary?.actionableAdjustmentIssue
@@ -1423,11 +1464,22 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         // Bind the intent shown when tracking began. A timer, Space change or
         // presentation transition can invalidate it before AppKit dispatches it.
         let minimized = panels?.isSidebarMinimized == true
-        entry.title = presentationPause.resumeTitle ?? (minimized ? "恢复侧栏" : "侧栏最小化")
-        if presentationPause.isPrivate { entry.action = #selector(endPresentation) }
-        else if presentationPause.pausesAvoidance { entry.action = #selector(resumeAvoidance) }
-        else { entry.action = minimized ? #selector(restoreSidebar) : #selector(minimizeSidebar) }
-        entry.isEnabled = host?.isRunning == true || presentationPause.isActive
+        entry.title = minimized ? "恢复侧栏" : "侧栏最小化"
+        entry.action = minimized ? #selector(restoreSidebar) : #selector(minimizeSidebar)
+        entry.isEnabled = host?.isRunning == true && !presentationPause.isActive
+        if let pause = menu.items.first(where: { $0.identifier == Self.pauseCommandID }) {
+            let paused = presentationPause.pausesAvoidance
+            pause.title = paused ? "恢复侧栏与避让" : "暂停侧栏与避让"
+            if paused { pause.submenu = nil }
+            pause.action = paused ? #selector(resumeAvoidance) : nil
+            if !paused, pause.submenu == nil { pause.submenu = pauseDurations() }
+            pause.isEnabled = paused || host?.isRunning == true
+        }
+        if let privacy = menu.items.first(where: { $0.identifier == Self.privacyCommandID }) {
+            privacy.title = presentationPause.isPrivate ? "结束演示模式" : "开始演示模式"
+            privacy.action = presentationPause.isPrivate ? #selector(endPresentation) : #selector(beginPresentation)
+            privacy.isEnabled = presentationPause.isPrivate || host?.isRunning == true
+        }
     }
 
     @objc private func openMainWindow() { requestMainWindow() }
@@ -2109,15 +2161,6 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         Form {
             Section { BundledDomainVersions() }
             if let updater { ApplicationUpdateSettings(updater: updater) }
-            Section("临时隐藏") {
-                Menu("暂停侧栏与避让") {
-                    Button("15 分钟") { [weak self] in self?.pauseSidebar(for: .seconds(900)) }
-                    Button("1 小时") { [weak self] in self?.pauseSidebar(for: .seconds(3600)) }
-                    Button("直到重新启动") { [weak self] in self?.pauseSidebar(for: nil) }
-                }
-                Button("演示模式") { [weak self] in self?.pauseSidebar(for: nil, privacy: true) }
-                    .help("隐藏侧栏和主窗口，暂停系统截图收录。请从菜单栏结束演示。")
-            }
             Section("帮助与恢复") {
                 Button("数据与存储…") { [weak self] in self?.showPersonalData() }
                 Button("使用帮助") { [weak self] in self?.showGettingStarted() }
