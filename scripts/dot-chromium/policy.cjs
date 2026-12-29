@@ -18,8 +18,10 @@ exports.loginInfo = url => {
     return { hint: '', handoff: true }
   if (url.hostname === 'auth.openai.com' && url.pathname === '/oauth/authorize')
     return { hint: '', authorization: true }
-  if (url.hostname === 'appleid.apple.com' || url.hostname === 'account.apple.com')
-    return { hint: '请用 Apple 账户密码登录，暂不支持通行密钥。' }
+  if (url.hostname === 'appleid.apple.com' || url.hostname === 'account.apple.com') {
+    const appleAuthorization = url.hostname === 'appleid.apple.com' && url.pathname === '/auth/authorize'
+    return { hint: '此窗口暂不支持通行密钥。', appleAuthorization }
+  }
   if (['auth.openai.com', 'auth0.openai.com', 'auth.chatgpt.com'].includes(url.hostname) ||
       url.pathname === '/auth' || url.pathname.startsWith('/auth/'))
     return { hint: '' }

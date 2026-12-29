@@ -467,6 +467,7 @@ function render() {
   // A microphone grant outlives a call. It is not a recording indicator.
   const notice = message || page.stalled || page.slow || provider || (micAllowed ? '本页可用麦克风' : '')
   const label = message ? '知道了' : micAllowed ? '撤销并重载' : popup ? '返回' : page.paintingError ? '重新打开' :
+    page.login && notice ? '返回 dot' :
     (page.stalled || page.slow) && page.resumeURL ? '重新载入' : page.hint || page.stalled ? '重新开始' : notice ? '返回 dot' : ''
   panel.setTitle(page.host ? 'dot · ' + page.host : 'Nearpane · dot')
   const action = message ? 'dismiss' : micAllowed ? 'revoke' : 'back'
@@ -544,7 +545,8 @@ async function recoverPage(returnHome = false, back = false) {
         permission !== voiceEpoch || allowed !== micAllowed) return
     // Only status-bar actions belong to the notice that offered them.
     // A download banner expiring does not invalidate a separate menu click.
-    if (!returnHome && !back && ((!page.stalled && !page.slow && !page.paintingError) || revision !== actionRevision)) return
+    if (!returnHome && !back && ((!page.login && !page.stalled && !page.slow && !page.paintingError) ||
+        revision !== actionRevision)) return
   }
   if (back) {
     if (page.webContents.navigationHistory?.canGoBack()) page.webContents.navigationHistory.goBack()
@@ -795,9 +797,12 @@ function createPage(options = {}, child = false) {
       page.stalled = ''
       page.host = u.hostname
       const previousRoute = page.resumeURL
-      page.resumeURL = conversationReturnURL(url, home)
       const wasLogin = page.login
       page.login = loginInfo(u)
+      // Keep only the already sanitized Dot destination during sign-in.
+      // A callback, sign-out or unknown route must retire the old target.
+      if (!page.login?.handoff && !page.login?.authorization && !page.login?.appleAuthorization)
+        page.resumeURL = conversationReturnURL(url, home)
       if (!sameDocument) page.draftAtRisk = false
       else updateStyle()
       if (!sameDocument || page.login || !page.resumeURL ||
