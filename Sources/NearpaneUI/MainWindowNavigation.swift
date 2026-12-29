@@ -127,6 +127,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         var taskFilter = "all"
         var pendingTaskStep: Int?
         var taskScrollID: UUID?
+        var wordScrollID: UUID?
         var unfilteredTaskID: UUID?
         struct Viewport: Equatable {
             let request: NotebookTaskSearch.Request
@@ -408,7 +409,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         notebookBookmarks[page]
     }
     func rememberNotebookBookmark(_ bookmark: NotebookBookmark, for page: SettingsPage) {
-        guard page == .memoArchive || page == .tasksArchive else { return }
+        guard page == .memoArchive || page == .tasksArchive || page == .wordArchive else { return }
         notebookBookmarks[page] = bookmark
     }
     public func showNotebookLibrary(_ kind: String = "all", recordID: UUID? = nil) {

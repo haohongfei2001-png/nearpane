@@ -23,6 +23,7 @@ struct NotebookLibraryView: View {
     @ViewState private var handledLinkRevision: UInt64?
     @ViewState private var focusRevision: UInt64 = 0
     @ViewState private var pendingRemoval: UUID?
+    @ViewState private var wordScrollID: UUID?
     @ViewState private var showsSearch = false
     // Restoring a query restores its results, not a new request to start typing.
     @ViewState private var openingSearch = false
@@ -71,6 +72,10 @@ struct NotebookLibraryView: View {
         // Mount the intended list on the first layout. Replacing All with
         // Completed in onAppear can reset a scroll already applied by SwiftUI.
         // A retained view still reads the latest bookmark when it reappears.
+        if kind == .vocabulary, let saved = navigation?.notebookBookmark(for: .wordArchive) {
+            _query = ViewState(initialValue: saved.query)
+            _wordScrollID = ViewState(initialValue: saved.wordScrollID)
+        }
         if kind == .tasks, let saved = navigation?.notebookBookmark(for: .tasksArchive) {
             _taskFilter = ViewState(initialValue: TaskFilter(rawValue: saved.taskFilter) ?? .all)
             _query = ViewState(initialValue: saved.query)
@@ -802,7 +807,9 @@ struct NotebookLibraryView: View {
                             Divider().opacity(0.5)
                         }
                     }
+                    .scrollTargetLayout()
                 }
+                .scrollPosition(id: $wordScrollID, anchor: .top)
                 .scrollIndicators(.never)
             }
         }
@@ -835,13 +842,22 @@ struct NotebookLibraryView: View {
         .frame(width: 86, height: 28, alignment: .trailing)
     }
 
-    private var archivePage: SettingsPage { kind == .tasks ? .tasksArchive : .memoArchive }
+    private var archivePage: SettingsPage {
+        switch kind {
+        case .notes: .memoArchive
+        case .tasks: .tasksArchive
+        case .vocabulary: .wordArchive
+        }
+    }
 
     private func restoreNavigation() {
-        guard kind != .vocabulary else { return }
         if let bookmark = navigation?.notebookBookmark(for: archivePage) {
             openingSearch = false
             query = bookmark.query
+            if kind == .vocabulary {
+                wordScrollID = bookmark.wordScrollID
+                return
+            }
             showsSearch = !query.isEmpty
             selectedDate = bookmark.selectedDate
             targetBlockID = bookmark.targetBlockID
@@ -869,7 +885,10 @@ struct NotebookLibraryView: View {
     private func rememberNavigation() {
         openingSearch = false
         pendingFindTerm = nil
-        guard kind != .vocabulary else { return }
+        if kind == .vocabulary {
+            navigation?.rememberNotebookBookmark(.init(query: query, wordScrollID: wordScrollID), for: archivePage)
+            return
+        }
         // A pending query or Return belongs to the next results, not the
         // still-mounted rows. Those rows may have the same IDs as the hits.
         let savePosition = pendingTaskStep == nil

@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 SUITES = """DotWebPanelTests BoardDragGestureTests CompactRailPlacementTests WorkspacePanelTests
 DomainButtonBoardTests FullscreenRailAnchoringTests PanelResizeGripTests
+PreferenceInteractionTests LibraryToolbarContinuityTests
 DesktopRosterPresentationTests PreferenceAccessibilityTests PaneAppearanceTests SidebarVisualV2RenderTests
 WorkbenchVisualPolicyTests SettingsPlacementPersistenceTests SettingsPreferencePersistenceTests
 TrayCaptureSessionTests WindowCaptureBackendTests CaptureConsentTests TrayThumbnailTests
@@ -208,6 +209,7 @@ class DevTests(unittest.TestCase):
 
     def test_targeted_coverage(self):
         for group, suite in (("visual", "PaneAppearanceTests"), ("panel", "CompactRailPlacementTests"),
+                             ("visual", "PreferenceInteractionTests"), ("visual", "LibraryToolbarContinuityTests"),
                              ("visual", "SettingsPlacementPersistenceTests"), ("visual", "DesktopRosterPresentationTests"),
                              ("screenshot", "TrayWarehouseTests"), ("screenshot", "TrayCaptureSessionTests"),
                              ("screenshot", "WindowCaptureBackendTests")):

@@ -93,6 +93,19 @@ struct LibraryToolbarContinuityTests {
         #expect(book.contents.words.count == 1)
     }
 
+    @Test func switchingArchivesKeepsWordAndPaperBookmarksIndependent() {
+        let navigation = SettingsNavigation()
+        let word = UUID()
+        navigation.rememberNotebookBookmark(.init(query: "清晨"), for: .memoArchive)
+        navigation.rememberNotebookBookmark(.init(query: "咖啡", wordScrollID: word), for: .wordArchive)
+        navigation.showGeneral()
+        navigation.showNotebookLibrary("vocabulary")
+        #expect(navigation.notebookBookmark(for: .wordArchive)?.query == "咖啡")
+        #expect(navigation.notebookBookmark(for: .wordArchive)?.wordScrollID == word)
+        #expect(navigation.notebookBookmark(for: .memoArchive)?.query == "清晨")
+        #expect(navigation.notebookBookmark(for: .tasksArchive) == nil)
+    }
+
     private func element<T: NSView>(_ id: String, as type: T.Type, in root: NSView) -> T? {
         if let node = root as? T, node.accessibilityIdentifier() == id { return node }
         for child in root.subviews {
