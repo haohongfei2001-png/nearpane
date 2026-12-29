@@ -208,6 +208,17 @@ struct ModuleManagementView: View {
                                         }
                                     }
                                     if !page.buttons.isEmpty { entries(page) }
+                                    if page.movableButtons.count > 1 {
+                                        Button {
+                                            Task { await host.restoreDefaultModuleOrder() }
+                                        } label: {
+                                            Text("恢复默认排列").font(.system(size: 12))
+                                                .padding(.horizontal, 4).frame(minHeight: 28).contentShape(Rectangle())
+                                        }
+                                        .buttonStyle(.plain).foregroundStyle(host.configuration.accent.color)
+                                        .disabled(host.configurationProtected)
+                                        .accessibilityIdentifier("module-reset-order")
+                                    }
                                 }
                                 .padding(.top, page.enabled.count == 4 ? layout.moduleLead : 0)
                             }
@@ -216,12 +227,6 @@ struct ModuleManagementView: View {
                         case .disabled:
                             inactive("未启用", page.disabled, candidates: historyCandidates)
                         }
-                    }
-                    if page.movableButtons.count > 1 {
-                        Button("恢复默认排列") { Task { await host.restoreDefaultModuleOrder() } }
-                            .font(.system(size: 12)).buttonStyle(.plain).foregroundStyle(host.configuration.accent.color)
-                            .disabled(host.configurationProtected)
-                            .accessibilityIdentifier("module-reset-order")
                     }
                 }
                 .padding(.horizontal, layout.gutter).padding(.bottom, 24)

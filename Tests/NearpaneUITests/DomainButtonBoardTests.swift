@@ -739,16 +739,10 @@ struct DomainButtonBoardTests {
             }
             #expect(Self.press(entry))
         }
-        // The reset action follows the disabled cards. AX may only expose
-        // visible children, so inspect the bottom of the actual scroll view.
-        if let content = panel.contentView {
-            for scroll in Self.nativeViews(content).compactMap({ $0 as? NSScrollView }) {
-                guard let doc = scroll.documentView, doc.bounds.height > scroll.contentSize.height else { continue }
-                doc.scrollToEndOfDocument(nil)
-            }
-        }
+        // Reset belongs to the sortable entries, before inactive modules.
         if twoButtons {
-            _ = try await requireNode("module-reset-order", in: panel)
+            let reset = try await requireNode("module-reset-order", in: panel)
+            #expect(Self.value(reset, "accessibilityRole") as? String == NSAccessibility.Role.button.rawValue)
         } else {
             #expect(!Self.nodes(in: panel).contains { Self.identifier($0) == "module-reset-order" })
         }

@@ -31,8 +31,10 @@ import struct NearpaneCore.WorkbenchViewport
     var requests: [InteractiveScreenshotRequest] = []
     var cancellations = 0
     var latestFile: URL?
+    private(set) var outputDirectory: URL?
     func capture(_ request: InteractiveScreenshotRequest, outputDirectory: URL) async throws -> InteractiveScreenshotFile {
         requests.append(request)
+        self.outputDirectory = outputDirectory
         return try await withCheckedThrowingContinuation { pending = $0 }
     }
     func cancel() { cancellations += 1 }
@@ -183,9 +185,26 @@ struct TrayCaptureSessionTests {
         #expect(f.output.requests.count == 1)
         #expect(f.output.requests.first?.target.rect == CGRect(x: 100, y: 200, width: 150, height: 100))
         #expect(f.output.requests.first?.target.quartzRect == CGRect(x: 100, y: 600, width: 150, height: 100))
-        try f.output.finish(in: f.root)
+        try f.output.finish(in: #require(f.output.outputDirectory))
         try await until { f.module.rows.count == 1 }
         #expect(f.controller.isActive && f.module.captureSelection == .region)
+        await f.close()
+    }
+
+    @Test func outOfDirectoryCallbackNeverMovesOrAdoptsAnUnownedOriginal() async throws {
+        let f = try CaptureFixture()
+        try await f.open()
+        f.controller.pointerDown(at: CGPoint(x: 100, y: 200))
+        f.controller.pointerDragged(to: CGPoint(x: 240, y: 290))
+        f.controller.pointerUp(at: CGPoint(x: 250, y: 300))
+        try await until { f.output.pending != nil }
+        try f.output.finish(in: f.root)
+        let file = try #require(f.output.latestFile)
+        let bytes = try Data(contentsOf: file)
+        try await until { f.module.issue?.contains("原文件已保留") == true }
+        let persisted = try await f.store.assets(includeUsed: true)
+        #expect(f.module.rows.isEmpty && persisted.isEmpty)
+        #expect(try Data(contentsOf: file) == bytes)
         await f.close()
     }
 
@@ -1744,7 +1763,7 @@ struct TrayCaptureSessionTests {
         try await until { f.output.pending != nil }
         #expect(f.output.requests.first?.target.window == moved)
         windows = [.init(id: 41, ownerPID: 2026, rect: CGRect(x: 104, y: 204, width: 420, height: 250))]
-        try f.output.finish(in: f.root)
+        try f.output.finish(in: #require(f.output.outputDirectory))
         try await until { f.module.rows.count == 1 }
         #expect(f.controller.isActive && f.module.captureSelection == .window)
         await f.close()
@@ -1789,7 +1808,7 @@ struct TrayCaptureSessionTests {
         f.controller.pointerUp(at: CGPoint(x: 550, y: 150))
         try await until { f.output.pending != nil }
         #expect(f.output.requests.first?.target.window?.id == second.id)
-        try f.output.finish(in: f.root)
+        try f.output.finish(in: #require(f.output.outputDirectory))
         try await until { f.module.rows.count == 1 }
         await f.close()
     }
@@ -1802,7 +1821,7 @@ struct TrayCaptureSessionTests {
         f.controller.pointerUp(at: CGPoint(x: 200, y: 300))
         try await until { f.output.pending != nil }
         windows = [.init(id: 41, ownerPID: 9090, rect: windows[0].rect)]
-        try f.output.finish(in: f.root)
+        try f.output.finish(in: #require(f.output.outputDirectory))
         try await until { f.module.issue != nil }
         #expect(f.module.issue == InteractiveScreenshotError.selectedWindowUnavailable.localizedDescription)
         let persisted = try await f.store.assets(includeUsed: true)
