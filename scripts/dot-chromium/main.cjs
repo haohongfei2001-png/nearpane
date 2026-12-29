@@ -930,6 +930,9 @@ function createPage(options = {}, child = false) {
       const url = new URL(event.url)
       if (url.protocol === 'https:' && /^[a-z0-9.-]{1,80}$/.test(url.hostname)) host = url.hostname
     } catch {}
+    // A denied redirect ends this attempt. The error action starts clean,
+    // unlike a deliberate return from an active provider authorization.
+    page.resumeURL = undefined
     failed(false, host ? `登录已中断，未允许跳转至 ${host}。` : '登录已中断，未允许打开此链接。')
   }
   wc.on('will-frame-navigate', event => {

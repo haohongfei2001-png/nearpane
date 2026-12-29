@@ -449,6 +449,27 @@ test('manual sign-in stays reachable when no redirect starts, including after ca
   assert.ok(page.visible && page.login)
 })
 
+test('a rejected provider redirect retires the previous Dot even after a verification page', async () => {
+  for (const verification of [false, true]) {
+    const {wc, page, prevented, run, loads, commit} = signInFixture()
+    const previous = verification ? 'https://chatgpt.com/dots?id=abcdef0123456789abcdef0123456789' :
+      'https://chatgpt.com/dots/slow'
+    commit(previous)
+    commit('https://chatgpt.com/auth/login_with?state=private')
+    if (verification) commit(authorize)
+    assert.equal(page.resumeURL, previous)
+    assert.equal(prevented('will-redirect', 'https://untrusted.example/secret?code=private'), true)
+    wc.emit('did-fail-load', {}, -3, '', '', true)
+    wc.emit('did-stop-loading')
+    assert.ok(page.paintingError && !page.visible)
+    assert.equal(page.resumeURL, undefined)
+    assert.equal(run('JSON.parse(actionIdentity)[2]'), '重新打开')
+    assert.deepEqual(loads, [])
+    await run('recoverPage()')
+    assert.deepEqual(loads, ['https://chatgpt.com/dots'])
+  }
+})
+
 test('a denied login redirect offers a clean restart and never replays credentials', async () => {
   for (const name of ['will-frame-navigate','will-redirect']) {
     const {wc, page, prevented, run, loads} = signInFixture()
