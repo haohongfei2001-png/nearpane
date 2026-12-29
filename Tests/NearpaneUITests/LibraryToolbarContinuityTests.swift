@@ -6,7 +6,7 @@ import Testing
 
 @MainActor @Suite(.serialized)
 struct LibraryToolbarContinuityTests {
-    @Test(arguments: ["notes", "manual-scroll", "vocabulary"])
+    @Test(arguments: ["notes", "immediate", "manual-scroll", "vocabulary"])
     func compactSearchOwnsInputWithoutMovingOrEditingTheDocument(mode: String) async throws {
         let vocabulary = mode == "vocabulary"
         _ = NSApplication.shared
@@ -47,6 +47,12 @@ struct LibraryToolbarContinuityTests {
             paperFrame = viewport.convert(viewport.bounds, to: nil)
             try #require(panel.makeFirstResponder(paper))
             if let container = paper.textContainer { paper.layoutManager?.ensureLayout(for: container) }
+            if mode != "immediate" {
+                await withCheckedContinuation { continuation in
+                    DispatchQueue.main.async { continuation.resume() }
+                }
+                host.layoutSubtreeIfNeeded()
+            }
             viewport.contentView.scroll(to: CGPoint(x: 0, y: 720))
             viewport.reflectScrolledClipView(viewport.contentView)
             try #require(open.accessibilityPerformPress())
@@ -59,7 +65,7 @@ struct LibraryToolbarContinuityTests {
         if let paper = element("notebook-editor-document", as: NotebookTextEditor.TextView.self, in: host) {
             let viewport = try #require(paper.enclosingScrollView)
             readingOrigin = viewport.contentView.bounds.origin
-            try #require(readingOrigin.y > 500)
+            try #require(abs(readingOrigin.y - 720) < 1, "Before find: \(readingOrigin)")
         }
         let query = vocabulary ? "咖啡" : "清晨"
         receiver.insertText(query, replacementRange: NSRange(location: NSNotFound, length: 0))
@@ -82,7 +88,8 @@ struct LibraryToolbarContinuityTests {
             let close = try #require(element("notebook-close-search", as: NativeActionButton.Button.self, in: host))
             try #require(close.accessibilityPerformPress())
             try await settle(host) { element("notebook-show-search", as: NativeActionButton.Button.self, in: host) != nil }
-            #expect(abs(viewport.contentView.bounds.minY - readingOrigin.y) < 1)
+            let offset = viewport.contentView.bounds.minY - readingOrigin.y
+            #expect(abs(offset) < 1, "Expected \(readingOrigin.y), got \(viewport.contentView.bounds.minY)")
         } else {
             #expect(book.words(matching: receiver.string).map(\.source) == ["Coffee"])
             let clear = try #require(element(actionID, as: NativeActionButton.Button.self, in: host))

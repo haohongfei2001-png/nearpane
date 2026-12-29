@@ -112,7 +112,12 @@ struct MainWindowPermissions: View {
                 }
             }
             Spacer(minLength: 12)
+            // Keep the status independently reachable at the same height
+            // as its adjacent action, including when the label is very short.
             Text(status).font(.callout).foregroundStyle(.secondary).fixedSize()
+                .frame(minHeight: 28).contentShape(Rectangle())
+                .accessibilityElement(children: .ignore)
+                .accessibilityAddTraits(.isStaticText)
                 .accessibilityLabel(requirement.title)
                 .accessibilityValue(status)
                 .accessibilityIdentifier(identifier)

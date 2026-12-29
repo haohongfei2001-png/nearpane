@@ -390,8 +390,12 @@ struct NotebookTextEditor: NSViewRepresentable {
                 scroll.attachWritingPage(notebook, document: showsWritingDate)
             }
             if !isSidebarEditor {
-                DispatchQueue.main.async { [weak editor] in
-                    guard let editor, editor.selectedRange() == selected else { return }
+                // A new paper can already have been scrolled or searched
+                // by the time the deferred first layout reaches the caret.
+                let initialOrigin = scroll.contentView.bounds.origin
+                DispatchQueue.main.async { [weak editor, weak scroll] in
+                    guard let editor, let scroll, editor.selectedRange() == selected,
+                          scroll.contentView.bounds.origin == initialOrigin else { return }
                     editor.scrollRangeToVisible(selected)
                 }
             }
