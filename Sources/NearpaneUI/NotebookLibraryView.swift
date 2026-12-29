@@ -123,7 +123,7 @@ struct NotebookLibraryView: View {
         let title = switch kind {
         case .notes: "暂时无法打开记事本"
         case .tasks: "暂时无法打开待办"
-        case .vocabulary: "暂时无法打开生词本"
+        case .vocabulary: "暂时无法打开单词本"
         }
         return VStack(spacing: 12) {
             WorkbenchGlyph(kind == .tasks ? .todo : .note, size: 28)
@@ -140,15 +140,40 @@ struct NotebookLibraryView: View {
         .accessibilityIdentifier("notebook-library-unavailable")
     }
 
+    // Keep the magnifier, field and clear target on one baseline. Swapping
+    // the notebook's focus-safe proxy for its editor must not change the shell.
+    private func searchBar<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        HStack(spacing: 7) {
+            LibrarySearchGlyph()
+            content()
+        }
+        .padding(.leading, 10).padding(.trailing, 2)
+        .frame(width: layout.searchWidth, height: 32)
+        .modifier(LibrarySearchChrome())
+    }
+
+    private func writingLabel(_ title: String, symbol: String) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: symbol)
+            if !compact { Text(title) }
+        }
+        .font(.system(size: 13, weight: .medium))
+        .foregroundStyle(BoardSymbolStyle(accent: .accentColor, fallback: .primary))
+        .frame(width: compact ? 32 : 72, height: 32)
+        .background(Color.accentColor.opacity(0.10), in: Capsule())
+        .contentShape(Capsule())
+    }
+
     private var timeline: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Text("记事本").font(.system(size: 23, weight: .semibold)).fixedSize().accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 4)
                 if showsSearch {
-                    if !compact && !searchRequest.query.isEmpty { searchResults }
-                    HStack(spacing: 8) {
-                        LibrarySearchGlyph()
+                    // The minimum main window still fits the match counter.
+                    // A second toolbar line would shift the paper on every find.
+                    if !searchRequest.query.isEmpty { searchResults }
+                    searchBar {
                         if openingSearch {
                             NativeSearchField(text: editableQuery, prompt: "搜索记事本",
                                 identifier: "notebook-search", focusWhenAttached: true, onSubmit: {
@@ -169,7 +194,7 @@ struct NotebookLibraryView: View {
                             .accessibilityIdentifier("notebook-resume-search")
                         }
                         NativeActionButton(symbol: "xmark.circle.fill", label: "关闭搜索",
-                                           identifier: "notebook-close-search", symbolSize: 13) {
+                                           identifier: "notebook-close-search", symbolSize: 13, fillsProposal: true) {
                             editorSession.clearSearchSelection()
                             pendingFindTerm = nil
                             query = ""
@@ -183,26 +208,24 @@ struct NotebookLibraryView: View {
                         }
                         .frame(width: 28, height: 28)
                     }
-                    .padding(.leading, 10).padding(.trailing, 2).padding(.vertical, 2)
-                    .frame(maxWidth: layout.searchWidth)
-                    .modifier(LibrarySearchChrome())
                 } else {
-                    NativeActionButton(label: "搜索记事本", identifier: "notebook-show-search",
-                                       windowAction: { _ in beginSearch() })
-                        .frame(width: layout.searchWidth, height: 32)
-                        .modifier(LibrarySearchChrome())
-                        .overlay {
-                            HStack(spacing: 7) {
-                                LibrarySearchGlyph()
-                                Text("搜索记事本").foregroundStyle(.secondary)
-                                Spacer(minLength: 0)
-                            }.padding(.horizontal, 12).allowsHitTesting(false).accessibilityHidden(true)
+                    NativeActionButton(symbol: "magnifyingglass", label: "搜索记事本",
+                                       identifier: "notebook-show-search", fillsProposal: true, showsSymbol: false) {
+                        beginSearch()
+                    }
+                    .frame(width: layout.searchWidth, height: 32)
+                    .overlay {
+                        searchBar {
+                            Text("搜索记事本").foregroundStyle(.secondary)
+                            Spacer(minLength: 0)
                         }
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                    }
                 }
                 NotebookExportButton(notebook: notebook)
                     .frame(width: 32, height: 32).modifier(LibrarySearchChrome())
                 NativeActionButton(symbol: "calendar", label: "定位日期",
-                                   identifier: "notebook-date-jump", symbolSize: 13) {
+                                   identifier: "notebook-date-jump", symbolSize: 13, fillsProposal: true) {
                     showsDateNavigation.toggle()
                     return true
                 }
@@ -231,21 +254,14 @@ struct NotebookLibraryView: View {
                     return true
                 }
                 .frame(width: compact ? 32 : 72, height: 32)
-                .background(Color.accentColor.opacity(0.1), in: Capsule())
                 .overlay {
-                    HStack(spacing: 5) {
-                        Image(systemName: "square.and.pencil")
-                        if !compact { Text("续写") }
-                    }
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Color.accentColor)
-                    .allowsHitTesting(false).accessibilityHidden(true)
+                    writingLabel("续写", symbol: "square.and.pencil")
+                        .allowsHitTesting(false).accessibilityHidden(true)
                 }
                 .help("回到记事本末尾，继续书写")
             }
             .frame(height: layout.headerHeight)
 
-            if compact && !searchRequest.query.isEmpty { searchResults.frame(maxWidth: .infinity, alignment: .trailing) }
             if selectedDate != nil, searchNavigation == .inactive, documentNavigationRange == nil {
                 Text("这一天没有记录").font(.caption).foregroundStyle(.secondary)
                     .padding(.horizontal, documentInset)
@@ -384,17 +400,18 @@ struct NotebookLibraryView: View {
 
     private func searchControls(prefix: String, index: Int, count: Int,
                                 move: @escaping (Int) -> Bool) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 6) {
             Text("\(index + 1) / \(count)")
+                .lineLimit(1)
                 .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 .accessibilityIdentifier("\(prefix)-search-count")
             NativeActionButton(symbol: "chevron.up", label: "上一个匹配",
-                identifier: "\(prefix)-search-previous", symbolSize: 13) {
+                identifier: "\(prefix)-search-previous", symbolSize: 13, fillsProposal: true) {
                 move(-1)
             }
             .frame(width: 24, height: 24)
             NativeActionButton(symbol: "chevron.down", label: "下一个匹配",
-                identifier: "\(prefix)-search-next", symbolSize: 13) {
+                identifier: "\(prefix)-search-next", symbolSize: 13, fillsProposal: true) {
                 move(1)
             }
             .frame(width: 24, height: 24)
@@ -533,8 +550,7 @@ struct NotebookLibraryView: View {
                 Text("\(notebook.currentTasks.count) 项未完成").font(.system(size: 12)).fixedSize().monospacedDigit()
                     .foregroundStyle(.secondary).accessibilityLabel("未完成 \(notebook.currentTasks.count) 项")
                 Spacer(minLength: 6)
-                HStack(spacing: 7) {
-                    LibrarySearchGlyph()
+                searchBar {
                     LibrarySearchField(text: Binding(get: { query }, set: { editTaskQuery($0) }),
                                        prompt: "搜索待办", identifier: "tasks-search",
                                        reference: (navigation?.taskBoardSession ?? localTaskSession).composer) {
@@ -551,8 +567,7 @@ struct NotebookLibraryView: View {
                         }.buttonStyle(.plain).accessibilityLabel("清除待办搜索")
                             .accessibilityIdentifier("tasks-search-clear")
                     }
-                }.padding(.leading, 10).padding(.trailing, 4).frame(width: layout.searchWidth, height: 32)
-                    .modifier(LibrarySearchChrome())
+                }
                 NotebookExportButton(notebook: notebook, tasks: true)
                     .frame(width: 32, height: 32).modifier(LibrarySearchChrome())
                 Button {
@@ -568,9 +583,7 @@ struct NotebookLibraryView: View {
                     addedTaskID = id
                     focusRevision &+= 1
                 } label: {
-                    Label("添加", systemImage: "plus").font(.system(size: 13, weight: .medium))
-                        .frame(height: 34).padding(.horizontal, 15).foregroundStyle(.white)
-                        .background(Color.accentColor, in: Capsule()).contentShape(Capsule())
+                    writingLabel("添加", symbol: "plus")
                 }
                 .buttonStyle(.plain).accessibilityLabel("添加待办")
                 .accessibilityIdentifier("tasks-add")
@@ -745,13 +758,28 @@ struct NotebookLibraryView: View {
     private var vocabulary: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                LibrarySearchField(text: $query, prompt: "搜索原文或译文", identifier: "wordbook-search")
+                Text(SettingsPage.wordArchive.label).font(.system(size: 23, weight: .semibold))
+                    .fixedSize().accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 4)
+                searchBar {
+                    LibrarySearchField(text: $query, prompt: "搜索原文或译文", identifier: "wordbook-search")
+                    if !query.isEmpty {
+                        NativeActionButton(symbol: "xmark.circle.fill", label: "清除单词本搜索",
+                                           identifier: "wordbook-search-clear", symbolSize: 13, fillsProposal: true) {
+                            query = ""
+                            return true
+                        }
+                        .frame(width: 28, height: 28)
+                    }
+                }
             }
+            .frame(height: layout.headerHeight)
+            .onChange(of: query) { _, _ in pendingRemoval = nil }
             let words = notebook.words(matching: query)
             if words.isEmpty {
-                MainWindowEmptyState(symbol: "character.book.closed", title: query.isEmpty ? "尚无词条" : "没有匹配的词条",
-                    message: query.isEmpty ? "已查询并保存的词句会出现在这里。" : "试试搜索其他原文或译文。")
+                let filtering = !NotebookTextSearch.normalizedQuery(query).isEmpty
+                MainWindowEmptyState(symbol: "character.book.closed", title: filtering ? "没有匹配的词条" : "尚无词条",
+                    message: filtering ? "试试搜索其他原文或译文。" : "已查询并保存的词句会出现在这里。")
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
@@ -760,22 +788,8 @@ struct NotebookLibraryView: View {
                                 HStack {
                                     Text(word.source).font(.system(size: 15, weight: .medium))
                                         .textSelection(.enabled)
-                                    Spacer()
-                                    Button {
-                                        NSPasteboard.general.clearContents()
-                                        NSPasteboard.general.setString(word.source + "\n" + word.translation, forType: .string)
-                                    } label: { Image(systemName: "doc.on.doc") }
-                                        .buttonStyle(.borderless).accessibilityLabel("复制词条")
-                                    if pendingRemoval == word.id {
-                                        Button("删除", role: .destructive) {
-                                            notebook.edit { $0.words.removeAll { $0.id == word.id } }
-                                            pendingRemoval = nil
-                                        }
-                                        Button("取消") { pendingRemoval = nil }
-                                    } else {
-                                        Button { pendingRemoval = word.id } label: { Image(systemName: "trash") }
-                                            .buttonStyle(.borderless).accessibilityLabel("删除词条")
-                                    }
+                                    Spacer(minLength: 6)
+                                    wordActions(word)
                                 }
                                 Text(word.translation).font(.system(size: 13))
                                     .foregroundStyle(.secondary).textSelection(.enabled)
@@ -792,6 +806,33 @@ struct NotebookLibraryView: View {
                 .scrollIndicators(.never)
             }
         }
+    }
+
+    // Reserve identical width before and during destructive confirmation.
+    // A long source can otherwise wrap and move the confirmation under the pointer.
+    private func wordActions(_ word: SidebarNotebook.Word) -> some View {
+        HStack(spacing: 6) {
+            if pendingRemoval == word.id {
+                Button("删除", role: .destructive) {
+                    guard pendingRemoval == word.id else { return }
+                    notebook.edit { $0.words.removeAll { $0.id == word.id } }
+                    pendingRemoval = nil
+                }
+                .frame(width: 40, height: 28)
+                Button("取消") { pendingRemoval = nil }
+                    .frame(width: 40, height: 28)
+            } else {
+                Button {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(word.source + "\n" + word.translation, forType: .string)
+                } label: { Image(systemName: "doc.on.doc").warehouseToolTarget() }
+                    .accessibilityLabel("复制词条")
+                Button { pendingRemoval = word.id } label: { Image(systemName: "trash").warehouseToolTarget() }
+                    .accessibilityLabel("删除词条")
+            }
+        }
+        .buttonStyle(.borderless)
+        .frame(width: 86, height: 28, alignment: .trailing)
     }
 
     private var archivePage: SettingsPage { kind == .tasks ? .tasksArchive : .memoArchive }

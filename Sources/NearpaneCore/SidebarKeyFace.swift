@@ -54,10 +54,12 @@ package struct SidebarKeyStyle: ButtonStyle {
                         .opacity(selected ? 1 : 0)
                         .animation(reduceMotion ? nil : .easeOut(duration: 0.115), value: selected)
                 }
-                // A full press over an existing selection washes out light ink
-                // in dark mode. Keep the extra layer lighter on an active key.
+                // Even the selected key remains actionable. Separate its
+                // hover from press without moving or dimming the symbol.
+                // The moving screenshot cover draws its own selection.
+                let hoverOpacity = selected ? (drawsSelection ? 0.42 : 0.0) : 1.0
                 SidebarKeyFace(selected: false, strong: edge, pressed: pressed)
-                    .opacity(pressed ? (selected ? 0.30 : 1) : (hovered && !selected ? 1 : 0))
+                    .opacity(pressed ? (selected ? 0.30 : 1) : (hovered ? hoverOpacity : 0))
                     .scaleEffect(pressed && !reduceMotion ? 0.94 : 1)
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: selected)
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: hovered)

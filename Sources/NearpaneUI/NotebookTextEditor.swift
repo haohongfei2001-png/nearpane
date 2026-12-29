@@ -189,6 +189,7 @@ struct NotebookTextEditor: NSViewRepresentable {
             if owner.displayedRevision != owner.parent.liveRevision { editor.synchronizeBeforeInput() }
             owner.lastScrollRequest = owner.parent.scrollRequest
             owner.searchSelection = nil
+            owner.searchViewport = nil
             scroll.restoredOrigin = nil
             scroll.writingPage?.refresh()
             scroll.layoutSubtreeIfNeeded()
@@ -207,11 +208,17 @@ struct NotebookTextEditor: NSViewRepresentable {
             if let range = coordinator.parent.scrollRange, range.length > 0 {
                 coordinator.lastScrollRequest = coordinator.parent.scrollRequest
             }
-            guard let editor = scroll?.documentView as? NSTextView, !editor.hasMarkedText(),
+            defer { coordinator.searchViewport = nil }
+            guard let scroll, let editor = scroll.documentView as? NSTextView, !editor.hasMarkedText(),
                   let match = coordinator.searchSelection else { return }
             coordinator.searchSelection = nil
             guard editor.selectedRanges.count == 1, editor.selectedRange() == match else { return }
+            let origin = coordinator.unmovedSearchOrigin(in: editor)
             editor.setSelectedRange(NSRange(location: NSMaxRange(match), length: 0))
+            if let origin {
+                scroll.contentView.scroll(to: origin)
+                scroll.reflectScrolledClipView(scroll.contentView)
+            }
         }
 
         fileprivate func coordinator(for parent: NotebookTextEditor) -> Coordinator {
@@ -1422,6 +1429,25 @@ struct NotebookTextEditor: NSViewRepresentable {
         // Only the native selection installed by a successful find belongs
         // to search. A retained paper can outlive its library page.
         fileprivate var searchSelection: NSRange?
+        // A find may visit several results before it closes. Only undo a
+        // scroll that still belongs to Find. A manual scroll, reflow, edit
+        // on either surface, or return to the paper supersedes it.
+        fileprivate struct SearchViewport {
+            let origin: CGPoint
+            let result: CGRect
+            let revision: UInt64
+            let focus: UInt64
+        }
+        fileprivate var searchViewport: SearchViewport?
+
+        fileprivate func unmovedSearchOrigin(in editor: NSTextView) -> CGPoint? {
+            guard let saved = searchViewport, let session = (editor as? TextView)?.editingSession,
+                  !session.editingDocument, saved.focus == session.documentFocusRevision,
+                  saved.revision == displayedRevision, saved.revision == parent.liveRevision,
+                  saved.result == editor.enclosingScrollView?.contentView.bounds else { return nil }
+            return saved.origin
+        }
+
         var recordIdentifier = ""
         var displayedRevision: UInt64?
         var pendingUndoRestore: (@MainActor @Sendable (String) -> Void)?
@@ -1535,9 +1561,18 @@ struct NotebookTextEditor: NSViewRepresentable {
                 let count = (editor.string as NSString).length
                 let start = min(max(0, target.location), count)
                 let range = NSRange(location: start, length: min(max(0, target.length), count - start))
+                let clip = editor.enclosingScrollView?.contentView
+                let origin = self.unmovedSearchOrigin(in: editor) ?? clip?.bounds.origin
                 editor.setSelectedRange(range)
                 self.searchSelection = range.length > 0 ? range : nil
                 editor.scrollRangeToVisible(range)
+                self.searchViewport = nil
+                if range.length > 0, self.parent.documentHistory != nil,
+                   let session = (editor as? TextView)?.editingSession, !session.editingDocument,
+                   let revision = self.displayedRevision, let origin, let clip {
+                    self.searchViewport = .init(origin: origin, result: clip.bounds,
+                                                revision: revision, focus: session.documentFocusRevision)
+                }
             }
         }
 

@@ -1715,7 +1715,7 @@ test('only a conversation uses the transparent host surface', () => {
     assert.equal(run('panel.shadow'), true)
   }
   run('nativeTheme.shouldUseDarkColors = true; syncBackdrop(active())')
-  assert.equal(run('panel.contentView.color'), '#1c1c1e')
+  assert.equal(run('panel.contentView.color'), '#242424')
   run('popup = undefined; syncBackdrop(root)')
   assert.equal(run('panel.contentView.color'), '#00000000')
   assert.equal(run('panel.shadow'), false)

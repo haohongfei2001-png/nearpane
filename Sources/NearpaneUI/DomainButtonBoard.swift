@@ -329,14 +329,10 @@ private struct DotBoardKey: View {
         .boardActivationEvents()
         .contextMenu {
             #if canImport(NearpaneTray)
-            if let tray = modules?.tray {
+            if let modules {
                 Button("打开本地截图草稿") {
                     prepare()
-                    tray.presentLocalDraft(from: anchor.window, edge: edge, appearance: { [weak host] in
-                        host?.configuration.paneAppearance ?? .init()
-                    }) { [weak host] screen in
-                        SurfaceGlass(settings: screen.paneDisplayID.flatMap { host?.panelPresentationSettings(on: $0).glass } ?? .init())
-                    }
+                    modules.presentLocalDraft(from: anchor.window, edge: edge, host: host)
                 }
             }
             #endif
@@ -401,3 +397,15 @@ private extension View {
         else { self }
     }
 }
+
+#if canImport(NearpaneTray)
+extension EmbeddedModules {
+    package func presentLocalDraft(from window: NSWindow?, edge: SurfaceEdge, host: HostSession) {
+        tray.presentLocalDraft(from: window, edge: edge, appearance: { [weak host] in
+            host?.configuration.paneAppearance ?? .init()
+        }) { [weak host] screen in
+            SurfaceGlass(settings: screen.paneDisplayID.flatMap { host?.panelPresentationSettings(on: $0).glass } ?? .init())
+        }
+    }
+}
+#endif

@@ -322,6 +322,16 @@ enum SettingsExperienceAcceptance {
             try await picture("11-screenshot-settings-light")
             visible("settings-tray-default-capture", "screenshot-default-loaded")
             visible("settings-tray-duration", "screenshot-duration-loaded")
+            visible("settings-tray-hover-preview", "screenshot-preview-loaded")
+            let duration = modules.tray.screenshotDisplaySeconds
+            check("screenshot-preview-default-off", !modules.tray.screenshotHoverPreview,
+                  "A fresh profile never magnifies a screenshot on hover.")
+            try await input("settings-tray-hover-preview", "screenshot-preview-enable", expected: {
+                modules.tray.screenshotHoverPreview
+            })
+            try await input("settings-tray-hover-preview", "screenshot-preview-disable", expected: {
+                !modules.tray.screenshotHoverPreview && modules.tray.screenshotDisplaySeconds == duration
+            })
             check("screenshot-back-origin", navigation.hasSettingsOrigin, "The archive origin is retained while editing screenshot settings.")
             try await input("main-go-back", "settings-return-to-archive", expected: {
                 navigation.selectedPageIdentifier == "screenshotArchive"
@@ -407,6 +417,36 @@ enum SettingsExperienceAcceptance {
                 modules: modules, navigation: navigation, window: window, output: output, screenshot: bookmark)
             checks.append(contentsOf: lifecycle.checks)
             pictures.append(contentsOf: lifecycle.pictures)
+            // A local draft has its own window. Exercise the actual material,
+            // editor and close action without touching a real pasteboard.
+            modules.presentLocalDraft(from: window, edge: .right, host: host)
+            defer { modules.tray.hideLocalDraft() }
+            guard let draft = NSApp.windows.first(where: {
+                $0.identifier?.rawValue == "nearpane-local-screenshot-draft" && $0.isVisible
+            }) else { throw Failure("Missing local draft window.") }
+            func editor(in view: NSView?) -> NSTextView? {
+                if let text = view as? NSTextView, text.isEditable { return text }
+                for child in view?.subviews ?? [] {
+                    if let text = editor(in: child) { return text }
+                }
+                return nil
+            }
+            draft.appearance = NSAppearance(named: .aqua)
+            pictures.append(try await UnifiedWorkbenchAcceptance.capture(draft, name: "draft-empty-light", to: output))
+            let frame = draft.frame
+            guard let field = editor(in: draft.contentView) else { throw Failure("Local draft has no editor.") }
+            let draftSample = "图里两扇窗之间留了多少距离？"
+            draft.makeFirstResponder(field)
+            field.insertText(draftSample, replacementRange: NSRange(location: 0, length: 0))
+            draft.appearance = NSAppearance(named: .darkAqua)
+            pictures.append(try await UnifiedWorkbenchAcceptance.capture(draft, name: "draft-writing-dark", to: output))
+            check("draft-appearance-keeps-editor", frame == draft.frame && frame.size == NSSize(width: 350, height: 248)
+                  && field === editor(in: draft.contentView) && field.string == draftSample && draft.firstResponder === field,
+                  "The same 350 × 248 pt window keeps its editor, first responder and synthetic text across appearance changes.")
+            let close = try await UnifiedWorkbenchAcceptance.performSettingsAction("draft-close", in: draft,
+                diagnostics: output, named: ["收起本地草稿"], roles: ["AXButton"], expecting: { !draft.isVisible })
+            check("draft-close", close.passed && !draft.isVisible && singleWindow(),
+                  "The native close action dismisses just the local draft.")
             let passed = checks.allSatisfy { $0["passed"] as? Bool == true }
             receipt(passed ? "PASS" : "FAIL")
             if !passed { throw Failure("One or more native settings checks failed; original diagnostics and images were preserved.") }
@@ -435,6 +475,7 @@ enum SettingsExperienceAcceptance {
         case "sidebar-width": return (["侧栏宽度", "宽度"], ["AXSlider"])
         case "np.fullscreen.enabled": return (["全屏时显示纵向按钮板"], toggle)
         case "settings-tray-default-capture": return (["默认截图方式"], ["AXPopUpButton"])
+        case "settings-tray-hover-preview": return (["悬停预览截图"], toggle)
         case "settings-tray-duration": return (["截图在侧栏的显示时长"], ["AXPopUpButton"])
         case "nearpane-lyrics-translation": return (["显示翻译"], toggle)
         default: return nil

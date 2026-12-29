@@ -165,7 +165,12 @@ public final class TrayModule: HostModule {
     var hasScheduledScreenshotExpiry: Bool { screenshotExpiry != nil }
     @ObservationIgnored private var lifecycleObservers: [(NotificationCenter, NSObjectProtocol)] = []
     @ObservationIgnored var visibilityNow: () -> Date = { .now }
-    private var displayPreferences = TrayDisplayPreferences()
+    @ObservationIgnored weak var previewThumbnail: ThumbnailHit.HitView?
+    private var displayPreferences = TrayDisplayPreferences() {
+        didSet {
+            if !displayPreferences.screenshotHoverPreview { previewThumbnail?.endPreview() }
+        }
+    }
     private var capturePreferencesIssue: String?
     private var damagedCapturePreferences: Data?
     public private(set) var builtInCaptureDisabled = false
@@ -176,6 +181,11 @@ public final class TrayModule: HostModule {
     public var preferencesIssue: String? {
         let issues = [capturePreferencesIssue, displayPreferencesIssue].compactMap { $0 }
         return issues.isEmpty ? nil : issues.joined(separator: "\n")
+    }
+    public var screenshotHoverPreview: Bool { displayPreferences.screenshotHoverPreview }
+    var permitsHoverPreview: Bool {
+        screenshotHoverPreview && active && connected && !hidden && !presentationPaused && !privatePresentation
+            && !captureSessionActive
     }
     public var screenshotDisplaySeconds: TimeInterval? { displayPreferences.screenshotSeconds }
     @ObservationIgnored private(set) var historyScrollOffset: CGFloat = 0
@@ -407,6 +417,7 @@ public final class TrayModule: HostModule {
     /// Leave the saved grant and the user's own pause untouched. Stop future
     /// observations, but drain work already accepted by the import service.
     public func setPresentationPause(active paused: Bool, privacy: Bool) {
+        if paused || privacy { previewThumbnail?.endPreview() }
         if presentationPaused != paused {
             presentationPaused = paused
             if paused {
@@ -671,6 +682,7 @@ public final class TrayModule: HostModule {
                 guard let self, epoch == entry else { return }
                 let wasSelecting = captureSelection != nil
                 captureSessionActive = sessionActive
+                if sessionActive { previewThumbnail?.endPreview() }
                 if let selection {
                     captureSelection = selection
                     if !wasSelecting { dismissBoardAttachmentFeedback() }
@@ -746,6 +758,7 @@ public final class TrayModule: HostModule {
         } catch { if epoch == entry { generalIssue = (error as? LibraryError)?.localizedDescription ?? "无法连接此资料库。原文件已保留。" } }
     }
     public func disconnect() {
+        previewThumbnail?.endPreview()
         resumeSavedCollection = false
         localDraft.disconnect()
         pendingBoardCapture?.cancel()
@@ -961,6 +974,7 @@ public final class TrayModule: HostModule {
     public func surfaceHidden(_ value: Bool) {
         hidden = value
         if value {
+            previewThumbnail?.endPreview()
             // An opening library can outlive its source board. Never present a
             // delayed selector after the last surface has gone away. An active
             // exposure temporarily hides its own panel and must still finish.
@@ -996,21 +1010,29 @@ public final class TrayModule: HostModule {
     }
 
     public func setScreenshotDisplaySeconds(_ seconds: TimeInterval?) {
+        setScreenshotDisplay(.duration(seconds), fallback: "未能保存截图显示时间，原设置保持不变。")
+    }
+
+    public func setScreenshotHoverPreview(_ enabled: Bool) {
+        setScreenshotDisplay(.hoverPreview(enabled), fallback: "未能保存悬停预览设置，原设置保持不变。")
+    }
+
+    private func setScreenshotDisplay(_ edit: TrayDisplayPreferences.ScreenshotEdit, fallback: String) {
         do {
-            // Preserve dormant pre-0.0.19 preference values for rollback.
+            let previousDuration = screenshotDisplaySeconds
             try editPreferences { root in
-                displayPreferences = try TrayDisplayPreferences.saveScreenshotDuration(
-                    seconds, in: root, repair: damagedDisplayDocument)
+                displayPreferences = try TrayDisplayPreferences.saveScreenshotSetting(
+                    edit, in: root, repair: damagedDisplayDocument)
             }
             damagedDisplayDocument = nil
             if generalIssue == displayPreferencesIssue { generalIssue = nil }
             displayPreferencesIssue = nil
-            if connected {
+            if connected && previousDuration != screenshotDisplaySeconds {
                 sequence.reset()
                 recomputeVisibleScreenshots()
             }
         } catch {
-            showDurationIssue(error, fallback: "未能保存截图显示时间，原设置保持不变。")
+            showDisplayIssue(error, fallback: fallback)
             generalIssue = displayPreferencesIssue
         }
     }
@@ -1069,11 +1091,12 @@ public final class TrayModule: HostModule {
             displayPreferencesIssue = nil
         }
         catch {
-            showDurationIssue(error, fallback: "截图显示时间暂时无法读取，原设置已保留。")
+            displayPreferences.screenshotHoverPreview = false
+            showDisplayIssue(error, fallback: "截图显示设置暂时无法读取，悬停预览已关闭。")
         }
     }
 
-    private func showDurationIssue(_ error: Error, fallback: String) {
+    private func showDisplayIssue(_ error: Error, fallback: String) {
         damagedDisplayDocument = nil
         switch error {
         case TrayDisplayPreferences.DisplayReadError.damaged(let data):

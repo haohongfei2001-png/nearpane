@@ -25,6 +25,12 @@ struct PlacementProjection {
         application = app
     }
 
+    /// Only advertise a destination that will change the current placement.
+    static func destination(_ point: CGPoint, in size: CGSize, current: SurfaceEdge) -> SurfaceEdge? {
+        guard let target = hit(point, in: size), target != current else { return nil }
+        return target
+    }
+
     static func hit(_ point: CGPoint, in size: CGSize) -> SurfaceEdge? {
         let distances: [(SurfaceEdge, CGFloat)] = [(.left, point.x), (.right, size.width - point.x),
             (.top, point.y), (.bottom, size.height - point.y)]
@@ -40,6 +46,8 @@ struct PlacementMiniature: View {
     var vertical: Bool? = nil
     var viewport = CGSize(width: 240, height: 144)
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.paneAppearance) private var appearance
+    @Environment(\.colorSchemeContrast) private var contrast
     @PlacementState private var hover: SurfaceEdge?
 
     var body: some View {
@@ -66,39 +74,44 @@ struct PlacementMiniature: View {
                 Self.controls(in: bar, edge: edge, vertical: vertical ?? edge.isHorizontal, viewport: viewport,
                     scale: min(desk.width / max(1, frame.width), desk.height / max(1, frame.height)),
                     dark: scheme == .dark, context: &context)
-                if let hover {
-                    let target = PlacementProjection(size: desk.size, edge: hover, fraction: 0.024, avoidance: 0)
-                    context.fill(Path(roundedRect: target.rail.offsetBy(dx: 5, dy: 11), cornerRadius: 3),
-                                 with: .color(.accentColor))
+                if let hover, hover != edge {
+                    let strong = appearance.highContrast || contrast == .increased
+                    let axis = hover.isHorizontal ? desk.height : desk.width
+                    let target = PlacementProjection(size: desk.size, edge: hover,
+                        fraction: (strong ? 4 : 3) / max(1, axis), avoidance: 0)
+                    context.fill(Path(roundedRect: target.rail.offsetBy(dx: desk.minX, dy: desk.minY), cornerRadius: 2),
+                                 with: .color(.accentColor.opacity(strong ? 1 : 0.8)))
                 }
             }
             .frame(width: size.width, height: size.height)
             .clipShape(shape)
             .overlay(shape.strokeBorder(Color(white: 0.11), lineWidth: 2))
-            .shadow(color: Color(red: 0.08, green: 0.18, blue: 0.32).opacity(0.23), radius: 8, y: 7)
+            .shadow(color: .black.opacity(0.12), radius: 5, y: 3)
             .contentShape(shape)
             .onContinuousHover { phase in
                 switch phase {
-                case .active(let point): hover = PlacementProjection.hit(point, in: size)
+                case .active(let point): hover = PlacementProjection.destination(point, in: size, current: edge)
                 case .ended: hover = nil
                 }
             }
             .onTapGesture { point in
-                if let result = PlacementProjection.hit(point, in: size), result != edge { select(result) }
+                if let result = PlacementProjection.destination(point, in: size, current: edge) { select(result) }
             }
             .help("点按预览图的四边切换停靠位置")
             .focusable()
             .onMoveCommand { direction in
+                let target: SurfaceEdge
                 switch direction {
-                case .left: select(.left)
-                case .right: select(.right)
-                case .up: select(.top)
-                case .down: select(.bottom)
-                @unknown default: break
+                case .left: target = .left
+                case .right: target = .right
+                case .up: target = .top
+                case .down: target = .bottom
+                @unknown default: return
                 }
+                if target != edge { select(target) }
             }
             .accessibilityRepresentation {
-                Picker("停靠位置", selection: Binding(get: { edge }, set: select)) {
+                Picker("停靠位置", selection: Binding(get: { edge }, set: { if $0 != edge { select($0) } })) {
                         Text("左侧").tag(SurfaceEdge.left)
                         Text("右侧").tag(SurfaceEdge.right)
                         Text("上方").tag(SurfaceEdge.top)

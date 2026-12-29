@@ -101,6 +101,12 @@ public struct EdgeSurfaceView: View {
         let id = display?.id ?? host.configuration.preferredDisplayID ?? ""
         return host.panelPresentationSettings(on: id)
     }
+    @Environment(\.colorSchemeContrast) private var clockContrast
+    private var clockDetailColor: Color {
+        clockContrast == .increased || host.configuration.paneAppearance.highContrast
+            ? .primary : Color(nsColor: SidebarTextColor.secondary)
+    }
+
     private var selectedEdge: SurfaceEdge { display?.presentationEdge ?? settings.edge ?? host.configuration.edge }
 
     public var body: some View {
@@ -393,6 +399,7 @@ public struct EdgeSurfaceView: View {
                 let formattedTime = LocalClock.time(tick.date)
                 VStack(spacing: 6) {
                     Text(horizontalClockTime(tick.date))
+                        .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
                         .font(.system(size: 36, weight: .light, design: .rounded))
                         .monospacedDigit().lineLimit(1).minimumScaleFactor(0.72)
                         .accessibilityLabel(formattedTime)
@@ -401,11 +408,11 @@ public struct EdgeSurfaceView: View {
                             Text(ClockDetails.location(zone, at: tick.date)).truncationMode(.tail)
                             Text(LocalClock.time(tick.date, zone: zone)).monospacedDigit().layoutPriority(1)
                         }.font(.system(size: 12)).lineLimit(1).minimumScaleFactor(0.8)
-                            .foregroundStyle(Color(nsColor: SidebarTextColor.secondary)).help(id)
+                            .foregroundStyle(clockDetailColor).accessibilityHint(id)
                     } else {
                         Text(tick.date, format: .dateTime.month(.abbreviated).day()).font(.system(size: 12))
                             .lineLimit(1).minimumScaleFactor(0.8)
-                            .foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
+                            .foregroundStyle(clockDetailColor)
                     }
                 }.padding(.horizontal, 12).frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Rectangle())

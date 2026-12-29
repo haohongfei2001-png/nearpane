@@ -10,10 +10,19 @@ import Translation
 struct TranslationResultContent: View {
     let text: String
     let request: UUID
+    var host: HostSession?
+    var displayID: String?
+
+    var glass: PanelGlassSettings {
+        displayID.flatMap { host?.panelPresentationSettings(on: $0).glass } ?? .init()
+    }
 
     var body: some View {
-        Text(text).font(.system(size: 14)).padding(16)
-            .frame(maxWidth: 280).background { SurfaceGlass() }
+        Text(text).font(.system(size: 14))
+            .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
+            .fixedSize(horizontal: false, vertical: true).padding(16)
+            .frame(maxWidth: 280).background { SurfaceGlass(settings: glass) }
+            .paneAppearance(host?.configuration.paneAppearance ?? .init())
             .accessibilityIdentifier("nearpane-translation-content-" + request.uuidString)
     }
 }
@@ -21,6 +30,7 @@ struct TranslationResultContent: View {
 @MainActor public final class SelectionTranslation: NSObject {
     private let inbox: TranslationInbox
     private var notebook: SidebarNotebook?
+    private weak var host: HostSession?
     private var generation: UUID?
     private var worker: Task<Void, Never>?
     private var dismissal: Task<Void, Never>?
@@ -43,8 +53,9 @@ struct TranslationResultContent: View {
         LocalToolStage.serviceRegistered.emit(binding)
     }
 
-    func bind(notebook: SidebarNotebook, generation: UUID) {
+    func bind(notebook: SidebarNotebook, generation: UUID, host: HostSession? = nil) {
         detach()
+        self.host = host
         self.notebook = notebook
         self.generation = generation
         if let prior = notebook.contents.words.first, let id = prior.requestID, let saved = try? notebook.diskWord(for: id) {
@@ -59,6 +70,7 @@ struct TranslationResultContent: View {
         dismissal?.cancel(); dismissal = nil
         if generation != nil { presentations.removeAll() }
         close()
+        host = nil
         notebook = nil; generation = nil
     }
 
@@ -212,7 +224,8 @@ struct TranslationResultContent: View {
     private func show(_ text: String, at rect: NSRect, id: UUID, foreground: SelectionForeground,
                       feedback: TranslationFeedbackPointer? = nil) {
         guard let screen = NSScreen.screens.first(where: { $0.frame.intersects(rect) }) else { LocalToolStage.panelUnavailable.emit(id); close(); return }
-        let view = NSHostingView(rootView: TranslationResultContent(text:text, request:id))
+        let view = NSHostingView(rootView: TranslationResultContent(text: text, request: id, host: host,
+                                                                      displayID: screen.paneDisplayID))
         let size = view.fittingSize
         let visible = screen.visibleFrame
         guard size.width <= visible.width, size.height <= visible.height else { LocalToolStage.panelUnavailable.emit(id); close(); return }
@@ -221,7 +234,7 @@ struct TranslationResultContent: View {
         let preferredY = below >= visible.minY ? below : rect.maxY + 5
         let y = min(max(preferredY, visible.minY), visible.maxY - size.height)
         let panel = bubble ?? NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
-        panel.isOpaque = false; panel.backgroundColor = .clear; panel.hasShadow = true
+        panel.isOpaque = false; panel.backgroundColor = .clear; panel.hasShadow = false
         panel.becomesKeyOnlyIfNeeded = true; panel.hidesOnDeactivate = true; panel.level = .popUpMenu; panel.ignoresMouseEvents = true
         guard SelectionForeground.read(NSWorkspace.shared.frontmostApplication?.processIdentifier) == foreground,
               feedback == nil || TranslationFeedbackPointer.capture() == feedback else {

@@ -23,43 +23,50 @@ struct MainWindowPermissions: View {
 
     var body: some View {
         ScrollViewReader { scroll in
-            Form {
-                if navigation.showsGettingStarted {
-                    NearpaneGettingStarted(navigation: navigation, canUseModule: canUseModule)
-                }
-                if let permissions = domains?.permissions {
-                    if permissions.requirements.isEmpty {
-                        ProgressView("正在读取权限…")
-                    } else {
-                        permissionSection("系统权限", permissions: permissions, requirements: permissions.requirements.filter {
-                            switch $0.id { case .accessibility, .screenCapture: true; case .automation: false }
-                        })
-                        #if canImport(NearpaneVoice)
-                        if host.registry.preferences.contains(where: { $0.id == BuiltinCatalog.voice && $0.enabled }) {
-                            Section("语音板") { VoiceMicrophonePermission(settings: permissions.microphoneSettings()) }
-                        }
-                        #endif
-                        permissionSection("浏览器", permissions: permissions, requirements: permissions.requirements.filter {
-                            guard case .automation(let bundle) = $0.id else { return false }
-                            return bundle == "com.google.Chrome" || bundle == "com.microsoft.edgemac"
-                        })
-                        permissionSection("播放器", permissions: permissions, requirements: permissions.requirements.filter {
-                            guard case .automation(let bundle) = $0.id else { return false }
-                            return bundle == "com.apple.Music" || bundle == "com.spotify.client"
-                        })
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    if navigation.showsGettingStarted {
+                        NearpaneGettingStarted(navigation: navigation, canUseModule: canUseModule)
                     }
-                } else {
-                    Text("权限状态暂时不可用").foregroundStyle(.secondary)
+                    if let permissions = domains?.permissions {
+                        if permissions.requirements.isEmpty {
+                            ProgressView("正在读取权限…").controlSize(.small).frame(minHeight: 52)
+                        } else {
+                            permissionSection("系统权限", permissions: permissions, requirements: permissions.requirements.filter {
+                                switch $0.id { case .accessibility, .screenCapture: true; case .automation: false }
+                            })
+                            #if canImport(NearpaneVoice)
+                            if host.registry.preferences.contains(where: { $0.id == BuiltinCatalog.voice && $0.enabled }) {
+                                PreferenceSection("语音板") {
+                                    VoiceMicrophonePermission(settings: permissions.microphoneSettings())
+                                        .frame(minHeight: 52).padding(.vertical, 2)
+                                }
+                            }
+                            #endif
+                            permissionSection("浏览器", permissions: permissions, requirements: permissions.requirements.filter {
+                                guard case .automation(let bundle) = $0.id else { return false }
+                                return bundle == "com.google.Chrome" || bundle == "com.microsoft.edgemac"
+                            })
+                            permissionSection("播放器", permissions: permissions, requirements: permissions.requirements.filter {
+                                guard case .automation(let bundle) = $0.id else { return false }
+                                return bundle == "com.apple.Music" || bundle == "com.spotify.client"
+                            })
+                        }
+                    } else {
+                        Text("权限状态暂时不可用").foregroundStyle(.secondary)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 24).padding(.top, 9).padding(.bottom, 24)
             }
-            .formStyle(.grouped).scrollContentBackground(.hidden)
+            .font(.system(size: 14))
             .buttonBorderShape(.capsule).controlSize(.regular)
             .onChange(of: navigation.showsGettingStarted) { _, showing in
                 if showing { scroll.scrollTo(NearpaneGettingStarted.scrollAnchor, anchor: .top) }
             }
         }
         // The help is an optional section of this retained permission page.
-        // Re-identifying the Form on every toggle also runs its disappearance
+        // Re-identifying the scroll view on every toggle also runs its disappearance
         // handler, which dismisses the very help just requested and retires
         // the live permission read. Only the actual page/window lifecycle
         // owns that management source.
@@ -76,12 +83,14 @@ struct MainWindowPermissions: View {
         }
     }
 
-    @ViewBuilder private func permissionSection(_ title: String, permissions: ProductPermissions,
+    @ViewBuilder private func permissionSection(_ title: LocalizedStringKey, permissions: ProductPermissions,
                                                 requirements: [ProductPermissionRequirement]) -> some View {
         if !requirements.isEmpty {
-            Section(title) {
+            PreferenceSection(title) {
                 ForEach(requirements) { requirement in
+                    if requirement.id != requirements.first?.id { Divider() }
                     permissionRow(requirement, permissions: permissions)
+                        .padding(.vertical, 10).frame(minHeight: 56)
                 }
             }
         }
@@ -103,7 +112,7 @@ struct MainWindowPermissions: View {
                 }
             }
             Spacer(minLength: 12)
-            Text(status).foregroundStyle(.secondary)
+            Text(status).font(.callout).foregroundStyle(.secondary).fixedSize()
                 .accessibilityLabel(requirement.title)
                 .accessibilityValue(status)
                 .accessibilityIdentifier(identifier)
@@ -127,9 +136,9 @@ struct MainWindowPermissions: View {
             } else if state == .granted {
                 Button { permissions.openSystemSettings(for: requirement.id) } label: {
                     Image(systemName: "arrow.up.forward").font(.caption)
-                        .frame(width: 26, height: 26).contentShape(Rectangle())
+                        .frame(width: 28, height: 28)
                 }
-                .buttonStyle(.plain).foregroundStyle(.secondary)
+                .buttonStyle(PreferenceActionStyle()).foregroundStyle(.secondary)
                 .help("在系统设置中查看" + requirement.title)
                 .accessibilityLabel("在系统设置中查看" + requirement.title)
                 .accessibilityIdentifier(identifier + "-settings")

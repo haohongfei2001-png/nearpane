@@ -241,6 +241,7 @@ struct TaskBoardRow: View {
     var onFocusRequestFinished: () -> Void = {}
     var onFocusChanged: (Bool) -> Void = { _ in }
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.paneAppearance) private var appearance
     @Environment(\.accessibilityEnabled) private var accessibilityEnabled
     @TaskBoardState private var hover = false
     var searchHighlights: [NSRange] = []
@@ -249,6 +250,8 @@ struct TaskBoardRow: View {
     @TaskBoardState var editorSession = NotebookTextEditor.Session()
 
     var body: some View {
+        let strong = contrast == .increased || appearance.highContrast
+        let showsDelete = hover || accessibilityEnabled || strong
         let editorWidth = max(1, width - 60)
         let verticalPadding: CGFloat = isSidebar ? 7 : (compact ? 6 : 12)
         let layout = SidebarNotebook.taskRowLayout(task.body, width: editorWidth, isSidebar: isSidebar,
@@ -295,14 +298,14 @@ struct TaskBoardRow: View {
                     return notebook.taskRecovery.delete(task.id)
                 })
                 .frame(width: 24, height: 28)
-                .opacity(hover || accessibilityEnabled || contrast == .increased ? 1 : 0)
-                .allowsHitTesting(hover || accessibilityEnabled || contrast == .increased)
+                .opacity(showsDelete ? 1 : 0)
+                .allowsHitTesting(showsDelete)
         }
         .padding(.vertical, verticalPadding)
         .contentShape(Rectangle())
         .onHover { hover = $0 }
         .overlay(alignment: .bottom) {
-            Divider().opacity(isSidebar ? 0.30 : 0.38).padding(.leading, isSidebar ? 30 : 0)
+            Divider().opacity(strong ? 1 : (isSidebar ? 0.30 : 0.38)).padding(.leading, isSidebar ? 30 : 0)
                 .allowsHitTesting(false)
         }
     }

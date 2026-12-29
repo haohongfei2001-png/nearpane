@@ -847,6 +847,69 @@ struct TrayWarehouseTests {
         tray.stop(); await tray.finishStopping()
     }
 
+    // Exercise the real delayed image and child panel without ordering the
+    // synthetic source window onto the desktop or moving the user's pointer.
+    private final class HoverWindow: NSWindow {
+        override var isVisible: Bool { true }
+        override var occlusionState: NSWindow.OcclusionState { .visible }
+        override var mouseLocationOutsideOfEventStream: NSPoint { NSPoint(x: 20, y: 20) }
+    }
+
+    @Test func nativeThumbnailPreviewRequiresOptInAndClosesWhenDisabledOrHidden() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let asset = try restorationFixture(root: root, key: "hover", imported: .now)
+        let row = try await store.importAsset(asset)
+        let tray = module(root, store: store)
+        try tray.start(); await tray.connect()
+        defer { tray.stop() }
+        let work = try #require(NSScreen.main).visibleFrame
+        let window = HoverWindow(contentRect: CGRect(x: work.midX, y: work.midY, width: 114, height: 63),
+                                 styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let hit = ThumbnailHit.HitView(frame: NSRect(x: 0, y: 0, width: 114, height: 63))
+        window.contentView = hit
+        defer { ThumbnailHit.dismantleNSView(hit, coordinator: ()); window.close() }
+        hit.configure(row: row, module: tray)
+        hit.mouseButtonIsDown = { false }
+        let entered = try #require(NSEvent.enterExitEvent(with: .mouseEntered, location: window.mouseLocationOutsideOfEventStream,
+            modifierFlags: [], timestamp: 1, windowNumber: window.windowNumber, context: nil,
+            eventNumber: 1, trackingNumber: 1, userData: nil))
+        hit.mouseEntered(with: entered)
+        #expect(tray.previewThumbnail == nil)
+        let original = try #require(hit.dragLoad)
+        await original.value
+        #expect(hit.dragURL != nil && window.childWindows?.first == nil)
+
+        tray.setScreenshotHoverPreview(true)
+        hit.mouseEntered(with: entered)
+        try #require(tray.previewThumbnail === hit)
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while window.childWindows?.first == nil, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let panel = try #require(window.childWindows?.first as? NSPanel)
+        #expect(panel.ignoresMouseEvents && panel.styleMask.contains(.nonactivatingPanel))
+        #expect((panel.contentView as? NSImageView)?.image != nil)
+        tray.setScreenshotHoverPreview(false)
+        #expect(window.childWindows?.first == nil && panel.contentView == nil)
+        #expect(tray.previewThumbnail == nil && hit.dragURL != nil)
+
+        tray.setScreenshotHoverPreview(true)
+        hit.mouseEntered(with: entered)
+        tray.surfaceHidden(true)
+        #expect(tray.previewThumbnail == nil)
+        tray.surfaceHidden(false)
+        hit.mouseEntered(with: entered)
+        tray.setPresentationPause(active: true, privacy: false)
+        hit.mouseEntered(with: entered)
+        #expect(tray.previewThumbnail == nil && tray.screenshotHoverPreview)
+        try await Task.sleep(for: .milliseconds(450))
+        #expect(window.childWindows?.first == nil)
+    }
+
     @Test func foldedCaptureRolloverKeepsRetainedNativeThumbnailsMounted() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

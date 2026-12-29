@@ -127,7 +127,7 @@ enum DraftPlacement {
         panel.isReleasedWhenClosed = false
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.hasShadow = true
+        panel.hasShadow = false
         panel.isMovableByWindowBackground = true
         panel.hidesOnDeactivate = false
         panel.level = .floating
@@ -294,8 +294,6 @@ private struct LocalDraftView<Surface: View>: View {
         case .light: .light
         }
         let strong = saved.highContrast || contrast == .increased
-        let dark = scheme == .dark
-        let paper = RoundedRectangle(cornerRadius: 19, style: .continuous)
         VStack(spacing: 10) {
             HStack(spacing: 8) {
                 WorkbenchGlyph(.dot, size: 21).accessibilityHidden(true)
@@ -320,8 +318,7 @@ private struct LocalDraftView<Surface: View>: View {
                 } else if draft.selection.ids.isEmpty {
                     Label("点按截图板里的图片添加", systemImage: "photo.badge.plus")
                         .foregroundStyle(strong ? Color.primary : .secondary).frame(maxWidth: .infinity).frame(height: 68)
-                        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.secondary.opacity(0.4),
-                            style: StrokeStyle(lineWidth: 0.7, dash: [4, 3])))
+                        .background(.primary.opacity(strong ? 0.08 : 0.035), in: .rect(cornerRadius: 12))
                 } else {
                     ScrollViewReader { proxy in
                         ScrollView(.horizontal) {
@@ -341,22 +338,23 @@ private struct LocalDraftView<Surface: View>: View {
                         }
                     }
                 }
-                TextEditor(text: $draft.text).font(.system(size: 14.5)).scrollContentBackground(.hidden)
+                Divider().opacity(strong ? 1 : 0.4)
+                TextEditor(text: $draft.text).font(.system(size: 14)).scrollContentBackground(.hidden)
+                    .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
+                    .accessibilityIdentifier("nearpane-local-draft-editor")
                     .accessibilityLabel("本地草稿正文")
                     .overlay(alignment: .topLeading) {
                         if draft.text.isEmpty {
-                            Text("写一条消息").foregroundStyle(.tertiary).padding(.leading, 6)
+                            Text("写一条消息").font(.system(size: 14))
+                                .foregroundStyle(strong ? Color.primary : .secondary).padding(.leading, 5)
                                 .allowsHitTesting(false).accessibilityHidden(true)
                         }
                     }
             }
             .scrollIndicators(.never)
-            .padding(10)
-            .background(paper.fill(.primary.opacity(dark ? 0.04 : 0.025)))
-            .overlay(paper.strokeBorder(.primary.opacity(strong ? 0.50 : 0.08), lineWidth: strong ? 1 : 0.5)
-                .allowsHitTesting(false))
+            .padding(.horizontal, 5)
             HStack {
-                Text(draft.feedback ?? draft.warning ?? (draft.selection.ids.isEmpty ? "本地草稿" : "\(draft.selection.ids.count) 张，可拖出原图"))
+                Text(draft.feedback ?? draft.warning ?? (draft.selection.ids.isEmpty ? "" : "\(draft.selection.ids.count) 张，可拖出原图"))
                     .lineLimit(1)
                 Spacer(minLength: 4)
                 Text("未发送 · 退出清空").fixedSize()
@@ -383,13 +381,27 @@ private struct LocalDraftView<Surface: View>: View {
         Button(action: perform) {
             Image(systemName: symbol).font(.system(size: 14, weight: .medium))
                 .frame(width: 29, height: 29).contentShape(Circle())
-                .background(.primary.opacity(0.055), in: Circle())
-                .overlay {
-                    if contrast == .increased || appearance().highContrast {
-                        Circle().strokeBorder(.primary.opacity(0.65)).allowsHitTesting(false)
-                    }
+        }
+        .buttonStyle(DraftActionStyle(strong: contrast == .increased || appearance().highContrast))
+        .accessibilityLabel(title)
+    }
+}
+
+private struct DraftActionStyle: ButtonStyle {
+    let strong: Bool
+    @Environment(\.isEnabled) private var enabled
+    @DraftState private var hovering = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(Circle().fill(.primary.opacity(enabled ? (configuration.isPressed ? 0.12 : hovering ? 0.07 : 0) : 0)))
+            .overlay {
+                if strong && enabled {
+                    Circle().strokeBorder(.primary.opacity(0.65)).allowsHitTesting(false)
                 }
-        }.buttonStyle(.plain).help(title).accessibilityLabel(title)
+            }
+            .opacity(enabled ? 1 : 0.4)
+            .onHover { hovering = $0 }
     }
 }
 

@@ -132,6 +132,32 @@ struct SidebarVisualV2RenderTests {
             green: Double(channels[start + 1]) / maximum, blue: Double(channels[start + 2]) / maximum, alpha: alpha)
     }
 
+    @Test(arguments: [false, true])
+    func translationUsesTheSelectionDisplayAndForcedAppearance(dark: Bool) async throws {
+        var config = HostConfiguration()
+        config.paneAppearance.mode = dark ? .dark : .light
+        config.paneAppearance.opaque = true
+        config.paneAppearance.highContrast = true
+        let host = HostSession(store: MemoryConfigurationStore(config), provider: UnavailableDesktopProvider())
+        await host.start()
+        defer { host.stop() }
+        var glass = PanelGlassSettings()
+        glass.overallTransparency = 62
+        host.previewGlass(glass, on: "selection")
+        let result = TranslationResultContent(text: "湖岸 · lakeshore", request: UUID(), host: host,
+                                              displayID: "selection")
+        #expect(result.glass == glass)
+        #expect(TranslationResultContent(text: "", request: UUID(), host: host,
+                                         displayID: "another").glass != glass)
+        let size = CGSize(width: 280, height: 70)
+        let (panel, view) = try await mounted(result, size: size, dark: !dark)
+        defer { panel.close() }
+        let image = try bitmap(view, name: dark ? "translation-dark" : "translation-light")
+        let fill = try color(image, at: CGPoint(x: 18, y: 35), logicalSize: size)
+        #expect(fill.alphaComponent > 0.98)
+        #expect(dark ? fill.redComponent < 0.25 : fill.redComponent > 0.9)
+    }
+
     @Test func steppedRailsRenderTheNativeButtonsBesideOneAlignedBoard() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -204,13 +230,13 @@ struct SidebarVisualV2RenderTests {
         #expect(await modules.notebook.finishSaving())
     }
 
-    @Test(arguments: [false, true], [CGSize(width: 275, height: 111), CGSize(width: 210, height: 55)])
+    @Test(arguments: [false, true], [CGSize(width: 275, height: 111), CGSize(width: 210, height: 55), CGSize(width: 162, height: 52)])
     func modulePreviewsUseBundledExamplesAndFitTheirBounds(dark: Bool, size: CGSize) async throws {
         for sample in SamplePhoto.allCases { #expect(sample.bitmap != nil) }
         let w = Int(size.width), h = Int(size.height)
         for id in [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.voice, BuiltinCatalog.screenshots,
                    BuiltinCatalog.lyrics, BuiltinCatalog.spaceManagement, BuiltinCatalog.clock] {
-            let art = ModuleCardArtwork(id: id).padding(4).background(dark ? Color.black : Color.white)
+            let art = ModuleCardArtwork(id: id, inline: w == 162).padding(4).background(dark ? Color.black : Color.white)
             let (panel, view) = try await mounted(art, size: size, dark: dark)
             defer { panel.close() }
             let image = try bitmap(view, name: "module-art-" + id + "-\(w)" + (dark ? "-dark" : "-light"))

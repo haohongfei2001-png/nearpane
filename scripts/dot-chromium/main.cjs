@@ -446,7 +446,7 @@ function layout() {
 function syncBackdrop(page) {
   if (!inBoard || !page || panel.isDestroyed()) return
   const opaque = !!(page.login || page.onboarding || popup)
-  const color = opaque ? (require('electron').nativeTheme.shouldUseDarkColors ? '#1c1c1e' : '#ffffff') : '#00000000'
+  const color = opaque ? (require('electron').nativeTheme.shouldUseDarkColors ? '#242424' : '#ffffff') : '#00000000'
   if (panel.dotBackdrop !== color) {
     panel.contentView.setBackgroundColor(color)
     panel.setHasShadow(opaque)

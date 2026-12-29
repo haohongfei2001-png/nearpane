@@ -260,7 +260,7 @@ public struct SettingsView: View {
                         let emptyOrigin = page.section == .library && !owner.isAvailable(page)
                         backButton(emptyOrigin ? "仓库" : navigation.returnLabel) {
                             navigation.exitSettings(availablePages: owner.availablePages)
-                        }.keyboardShortcut(.cancelAction)
+                        }.keyboardShortcut(owner.domains?.permissions.isGuidancePresented == true ? nil : .cancelAction)
                     } else if let title = navigation.backTitle {
                         backButton(title) { navigation.goBack() }
                     } else {
@@ -803,7 +803,7 @@ public struct SettingsView: View {
 private extension SettingsPage {
     var hasLibraryToolbar: Bool {
         switch self {
-        case .screenshotArchive, .memoArchive, .tasksArchive, .lyricReader: true
+        case .screenshotArchive, .memoArchive, .tasksArchive, .wordArchive, .lyricReader: true
         default: false
         }
     }

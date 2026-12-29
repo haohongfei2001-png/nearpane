@@ -17,7 +17,7 @@ struct FullscreenToolPreferencesView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             PreferenceSwitch("全屏时显示纵向按钮板", height: 55, isOn: enabled)
-                .help("从按钮之间或周围的留白上下拖动，位置按显示器保留。")
+                .accessibilityHint("从按钮之间或周围的留白上下拖动，位置按显示器保留。")
                 .disabled(host.configurationProtected)
                 .accessibilityIdentifier("np.fullscreen.enabled")
             if enabled.wrappedValue {

@@ -75,16 +75,19 @@ struct NearpaneGettingStarted: View {
     }
 
     var body: some View {
-        Section {
+        PreferenceGroup {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     Text(language.text("从侧栏开始", "Start in the sidebar"))
                         .font(.system(size: 15, weight: .semibold)).accessibilityAddTraits(.isHeader)
                     Spacer()
-                    Button(language.text("收起帮助", "Hide help")) { navigation.dismissGettingStarted() }
-                        .buttonStyle(.plain).foregroundStyle(.secondary)
-                        .accessibilityLabel(language.text("收起使用帮助，查看权限", "Skip help and view permissions"))
-                        .accessibilityIdentifier("start-guide-dismiss")
+                    Button { navigation.dismissGettingStarted() } label: {
+                        Text(language.text("收起帮助", "Hide help"))
+                            .padding(.horizontal, 6).frame(minHeight: 28)
+                    }
+                    .buttonStyle(PreferenceActionStyle()).foregroundStyle(.secondary)
+                    .accessibilityLabel(language.text("收起使用帮助，查看权限", "Skip help and view permissions"))
+                    .accessibilityIdentifier("start-guide-dismiss")
                 }
                 Text(language.text("点记事本就能写，再点一次收起。拖动呈现板边缘可调整大小。",
                     "Click Notes to write, then click it again to close. Drag a board edge to resize."))
@@ -93,15 +96,32 @@ struct NearpaneGettingStarted: View {
                     .font(.callout).foregroundStyle(.secondary)
             }
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.vertical, 8)
-            .id(Self.scrollAnchor)
+            .padding(.vertical, 14)
+            Divider()
             DisclosureGroup(language.text("使用与故障排查", "Tips and troubleshooting")) {
-                HStack(spacing: 10) {
-                    ForEach(Tool.allCases.filter { $0 != .notes }) { action($0) }
+                VStack(alignment: .leading, spacing: 14) {
+                    shortcutLayout
+                    help
                 }
-                help
+                .padding(.top, 10)
             }
+            .padding(.vertical, 14)
             .accessibilityIdentifier("start-guide-help")
+        }
+        .id(Self.scrollAnchor)
+    }
+
+    // Keep full bilingual labels on the narrowest window.
+    var shortcutLayout: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { shortcuts }.fixedSize(horizontal: true, vertical: false)
+            VStack(spacing: 8) { shortcuts }
+        }
+    }
+
+    private var shortcuts: some View {
+        ForEach(Tool.allCases.filter { $0 != .notes }) { tool in
+            action(tool)
         }
     }
 

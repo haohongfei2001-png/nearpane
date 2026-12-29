@@ -1,3 +1,4 @@
+import NearpaneCore
 import SwiftUI
 
 /// Mount inside the existing management window. No second Settings window,
@@ -21,9 +22,10 @@ public struct ProductPermissionGuidance: View {
                         .font(.system(size: 15, weight: .semibold))
                     Spacer()
                     Button { permissions.dismissGuidance() } label: {
-                        Text("稍后").padding(.vertical, 4).padding(.horizontal, 6).contentShape(Rectangle())
+                        Text("稍后").padding(.horizontal, 6).frame(minHeight: 28)
                     }
-                    .buttonStyle(.plain).foregroundStyle(.secondary)
+                    .buttonStyle(PreferenceActionStyle()).foregroundStyle(.secondary)
+                    .keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier("product-permission-guidance-close")
                 }.fixedSize(horizontal: false, vertical: true).layoutPriority(1)
                 if needsCheck {
@@ -39,7 +41,7 @@ public struct ProductPermissionGuidance: View {
                                     Text(requirement.purpose).font(.caption).foregroundStyle(.secondary)
                                         .fixedSize(horizontal: false, vertical: true)
                                     if let issue = permissions.openingIssue(for: requirement.id) {
-                                        Text(issue).font(.callout)
+                                        Text(issue).font(.caption).foregroundStyle(.secondary)
                                             .fixedSize(horizontal: false, vertical: true)
                                     }
                                 }
@@ -48,11 +50,11 @@ public struct ProductPermissionGuidance: View {
                                 if permissions.requesting.contains(requirement.id) {
                                     ProgressView().controlSize(.small)
                                 } else if state == .unavailable || state == .targetNotRunning {
-                                    Text(state.label).font(.caption).foregroundStyle(.secondary)
+                                    Text(state.label).font(.caption).foregroundStyle(.secondary).fixedSize()
                                 } else {
                                     Button(permissions.authorizationActionTitle(for: requirement.id)) {
                                         permissions.beginAuthorization(requirement.id)
-                                    }.buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.regular)
+                                    }.buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.regular).fixedSize()
                                         .accessibilityLabel(requirement.title + "，" + permissions.authorizationActionTitle(for: requirement.id))
                                 }
                             }

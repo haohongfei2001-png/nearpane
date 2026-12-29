@@ -733,12 +733,13 @@ private struct ModuleActionGlyph: View {
 
 private struct ModuleActionMenu: ViewModifier {
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.paneAppearance) private var appearance
     @ViewState private var hovering = false
 
     func body(content: Content) -> some View {
         content.menuStyle(.borderlessButton).menuIndicator(.hidden)
             .fixedSize().frame(width: 24, height: 24)
-            .tint(contrast == .increased || hovering ? Color.primary : Color.secondary)
+            .tint(contrast == .increased || appearance.highContrast || hovering ? Color.primary : Color.secondary)
             .background(Color.primary.opacity(hovering ? 0.08 : 0), in: Circle())
             .onHover { hovering = $0 }
     }

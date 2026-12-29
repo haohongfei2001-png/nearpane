@@ -301,7 +301,7 @@ async function requestSystemAudio() { return true }
       if (BaseWindow.getAllWindows().length !== 1 || popup.webContents.session !== store) throw Error('child')
       if (popup.getBounds().y !== 40) throw Error('overlay')
       const verifyBackdrop = (opaque, where) => {
-        const color = require('electron').nativeTheme.shouldUseDarkColors ? '#1c1c1e' : '#ffffff'
+        const color = require('electron').nativeTheme.shouldUseDarkColors ? '#242424' : '#ffffff'
         if (panel.dotBackdrop !== (opaque ? color : '#00000000'))
           throw Error('bad native backdrop at ' + where)
         console.log('PASS board backdrop', where, panel.dotBackdrop)

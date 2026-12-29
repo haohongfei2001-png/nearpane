@@ -72,17 +72,18 @@ struct ModuleCardArtwork: View {
                             Image(systemName: "waveform").font(.system(size: 19))
                             Text("00:06").monospacedDigit().font(.system(size: 12))
                         }
-                        Text("雨停了。沿街的树叶还挂着水珠。").lineLimit(1).foregroundStyle(readingInk)
+                        Text(inline ? "雨停了。树叶还挂着水珠。" : "雨停了。沿街的树叶还挂着水珠。")
+                            .lineLimit(1).foregroundStyle(readingInk)
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 case BuiltinCatalog.spaceManagement, BuiltinCatalog.desktop:
-                    HStack(spacing: 4) {
-                        ForEach(0..<2, id: \.self) { _ in
-                            RoundedRectangle(cornerRadius: 6).strokeBorder(secondary.opacity(0.65))
-                                .background(.primary.opacity(0.04), in: .rect(cornerRadius: 6))
-                        }
-                    }.frame(width: min(w, h * 1.75), height: h * 0.8)
+                    windowPair(width: w, height: h)
                 case BuiltinCatalog.clock:
-                    Text("10:08").font(.system(size: min(h * 0.6, 32), weight: .light)).monospacedDigit()
+                    VStack(spacing: 3) {
+                        Text("10:08")
+                            .font(.system(size: min(h * 0.55, 32), weight: .light, design: .rounded))
+                            .monospacedDigit().foregroundStyle(readingInk)
+                        if h >= 64 { Text("6月12日").font(.system(size: 12)) }
+                    }
                 default:
                     EmptyView()
                 }
@@ -93,6 +94,38 @@ struct ModuleCardArtwork: View {
         }
         .accessibilityHidden(true)
         .allowsHitTesting(false)
+    }
+
+    // A pair of snapped windows. The photograph and manuscript share a
+    // title line and a baseline even when the last card becomes a short row.
+    private func windowPair(width: CGFloat, height: CGFloat) -> some View {
+        let h = min(height * 0.84, width * 0.44, 82)
+        let split = h * 1.02
+        let frame = RoundedRectangle(cornerRadius: h * 0.10, style: .continuous)
+        return HStack(spacing: max(3, h * 0.065)) {
+            ForEach(0..<2, id: \.self) { column in
+                VStack(spacing: 0) {
+                    Rectangle().fill(secondary.opacity(0.14)).frame(height: h * 0.14)
+                    if column == 0 {
+                        SamplePhoto.lake.image.resizable().scaledToFill()
+                            .frame(width: split, height: h * 0.86).clipped()
+                    } else {
+                        VStack(alignment: .leading, spacing: h * 0.075) {
+                            Capsule().fill(readingInk).frame(width: h * 0.44, height: h * 0.054)
+                                .padding(.bottom, h * 0.04)
+                            ForEach([0.70, 0.62, 0.68, 0.39], id: \.self) { length in
+                                Capsule().fill(secondary.opacity(0.62))
+                                    .frame(width: h * length, height: max(1, h * 0.025))
+                            }
+                        }.frame(width: split, height: h * 0.86)
+                    }
+                }
+                .frame(width: split, height: h)
+                .clipShape(frame)
+                .overlay(frame.strokeBorder(secondary.opacity(contrast == .increased || appearance.highContrast ? 1 : 0.35),
+                                            lineWidth: 0.75))
+            }
+        }
     }
 
     private func printCard(_ photo: SamplePhoto, width: CGFloat, angle: Double, x: CGFloat) -> some View {

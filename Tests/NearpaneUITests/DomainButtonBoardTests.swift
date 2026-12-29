@@ -115,18 +115,21 @@ struct DomainButtonBoardTests {
             let idle = try sample(selected: false, hovered: false)
             let hover = try sample(selected: false, hovered: true)
             let selected = try sample(selected: true, hovered: false)
+            let activeHover = try sample(selected: true, hovered: true)
             let held = try sample(selected: true, hovered: true, pressed: true)
             let sign: Float = dark ? 1 : -1
             #expect(sign * (hover.red - idle.red) > 0.01)
             #expect(sign * (selected.red - hover.red) > 0.03)
             #expect(sign * (held.red - selected.red) > 0.01)
+            #expect(sign * (activeHover.red - selected.red) > 0.004)
+            #expect(sign * (held.red - activeHover.red) > 0.004)
             func luminance(_ c: Color.Resolved) -> Float {
                 0.2126 * c.linearRed + 0.7152 * c.linearGreen + 0.0722 * c.linearBlue
             }
             for accent in ProductAccent.allCases {
                 let ink = BoardSymbolStyle(accent: accent.color, fallback: .primary)
                     .resolve(in: environment).resolve(in: environment)
-                for surface in [selected, held] {
+                for surface in [selected, activeHover, held] {
                     let a = luminance(ink), b = luminance(surface)
                     let ratio = (max(a,b) + 0.05) / (min(a,b) + 0.05)
                     #expect(ratio >= 3, "\(accent) in \(scheme), plate \(surface)")

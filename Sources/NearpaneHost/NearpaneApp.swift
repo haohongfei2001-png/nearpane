@@ -816,9 +816,6 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
         connectManagementNavigation(modules)
         if independent { modules.connectIndependentStageObservation() }
-        if let selectionService, testSession == nil, candidate, let id = UUID(uuidString: support.lastPathComponent) {
-            modules.bindSelectionService(selectionService, generation: id)
-        }
         modules.workRect?.setOrdinaryHold("session", active: sessionUnavailable)
         #if canImport(SaytileKit)
         if !independent && !profileTrial && !enrolledFullscreenTrial { modules.workRect?.start() }
@@ -850,6 +847,9 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             #endif
         }
         let session = modules.makeHost(store: store, provider: provider)
+        if let selectionService, testSession == nil, candidate, let id = UUID(uuidString: support.lastPathComponent) {
+            modules.bindSelectionService(selectionService, generation: id, host: session)
+        }
         host = session
         NearpaneDataPanel.shared.configure(root: support.appendingPathComponent("Nearpane", isDirectory: true),
             host: session, acceptsWrites: { [weak self] in

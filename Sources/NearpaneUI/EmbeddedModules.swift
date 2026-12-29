@@ -240,9 +240,9 @@ public final class EmbeddedModules {
     }
 
     private weak var translation: SelectionTranslation?
-    public func bindSelectionService(_ service: SelectionTranslation, generation: UUID) {
+    public func bindSelectionService(_ service: SelectionTranslation, generation: UUID, host: HostSession) {
         translation = service
-        service.bind(notebook: notebook, generation: generation)
+        service.bind(notebook: notebook, generation: generation, host: host)
     }
     var voiceKeyLive: Bool {
         #if canImport(NearpaneVoice)

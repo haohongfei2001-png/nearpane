@@ -193,6 +193,37 @@ struct SettingsPreferencePersistenceTests {
         #expect(try TrayDisplayPreferences.load(in: root).screenshotSeconds == 600)
     }
 
+    @Test func hoverPreviewRequiresAnExplicitChoiceAndPreservesSharedPreferences() throws {
+        let root = temporaryRoot(), fm = FileManager.default
+        defer { try? fm.removeItem(at: root) }
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        let url = root.appendingPathComponent(TrayDisplayPreferences.filename)
+        let legacy = root.appendingPathComponent("lifecycle-settings.json")
+        try Data(#"{"archiveAfterSeconds":300}"#.utf8).write(to: legacy)
+        let initial = TrayModule(existingRoot: root, productAttachments: true)
+        #expect(!initial.screenshotHoverPreview)
+        initial.setScreenshotHoverPreview(true)
+        #expect(try TrayDisplayPreferences.load(in: root).screenshotSeconds == 300)
+
+        for field in ["", #","screenshotHoverPreview":"true""#, #","screenshotHoverPreview":1"#] {
+            let raw = #"{"version":1,"screenshotSeconds":null,"fileSeconds":"retired","extra":42\#(field)}"#
+            try Data(raw.utf8).write(to: url)
+            let tray = TrayModule(existingRoot: root, productAttachments: true)
+            #expect(!tray.screenshotHoverPreview && tray.screenshotDisplaySeconds == nil)
+            tray.setScreenshotHoverPreview(true)
+            #expect(tray.screenshotHoverPreview && tray.screenshotDisplaySeconds == nil)
+            tray.setScreenshotDisplaySeconds(60)
+            let reopened = TrayModule(existingRoot: root, productAttachments: true)
+            #expect(reopened.screenshotHoverPreview && reopened.screenshotDisplaySeconds == 60)
+            reopened.setScreenshotHoverPreview(false)
+            #expect(try !TrayDisplayPreferences.forScreenshots(in: root).screenshotHoverPreview)
+            let values = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+            #expect(values["fileSeconds"] as? String == "retired" && values["extra"] as? Int == 42)
+        }
+        #expect(!initial.active && !initial.connected && !initial.collectionEnabled)
+        #expect(try fm.contentsOfDirectory(atPath: root.path).count == 2)
+    }
+
     @Test func retiredValuesCannotBlockDurationOrStartFileCollection() throws {
         let root = temporaryRoot(), fm = FileManager.default
         defer { try? fm.removeItem(at: root) }
@@ -226,6 +257,9 @@ struct SettingsPreferencePersistenceTests {
         try Data("{broken".utf8).write(to: url)
         let tray = TrayModule(existingRoot: root, productAttachments: true)
         #expect(tray.preferencesIssue?.contains("重新选择") == true)
+        tray.setScreenshotHoverPreview(true)
+        #expect(!tray.screenshotHoverPreview)
+        #expect(try Data(contentsOf: url) == Data("{broken".utf8))
         let changed = Data(#"{"version":1,"screenshotSeconds":"#.utf8)
         try changed.write(to: url)
         tray.setScreenshotDisplaySeconds(30)
@@ -240,6 +274,9 @@ struct SettingsPreferencePersistenceTests {
         #expect(TrayModule(existingRoot: root, productAttachments: true).screenshotDisplaySeconds == 300)
         let future = Data(#"{"version":2,"screenshotSeconds":600}"#.utf8)
         try future.write(to: url)
+        tray.setScreenshotHoverPreview(true)
+        #expect(!tray.screenshotHoverPreview)
+        #expect(try Data(contentsOf: url) == future)
         for choice: TimeInterval? in [nil, 30] {
             tray.setScreenshotDisplaySeconds(choice)
             #expect(tray.preferencesIssue?.contains("不支持") == true)

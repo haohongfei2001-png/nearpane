@@ -4,12 +4,64 @@ import SwiftUI
 private typealias PlacementState<Value> = State<Value>
 
 struct PreferenceCapsule: ViewModifier {
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.paneAppearance) private var appearance
+    @Environment(\.colorSchemeContrast) private var contrast
+    @PlacementState private var hovering = false
+
     func body(content: Content) -> some View {
+        let strong = appearance.highContrast || contrast == .increased
         content.background {
-            Capsule().fill(scheme == .dark ? .white.opacity(0.12) : .white.opacity(0.78))
-                .overlay(Capsule().strokeBorder(.primary.opacity(0.09), lineWidth: 0.7))
-                .shadow(color: .black.opacity(0.04), radius: 5, y: 2)
+            Capsule().fill(.primary.opacity(hovering ? 0.10 : 0.055))
+                .overlay {
+                    if strong { Capsule().strokeBorder(.primary, lineWidth: 1) }
+                }
+                .allowsHitTesting(false)
+        }
+        .onHover { hovering = $0 }
+    }
+}
+
+/// Quiet secondary actions share a stationary hit area. Keep the keyboard
+/// focus ring and use a single neutral fill for pointer feedback.
+struct PreferenceActionStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.paneAppearance) private var appearance
+    @Environment(\.colorSchemeContrast) private var contrast
+    @PlacementState private var hovering = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        let active = enabled && (hovering || configuration.isPressed)
+        let strong = appearance.highContrast || contrast == .increased
+        configuration.label
+            .contentShape(Rectangle())
+            .background {
+                let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+                shape.fill(.primary.opacity(active ? (configuration.isPressed ? 0.13 : 0.065) : 0))
+                    .overlay {
+                        if strong && active { shape.strokeBorder(.primary, lineWidth: 1) }
+                    }
+                    .allowsHitTesting(false)
+            }
+            .opacity(enabled ? 1 : 0.4)
+            .onHover { hovering = $0 }
+    }
+}
+
+/// Shared with General so page changes don't shift a heading or group edge.
+struct PreferenceSection<Rows: View>: View {
+    let title: LocalizedStringKey
+    let rows: Rows
+
+    init(_ title: LocalizedStringKey, @ViewBuilder rows: () -> Rows) {
+        self.title = title
+        self.rows = rows()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text(title).font(.system(size: 13, weight: .semibold))
+                .padding(.leading, 4).accessibilityAddTraits(.isHeader)
+            PreferenceGroup { rows }
         }
     }
 }
@@ -66,9 +118,10 @@ struct PlacementMonitorMenu: View {
                 Text(title)
                 Image(systemName: "chevron.down").font(.system(size: 9, weight: .medium))
             }.font(.system(size: 12))
+                .padding(.horizontal, 13).frame(height: 32).contentShape(Capsule())
         }
         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().tint(.primary)
-        .padding(.horizontal, 13).frame(height: 32).modifier(PreferenceCapsule())
+        .modifier(PreferenceCapsule())
         .accessibilityLabel("侧栏显示在").accessibilityValue(title).accessibilityIdentifier("sidebar-display")
     }
 }
@@ -111,7 +164,7 @@ struct SidebarThicknessSetting: View {
                 Divider()
                 HStack {
                     Spacer()
-                    Button("恢复默认尺寸") {
+                    Button {
                         guard stillCurrent(screen), !dragging else { return }
                         draft = nil
                         Task { @MainActor in
@@ -123,8 +176,10 @@ struct SidebarThicknessSetting: View {
                                 $0.notebookHeight = nil
                             }
                         }
+                    } label: {
+                        Text("恢复默认尺寸").padding(.horizontal, 6).frame(minHeight: 28)
                     }
-                    .buttonStyle(.plain).foregroundStyle(.tint)
+                    .buttonStyle(PreferenceActionStyle()).foregroundStyle(.tint)
                     .accessibilityIdentifier("sidebar-reset-size")
                     .disabled(dragging || (settings.notebookHeight == nil && settings.measures[.panelWidth] == nil
                         && settings.measures[.reservedWidth] == nil && settings.measures[.panelHeight] == nil))

@@ -2,7 +2,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Nearpane · dot</title>
 <style>
-:root {color-scheme:light dark;font:13px -apple-system,system-ui;color:CanvasText}
+:root {color-scheme:light dark;font:13px -apple-system,system-ui;color:light-dark(#242424,#f4f4f4)}
 * {box-sizing:border-box}
 body {margin:0;height:100vh;background:transparent;overflow:hidden;user-select:none}
 aside {display:flex;align-items:center;gap:6px;height:100%;padding:0 8px 0 12px;
@@ -12,7 +12,9 @@ span {font-size:12px;flex:1;min-width:0;line-height:15px;overflow-wrap:anywhere;
 button {flex:none;color:light-dark(#155eb9,#8bbcff);background:transparent;font:inherit;
   cursor:pointer;border:0;padding:6px 8px;border-radius:999px}
 button:hover,button:focus-visible {background:#8882}
+button:focus-visible {outline:2px solid currentColor;outline-offset:-2px}
 button:active {background:#8883}
+span {scrollbar-width:none}
 .voice button {color:light-dark(#a02e25,#ff9c90);background:#f4473914}
 .full {display:flex;flex-direction:column}
 .full aside {height:auto;min-height:40px;flex:none}
@@ -44,7 +46,7 @@ progress {width:min(42vw,96px);height:4px;accent-color:#3785eb}
 /* Height varies with the board. Keep the full notice beside its action,
    including at the 55/56 px boundary and with enlarged text. */
 body:not(.full):not(.compact) span {
-  display:block;min-height:0;max-height:100%;overflow:auto;scrollbar-width:thin;
+  display:block;min-height:0;max-height:100%;overflow:auto;
   /* Space for CJK glyphs below the last baseline at fractional line heights.
      Include this in the scroll range at both 55 and 56 pt. */
   padding-block:2px
@@ -55,8 +57,7 @@ body:not(.full):not(.compact) span {
   body:not(.full):not(.compact) button {height:26px;padding:0 4px}
 }
 @media (max-width:199px) {
-  /* A classic scrollbar can leave 117 px after returning from enlarged
-     text. Fit four 13 px lines plus end clearance in the 55 px strip. */
+  /* Four 13 px lines plus end clearance in the 55 px strip. */
   body:not(.full):not(.compact) span {line-height:max(13px,1.08em);padding-block:0 2px}
 }
 @media (max-height:35px) {
@@ -68,6 +69,10 @@ body:not(.full):not(.compact) span {
   body.full aside {width:100%;max-width:none;flex-direction:row;gap:4px;padding:0 5px}
   body.full span {flex:1;max-height:40px;line-height:13px;overflow:auto;text-align:left}
   body.full button {height:26px;padding:0 4px}
+}
+@media (prefers-contrast:more) {
+  button {outline:1px solid currentColor;outline-offset:-1px}
+  .waiting span,.failed span {color:CanvasText}
 }
 @media (prefers-reduced-motion:reduce) {progress {display:none}}
 [hidden] {display:none}

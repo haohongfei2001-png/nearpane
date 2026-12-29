@@ -30,7 +30,7 @@ struct MainWindowGeneralSettings: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                section("启动") {
+                PreferenceSection("启动") {
                     PreferenceSwitch("登录时打开 Nearpane", isOn: Binding(get: { loginStatus == .enabled || loginStatus == .requiresApproval }, set: { updateLogin($0) }))
                         .disabled(loginChanging || loginStatus == nil)
                         .accessibilityIdentifier("settings-login-item")
@@ -49,7 +49,7 @@ struct MainWindowGeneralSettings: View {
                     }
                     if let loginIssue { Text(loginIssue).font(.caption).foregroundStyle(.secondary).padding(.bottom, 12) }
                 }
-                section("菜单栏与按钮板") {
+                PreferenceSection("菜单栏与按钮板") {
                     PreferenceSwitch("在菜单栏显示 Nearpane 图标", isOn: Binding(get: { host.menuBarIconVisible }, set: { visible in
                         Task { if await host.setShowsMenuBarIcon(visible) { menuVisibilityChanged(host.menuBarIconVisible) } }
                     })).disabled(host.hasMenuTools).accessibilityIdentifier("settings-menu-bar-icon")
@@ -81,7 +81,7 @@ struct MainWindowGeneralSettings: View {
                 }
                 if host.usage.available {
                     VStack(alignment: .leading, spacing: 9) {
-                        section("隐私") {
+                        PreferenceSection("隐私") {
                             PreferenceSwitch("分享使用统计", isOn: Binding(get: { host.usage.enabled },
                                 set: { host.usage.setEnabled($0) }))
                                 .accessibilityIdentifier("settings-share-usage")
@@ -102,15 +102,6 @@ struct MainWindowGeneralSettings: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             loginRefresh &+= 1
-        }
-    }
-
-    private func section<Rows: View>(_ title: LocalizedStringKey, @ViewBuilder rows: () -> Rows) -> some View {
-        let content = rows()
-        return VStack(alignment: .leading, spacing: 9) {
-            Text(title).font(.system(size: 13, weight: .semibold))
-                .padding(.leading, 4).accessibilityAddTraits(.isHeader)
-            PreferenceGroup { content }
         }
     }
 

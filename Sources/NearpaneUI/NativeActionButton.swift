@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import NearpaneCore
 
 /// A semantic action reports the operation's acceptance directly. The native
 /// click/keyboard path uses the same operation; neither route retries it.
@@ -43,6 +44,8 @@ struct NativeActionButton: NSViewRepresentable {
     func updateNSView(_ button: Button, context: Context) {
         button.operation = windowAction
         button.isEnabled = context.environment.isEnabled
+        let strong = context.environment.paneAppearance.highContrast || context.environment.colorSchemeContrast == .increased
+        button.contentTintColor = strong ? .labelColor : .secondaryLabelColor
         button.title = title
         button.isBordered = cancelAction
         if cancelAction || fillsProposal {

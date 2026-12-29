@@ -43,6 +43,31 @@ struct GlassEditDisplay {
     }
 }
 
+private typealias AppearanceState<Value> = State<Value>
+
+private struct AppearancePreviewBorder: ViewModifier {
+    let selected: Bool
+    let accent: Color
+    @Environment(\.paneAppearance) private var appearance
+    @Environment(\.colorSchemeContrast) private var contrast
+    @AppearanceState private var hovering = false
+
+    func body(content: Content) -> some View {
+        let strong = appearance.highContrast || contrast == .increased
+        let outline: Color = selected ? (strong ? .primary : accent)
+            : .primary.opacity(hovering ? (strong ? 1 : 0.36) : (strong ? 0.5 : 0))
+        content
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .padding(3)
+            .overlay {
+                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    .strokeBorder(outline, lineWidth: selected ? 2 : 1)
+                    .allowsHitTesting(false)
+            }
+            .onHover { hovering = $0 }
+    }
+}
+
 struct PaneAppearanceSettings: View {
     let host: HostSession
     let display: GlassEditDisplay
@@ -66,31 +91,27 @@ struct PaneAppearanceSettings: View {
                 PreferenceGroup {
                     AccentSettings(host: host).frame(minHeight: 54)
                 }
-                VStack(alignment: .leading, spacing: 9) {
-                    Text("材质").font(.system(size: 13, weight: .semibold)).padding(.leading, 4)
-                    PreferenceGroup {
-                        displayChoice.padding(.vertical, 10)
-                        if let screen {
-                            Divider()
-                            PanelGlassEditor(saved: (host.configuration.displays[screen.id] ?? .init()).glass,
-                                withdrawal: previewExposure?.glassWithdrawal ?? 0,
-                                preview: { glass in
-                                    guard glass == nil || stillCurrent(screen) else { return }
-                                    if let previewExposure {
-                                        previewExposure.previewGlass(glass, host: host, display: screen.id)
-                                    } else { host.previewGlass(glass, on: screen.id) }
-                                }, apply: { glass in
-                                    guard stillCurrent(screen) else { return }
-                                    await host.updateDisplaySettings(id: screen.id) { $0.glass = glass }
-                                })
-                                .id(screen.id)
-                                .padding(.vertical, 12)
-                        }
+                PreferenceSection("材质") {
+                    displayChoice.padding(.vertical, 10)
+                    if let screen {
+                        Divider()
+                        PanelGlassEditor(saved: (host.configuration.displays[screen.id] ?? .init()).glass,
+                            withdrawal: previewExposure?.glassWithdrawal ?? 0,
+                            preview: { glass in
+                                guard glass == nil || stillCurrent(screen) else { return }
+                                if let previewExposure {
+                                    previewExposure.previewGlass(glass, host: host, display: screen.id)
+                                } else { host.previewGlass(glass, on: screen.id) }
+                            }, apply: { glass in
+                                guard stillCurrent(screen) else { return }
+                                await host.updateDisplaySettings(id: screen.id) { $0.glass = glass }
+                            })
+                            .id(screen.id)
+                            .padding(.vertical, 12)
                     }
                 }
                 VStack(alignment: .leading, spacing: 9) {
-                    Text("全部显示器").font(.system(size: 13, weight: .semibold)).padding(.leading, 4)
-                    PreferenceGroup {
+                    PreferenceSection("全部显示器") {
                         PreferenceSwitch("降低透明度", isOn: Binding(get: { systemOpaque || saved.opaque }, set: { value in
                             Task { await host.updatePaneAppearance { $0.opaque = value } }
                         }))
@@ -162,11 +183,7 @@ struct PaneAppearanceSettings: View {
                     }
                 }
                 .frame(width: 100, height: 58)
-                .clipShape(.rect(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.primary.opacity(0.15), lineWidth: 0.7))
-                .padding(3)
-                .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(selected ? host.configuration.accent.color : .clear,
-                                                                          lineWidth: 2))
+                .modifier(AppearancePreviewBorder(selected: selected, accent: host.configuration.accent.color))
                 Text(title).font(.system(size: 13, weight: selected ? .semibold : .regular))
                     .foregroundStyle(BoardSymbolStyle(accent: selected ? host.configuration.accent.color : nil, fallback: .primary))
             }
@@ -203,8 +220,8 @@ struct PaneAppearanceSettings: View {
         .background {
             // A fixed horizon on both halves gives the transparency slider
             // a stable reference. The demo does not sample the desktop.
-            let dawn = [Color(red: 0.63, green: 0.84, blue: 0.98), Color(red: 0.98, green: 0.87, blue: 0.73)]
-            let dusk = [Color(red: 0.12, green: 0.17, blue: 0.39), Color(red: 0.58, green: 0.52, blue: 0.73)]
+            let dawn = [Color(red: 0.70, green: 0.78, blue: 0.84), Color(red: 0.96, green: 0.90, blue: 0.82)]
+            let dusk = [Color(red: 0.17, green: 0.21, blue: 0.28), Color(red: 0.56, green: 0.59, blue: 0.64)]
             LinearGradient(colors: dark ? dusk : dawn, startPoint: .top, endPoint: .bottom)
             Circle().fill(.white.opacity(0.84)).frame(width: 9, height: 9).offset(x: 36, y: -14)
             Path { ridge in
@@ -212,13 +229,13 @@ struct PaneAppearanceSettings: View {
                 ridge.addCurve(to: CGPoint(x: 100, y: 28), control1: CGPoint(x: 22, y: 15), control2: CGPoint(x: 59, y: 59))
                 ridge.addLine(to: CGPoint(x: 100, y: 58))
                 ridge.addLine(to: CGPoint(x: 0, y: 58))
-            }.fill(dark ? Color.indigo.opacity(0.74) : Color.teal.opacity(0.52))
+            }.fill(dark ? Color(red: 0.32, green: 0.38, blue: 0.46) : Color(red: 0.61, green: 0.69, blue: 0.72))
             Path { shore in
                 shore.move(to: CGPoint(x: 0, y: 50))
                 shore.addQuadCurve(to: CGPoint(x: 100, y: 40), control: CGPoint(x: 61, y: 19))
                 shore.addLine(to: CGPoint(x: 100, y: 58))
                 shore.addLine(to: CGPoint(x: 0, y: 58))
-            }.fill(dark ? Color(red: 0.11, green: 0.15, blue: 0.28) : Color(red: 0.22, green: 0.54, blue: 0.65))
+            }.fill(dark ? Color(red: 0.12, green: 0.16, blue: 0.22) : Color(red: 0.39, green: 0.49, blue: 0.54))
         }
         .environment(\.colorScheme, dark ? .dark : .light)
         .accessibilityHidden(true)

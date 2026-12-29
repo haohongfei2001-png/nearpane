@@ -7,6 +7,7 @@ import RiftletCore
 struct TrayDisplayPreferences: Codable, Equatable {
     var version = 1
     var screenshotSeconds: TimeInterval? = 120
+    var screenshotHoverPreview = false
     var fileSeconds: TimeInterval? = nil
     var collectDownloads = false
     static let filename = "tray-display-settings.json"
@@ -15,12 +16,14 @@ struct TrayDisplayPreferences: Codable, Equatable {
         self.screenshotSeconds = screenshotSeconds; self.fileSeconds = fileSeconds
         self.collectDownloads = collectDownloads
     }
-    private enum CodingKeys: String, CodingKey { case version, screenshotSeconds, fileSeconds, collectDownloads }
+    private enum CodingKeys: String, CodingKey { case version, screenshotSeconds, screenshotHoverPreview, fileSeconds, collectDownloads }
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         version = try values.decode(Int.self, forKey: .version)
         guard values.contains(.screenshotSeconds) else { throw CocoaError(.coderReadCorrupt) }
         screenshotSeconds = try values.decodeIfPresent(Double.self, forKey: .screenshotSeconds)
+        // Only an explicit JSON true enables a preview outside the tray.
+        screenshotHoverPreview = (try? values.decode(Bool.self, forKey: .screenshotHoverPreview)) ?? false
         fileSeconds = values.contains(.fileSeconds) ? try values.decodeIfPresent(Double.self, forKey: .fileSeconds) : 600
         collectDownloads = try values.decodeIfPresent(Bool.self, forKey: .collectDownloads) ?? false
     }
@@ -29,6 +32,7 @@ struct TrayDisplayPreferences: Codable, Equatable {
         try values.encode(version, forKey: .version)
         if let screenshotSeconds { try values.encode(screenshotSeconds, forKey: .screenshotSeconds) }
         else { try values.encodeNil(forKey: .screenshotSeconds) }
+        try values.encode(screenshotHoverPreview, forKey: .screenshotHoverPreview)
         if let fileSeconds { try values.encode(fileSeconds, forKey: .fileSeconds) }
         else { try values.encodeNil(forKey: .fileSeconds) }
         try values.encode(collectDownloads, forKey: .collectDownloads)
@@ -45,7 +49,7 @@ struct TrayDisplayPreferences: Codable, Equatable {
     }
 
     // The retired file board still needs its original values on rollback.
-    // Read only the active field, and change only that field in a v1 document.
+    // Read only active fields and change only the requested key in a v1 document.
     private static func displayDocument(in root: URL) throws -> [String: Any]? {
         let url = root.appendingPathComponent(filename)
         let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
@@ -73,20 +77,31 @@ struct TrayDisplayPreferences: Codable, Equatable {
 
     static func forScreenshots(in root: URL) throws -> Self {
         guard let document = try displayDocument(in: root) else { return try load(in: root) }
+        return try screenshotOptions(document)
+    }
+
+    private static func screenshotOptions(_ document: [String: Any]) throws -> Self {
         // Decode strictly (JSON booleans must not be mistaken for numbers).
-        let fields = document.filter { $0.key == "version" || $0.key == "screenshotSeconds" }
+        let fields = document.filter { $0.key == "version" || $0.key == "screenshotSeconds" || $0.key == "screenshotHoverPreview" }
         let result = try JSONDecoder().decode(Self.self, from: JSONSerialization.data(withJSONObject: fields))
         try result.validate()
         return result
     }
 
-    static func saveScreenshotDuration(_ seconds: TimeInterval?, in root: URL, repair: Data?) throws -> Self {
-        let next = Self(screenshotSeconds: seconds)
-        try next.validate()
+    enum ScreenshotEdit {
+        case duration(TimeInterval?)
+        case hoverPreview(Bool)
+    }
+
+    static func saveScreenshotSetting(_ edit: ScreenshotEdit, in root: URL, repair: Data?) throws -> Self {
         let url = root.appendingPathComponent(filename)
         do {
             if var document = try displayDocument(in: root) {
-                document["screenshotSeconds"] = seconds.map { $0 as Any } ?? NSNull()
+                switch edit {
+                case .duration(let seconds): document["screenshotSeconds"] = seconds.map { $0 as Any } ?? NSNull()
+                case .hoverPreview(let enabled): document["screenshotHoverPreview"] = enabled
+                }
+                let next = try screenshotOptions(document)
                 let data = try JSONSerialization.data(withJSONObject: document, options: [.sortedKeys, .prettyPrinted])
                 guard data.count <= 65_536 else { throw CocoaError(.fileWriteUnknown) }
                 try data.write(to: url, options: .atomic)
@@ -95,10 +110,19 @@ struct TrayDisplayPreferences: Codable, Equatable {
             }
         } catch DisplayReadError.damaged(let bytes) {
             // A stale warning cannot authorize replacing a different broken document.
-            guard bytes == repair else { throw DisplayReadError.damaged(bytes) }
+            guard case .duration = edit, bytes == repair else { throw DisplayReadError.damaged(bytes) }
             let preserved = root.appendingPathComponent("tray-display-recovery-" + UUID().uuidString)
             try bytes.write(to: preserved, options: .withoutOverwriting)
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: preserved.path)
+        }
+        var next: Self
+        switch edit {
+        case .duration(let seconds):
+            next = Self(screenshotSeconds: seconds)
+        case .hoverPreview(let enabled):
+            // Carry over the old lifecycle duration on the first preference edit.
+            next = try load(in: root)
+            next.screenshotHoverPreview = enabled
         }
         try next.save(in: root)
         return next

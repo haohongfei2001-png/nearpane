@@ -91,6 +91,7 @@ Nearpane 是伴随主要应用的 macOS 高频工作台。一次短暂停留，�
 
 ### 值得保留的成品细节
 
+- **检索要让读者找得回来。** 24 版[仓库](Sources/NearpaneUI/NotebookLibraryView.swift)把计数和上下条留在正文上方同一行。检查窄窗时，先读到长文中段，再搜索第一段的词。清空检索应回到原段落。如果读者在结果附近自行翻了页，就保留他新选的位置。[两条路径的原生对照](Tests/NearpaneUITests/LibraryToolbarContinuityTests.swift)
 - **让下一次点击留在原处。** [仓库导航修正](https://github.com/haohongfei2001-png/nearpane/commit/b205663d)把品牌和返回按钮放进同一个位置。打开资料时，下面的行仍在指针下。对照相邻两页，试着来回切换。只要目光和手不必重新寻找下一行，界面就显得更稳。这里可复用的是对齐关系，具体高度随导航内容决定。
 - **在操作的地方表达变化。** [Saytile 的收音键](https://github.com/haohongfei2001-png/saytile/blob/f3baa0a255931dbb16291690699790e3d54f8bde/Sources/SaytileVoiceUI/VoiceSurfacePanel.swift#L152-L177)用原位按压回应手指，用声波传达持续状态。短促反馈和持续变化各有作用。对比空白与多行转写时，留意正文、复制和收音三个目标是否仍能一眼认出。别把专业控件拆开再加一行解释。
 - **四键的节奏来自共同的中心距。** 四个图标移走两个，剩下的一对仍应自然居中，正文不动。再从两键加到五键。静帧里看不到第五个，恰好能检验「安静」的代价。23 版初验时，触控板的吸附逻辑没有保证普通滚轮也能到达末键。用两种设备分别找到它、停住、点按，再回到首键。既看图标的视觉重量，也看移动后原来的位置究竟会触发什么。[原生回归](Tests/NearpaneUITests/SelectorScrollTests.swift)

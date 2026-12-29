@@ -681,19 +681,17 @@ struct ThumbnailHit: NSViewRepresentable {
             view.setAccessibilityRole(.button)
             let state = module.localDraft.selection.ids.contains(row.id) ? "已在 dot 本地草稿" : "加入 dot 本地草稿"
             view.setAccessibilityLabel(state + "，截图 " + String(row.sequence))
-            view.toolTip = explanation + "\n" + state
             return
         }
         if module.localOnly {
             view.setAccessibilityRole(.image)
             view.setAccessibilityLabel("截图 " + String(row.sequence))
-            view.toolTip = explanation + "\n拖入目标应用即可使用原图。"
+            view.setAccessibilityHelp(explanation + "\n拖入目标应用即可使用原图。")
             return
         }
         view.setAccessibilityRole(.button)
         let action = row.visibility != .visible ? "再次附加到草稿" : "附加到草稿"
         view.setAccessibilityLabel(action + "，截图 " + String(row.sequence))
-        view.toolTip = explanation + "\n" + action
     }
     static func dismantleNSView(_ view: HitView, coordinator: ()) {
         view.onContentUse = nil
@@ -750,7 +748,8 @@ struct ThumbnailHit: NSViewRepresentable {
         private var previewToken = UUID()
         private var preview: NSPanel?
 
-        private func endPreview() {
+        func endPreview() {
+            if module?.previewThumbnail === self { module?.previewThumbnail = nil }
             previewWork?.cancel()
             previewWork = nil
             previewToken = UUID()
@@ -764,16 +763,19 @@ struct ThumbnailHit: NSViewRepresentable {
 
         private func schedulePreview() {
             endPreview()
-            guard let row, let module, module.active, downPoint == nil, activeDrag == nil,
+            guard let row, let module, module.permitsHoverPreview, downPoint == nil, activeDrag == nil,
                   !mouseButtonIsDown(), let parent = window, parent.isVisible else { return }
+            module.previewThumbnail?.endPreview()
+            module.previewThumbnail = self
             let token = previewToken
             let frame = convert(bounds, to: nil)
             previewWork = Task { [weak self, weak parent, weak module] in
                 do { try await Task.sleep(for: .milliseconds(370)) } catch { return }
                 guard let self, let module, let parent, parent === self.window,
-                      token == self.previewToken, self.convert(self.bounds, to: nil) == frame else { return }
+                      module.permitsHoverPreview, token == self.previewToken,
+                      self.convert(self.bounds, to: nil) == frame else { return }
                 module.thumbnail(row, pixels: 768) { [weak self, weak parent, weak module] bitmap in
-                    guard let self, let bitmap, let parent, let module, module.active,
+                    guard let self, let bitmap, let parent, let module, module.permitsHoverPreview,
                           self.window === parent, parent.isVisible, parent.occlusionState.contains(.visible),
                           self.previewToken == token, self.row?.id == row.id, self.module === module,
                           !self.isHiddenOrHasHiddenAncestor, !self.mouseButtonIsDown(),
