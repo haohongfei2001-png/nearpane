@@ -322,6 +322,96 @@ test('active login panes get native editing without relaxing voice eligibility o
   assert.equal(run("!!editMenu(root.webContents,{...params,frameURL:rootURL})"), true)
 })
 
+function signInFixture() {
+  const { context, timers } = shellFixture(async () => {})
+  const run = code => require('node:vm').runInContext(code, context)
+  run(`panel.isVisible = () => true
+    panel.setTitle = () => {}
+    panel.getBounds = () => ({x:0,y:0,width:420,height:700})
+    panel.setBounds = () => {}
+    panel.getContentSize = () => [800,700]
+    panel.contentView.addChildView = () => {}
+    createPage()`)
+  const page = run('root'), wc = page.webContents, loads = []
+  let url = ''
+  wc.getURL = () => url
+  wc.isLoading = wc.isLoadingMainFrame = () => false
+  wc.loadURL = async value => loads.push(value)
+  wc.focus = () => {}
+  function commit(target) {
+    url = target
+    wc.emit('did-navigate', {}, url)
+    wc.emit('dom-ready')
+    wc.emit('did-finish-load')
+  }
+  function prevented(name, target, isMainFrame = true) {
+    let blocked = false
+    wc.emit(name, {url:target, isMainFrame, preventDefault() { blocked = true }})
+    return blocked
+  }
+  commit('https://chatgpt.com/auth/login_with?state=private')
+  return {run, wc, page, timers, loads, commit, prevented}
+}
+
+const authorize = 'https://auth.openai.com/oauth/authorize?state=private'
+test('the automatic ChatGPT handoff remains one transition even if Continue fires again', () => {
+  const {wc, page, timers, commit, prevented} = signInFixture()
+  assert.equal(page.visible, false)
+  const fallback = page.reveal
+  assert.ok(timers.has(fallback))
+  wc.emit('did-start-navigation', { isMainFrame:true })
+  assert.equal(prevented('will-frame-navigate', authorize), false)
+  assert.equal(timers.has(fallback), false)
+  assert.equal(prevented('will-frame-navigate', authorize), true)
+  wc.emit('did-stop-loading')
+  const cancelled = page.reveal
+  wc.emit('did-start-navigation', {isMainFrame:true})
+  assert.equal(prevented('will-frame-navigate', authorize), false)
+  assert.ok(!timers.has(cancelled) && !page.visible)
+  assert.equal(prevented('will-redirect', 'https://appleid.apple.com/auth/authorize'), false)
+  commit('https://appleid.apple.com/auth/authorize')
+  assert.ok(page.visible && page.login && page.hint.includes('Apple'))
+  assert.equal(prevented('will-frame-navigate', authorize), false)
+  commit('https://chatgpt.com/dots')
+  assert.ok(page.visible && !page.login && !page.paintingError)
+})
+
+test('manual sign-in stays reachable when no redirect starts, including after cancellation', () => {
+  const {wc, page, prevented, commit} = signInFixture()
+  page.reveal()
+  assert.equal(page.visible, true)
+  wc.emit('did-start-navigation', {isMainFrame:true})
+  assert.equal(prevented('will-frame-navigate', authorize), false)
+  assert.equal(page.visible, false)
+  wc.emit('did-fail-load', {}, -3, '', '', true)
+  wc.emit('did-stop-loading')
+  assert.equal(page.visible, false)
+  page.reveal()
+  assert.ok(page.visible && !page.navigating)
+  assert.equal(prevented('will-frame-navigate', authorize), false)
+  commit('https://auth.openai.com/log-in')
+  assert.ok(page.visible && page.login)
+})
+
+test('a denied login redirect offers a clean restart and never replays credentials', async () => {
+  for (const name of ['will-frame-navigate','will-redirect']) {
+    const {wc, page, prevented, run, loads} = signInFixture()
+    assert.equal(prevented('will-frame-navigate', authorize), false)
+    wc.emit('did-start-navigation', {isMainFrame:true})
+    const target = 'https://untrusted.example/secret?code=private#fragment'
+    assert.equal(prevented(name, target), true)
+    wc.emit('did-fail-load', {}, -3, '', '', true)
+    wc.emit('did-stop-loading')
+    assert.equal(run('message'), '')
+    assert.ok(page.paintingError && !page.visible)
+    assert.match(page.hint, /untrusted\.example/)
+    assert.doesNotMatch(page.hint, /private|secret|fragment/)
+    assert.deepEqual(loads, [])
+    await run('recoverPage()')
+    assert.deepEqual(loads, ['https://chatgpt.com/dots'])
+  }
+})
+
 test('stopped navigation retires only its slow notice without replacing the painted draft', () => {
   const { context, timers } = shellFixture(async () => {})
   const run = code => require('node:vm').runInContext(code, context)
