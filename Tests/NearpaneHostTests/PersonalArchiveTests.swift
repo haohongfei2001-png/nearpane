@@ -337,6 +337,37 @@ struct PersonalArchiveTests {
         }
     }
 
+    @Test(arguments: ["healthy", "missing", "mismatch", "retired"])
+    func backupAndRecoveryCompareLiveIndexAgainstStagedOriginals(state: String) throws {
+        try fixture { base, archive in
+            let first = UUID(), second = UUID()
+            let root = base.appendingPathComponent("support/Riftlet")
+            try put("image", "media/a.png", in: root)
+            if state == "healthy" || state == "mismatch" {
+                try put(state == "healthy" ? "image" : "other", "media/b.png", in: root)
+            }
+            var db: OpaquePointer?
+            defer { sqlite3_close(db) }
+            try #require(sqlite3_open(root.appendingPathComponent("queue.sqlite").path, &db) == SQLITE_OK)
+            var sql = "PRAGMA journal_mode=WAL; CREATE TABLE assets(id,file_name,source_key,image_json); CREATE TABLE retired_media(asset_id);"
+            for (id, name) in [(first, "a.png"), (second, "b.png")] {
+                let image = #"{"id":"\#(id.uuidString)","fileName":"\#(name)","sourceKey":"\#(name)","byteCount":5,"sha256":"6105d6cc76af400325e94d588ce511be5bfdbb73b437dc51eca43917d7a43e3d"}"#
+                sql += "INSERT INTO assets VALUES('\(id.uuidString)','\(name)','\(name)','\(image)');"
+            }
+            if state == "retired" { sql += "INSERT INTO retired_media VALUES('\(second.uuidString)');" }
+            try #require(sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK)
+            let saved = try archive.backupResult(to: base)
+            let preview = try archive.preview(saved.folder, to: base)
+            let restored = try archive.recoverResult(preview)
+            for check in [saved.notices, preview.notices, restored.notices] {
+                #expect((check.mediaNotice != nil) == (state == "missing" || state == "mismatch"))
+                if state == "missing" { #expect(check.media?.missing == [second]) }
+                if state == "mismatch" { #expect(check.media?.changed == [second]) }
+            }
+            #expect(try Data(contentsOf: restored.folder.appendingPathComponent("Riftlet/media/a.png")) == Data("image".utf8))
+        }
+    }
+
     @Test func screenshotIndexIncludesCommittedWalWithoutCopyingSidecars() throws {
         try fixture { base, archive in
             try put("picture", "support/Riftlet/media/a.png", in: base)
@@ -522,6 +553,33 @@ struct PersonalArchiveTests {
             #expect((try? Data(contentsOf: file)) == Data("保留的副本".utf8))
             try archive.clearHistory()
             #expect(!FileManager.default.fileExists(atPath: file.path))
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func interruptedHistoryRepairsBoundBeforeDeduplication(sameDay: Bool) throws {
+        try fixture { _, archive in
+            try put("saved", "sidebar-notebook.json", in: archive.root)
+            try archive.setHistory(true)
+            let fm = FileManager.default, start = Date(timeIntervalSince1970: 1_767_225_600)
+            func files() throws -> [URL] {
+                try fm.contentsOfDirectory(at: archive.history, includingPropertiesForKeys: nil)
+                    .filter { $0.lastPathComponent.hasPrefix("Nearpane-") }.sorted { $0.path < $1.path }
+            }
+            try archive.checkpoint(now: start) { _ in "0" }
+            let old = try #require(try files().first), bytes = try Data(contentsOf: old)
+            for i in 1...3 { try archive.checkpoint(now: start.addingTimeInterval(Double(i * 86400))) { _ in String(i) } }
+            try bytes.write(to: old)
+            let partial = archive.history.appendingPathComponent(".partial-" + old.lastPathComponent)
+            try bytes.write(to: partial)
+            try put("无关", ".partial-keep", in: archive.history)
+            try archive.checkpoint(now: start.addingTimeInterval(sameDay ? 259200 : 345600)) { _ in "3" }
+            #expect(try files().count == 3)
+            #expect(!fm.fileExists(atPath: partial.path) && !fm.fileExists(atPath: old.path))
+            try bytes.write(to: partial)
+            try archive.clearHistory()
+            #expect(!fm.fileExists(atPath: partial.path))
+            #expect(fm.fileExists(atPath: archive.history.appendingPathComponent(".partial-keep").path))
         }
     }
 

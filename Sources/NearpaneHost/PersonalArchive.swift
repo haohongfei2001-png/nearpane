@@ -62,14 +62,30 @@ struct PersonalArchive: Sendable {
         let recovered: Date?
         let writingHealth: String?
         let omittedCaptures: Int?
+        let media: MediaCheck?
         let files: [String: String]
         // Optional for compatibility with pre-021 backups. Never present a
         // deliberately limited copy as a complete profile backup.
         let writingOnly: Bool?
     }
+    struct MediaCheck: Codable, Sendable {
+        var missing = [UUID]()
+        var changed = [UUID]()
+        var unknown = 0
+        var notice: String? {
+            var details = [String]()
+            if !missing.isEmpty { details.append("缺失 " + String(missing.count) + " 张") }
+            if !changed.isEmpty { details.append("不匹配 " + String(changed.count) + " 张") }
+            if unknown != 0 { details.append("有记录无法确认") }
+            guard !details.isEmpty else { return nil }
+            return "截图索引中" + details.joined(separator: "、") + "。可读文件已保留，请核对原设备的 Riftlet/media 和副本清单。"
+        }
+    }
     struct Notices: Sendable {
         var health: RecoveredWriting.Health?
         var omittedCaptures: Int?
+        var media: MediaCheck?
+        var mediaNotice: String? { media?.notice }
 
         var writingNotice: String? {
             switch health {
@@ -87,7 +103,7 @@ struct PersonalArchive: Sendable {
             return detail + "请在原设备的 Riftlet/captures 文件夹中确认并另存需要的图片。"
         }
 
-        var warnings: [String] { [writingNotice, captureNotice].compactMap { $0 } }
+        var warnings: [String] { [writingNotice, captureNotice, mediaNotice].compactMap { $0 } }
     }
 
     // A limited transfer reads only the inputs needed by retainedContents.
@@ -290,7 +306,7 @@ struct PersonalArchive: Sendable {
     // Page copying and manifest comparison cannot detect damage that already
     // existed in the source. Check only the isolated copy, including on recovery
     // of older backups. Never scan the live queue while the user is capturing.
-    private static func verifyDatabase(_ copy: URL) throws {
+    private static func verifyDatabase(_ copy: URL, sizes: [String: Int64], hashes: [String: String]) throws -> MediaCheck? {
         try Task.checkCancellation()
         var db: OpaquePointer?, statement: OpaquePointer?
         defer { sqlite3_finalize(statement); sqlite3_close(db) }
@@ -316,6 +332,47 @@ struct PersonalArchive: Sendable {
             try Task.checkCancellation()
             throw Failure.database
         }
+
+        // Inspect the same standalone snapshot as the integrity check. Index data
+        // never supplies paths to open. Reuse the digests of the actual staged files.
+        struct Image: Decodable {
+            let id: UUID
+            let fileName: String
+            let sourceKey: String
+            let byteCount: Int64
+            let sha256: String
+        }
+        var count: OpaquePointer?, rows: OpaquePointer?
+        defer { sqlite3_finalize(count); sqlite3_finalize(rows) }
+        guard sqlite3_prepare_v2(db, "SELECT 1 FROM assets LIMIT 1", -1, &count, nil) == SQLITE_OK else { throw Failure.database }
+        if sqlite3_step(count) == SQLITE_DONE { return nil }
+        let retired = sqlite3_table_column_metadata(db, nil, "retired_media", "asset_id", nil, nil, nil, nil, nil) == SQLITE_OK
+        let sql = "SELECT id,file_name,source_key,image_json FROM assets" +
+            (retired ? " WHERE NOT EXISTS (SELECT 1 FROM retired_media r WHERE r.asset_id=assets.id)" : "")
+        guard sqlite3_prepare_v2(db, sql, -1, &rows, nil) == SQLITE_OK else { return MediaCheck(unknown: 1) }
+        var audit = MediaCheck()
+        let decoder = JSONDecoder()
+        while true {
+            try Task.checkCancellation()
+            let status = sqlite3_step(rows)
+            if status == SQLITE_DONE { break }
+            guard status == SQLITE_ROW else { throw Failure.database }
+            func column(_ i: Int32) -> String? {
+                guard let pointer = sqlite3_column_text(rows, i) else { return nil }
+                return String(bytes: UnsafeBufferPointer(start: pointer, count: Int(sqlite3_column_bytes(rows, i))), encoding: .utf8)
+            }
+            guard let bytes = column(3), let image = try? decoder.decode(Image.self, from: Data(bytes.utf8)),
+                  column(0).flatMap(UUID.init(uuidString:)) == image.id, column(1) == image.fileName,
+                  column(2) == image.sourceKey, !image.fileName.contains("/"), image.byteCount > 0,
+                  image.sha256.utf8.count == 64, image.sha256.allSatisfy(\.isHexDigit)
+            else { audit.unknown += 1; continue }
+            let key = "Riftlet/media/" + image.fileName
+            guard let size = sizes[key], let digest = hashes[key] else { audit.missing.append(image.id); continue }
+            if size != image.byteCount || Data(base64Encoded: digest)?.map({ String(format: "%02x", $0) }).joined() != image.sha256.lowercased() {
+                audit.changed.append(image.id)
+            }
+        }
+        return audit.notice == nil ? nil : audit
     }
 
     // Copy committed WAL content through SQLite rather than picking up a torn trio
@@ -457,7 +514,7 @@ struct PersonalArchive: Sendable {
             !manifest.files.keys.allSatisfy({ $0.hasPrefix("Nearpane/sidebar-notebook.") })) { throw Failure.invalid }
         if limited && files["Nearpane/sidebar-notebook.json"] == nil { throw Failure.invalid }
         let notices = Notices(health: manifest.writingHealth.flatMap(RecoveredWriting.Health.init(rawValue:)),
-                              omittedCaptures: limited ? nil : manifest.omittedCaptures)
+                              omittedCaptures: limited ? nil : manifest.omittedCaptures, media: limited ? nil : manifest.media)
         return RecoverySource(created: manifest.created, recovered: manifest.recovered, notices: notices,
                               version: limited ? 1 : manifest.version,
                               files: files, index: stamp, writingOnly: limited)
@@ -659,7 +716,6 @@ struct PersonalArchive: Sendable {
             }
             let copy = try Self.digest(output, entry: entry)
             if let sourceHash, copy.hash != sourceHash { throw Failure.changed }
-            if entry.path == Self.database { try Self.verifyDatabase(output) }
             digests[entry.path] = copy.hash
             verified.append(copy.item)
             remaining -= entry.size
@@ -701,6 +757,11 @@ struct PersonalArchive: Sendable {
             health = digests[primary] == nil ? .unreadable : RecoveredWriting.health(in: notebook)
         }
         if writingOnly && health != .ready { throw Failure.empty }
+        var media: MediaCheck?
+        if digests[Self.database] != nil {
+            let sizes = Dictionary(uniqueKeysWithValues: verified.map { ($0.path, $0.size) })
+            media = try Self.verifyDatabase(stage.appendingPathComponent(Self.database), sizes: sizes, hashes: digests)
+        }
         var omitted: Int?
         if !writingOnly {
             if let expected { omitted = expected.notices.omittedCaptures }
@@ -709,7 +770,7 @@ struct PersonalArchive: Sendable {
         let now = Date()
         let manifest = Manifest(version: withSpeech ? 2 : 1, created: expected?.created ?? now,
                                 recovered: expected == nil ? nil : now, writingHealth: health?.rawValue,
-                                omittedCaptures: omitted == 0 ? nil : omitted, files: digests,
+                                omittedCaptures: omitted == 0 ? nil : omitted, media: media, files: digests,
                                 writingOnly: writingOnly ? true : nil)
         let data = try JSONEncoder().encode(manifest)
         guard data.count <= 64 * 1024 * 1024 else { throw Failure.invalid }
@@ -733,7 +794,7 @@ struct PersonalArchive: Sendable {
         let name = (expected == nil ? backupName : recoveryName) + date + "-" + id.prefix(8)
         let final = target.appendingPathComponent(name, isDirectory: true)
         try fm.moveItem(at: stage, to: final)
-        return Transfer(folder: final, notices: Notices(health: health, omittedCaptures: omitted),
+        return Transfer(folder: final, notices: Notices(health: health, omittedCaptures: omitted, media: media),
                         writingHashes: Self.writingHashes(in: digests))
     }
 
@@ -752,7 +813,7 @@ struct PersonalArchive: Sendable {
     private func snapshots() throws -> [URL] {
         guard let dir = try Self.metadata(history), dir.st_mode & S_IFMT == S_IFDIR else { return [] }
         return try fm.contentsOfDirectory(at: history, includingPropertiesForKeys: nil).filter {
-            $0.lastPathComponent.range(of: #"^Nearpane-\d{4}-\d\d-\d\d-[a-f0-9]{64}\.txt$"#,
+            $0.lastPathComponent.range(of: #"^(?:\.partial-)?Nearpane-\d{4}-\d\d-\d\d-[a-f0-9]{64}\.txt$"#,
                                         options: .regularExpression) != nil
         }.sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
@@ -836,7 +897,7 @@ struct PersonalArchive: Sendable {
         var today = [URL](), recent = [URL]()
         for file in try snapshots() {
             try Task.checkCancellation()
-            if file.lastPathComponent < "Nearpane-" + oldest {
+            if file.lastPathComponent.hasPrefix(".partial-") || file.lastPathComponent < "Nearpane-" + oldest {
                 // Expiration always validates the exact file before removing it.
                 try deleteSnapshot(file, automatic: true, inspected: inspected)
                 guard historyEnabled else { return }
@@ -850,10 +911,21 @@ struct PersonalArchive: Sendable {
         // checks its real bytes (no cached trust), and copied-in expired files
         // were handled above. Older files enter a full validation only when a
         // new copy may need deduplication or pruning.
-        for file in today {
+        let verifiedToday = try today.filter { file in
             try Task.checkCancellation()
-            if try matchesSnapshot(file, inspected: inspected) { return }
+            return try matchesSnapshot(file, inspected: inspected)
         }
+        // A kill after rename can leave four complete days. Repair the bound
+        // before either same-day or equal-content deduplication returns.
+        if recent.count + verifiedToday.count > 3 {
+            let valid = try recent.filter { try matchesSnapshot($0, inspected: inspected) } + verifiedToday
+            for old in valid.dropLast(3) {
+                try Task.checkCancellation()
+                try deleteSnapshot(old, automatic: true, inspected: inspected)
+            }
+            recent = Array(valid.suffix(3))
+        }
+        if !verifiedToday.isEmpty { return }
         guard try Self.metadata(root.appendingPathComponent("sidebar-notebook.json")) != nil else { return }
         for name in ["sidebar-notebook.json", "sidebar-notebook.v1-backup.json",
                      "sidebar-notebook.journal-v1.jsonl", "sidebar-notebook.journal-v2.jsonl"] {
@@ -876,13 +948,17 @@ struct PersonalArchive: Sendable {
         guard try Self.metadata(url) == nil else { throw CocoaError(.fileWriteFileExists) }
         guard historyEnabled else { return }
         try Task.checkCancellation()
-        let temp = history.appendingPathComponent(".partial-" + UUID().uuidString)
+        // Only a strict generated name AND matching bytes prove ownership
+        // after an interruption. Legacy unnamed, edited and linked files stay put.
+        let temp = history.appendingPathComponent(".partial-" + url.lastPathComponent)
         try data.write(to: temp, options: .withoutOverwriting)
-        defer { try? fm.removeItem(at: temp) }
+        var published = false
+        defer { if !published { try? deleteSnapshot(temp, automatic: false) } }
         try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: temp.path)
         guard historyEnabled else { return }
         try Task.checkCancellation()
         try fm.moveItem(at: temp, to: url)
+        published = true
         for old in retained.dropLast(2) {
             try Task.checkCancellation()
             try deleteSnapshot(old, automatic: true, inspected: inspected)

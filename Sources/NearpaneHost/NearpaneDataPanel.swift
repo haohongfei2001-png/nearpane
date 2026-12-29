@@ -85,6 +85,8 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         // merely hiding the settings page. Retire the old scheduler here.
         cancelHistoryScheduler()
         hide()
+        writingCopy = nil
+        result = nil
         self.acceptsWrites = acceptsWrites
         archive = PersonalArchive(root: root)
         configurationHost = host
@@ -245,12 +247,10 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         report = nil
         recoveryPreview = nil
         writingPlan = nil
-        writingCopy = nil
         committingWriting = false
         inspectingCopy = false
         diskUsage = nil
         measuring = false
-        result = nil
         status = ""
         busy = false
         failure = false
@@ -309,7 +309,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         let refreshUsage = diskUsage != nil
         let requestedUsage = usageEpoch
         diskUsage = nil
-        run("正在统计本机资料…", transferring: false, keepResult: true, backupWritingFallback: true, work: {
+        run("正在统计本机资料…", transferring: false, backupWritingFallback: true, work: {
             let report = try archive.report()
             let usage = refreshUsage ? try ProfileFootprint.read(root: archive.root) : nil
             return (report, usage)
@@ -333,9 +333,11 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     }
 
     private func finishTransfer(_ transfer: PersonalArchive.Transfer, _ summary: String) {
+        if writingCopy?.folder != transfer.folder { writingCopy = nil }
         result = transfer.folder
         let warnings = transfer.notices.warnings
-        message(([summary] + warnings).joined(separator: "\n"))
+        let outcome = transfer.notices.mediaNotice == nil ? summary : "副本已保存，截图原件未通过完整性核对。"
+        message(([outcome] + warnings).joined(separator: "\n"))
     }
 
     fileprivate func revealCaptures() {
@@ -363,7 +365,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     }
 
     private func run<T: Sendable>(_ progress: String, transferring: Bool, flush: Bool = false,
-                                  flushConfiguration: Bool = true, keepResult: Bool = false,
+                                  flushConfiguration: Bool = true,
                                   writingFallback: Bool = false, backupWritingFallback: Bool = false,
                                   work: @escaping @Sendable () async throws -> T,
                                   done: @escaping @MainActor (T) -> Void) {
@@ -372,7 +374,6 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         busy = true
         isTransferring = transferring
         if !measuring {
-            if !keepResult { result = nil; writingCopy = nil }
             message(progress)
         }
         let generation = epoch
@@ -481,7 +482,6 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     func selectSpeech(audio: Bool?) {
         guard !busy, mayWrite(), let archive else { return }
         voicePlan = nil
-        result = nil
         message("")
         guard let audio else { return }
         guard let voice = writingModules?.voice else {
@@ -564,7 +564,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     func reviewRecoveredWriting() {
         guard !busy, let copy = writingCopy, result == copy.folder, let archive, let modules = writingModules else { return }
         inspectingCopy = true
-        run("正在核对取回的笔记和待办…", transferring: false, keepResult: true, work: {
+        run("正在核对取回的笔记和待办…", transferring: false, work: {
             let source = try archive.verifiedWriting(in: copy) { try RecoveredWriting(directory: $0) }
             return try await modules.reviewWriting(source)
         }) { plan in
@@ -583,7 +583,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         // The selected data is already in memory. Once admitted, saving must
         // drain completely, just like keyboard input and pending text exports.
         committingWriting = true
-        run("正在加入笔记和待办…", transferring: true, keepResult: true, work: {
+        run("正在加入笔记和待办…", transferring: true, work: {
             // The review sheet may have stayed open while the copy moved.
             try archive.verifiedWriting(in: copy) { _ in () }
             try await modules.addWriting(plan)
