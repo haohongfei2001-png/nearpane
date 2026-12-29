@@ -110,6 +110,13 @@ public final class EmbeddedModules {
     let workbenchPasteboard: NSPasteboard
     #if canImport(NearpaneVoice)
     public let voice: VoiceModule
+    func retainedVoiceText(page: Int = 0, probe: Bool = false) async throws -> (String, Bool) {
+        guard !voice.active else { throw CancellationError() }
+        let result = try await VoiceModule.retainedText(in: supportDirectory.appendingPathComponent("Voice"),
+                                                        page: page, probe: probe)
+        guard !voice.active, !Task.isCancelled else { throw CancellationError() }
+        return result
+    }
     public let tray: TrayModule
     #if DEBUG
     private let desktopVisualVoice: VoiceDesktopVerification?

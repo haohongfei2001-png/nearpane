@@ -95,6 +95,13 @@ public struct SettingsView: View {
     private let applicationServices: AnyView?
     private let dataStorage: AnyView?
     @SettingsState private var mountedWork = false
+    @SettingsState private var retained = Set<String>()
+    @SettingsState private var inspected = Set<String>()
+    private var inactiveArchives: Set<String> {
+        guard domains != nil, mountedWork || navigation.section == .library else { return [] }
+        return Set([BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.screenshots, BuiltinCatalog.voice]
+            .filter { id in !moduleEnabled(id) && host.registry.manifests.contains { $0.id == id } })
+    }
     private let inventory: SettingsScreenInventory
     private let previewExposure: SettingsPreviewExposure
     private var screens: [ScreenGeometry] { inventory.screens }
@@ -174,6 +181,13 @@ public struct SettingsView: View {
             .background(WindowReference(navigation: navigation, opacity: material.materialOpacity, dark: colorScheme == .dark).frame(width: 0, height: 0))
         }
         .scrollIndicators(.never)
+        .task(id: inactiveArchives) { [disabled = inactiveArchives] in
+            guard let domains else { return }
+            let found = await RetainedModuleHistory.available(in: domains, disabled: disabled)
+            guard !Task.isCancelled, disabled == inactiveArchives else { return }
+            retained = found
+            inspected = disabled
+        }
         .onAppear(perform: recoverUnavailableDestination)
         .onChange(of: navigation.page) { _, _ in recoverUnavailableDestination() }
         .onChange(of: availablePages) { _, _ in recoverUnavailableDestination() }
@@ -421,7 +435,7 @@ public struct SettingsView: View {
             }
             Button(action.title) { navigation.manageModule(id) }
                 .controlSize(.small).accessibilityIdentifier("settings-manage-module")
-        } else if navigation.page == .voiceArchive {
+        } else if navigation.page == .voiceArchive, moduleArchiveAvailable(BuiltinCatalog.voice) {
             #if canImport(NearpaneVoice)
             if let domains {
                 VoiceArchiveTools(module: domains.voice) { navigation.showModule(BuiltinCatalog.voice) }
@@ -510,10 +524,11 @@ public struct SettingsView: View {
         // editing them does not require a running or installed capability.
         case .voice: return hasDomains
         case .tray: return hasDomains
-        case .voiceArchive: return hasDomains && moduleArchiveAvailable(BuiltinCatalog.voice)
-        case .screenshotArchive: return hasDomains && moduleArchiveAvailable(BuiltinCatalog.screenshots)
-        case .memoArchive, .wordArchive: return domains != nil && moduleArchiveAvailable(BuiltinCatalog.memo)
-        case .tasksArchive: return domains != nil && moduleArchiveAvailable(BuiltinCatalog.tasks)
+        case .voiceArchive: return hasDomains && archiveReachable(.voiceArchive, BuiltinCatalog.voice)
+        case .screenshotArchive: return hasDomains && archiveReachable(.screenshotArchive, BuiltinCatalog.screenshots)
+        case .memoArchive: return domains != nil && archiveReachable(.memoArchive, BuiltinCatalog.memo)
+        case .wordArchive: return domains != nil && moduleArchiveAvailable(BuiltinCatalog.memo)
+        case .tasksArchive: return domains != nil && archiveReachable(.tasksArchive, BuiltinCatalog.tasks)
         case .module:
             return navigation.moduleID.map { id in
                 host.registry.manifests.contains { $0.id == id && $0.capabilities.settings }
@@ -530,6 +545,12 @@ public struct SettingsView: View {
         case .app: return applicationServices != nil
         default: return true
         }
+    }
+
+    private func archiveReachable(_ page: SettingsPage, _ id: String) -> Bool {
+        if moduleArchiveAvailable(id) { return true }
+        guard inactiveArchives.contains(id) else { return false }
+        return inspected.contains(id) ? retained.contains(id) : page == navigation.workspacePage
     }
 
     private func moduleEnabled(_ id: String) -> Bool {
@@ -565,6 +586,11 @@ public struct SettingsView: View {
         } else if !availablePages.contains(page) {
             MainWindowEmptyState(symbol: "square.grid.2x2", title: "此版本未提供这个模块",
                                  message: "请在「模块」中选择可用的工具。已有资料会继续保留。")
+        } else if let id = page.retainedModule, !moduleArchiveAvailable(id), let domains,
+                  let item = host.registry.manifests.first(where: { $0.id == id }) {
+            if inspected.contains(id), retained.contains(id) {
+                RetainedModuleHistory(manifest: item, embedded: true, modules: domains).id(id)
+            } else { ProgressView() }
         } else {
             pageContent(for: page, layout: layout)
         }
@@ -801,6 +827,15 @@ public struct SettingsView: View {
 }
 
 private extension SettingsPage {
+    var retainedModule: String? {
+        switch self {
+        case .memoArchive: BuiltinCatalog.memo
+        case .tasksArchive: BuiltinCatalog.tasks
+        case .screenshotArchive: BuiltinCatalog.screenshots
+        case .voiceArchive: BuiltinCatalog.voice
+        default: nil
+        }
+    }
     var hasLibraryToolbar: Bool {
         switch self {
         case .screenshotArchive, .memoArchive, .tasksArchive, .wordArchive, .lyricReader: true

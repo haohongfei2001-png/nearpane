@@ -4,6 +4,15 @@ import NearpaneCore
 @testable import NearpaneUI
 
 @MainActor struct RetainedHistoryAvailabilityTests {
+    @Test func oneMultilineTaskCannotImpersonateAnotherCompletedTask() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let book = SidebarNotebook(directory: root)
+        _ = try #require(book.appendTaskBlock(body: "买米\n\n✓ 交费"))
+        let snapshot = RetainedWritingReadback(contents: book.contents, tasks: true)
+        #expect(snapshot.text == "○ 买米\n    \n    ✓ 交费")
+    }
+
     @Test(arguments: ["", "\n", "\r\n", "\u{2028}"])
     func disabledNotesSeparateDaysForReadingCopyAndSearch(_ ending: String) throws {
         let fm = FileManager.default

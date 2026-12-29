@@ -12,6 +12,29 @@ public struct NearpaneVoiceReadback: Sendable {
     public let finalSHA256: String?
     public let frames: Int64
 
+    /// Inspect an existing archive without the writer, audio services or a schema upgrade.
+    public static func retainedText(at url: URL, page: Int, probe: Bool) throws -> (String, Bool) {
+        guard page >= 0, page <= Int.max / 100 else { throw StoreError.invalidPath }
+        let reader = try StoreDatabase(url: url, readOnly: true)
+        defer { try? reader.close() }
+        if probe {
+            let rows = try reader.rows("SELECT 1 FROM recordings WHERE deleted=0 LIMIT 1")
+            return ("", !rows.isEmpty)
+        }
+        let rows = try reader.rows("""
+            SELECT r.created_at, v.text FROM recordings r
+            LEFT JOIN revisions v ON v.id=r.preferred_revision AND v.recording_id=r.id
+            WHERE r.deleted=0 ORDER BY r.created_at DESC, r.id DESC LIMIT 101 OFFSET ?
+            """, [.int(Int64(page * 100))])
+        let text = try rows.prefix(100).map { row -> String in
+            try Task.checkCancellation()
+            guard let stamp = row["created_at"].flatMap(Double.init), stamp.isFinite else { throw StoreError.invalidPath }
+            let time = Date(timeIntervalSince1970: stamp).formatted(date: .abbreviated, time: .shortened)
+            return time + "\n" + (row["text"] ?? "此段暂无文字")
+        }
+        return (text.joined(separator: "\n\n"), rows.count > 100)
+    }
+
     public static func read(_ id: UUID, store: SaytileStore) async -> Self {
         func result(_ state: State, audio: String? = nil, text: String? = nil, frames: Int64 = 0) -> Self {
             .init(recording: id, state: state, audioSHA256: audio, finalSHA256: text, frames: frames)

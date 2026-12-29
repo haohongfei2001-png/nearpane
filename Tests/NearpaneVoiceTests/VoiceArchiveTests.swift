@@ -8,6 +8,30 @@ import Foundation
 @testable import NearpaneVoice
 
 @MainActor @Suite struct VoiceArchiveTests {
+    @Test func disabledVoiceReadsOnlySavedTranscriptsWithoutOpeningAWriter() async throws {
+        let dir = VoiceTests().directory()
+        let fm = FileManager.default
+        defer { try? fm.removeItem(at: dir) }
+        let empty = try await VoiceModule.retainedText(in: dir, probe: true)
+        #expect(!empty.1 && !fm.fileExists(atPath: dir.path))
+        let store = try SaytileStore(directory: dir)
+        let row = try await store.createRecording()
+        try await store.finishRecording(id: row.id)
+        _ = try await store.saveEdit(recordingID: row.id, text: "已保存的转写")
+        try await store.saveDraft(recordingID: row.id, text: "未确认修改")
+        try await store.close()
+        let url = dir.appendingPathComponent("Saytile.sqlite")
+        let original = try Data(contentsOf: url)
+        let probe = try await VoiceModule.retainedText(in: dir, probe: true)
+        #expect(probe.0.isEmpty && probe.1)
+        let page = try await VoiceModule.retainedText(in: dir)
+        #expect(page.0.contains("已保存的转写") && !page.0.contains("未确认修改") && !page.1)
+        #expect(try Data(contentsOf: url) == original)
+        let link = dir.appendingPathComponent("external")
+        try fm.linkItem(at: url, to: link)
+        await #expect(throws: (any Error).self) { _ = try await VoiceModule.retainedText(in: dir) }
+    }
+
     @Test func scrollingKeepsTheBookmarkWithoutRecomputingSearchOrRows() {
         let module = VoiceModule(directory: VoiceTests().directory())
         let changed = OSAllocatedUnfairLock(initialState: false)
