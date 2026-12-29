@@ -301,13 +301,13 @@ private struct LocalDraftView<Surface: View>: View {
                 Text("本地草稿").font(.system(size: 12, weight: .medium))
                     .foregroundStyle(strong ? Color.primary : .secondary)
                 Spacer()
-                action("撤销附件操作", "arrow.uturn.backward", draft.undo).disabled(!draft.selection.canUndo)
-                action("清空本地草稿", "trash") { confirm = true }
+                action("draft-undo", "撤销附件操作", "arrow.uturn.backward", draft.undo).disabled(!draft.selection.canUndo)
+                action("draft-clear", "清空本地草稿", "trash") { confirm = true }
                     .disabled(draft.selection.ids.isEmpty && !draft.selection.canUndo && draft.text.isEmpty)
                     .confirmationDialog("清空正文和附件？截图仓库中的原图会保留。", isPresented: $confirm) {
                         Button("清空草稿", role: .destructive) { draft.clear() }
                     }
-                action("收起本地草稿", "xmark", draft.hide)
+                action("draft-close", "收起本地草稿", "xmark", draft.hide)
             }.padding(.horizontal, 5)
             VStack(spacing: 7) {
                 if draft.needsRetry {
@@ -358,7 +358,7 @@ private struct LocalDraftView<Surface: View>: View {
                     .lineLimit(1)
                 Spacer(minLength: 4)
                 Text("未发送 · 退出清空").fixedSize()
-                action("复制正文", "doc.on.doc") {
+                action("draft-copy", "复制正文", "doc.on.doc") {
                     let board = NSPasteboard.general
                     board.clearContents()
                     draft.notify(board.setString(draft.text, forType: .string) ? "正文已复制" : "复制失败")
@@ -377,31 +377,82 @@ private struct LocalDraftView<Surface: View>: View {
         .environment(\.colorScheme, scheme)
     }
 
-    private func action(_ title: String, _ symbol: String, _ perform: @escaping () -> Void) -> some View {
-        Button(action: perform) {
-            Image(systemName: symbol).font(.system(size: 14, weight: .medium))
-                .frame(width: 29, height: 29).contentShape(Circle())
-        }
-        .buttonStyle(DraftActionStyle(strong: contrast == .increased || appearance().highContrast))
-        .accessibilityLabel(title)
+    private func action(_ id: String, _ title: String, _ symbol: String,
+                        _ perform: @escaping () -> Void) -> some View {
+        DraftAction(id: id, title: title, symbol: symbol, perform: perform,
+                    strong: contrast == .increased || appearance().highContrast)
     }
 }
 
-private struct DraftActionStyle: ButtonStyle {
+// A borderless, nonactivating panel may expose only SwiftUI focus-ring
+// proxies. Give each action one real, keyboard and AX operable control.
+private struct DraftAction: View {
+    let id: String
+    let title: String
+    let symbol: String
+    let perform: () -> Void
     let strong: Bool
     @Environment(\.isEnabled) private var enabled
     @DraftState private var hovering = false
 
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(Circle().fill(.primary.opacity(enabled ? (configuration.isPressed ? 0.12 : hovering ? 0.07 : 0) : 0)))
+    var body: some View {
+        Control(owner: self)
+            .frame(width: 29, height: 29)
+            .background(Circle().fill(.primary.opacity(enabled && hovering ? 0.07 : 0)))
             .overlay {
                 if strong && enabled {
                     Circle().strokeBorder(.primary.opacity(0.65)).allowsHitTesting(false)
                 }
             }
-            .opacity(enabled ? 1 : 0.4)
             .onHover { hovering = $0 }
+    }
+
+    private struct Control: NSViewRepresentable {
+        let owner: DraftAction
+
+        func makeNSView(context: Context) -> ActionButton {
+            let button = ActionButton(frame: .zero)
+            button.setButtonType(.momentaryChange)
+            button.isBordered = false
+            button.imagePosition = .imageOnly
+            button.target = button
+            button.action = #selector(ActionButton.invoke(_:))
+            button.setAccessibilityElement(true)
+            button.setAccessibilityRole(.button)
+            return button
+        }
+
+        func sizeThatFits(_ proposal: ProposedViewSize, nsView: ActionButton, context: Context) -> CGSize? {
+            CGSize(width: 29, height: 29)
+        }
+
+        func updateNSView(_ button: ActionButton, context: Context) {
+            button.operation = owner.perform
+            button.isEnabled = context.environment.isEnabled
+            button.setAccessibilityIdentifier(owner.id)
+            button.setAccessibilityLabel(owner.title)
+            button.contentTintColor = owner.strong || owner.id != "draft-copy" ? .labelColor : .secondaryLabelColor
+            if button.image == nil {
+                button.image = NSImage(systemSymbolName: owner.symbol, accessibilityDescription: nil)?
+                    .withSymbolConfiguration(.init(pointSize: 14, weight: .medium))
+            }
+        }
+
+        static func dismantleNSView(_ button: ActionButton, coordinator: ()) { button.operation = nil }
+    }
+
+    private final class ActionButton: NSButton {
+        var operation: (() -> Void)?
+        override var needsPanelToBecomeKey: Bool { false }
+
+        @objc func invoke(_ sender: Any?) { _ = dispatchAction() }
+        override func accessibilityPerformPress() -> Bool { dispatchAction() }
+
+        private func dispatchAction() -> Bool {
+            guard isEnabled, window?.isVisible == true, !isHiddenOrHasHiddenAncestor, let operation else { return false }
+            operation()
+            return true
+        }
     }
 }
 

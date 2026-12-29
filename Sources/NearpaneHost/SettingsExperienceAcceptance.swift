@@ -447,6 +447,17 @@ enum SettingsExperienceAcceptance {
                 diagnostics: output, named: ["收起本地草稿"], roles: ["AXButton"], expecting: { !draft.isVisible })
             check("draft-close", close.passed && !draft.isVisible && singleWindow(),
                   "The native close action dismisses just the local draft.")
+            if close.passed {
+                modules.presentLocalDraft(from: window, edge: .right, host: host)
+                guard let reopened = NSApp.windows.first(where: {
+                    $0.identifier?.rawValue == "nearpane-local-screenshot-draft" && $0.isVisible
+                }) else { throw Failure("Local draft did not reopen.") }
+                for _ in 0..<20 where editor(in: reopened.contentView)?.string != draftSample {
+                    try await Task.sleep(for: .milliseconds(50))
+                }
+                check("draft-reopen", reopened !== draft && editor(in: reopened.contentView)?.string == draftSample
+                      && singleWindow(), "Reopening restores the unsent text in a fresh panel without creating another main window.")
+            }
             let passed = checks.allSatisfy { $0["passed"] as? Bool == true }
             receipt(passed ? "PASS" : "FAIL")
             if !passed { throw Failure("One or more native settings checks failed; original diagnostics and images were preserved.") }
