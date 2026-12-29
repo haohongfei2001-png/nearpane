@@ -412,6 +412,24 @@ test('a denied login redirect offers a clean restart and never replays credentia
   }
 })
 
+test('a provider verification document cannot strand a blocked login on Continue', async () => {
+  const {wc, page, prevented, run, loads, commit} = signInFixture()
+  commit(authorize)
+  assert.ok(page.visible && page.login)
+  const bad = 'https://untrusted.example/sensitive?code=private'
+  assert.equal(prevented('will-redirect', bad, false), false)
+  assert.ok(page.visible && !page.paintingError)
+  wc.emit('did-start-navigation', {isMainFrame:true})
+  assert.equal(prevented('will-redirect', bad), true)
+  wc.emit('did-stop-loading')
+  assert.equal(run('message'), '')
+  assert.ok(page.paintingError && !page.visible)
+  assert.match(page.hint, /untrusted\.example/)
+  assert.doesNotMatch(page.hint, /private|sensitive/)
+  await run('recoverPage()')
+  assert.deepEqual(loads, ['https://chatgpt.com/dots'])
+})
+
 test('stopped navigation retires only its slow notice without replacing the painted draft', () => {
   const { context, timers } = shellFixture(async () => {})
   const run = code => require('node:vm').runInContext(code, context)

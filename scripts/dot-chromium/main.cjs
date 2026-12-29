@@ -915,7 +915,9 @@ function createPage(options = {}, child = false) {
   function denyNavigation(event, notice) {
     event.preventDefault()
     if (!event.isMainFrame || page !== active()) return
-    if (!page.login?.handoff) return notify(notice)
+    // OpenAI can commit a verification document before redirecting to Apple.
+    // Keep it interactive, but offer the same recovery if its redirect fails.
+    if (!page.login?.handoff && !page.login?.authorization) return notify(notice)
     // Don't leave the user on an expired Continue link. Only the origin's
     // hostname belongs in the local UI, never the path or OAuth parameters.
     let host
@@ -931,8 +933,7 @@ function createPage(options = {}, child = false) {
       return denyNavigation(event, '此链接不在 dot 登录范围内。')
     }
     if (!event.isMainFrame || !page.login?.handoff) return
-    const target = new URL(event.url)
-    if (target.hostname !== 'auth.openai.com' || target.pathname !== '/oauth/authorize') return
+    if (!loginInfo(new URL(event.url))?.authorization) return
     if (authorizing) return event.preventDefault()
     authorizing = true
     clearTimeout(page.reveal)
