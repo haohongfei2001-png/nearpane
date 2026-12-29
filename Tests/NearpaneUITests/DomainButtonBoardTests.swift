@@ -473,6 +473,38 @@ struct DomainButtonBoardTests {
         await modules.finishStopping(restoreWindows: false)
     }
 
+    @Test func disabledLibraryWaitsForEvidenceBeforeExposingTheBookmarkedPage() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let support = root.appendingPathComponent("Support")
+        let source = SidebarNotebook(directory: support)
+        try #require(source.updateContinuousText("保留的笔记"))
+        try #require(source.retrySave())
+        let modules = EmbeddedModules(support: support, testSession: root)
+        var config = HostConfiguration()
+        config.modules = [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.screenshots,
+                          BuiltinCatalog.lyrics, BuiltinCatalog.voice].map { .init(id: $0, enabled: $0 == BuiltinCatalog.tasks) }
+        let host = modules.makeHost(store: MemoryConfigurationStore(config))
+        await host.start()
+        defer { if host.isRunning { host.stop() } }
+        let nav = SettingsNavigation()
+        nav.showNotebookLibrary()
+        let settings = SettingsView(host: host, inventory: SettingsScreenInventory(),
+            previewExposure: SettingsPreviewExposure(), navigation: nav, domains: modules, placementChanged: {})
+        #expect(settings.availablePages.contains(.tasksArchive))
+        #expect(!settings.availablePages.contains(.memoArchive))
+        let panel = makePanel(selection: DualSurfaceSelection(), host: host)
+        defer { panel.orderOut(nil); panel.close() }
+        panel.contentView = NSHostingView(rootView: settings.frame(width: 870, height: 640)
+            .environment(\.accessibilityEnabled, true).transaction { $0.disablesAnimations = true })
+        panel.setContentSize(NSSize(width: 870, height: 640))
+        _ = try await requireNode("retained-history-" + BuiltinCatalog.memo, in: panel)
+        #expect(nav.page == .memoArchive && host.registry.states[BuiltinCatalog.memo] == .disabled)
+        #expect(try await modules.retainedWritingHistory(tasks: false).text == "保留的笔记")
+        host.stop()
+        await modules.finishStopping()
+    }
+
     @Test func emptyLibraryStaysReachableAcrossFailedInstallationAndPartialRecovery() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

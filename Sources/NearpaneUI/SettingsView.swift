@@ -95,8 +95,8 @@ public struct SettingsView: View {
     private let applicationServices: AnyView?
     private let dataStorage: AnyView?
     @SettingsState private var mountedWork = false
-    @SettingsState private var retained = Set<String>()
-    @SettingsState private var inspected = Set<String>()
+    // Missing keys are still being read. A bookmark is not proof of saved content.
+    @SettingsState private var retained: [String: Bool] = [:]
     private var inactiveArchives: Set<String> {
         guard domains != nil, mountedWork || navigation.section == .library else { return [] }
         return Set([BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.screenshots, BuiltinCatalog.voice]
@@ -185,8 +185,8 @@ public struct SettingsView: View {
             guard let domains else { return }
             let found = await RetainedModuleHistory.available(in: domains, disabled: disabled)
             guard !Task.isCancelled, disabled == inactiveArchives else { return }
-            retained = found
-            inspected = disabled
+            retained = Dictionary(uniqueKeysWithValues: disabled.map { ($0, found.contains($0)) })
+            recoverUnavailableDestination()
         }
         .onAppear(perform: recoverUnavailableDestination)
         .onChange(of: navigation.page) { _, _ in recoverUnavailableDestination() }
@@ -232,6 +232,7 @@ public struct SettingsView: View {
     }
 
     private func recoverUnavailableDestination() {
+        guard !checkingHistory(navigation.page) else { return }
         navigation.recoverUnavailableDestination(availablePages: availablePages)
     }
 
@@ -524,11 +525,11 @@ public struct SettingsView: View {
         // editing them does not require a running or installed capability.
         case .voice: return hasDomains
         case .tray: return hasDomains
-        case .voiceArchive: return hasDomains && archiveReachable(.voiceArchive, BuiltinCatalog.voice)
-        case .screenshotArchive: return hasDomains && archiveReachable(.screenshotArchive, BuiltinCatalog.screenshots)
-        case .memoArchive: return domains != nil && archiveReachable(.memoArchive, BuiltinCatalog.memo)
+        case .voiceArchive: return hasDomains && archiveReachable(BuiltinCatalog.voice)
+        case .screenshotArchive: return hasDomains && archiveReachable(BuiltinCatalog.screenshots)
+        case .memoArchive: return domains != nil && archiveReachable(BuiltinCatalog.memo)
         case .wordArchive: return domains != nil && moduleArchiveAvailable(BuiltinCatalog.memo)
-        case .tasksArchive: return domains != nil && archiveReachable(.tasksArchive, BuiltinCatalog.tasks)
+        case .tasksArchive: return domains != nil && archiveReachable(BuiltinCatalog.tasks)
         case .module:
             return navigation.moduleID.map { id in
                 host.registry.manifests.contains { $0.id == id && $0.capabilities.settings }
@@ -547,10 +548,13 @@ public struct SettingsView: View {
         }
     }
 
-    private func archiveReachable(_ page: SettingsPage, _ id: String) -> Bool {
-        if moduleArchiveAvailable(id) { return true }
-        guard inactiveArchives.contains(id) else { return false }
-        return inspected.contains(id) ? retained.contains(id) : page == navigation.workspacePage
+    private func archiveReachable(_ id: String) -> Bool {
+        moduleArchiveAvailable(id) || (retained[id] == true && inactiveArchives.contains(id))
+    }
+
+    private func checkingHistory(_ page: SettingsPage) -> Bool {
+        guard let id = page.retainedModule else { return false }
+        return retained[id] == nil && inactiveArchives.contains(id)
     }
 
     private func moduleEnabled(_ id: String) -> Bool {
@@ -574,7 +578,9 @@ public struct SettingsView: View {
     }
 
     @ViewBuilder private func content(for page: SettingsPage, layout: WorkbenchLayout) -> some View {
-        if page.section == .library && !availablePages.contains(where: { $0.section == .library }) {
+        if checkingHistory(page) {
+            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if page.section == .library && !availablePages.contains(where: { $0.section == .library }) {
             VStack(spacing: 16) {
                 MainWindowEmptyState(symbol: "tray", title: "暂时没有启用的资料库",
                     message: "已有资料会继续保留。可在「模块」中查看历史资料或重新启用。")
@@ -588,9 +594,7 @@ public struct SettingsView: View {
                                  message: "请在「模块」中选择可用的工具。已有资料会继续保留。")
         } else if let id = page.retainedModule, !moduleArchiveAvailable(id), let domains,
                   let item = host.registry.manifests.first(where: { $0.id == id }) {
-            if inspected.contains(id), retained.contains(id) {
-                RetainedModuleHistory(manifest: item, embedded: true, modules: domains).id(id)
-            } else { ProgressView() }
+            RetainedModuleHistory(manifest: item, embedded: true, modules: domains).id(id)
         } else {
             pageContent(for: page, layout: layout)
         }
