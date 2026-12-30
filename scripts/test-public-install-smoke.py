@@ -211,23 +211,20 @@ class InstallationCandidateAdmission(unittest.TestCase):
                 driver.verify_installed_signatures(dict(root="/test", active="new", installedReceiptSHA256=dict.fromkeys(ids)))
                 self.assertEqual([args[1] for args, _ in verify.call_args_list], ids)
 
-    def test_finder_installation_requires_an_unused_applications_target(self):
+    def test_finder_installation_is_bound_to_the_new_task_folder(self):
         import tempfile
         with tempfile.TemporaryDirectory() as folder:
             driver = object.__new__(smoke.Smoke)
             driver.work = Path(folder).resolve()
             driver.app = driver.work / "Applications/Nearpane.app"
-            driver.app.parent.mkdir()
-            target = patch.object(smoke, "INSTALL_APP", driver.app)
-            target.start()
-            self.addCleanup(target.stop)
             source = driver.work / "mount/Nearpane.app"
             source.mkdir(parents=True)
             driver.console_ready = True
             driver.receipt = {}
             def copy(label, args, **options):
                 self.assertEqual(args[0], "/usr/bin/osascript")
-                self.assertEqual(args[-2:], [source, driver.app.parent])
+                self.assertEqual(args[-3:], [source, driver.app.parent, driver.work / "Staging"])
+                self.assertIn("move stagedApp to installFolder without replacing", args[2])
                 self.assertIn("without replacing", args[2])
                 driver.app.mkdir()
                 return SimpleNamespace(returncode=0, stdout=str(driver.app).encode())
@@ -238,10 +235,10 @@ class InstallationCandidateAdmission(unittest.TestCase):
             with patch.dict(smoke.os.environ, RUNNER_ENVIRONMENT="github-hosted"):
                 with self.assertRaises(ValueError):
                     driver.copy_from_disk_image(driver.work)
-                driver.app.symlink_to(driver.work / "missing")
-                with self.assertRaises(FileExistsError):
+                driver.app.parent.symlink_to(driver.work)
+                with self.assertRaises(ValueError):
                     driver.copy_from_disk_image(source)
-                driver.app.unlink()
+                driver.app.parent.unlink()
                 driver.copy_from_disk_image(source)
                 self.assertEqual(driver.receipt["installMethod"], "Finder")
                 with self.assertRaises(FileExistsError):

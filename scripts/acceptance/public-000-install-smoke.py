@@ -108,9 +108,6 @@ def validate_fresh_module_choices(modules, build=BUILD, version=VERSION):
             "Incorrect initial enabled modules")
 
 
-INSTALL_APP = Path("/Applications/Nearpane.app")
-
-
 class Smoke:
     def __init__(self, args):
         self.args = args
@@ -252,21 +249,24 @@ class Smoke:
         require(os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted" and self.console_ready,
                 "Finder installation requires a fresh hosted desktop")
         require(enclosed == self.work / "mount/Nearpane.app" and enclosed.resolve(strict=True) == enclosed and
-                self.app == INSTALL_APP and self.app.parent.resolve(strict=True) == self.app.parent,
+                self.app == self.work / "Applications/Nearpane.app" and not self.app.parent.is_symlink(),
                 "Unexpected installation path")
-        if os.path.lexists(self.app):
-            raise FileExistsError(self.app)
+        self.app.parent.mkdir(mode=0o700)
+        staging = self.work / "Staging"
+        staging.mkdir(mode=0o700)
         command = """on run argv
     set sourceApp to (POSIX file (item 1 of argv)) as alias
     set installFolder to (POSIX file (item 2 of argv)) as alias
+    set stagingFolder to (POSIX file (item 3 of argv)) as alias
     tell application id "com.apple.finder"
-        set installedApp to duplicate sourceApp to installFolder without replacing
+        set stagedApp to duplicate sourceApp to stagingFolder without replacing
+        set installedApp to move stagedApp to installFolder without replacing
         return POSIX path of (installedApp as alias)
     end tell
 end run"""
         try:
             result = self.run("finder_copy_from_verified_image",
-                              ["/usr/bin/osascript", "-e", command, enclosed, self.app.parent],
+                              ["/usr/bin/osascript", "-e", command, enclosed, self.app.parent, staging],
                               timeout=90, required=False)
         except subprocess.TimeoutExpired as exc:
             raise Blocked("Finder did not complete the isolated copy; no settings changed") from exc
@@ -277,9 +277,6 @@ end run"""
         self.receipt["installMethod"] = "Finder"
 
     def install(self, dmg):
-        # Only the clean-install driver uses Finder's real Applications target.
-        # The upgrade driver keeps its private predecessor directory.
-        self.app = INSTALL_APP
         assessment = self.run("Gatekeeper_status", ["/usr/sbin/spctl", "--status"], required=False)
         if assessment.returncode != 0 or "assessments enabled" not in (assessment.stdout + assessment.stderr).decode(errors="replace"):
             self.receipt["checks"]["GatekeeperEnabledOnRunner"] = "BLOCKED"
