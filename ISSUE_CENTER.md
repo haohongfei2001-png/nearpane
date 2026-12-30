@@ -12,6 +12,10 @@
 
 ### 0.0.24 开发版 · 149
 
+2026-12-30　[149 集成成品](https://github.com/haohongfei2001-png/nearpane/pull/141)（`de2bf491`）按本次快速发行范围收敛。一般外观微调、歌词匹配覆盖和专业术语识别优化沿原编号顺延，未验不计通过。资料丢失、误投、权限异常、启动退出和更新中断仍须核实。签名公证的 DMG 与 ZIP 隔离还原后 251 项一致。GitHub macOS 上 [147 立即升级至 149](https://github.com/haohongfei2001-png/nearpane/actions/runs/52580346541)通过，实测 Sparkle 原路径替换、自动重启、笔记回读与清理。首装、退出安装和失败恢复见[复验记录](https://github.com/haohongfei2001-png/nearpane/pull/142)，149 作为退出方另验。
+
+同提交原生全量 2574 通过、0 失败、10 跳过，分项补过 7 项。跨应用台前调度、独立接收端拖出、签名伴随窗口最小化恢复仍未验。真实账号及实麦未验。备份强退与虚拟卷弹出后同名目录保护、重新挂载及重试取回通过，未测实物拔盘。
+
 从 [23 版正式发行与验收记录](https://github.com/haohongfei2001-png/nearpane/blob/695729bbe53a98da3ef8b462bb583a82edffcf49/ISSUE_CENTER.md#L13-L19) 接续，统一集成在 `dev/stable-024`。148 仅用于上版隔离升级测试。日常用 `scripts/dev review` 按验收场景查看所有 P0 和待核项，优先处理资料保护、退出与账号。完整编号用 `--all` 查看。24 版减法裁决只更新目标。下文旧版及 149 记录按原提交保留，不能据此推定新目标已实装。
 
 2026-12-30　[149 集成修订](https://github.com/haohongfei2001-png/nearpane/pull/141)已接入两次静态复核。本轮「已修待验」仅表示代码已改，仍须用合并后的同一成品验证。对照[原生回归](https://github.com/haohongfei2001-png/nearpane/actions/runs/52538807686)的 6 个失败，Mac 早期分项通过识字、过期与连续新增。69c1f8dc 的 258 项中 3 个截图测试目录与 1 个排序入口仍失败，42a04cb0 调整后须重验。Dot 隔离测试 84 项通过。真实账号、实麦、跨屏、长测与正式安装更新未签收。
