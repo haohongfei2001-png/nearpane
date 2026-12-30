@@ -108,6 +108,9 @@ def validate_fresh_module_choices(modules, build=BUILD, version=VERSION):
             "Incorrect initial enabled modules")
 
 
+INSTALL_APP = Path("/Applications/Nearpane.app")
+
+
 class Smoke:
     def __init__(self, args):
         self.args = args
@@ -249,9 +252,10 @@ class Smoke:
         require(os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted" and self.console_ready,
                 "Finder installation requires a fresh hosted desktop")
         require(enclosed == self.work / "mount/Nearpane.app" and enclosed.resolve(strict=True) == enclosed and
-                self.app == self.work / "Applications/Nearpane.app" and not self.app.parent.is_symlink(),
+                self.app == INSTALL_APP and self.app.parent.resolve(strict=True) == self.app.parent,
                 "Unexpected installation path")
-        self.app.parent.mkdir(mode=0o700)
+        if os.path.lexists(self.app):
+            raise FileExistsError(self.app)
         command = """on run argv
     set sourceApp to (POSIX file (item 1 of argv)) as alias
     set installFolder to (POSIX file (item 2 of argv)) as alias
@@ -273,6 +277,9 @@ end run"""
         self.receipt["installMethod"] = "Finder"
 
     def install(self, dmg):
+        # Only the clean-install driver uses Finder's real Applications target.
+        # The upgrade driver keeps its private predecessor directory.
+        self.app = INSTALL_APP
         assessment = self.run("Gatekeeper_status", ["/usr/sbin/spctl", "--status"], required=False)
         if assessment.returncode != 0 or "assessments enabled" not in (assessment.stdout + assessment.stderr).decode(errors="replace"):
             self.receipt["checks"]["GatekeeperEnabledOnRunner"] = "BLOCKED"
