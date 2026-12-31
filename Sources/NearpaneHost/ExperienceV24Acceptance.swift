@@ -795,8 +795,9 @@ import RiftletCapture
                     try await click(cancel, in: ordinaryWindow, requireTopmost: true)
                 }
                 try await click(notebook, in: ordinaryWindow, requireTopmost: true)
-                try await waitFor("ordinary-rail-expanded-\(cycle)") {
-                    primary.window === ordinaryWindow && ordinaryWindow.isVisible &&
+                try await waitFor("ordinary-rail-expanded-\(cycle)", refreshProvider: true) {
+                    ordinaryObserved() && fullscreenPanel() == nil &&
+                        primary.window === ordinaryWindow && ordinaryWindow.isVisible &&
                         !mountedBoards.isHidden && !panels.isSidebarMinimized &&
                         !modules.tray.captureSessionActive && modules.tray.captureSelection == nil &&
                         UnifiedWorkbenchAcceptance.visibleDomainIDs(in: ordinaryWindow) == [BuiltinCatalog.memo] &&

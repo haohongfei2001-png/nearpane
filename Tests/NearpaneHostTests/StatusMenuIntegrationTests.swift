@@ -52,21 +52,27 @@ struct StatusMenuIntegrationTests {
         #expect(menu.items.filter { !$0.isHidden }.map(\.title) == ["结束演示模式", "退出 Nearpane"])
     }
 
+    @Test func acceptanceRejectsWrongPauseDurationAndMisdirectedMenuCommands() throws {
+        let host = HostAppDelegate()
+        let menu = host.makeStatusMenu()
+        let duration = try #require(menu.item(withTitle: "暂停侧栏与避让")?.submenu?.items.first)
+        duration.tag = 3600
+        #expect(throws: CocoaError.self) { try host.verifiedStatusMenuTitles(menu) }
+        duration.tag = 900
+        menu.item(withTitle: "设置")?.action = menu.item(withTitle: "退出 Nearpane")?.action
+        #expect(throws: CocoaError.self) { try host.verifiedStatusMenuTitles(menu) }
+    }
+
     @Test func hostActionsAndPresentationRecoveryAreReachable() throws {
         let host = HostAppDelegate()
         let menu = host.makeStatusMenu()
         let actions = menu.items.filter { !$0.isSeparatorItem }
-        #expect(actions.map(\.title) == ["打开 Nearpane", "设置", "侧栏最小化", "暂停侧栏与避让", "开始演示模式", "检查更新", "退出 Nearpane"])
+        let verified = try host.verifiedStatusMenuTitles(menu)
+        #expect(verified == actions.map(\.title))
         let presentation = host.presentationPause
         let application = NSMenu()
         host.installSurfaceCommands(in: application, at: 0)
         #expect(application.items.map(\.title) == Array(actions[2...4]).map(\.title))
-        #expect(actions[3].submenu?.items.map(\.tag) == [900, 3600, 0])
-        for item in actions.filter({ $0.submenu == nil }) + (actions[3].submenu?.items ?? []) {
-            let target = try #require(item.target as? NSObject)
-            let action = try #require(item.action)
-            #expect(target.responds(to: action))
-        }
         presentation.togglePrivacy()
         host.menuNeedsUpdate(menu)
         #expect(actions.filter { !$0.isHidden }.map(\.title) == ["结束演示模式", "退出 Nearpane"])

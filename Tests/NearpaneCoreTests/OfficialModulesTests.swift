@@ -796,41 +796,21 @@ struct OfficialModulesTests {
         #expect(try fixture.stagingDirectories().isEmpty)
     }
 
-    @Test func presentationSnapshotNeverChoosesOrTrustsTheInstallationSource() async throws {
+    @Test(arguments: [true, false])
+    func missingBundledResourcesRequireTheWholeAppEvenAfterALabelWasRendered(removedAfterLaunch: Bool) async throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }
-        let probe = ModuleInstallProbe()
-        let store = fixture.store(fetch: { url in
-            probe.fetched()
-            return try fixture.download(for: url)
-        })
         let music = BuiltinCatalog.lyrics
-        try #require(store.hasBundledArchive(music))
-        try FileManager.default.removeItem(at: fixture.seed(fixture.music))
-        // Reading the label never probes disk. The actual install checks again.
-        #expect(store.hasBundledArchive(music))
-        try await store.install(music)
-        #expect(probe.fetches == 1)
+        if !removedAfterLaunch { try FileManager.default.removeItem(at: fixture.seed(fixture.music)) }
+        let store = OfficialModuleStore(root: fixture.root,
+            catalog: .init(format: 1, hostBuild: PublicReleasePreset.build, modules: [fixture.music, fixture.riftlet]),
+            hostBuild: PublicReleasePreset.build, bundledDirectory: fixture.bundled)
+        #expect(store.hasBundledArchive(music) == removedAfterLaunch)
+        if removedAfterLaunch { try FileManager.default.removeItem(at: fixture.seed(fixture.music)) }
+        await #expect(throws: OfficialModuleError.bundledArchiveMissing) { try await store.install(music) }
+        #expect(store.requiresApplicationReplacement(music))
         #expect(!store.hasBundledArchive(music))
-        #expect((await store.permitsStart(music)))
-    }
-
-    @Test func missingBundledMusicFallsBackToItsPinnedDownload() async throws {
-        let fixture = try ModuleInstallFixture()
-        defer { fixture.remove() }
-        try FileManager.default.removeItem(at: fixture.seed(fixture.music))
-        let probe = ModuleInstallProbe()
-        let store = fixture.store(fetch: { url in
-            #expect(url == fixture.music.url)
-            probe.fetched()
-            return try fixture.download(for: url)
-        })
-
-        #expect(!store.hasBundledArchive(BuiltinCatalog.lyrics))
-        try await store.install(BuiltinCatalog.lyrics)
-
-        #expect(probe.fetches == 1)
-        #expect((await store.permitsStart(BuiltinCatalog.lyrics)))
+        #expect(!(await store.permitsStart(music)))
         #expect(try fixture.downloadsRemaining().isEmpty)
     }
 
@@ -1254,23 +1234,7 @@ struct OfficialModulesTests {
         #expect(try Data(contentsOf: destination.appendingPathComponent(entry)) == payload)
     }
 
-    @Test(arguments: [404, 410])
-    func missingPublishedPackageIsNotReportedAsTheUsersNetwork(status: Int) throws {
-        let response = try #require(HTTPURLResponse(url: URL(string: "https://github.com/package.zip")!,
-                                                   statusCode: status, httpVersion: nil, headerFields: nil))
-        #expect(throws: OfficialModuleError.notPublished) { try OfficialModuleStore.validateDownloadResponse(response) }
-    }
 
-    @Test func serverFailureAndSuccessfulSecureResponseStayDistinct() throws {
-        let url = URL(string: "https://release-assets.githubusercontent.com/package.zip")!
-        let failed = try #require(HTTPURLResponse(url: url, statusCode: 503, httpVersion: nil, headerFields: nil))
-        #expect(throws: OfficialModuleError.serverUnavailable) { try OfficialModuleStore.validateDownloadResponse(failed) }
-        let valid = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
-        try OfficialModuleStore.validateDownloadResponse(valid)
-        let insecure = try #require(HTTPURLResponse(url: URL(string: "http://example.test/package.zip")!,
-                                                   statusCode: 200, httpVersion: nil, headerFields: nil))
-        #expect(throws: OfficialModuleError.unavailable) { try OfficialModuleStore.validateDownloadResponse(insecure) }
-    }
 }
 
 /// Use original signed release assets. Only an installation

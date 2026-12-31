@@ -1,7 +1,6 @@
 import Foundation
 
-/// Signed product boundary. Downloadable modules and embedded Host modules are
-/// intentionally separate: the notebook ships inside Nearpane, never as a package.
+/// Signed product boundary. The host and its sealed resources ship together.
 public enum PublicReleasePreset {
     /// The preview keeps its original identity and data directory across upgrades.
     public static var localPreview: Bool {
@@ -14,7 +13,7 @@ public enum PublicReleasePreset {
     public static var isActive: Bool {
         Bundle.main.object(forInfoDictionaryKey: "NearpaneReleasePreset") as? String == version
     }
-    /// Only separately installable modules belong in the signed module catalog.
+    /// These two embedded resources have their own signed manifests.
     public static let moduleIDs: Set<String> = [BuiltinCatalog.lyrics, BuiltinCatalog.screenshots]
     /// Embedded capabilities are registered by the Host and are not installable packages.
     static let hostModuleOrder = [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.voice,

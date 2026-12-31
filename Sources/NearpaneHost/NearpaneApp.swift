@@ -1380,6 +1380,27 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
 
     @objc private func beginPresentation() { pauseSidebar(for: nil, privacy: true) }
 
+    /// Verify the same menu in packaged acceptance and the native integration test.
+    func verifiedStatusMenuTitles(_ menu: NSMenu) throws -> [String] {
+        let entries = menu.items.filter { !$0.isSeparatorItem }
+        let titles = entries.map(\.title)
+        let actions: [Selector?] = [#selector(openMainWindow), #selector(showGeneralSettings),
+            #selector(minimizeSidebar), nil, #selector(beginPresentation), #selector(checkForUpdates), #selector(quit)]
+        guard titles == ["打开 Nearpane", "设置", "侧栏最小化", "暂停侧栏与避让", "开始演示模式", "检查更新", "退出 Nearpane"],
+              zip(entries, actions).allSatisfy({ item, action in
+                  if let action {
+                      return item.submenu == nil && item.target === self && item.action == action && responds(to: action)
+                  }
+                  return item.submenu != nil
+              }),
+              let pause = entries[3].submenu?.items,
+              pause.map(\.title) == ["15 分钟", "1 小时", "直到重新启动"],
+              pause.map(\.tag) == [900, 3600, 0],
+              pause.allSatisfy({ $0.target === self && $0.action == #selector(startPause(_:)) }),
+              responds(to: #selector(startPause(_:))) else { throw CocoaError(.featureUnsupported) }
+        return titles
+    }
+
     func makeStatusMenu() -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
@@ -2076,15 +2097,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
                     })
             }
             session.traceStartup("acceptance-dispatch-end")
-            let menu = makeStatusMenu()
-            let entries = menu.items.filter { !$0.isSeparatorItem }
-            guard entries.map(\.title) == ["打开 Nearpane", "设置", "侧栏最小化", "检查更新", "退出 Nearpane"],
-                  entries.allSatisfy({ item in
-                      item.target === self && item.action.map { self.responds(to: $0) } == true
-                  }) else {
-                throw CocoaError(.featureUnsupported)
-            }
-            try JSONEncoder().encode(entries.map(\.title)).write(to: session.directory.appendingPathComponent("status-menu.json"), options: .atomic)
+            let titles = try verifiedStatusMenuTitles(makeStatusMenu())
+            try JSONEncoder().encode(titles).write(to: session.directory.appendingPathComponent("status-menu.json"), options: .atomic)
         } catch {
             session.traceStartup("acceptance-failed")
             window.close()

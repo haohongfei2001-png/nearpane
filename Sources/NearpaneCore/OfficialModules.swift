@@ -48,7 +48,7 @@ public struct OfficialModuleCatalog: Codable, Sendable {
 }
 
 public enum OfficialModuleError: LocalizedError, Equatable {
-    case catalog, integrity, signature, archive, notInstalled, busy, unsafePath, unavailable, notPublished, serverUnavailable
+    case catalog, integrity, signature, archive, notInstalled, busy, unsafePath, unavailable
     case bundledArchiveMissing, bundledArchiveIntegrity, bundledArchiveSignature, bundledArchiveFormat
     case removedDuringInstall
     /// A retry of the same sealed archive cannot repair these failures.
@@ -65,13 +65,11 @@ public enum OfficialModuleError: LocalizedError, Equatable {
         case .integrity: "下载未通过完整性校验。请重试，已有资料不会受影响。"
         case .signature: "模块的官方签名未通过验证，已停止安装。请重新下载。"
         case .archive: "模块包格式不完整，请重新下载。"
-        case .notInstalled: "请先安装这个模块。"
+        case .notInstalled: "请在模块管理中启用这项功能。"
         case .busy: "模块操作正在完成，请稍候。"
         case .removedDuringInstall: "安装期间模块已被卸载，已保留卸载状态。"
         case .unsafePath: "模块目录无法安全访问，请检查资料目录。"
-        case .unavailable: "暂时无法下载模块，请检查网络后重试。"
-        case .notPublished: "当前版本的模块安装包暂不可用，请稍后重试或更新 Nearpane。"
-        case .serverUnavailable: "模块下载服务暂时不可用，请稍后重试。"
+        case .unavailable: "无法读取随附资源，请检查 Nearpane 应用是否完整。"
         case .bundledArchiveMissing: "Nearpane 随附的模块安装包缺失或不完整。请从 Nearpane 官网重新获取并安装完整应用，已有资料不会被删除。"
         case .bundledArchiveIntegrity: "Nearpane 随附的模块包未通过完整性校验。请从 Nearpane 官网重新获取并安装完整应用，已有资料不会被删除。"
         case .bundledArchiveSignature: "Nearpane 随附模块的官方签名未通过验证，已停止安装。请从 Nearpane 官网重新获取并安装完整应用，已有资料不会被删除。"
@@ -110,7 +108,8 @@ public final class OfficialModuleStore {
     // view update. The installer still resolves and verifies the live file.
     private var bundledIDs = Set<String>()
     @ObservationIgnored private let verifySignature: @Sendable (URL, OfficialModuleArtifact) throws -> Void
-    @ObservationIgnored private let fetch: @Sendable (URL) async throws -> URL
+    // Only an explicitly supplied archive source can exercise historical migration.
+    @ObservationIgnored private let fetch: (@Sendable (URL) async throws -> URL)?
     @ObservationIgnored private let extract: @Sendable (URL, URL, OfficialModuleArtifact) throws -> Void
     @ObservationIgnored private var busy = Set<String>()
     @ObservationIgnored private var mutations: [String: UInt64] = [:]
@@ -164,7 +163,7 @@ public final class OfficialModuleStore {
     public init(root: URL, catalog: OfficialModuleCatalog?, hostBuild: Int,
                 bundledDirectory: URL? = nil,
                 verifySignature: @escaping @Sendable (URL, OfficialModuleArtifact) throws -> Void = OfficialModuleStore.checkSignature,
-                fetch: @escaping @Sendable (URL) async throws -> URL = OfficialModuleStore.download,
+                fetch: (@Sendable (URL) async throws -> URL)? = nil,
                 extract: @escaping @Sendable (URL, URL, OfficialModuleArtifact) throws -> Void = OfficialModuleStore.unpack) {
         // Preserve a caller's physical path. Foundation can abbreviate
         // /private/var to the symbolic /var alias when standardizing a URL.
@@ -250,19 +249,17 @@ public final class OfficialModuleStore {
         defer { busy.remove(id) }
         let bundled = bundledArchive(item)
         if bundled == nil { bundledIDs.remove(id) } else { bundledIDs.insert(id) }
-        states[id] = bundled == nil ? .downloading : .verifying
+        states[id] = .verifying
         do {
             try Task.checkCancellation()
             // Only a removal already visible at the user's explicit request
             // can be reversed by this install. Another owner may commit a
-            // newer removal while we download or verify the package.
+            // newer removal while we verify the package.
             let removal = try Self.removalIdentity(tombstone(item))
             if let bundled {
-                // Deletion removes the installed capability, never the archive
-                // sealed inside the app. Explicit reinstall works offline and
-                // does not depend on publishing a module ZIP.
                 try await installBundledArchive(bundled, item: item, reversing: removal)
             } else {
+                guard let fetch else { throw OfficialModuleError.bundledArchiveMissing }
                 let downloaded = try await fetch(item.url)
                 defer { try? FileManager.default.removeItem(at: downloaded) }
                 try Task.checkCancellation()
@@ -494,7 +491,7 @@ public final class OfficialModuleStore {
 
     /// A retry cannot repair the same archive sealed into the app. Preserve the
     /// failed check, but point bundled-package recovery at a complete app copy.
-    /// Cancellation, destination access errors and the network path are unchanged.
+    /// Cancellation and destination access errors remain independent.
     private func installBundledArchive(_ archive: URL, item: OfficialModuleArtifact, preparingAt mutation: UInt64? = nil,
                                        reversing removal: RemovalIdentity? = nil) async throws {
         guard FileManager.default.fileExists(atPath: archive.path) else { throw OfficialModuleError.bundledArchiveMissing }
@@ -637,70 +634,6 @@ public final class OfficialModuleStore {
         child.standardOutput = FileHandle.nullDevice; child.standardError = FileHandle.nullDevice
         try child.run(); child.waitUntilExit()
         guard child.terminationStatus == 0 else { throw OfficialModuleError.signature }
-    }
-
-    nonisolated public static func download(_ url: URL) async throws -> URL {
-        let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 30; config.timeoutIntervalForResource = 180
-        let session = URLSession(configuration: config)
-        defer { session.invalidateAndCancel() }
-        return try await downloadWithRetry(fetch: { try await session.download(from: url) })
-    }
-
-    // Retry only the transfer. Archive, signature, catalog and installation errors
-    // never enter this loop. Every rejected URLSession body is discarded.
-    nonisolated static func downloadWithRetry(
-        fetch: @Sendable () async throws -> (URL, URLResponse),
-        pause: @Sendable (Int) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }
-    ) async throws -> URL {
-        for attempt in 0...2 {
-            try Task.checkCancellation()
-            var delay = 1 << attempt
-            let file: URL, response: URLResponse
-            do {
-                (file, response) = try await fetch()
-            } catch let error as URLError {
-                if error.code == .cancelled || Task.isCancelled { throw CancellationError() }
-                guard attempt < 2, [.timedOut, .networkConnectionLost, .cannotConnectToHost,
-                                    .dnsLookupFailed, .notConnectedToInternet].contains(error.code)
-                else { throw OfficialModuleError.unavailable }
-                try await pause(delay)
-                continue
-            }
-            do {
-                try Task.checkCancellation()
-                try validateDownloadResponse(response)
-                let copy = FileManager.default.temporaryDirectory
-                    .appendingPathComponent("nearpane-module-" + UUID().uuidString + ".zip")
-                try FileManager.default.moveItem(at: file, to: copy)
-                return copy
-            } catch {
-                try? FileManager.default.removeItem(at: file)
-                guard attempt < 2, error as? OfficialModuleError == .serverUnavailable,
-                      let http = response as? HTTPURLResponse,
-                      [408, 429, 500, 502, 503, 504].contains(http.statusCode) else { throw error }
-                if let header = http.value(forHTTPHeaderField: "Retry-After") {
-                    // Defer long waits and HTTP dates to explicit retry instead
-                    // of contacting the service before its requested deadline.
-                    guard let seconds = Int(header.trimmingCharacters(in: .whitespaces)),
-                          (0...15).contains(seconds) else { throw error }
-                    delay = max(delay, seconds)
-                }
-            }
-            try await pause(delay)
-        }
-        throw OfficialModuleError.unavailable
-    }
-
-    nonisolated static func validateDownloadResponse(_ response: URLResponse) throws {
-        guard let response = response as? HTTPURLResponse, response.url?.scheme == "https" else {
-            throw OfficialModuleError.unavailable
-        }
-        switch response.statusCode {
-        case 200: return
-        case 404, 410: throw OfficialModuleError.notPublished
-        default: throw OfficialModuleError.serverUnavailable
-        }
     }
 
     nonisolated public static func unpack(_ archive: URL, _ destination: URL, _ item: OfficialModuleArtifact) throws {

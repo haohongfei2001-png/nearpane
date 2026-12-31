@@ -14,7 +14,7 @@ struct ProfileFootprint: Sendable {
         case audio = "语音原音"
         case speech = "语音资料库与草稿"
         case music = "歌词与缓存"
-        case modules = "已下载模块"
+        case modules = "内置模块资源"
         case staging = "安装与保存临时文件"
         case other = "设置与其他本机资料"
 
