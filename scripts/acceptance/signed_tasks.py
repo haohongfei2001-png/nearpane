@@ -64,8 +64,10 @@ def run(case,u):
         case.receipt.setdefault("peerRanges",[]).append([n.get("selectedRange") for n in r])
         case.save()
         require(r[0].get("selectedRange")==expected,"Lost or misplaced original selection")
-        action("action",identifier="nearpane-main-window",actionName="AXRaise")
-        until(lambda:pair()[0].get("AXFocused"),5,"Raising the library did not restore its focused editor")
+        frame=case.node("nearpane-main-window")["frame"]
+        # Return through the title bar without touching the selected text.
+        action("pointer",point=[frame[0]+frame[2]//2,frame[1]+12])
+        until(lambda:pair()[0].get("AXFocused") and not pair()[1].get("AXFocused"),5,"Title click did not restore the original editor")
         require(pair()[0].get("selectedRange")==expected,"Moved selection on window return")
         key(51)
         verify("甲乙乙" if front else "乙甲乙")
