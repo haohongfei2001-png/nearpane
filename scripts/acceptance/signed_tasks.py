@@ -1,0 +1,86 @@
+"""Operate on disposable duplicate text in the same signed task, across two native editors."""
+import json, time, uuid
+import subprocess
+
+
+def run(case,u):
+    u.hosted()
+    require,until=u.require,u.until
+    case.prepare()
+    case.start()
+    require(not case.writer_held(),"Profile in use")
+    root=case.generation/"Nearpane"
+    primary=root/"sidebar-notebook.json"
+    mirror=root/"sidebar-notebook.recovery.json"
+    seed=case.read_json(primary)
+    require(not seed["taskRecords"],"Expected a fresh profile")
+    text="甲乙"
+    task=dict(seed["days"][0]["blocks"][0],kind="task",id=str(uuid.uuid4()).upper(),body=text)
+    seed["taskRecords"]=[task]
+    for p in (primary,mirror):
+        require(p.resolve()==p and p.stat().st_nlink==1,"Invalid task fixture")
+        p.write_text(json.dumps(seed))
+    ident="task-board-editor-"+task["id"]
+    def action(op,**kw):
+        code,result=case.control(op,**kw)
+        require(code==0,"Action "+op+" "+str(result))
+        time.sleep(.13)
+    def click(key):
+        until(lambda:case.node(key),5,"Unavailable "+key)
+        action("click",identifier=key)
+    def rows():
+        entries=[n for n in case.tree() if n.get("id")==ident and n.get("frame") and n["frame"][2]>15 and n.get("role")=="AXTextArea"]
+        return sorted(entries,key=lambda n:n["frame"][2],reverse=True)
+    def pair():
+        r=rows()
+        return r if len(r)==2 and r[0]["frame"][2]>r[1]["frame"][2] else None
+    def verify(value):
+        return until(lambda:(lambda r:r if r and all(n.get("value")==value for n in r) else None)(pair()),6,"Wrong synchronized task: "+value)
+    def select(which):
+        x,y,w,h=pair()[which]["frame"]
+        action("pointer",point=[x+min(20,w/2),y+h/2])
+        until(lambda:pair()[which].get("AXFocused"),4,"Editor did not receive focus")
+    def key(code,flags=0):
+        action("key",identifier=ident,keyCode=code,flags=flags)
+    cmd,shift=1<<20,1<<17
+    require(case.launch("two-editors",require_window=True)==case.baseline_profile,"Profile changed")
+    if not case.node("settings-nav-tasksArchive"):click("main-go-back")
+    click("settings-nav-tasksArchive")
+    click("nearpane-domain-com.holdsnow.nearpane.tasks")
+    until(pair,8,"Expected two views of one task")
+    verify(text)
+    case.passed("sameTaskInBothEditors",areas=[n["frame"] for n in pair()])
+    for i,front in enumerate([True,False]):
+        select(0)
+        key(123,cmd)
+        key(124,shift)
+        require(pair()[0].get("selectedRange")==[0,1],"Original character not selected")
+        select(1)
+        key(123 if front else 124,cmd)
+        subprocess.run(["/usr/bin/pbcopy"],input=text.encode(),check=True)
+        key(9,cmd)
+        r=verify(text*2)
+        expected=[2 if front else 0,1]
+        case.receipt.setdefault("peerRanges",[]).append([n.get("selectedRange") for n in r])
+        case.save()
+        require(r[0].get("selectedRange")==expected,"Lost or misplaced original selection")
+        action("action",identifier="nearpane-main-window",actionName="AXRaise")
+        until(lambda:pair()[0].get("AXFocused"),5,"Raising the library did not restore its focused editor")
+        require(pair()[0].get("selectedRange")==expected,"Moved selection on window return")
+        key(51)
+        verify("甲乙乙" if front else "乙甲乙")
+        case.passed("deleteOriginal"+str(i),selected=expected)
+        key(6,cmd)
+        verify(text*2)
+        case.passed("undoDelete"+str(i))
+        if front:
+            key(0,cmd)
+            action("type",identifier=ident,text=text)
+            verify(text)
+    case.terminate("save-both")
+    require(case.read_json(primary)["taskRecords"][0]["body"]==text*2,"Storage mismatch")
+    case.launch("verify-closed",require_window=True)
+    until(lambda:any(n.get("value")==text*2 for n in rows()),8,"Wrong content on reopen")
+    case.terminate("after-readback")
+    case.passed("reopensWithExactTask")
+    case.receipt.update(status="PASS_SCOPED_TASKS",scope="Duplicate task, prepend and append, native delete, undo, save and reopen.")
