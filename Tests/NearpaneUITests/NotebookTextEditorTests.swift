@@ -82,6 +82,32 @@ import Testing
         #expect(SidebarNotebook(directory: root).record(id)?.body == expected)
     }
 
+    @Test(arguments: [false, true])
+    func peerReplacementBeforeWindowReturnDoesNotDeleteNewText(word: Bool) throws {
+        _ = NSApplication.shared
+        var body = "甲乙丙"
+        var revision: UInt64 = 0
+        let owner = NotebookTextEditor(text: Binding(get: { body }, set: { body = $0 }),
+            identifier: "task-board-editor-test", revision: 0, liveTaskRevision: { revision }).makeCoordinator()
+        let editor = NotebookTextEditor.TextView(frame: CGRect(x: 0, y: 0, width: 280, height: 120))
+        editor.isRichText = false
+        editor.string = body
+        editor.delegate = owner
+        owner.displayedRevision = revision
+        editor.setSelectedRange(NSRange(location: 1, length: 1))
+        body = "甲丁丙"
+        revision += 1
+        // The other window has already rendered the edit before focus returns.
+        #expect(owner.synchronizeModelText(in: editor))
+        #expect(editor.selectedRange() == NSRange(location: 2, length: 0))
+        if word { editor.deleteWordBackward(nil) } else { editor.deleteBackward(nil) }
+        #expect(editor.string == "甲丁丙")
+        #expect(body == "甲丁丙")
+        editor.setSelectedRange(NSRange(location: 3, length: 0))
+        editor.deleteBackward(nil)
+        #expect(editor.string == "甲丁")
+    }
+
     @Test func allSelectedRangesMoveTogetherAndAnInvalidatedPasteCannotFallThrough() throws {
         _ = NSApplication.shared
         var body = "甲乙丙丁"

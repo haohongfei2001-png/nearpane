@@ -753,10 +753,8 @@ struct NotebookTextEditor: NSViewRepresentable {
         }
 
         @discardableResult private func synchronizePendingEdit() -> Bool {
-            guard hasPendingPeerEdit else { return true }
-            let lengths = selectedRanges.map { $0.rangeValue.length }
-            synchronizeBeforeInput()
-            return selectedRanges.map { $0.rangeValue.length } == lengths
+            if hasPendingPeerEdit { synchronizeBeforeInput() }
+            return (delegate as? Coordinator)?.selectionReplacedByPeer != true
         }
 
         override func copy(_ sender: Any?) {
@@ -1346,6 +1344,8 @@ struct NotebookTextEditor: NSViewRepresentable {
                 window.focusForEditing(self)
             }
             synchronizePendingEdit()
+            // Clicking the same insertion point need not emit a selection change.
+            (delegate as? Coordinator)?.selectionReplacedByPeer = false
             super.mouseDown(with: event)
         }
 
@@ -1403,6 +1403,9 @@ struct NotebookTextEditor: NSViewRepresentable {
         private var pendingOriginalLength = 0
         private var ambiguousNativeEdit = false
         private var reconcilingStorage = false
+        // A peer edit can collapse a selection before the window regains focus.
+        // That fallback caret is not a new target chosen by the user.
+        fileprivate var selectionReplacedByPeer = false
         private var appliedFontSize: CGFloat?
         private var appliedLineSpacing: CGFloat?
         private var appliedForeground: NSColor?
@@ -1597,6 +1600,9 @@ struct NotebookTextEditor: NSViewRepresentable {
                 let mapped = NotebookTextProjection.selection(original, from: old, to: value, tracked: target)
                 if mapped.length != original.length || selections.last.map({ NSMaxRange($0) >= mapped.location }) == true {
                     // A partial multi-range replacement could destroy just the surviving spans.
+                    if revision != nil && originals.contains(where: { $0.length > 0 }) {
+                        selectionReplacedByPeer = true
+                    }
                     selections = [NSRange(location: mapped.location, length: 0)]
                     break
                 }
@@ -1796,6 +1802,7 @@ struct NotebookTextEditor: NSViewRepresentable {
 
         func textViewDidChangeSelection(_ notification: Notification) {
             guard !reconcilingStorage, let editor = notification.object as? NSTextView else { return }
+            selectionReplacedByPeer = false
             (editor as? TextView)?.updateBlankCursor()
             if editor.selectedRange() != searchSelection || editor.selectedRanges.count != 1 {
                 searchSelection = nil
