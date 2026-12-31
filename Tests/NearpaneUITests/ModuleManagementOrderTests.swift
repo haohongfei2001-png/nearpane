@@ -4,12 +4,7 @@ import NearpaneCore
 @testable import NearpaneUI
 
 @MainActor struct ModuleManagementOrderTests {
-    @Test func stableShowsRealInstallChoicesBeforeToolsThatAreOff() {
-        #expect(ModuleManagementSection.order(publicRelease: true) == [.enabled, .available, .disabled])
-        #expect(ModuleManagementSection.order(publicRelease: false) == [.enabled, .disabled, .available])
-    }
-
-    @Test func buttonCardsRemainInOrderAfterDisableRemovalReinstallAndReenable() {
+    @Test func eachSwitchFollowsTheSavedPreferenceEvenIfLegacyResourcesAreMissing() {
         let ids = [BuiltinCatalog.memo, BuiltinCatalog.lyrics, BuiltinCatalog.screenshots,
                    BuiltinCatalog.tasks, BuiltinCatalog.voice, BuiltinCatalog.spaceManagement]
         let manifests = BuiltinCatalog.manifests.filter { ids.contains($0.id) }
@@ -19,16 +14,14 @@ import NearpaneCore
             }
             for missing: Set<String> in [[], [BuiltinCatalog.screenshots], [BuiltinCatalog.lyrics], PublicReleasePreset.moduleIDs] {
                 let page = ModuleManagementInventory(manifests: manifests, preferences: preferences, missing: missing)
-                let available = page.available.map(\.id)
                 let inactive = page.disabled.map(\.id)
                 let active = page.enabled.map(\.id)
-                #expect(available == ids.filter { missing.contains($0) })
-                #expect(inactive == preferences.filter { !$0.enabled && !missing.contains($0.id) }.map(\.id))
+                #expect(inactive == preferences.filter { !$0.enabled }.map(\.id))
                 #expect(page.buttons == preferences.filter {
                     $0.enabled && !missing.contains($0.id) && $0.id != BuiltinCatalog.lyrics && $0.id != BuiltinCatalog.spaceManagement
                 }.map(\.id))
                 #expect(active.prefix(page.buttons.count).elementsEqual(page.buttons))
-                #expect((available + active + inactive).sorted() == ids.sorted())
+                #expect((active + inactive).sorted() == ids.sorted())
             }
         }
     }
@@ -70,9 +63,9 @@ import NearpaneCore
         let page = ModuleManagementInventory(manifests: host.registry.manifests,
             preferences: host.registry.preferences, missing: [camera])
         #expect(page.buttons == [memo, tasks])
-        #expect(page.available.map(\.id) == [camera])
+        #expect(page.enabled.contains { $0.id == camera })
         try #require(host.registry.states[camera] == .degraded)
-        let rows = page.enabled.map { manifest in
+        let rows = page.enabled.filter { page.buttons.contains($0.id) }.map { manifest in
             ModuleManagementRow(host: host, modules: nil, switches: switches, manifest: manifest,
                 enabled: true, movable: true, open: { _ in }, canOpen: { _ in false }, openHistory: nil)
         }
@@ -83,58 +76,6 @@ import NearpaneCore
         #expect(host.hasSavedModuleState(camera, enabled: false))
         #expect(rows.compactMap(\.buttonNumber) == [2, 1])
         #expect(DualSurfacePolicy.buttons(host.registry.preferences).map(\.id) == [tasks, memo])
-    }
-
-    @Test func missingModuleOffersMatchRecoveryIntentAndBusyStates() throws {
-        for bundled in [true, false] {
-            for enabled in [true, false] {
-                for state: OfficialModuleInstallation in [.notInstalled, .failed("请重试")] {
-                    let offer = try #require(ModuleInstallOffer(state: state, enabled: enabled,
-                        bundled: bundled, needsApplication: false))
-                    #expect(offer.canDisable == enabled)
-                    #expect(!offer.needsApplication)
-                    if enabled {
-                        #expect(offer.title == (bundled ? "重新安装并启用" : "下载并启用"))
-                    } else if state == .notInstalled {
-                        #expect(offer.title == (bundled ? "安装" : "下载并安装"))
-                    } else {
-                        #expect(offer.title == (bundled ? "重新安装" : "重新下载"))
-                    }
-                    let replacement = try #require(ModuleInstallOffer(state: state, enabled: enabled,
-                        bundled: bundled, needsApplication: true))
-                    #expect(replacement.needsApplication && replacement.title == "获取完整应用")
-                    #expect(replacement.canDisable == enabled)
-                }
-                for state: OfficialModuleInstallation in [.verifying, .downloading, .installed(version: "1")] {
-                    #expect(ModuleInstallOffer(state: state, enabled: enabled,
-                        bundled: bundled, needsApplication: false) == nil)
-                }
-            }
-        }
-    }
-
-    @Test func uninstallSkipsTheIntermediateOffSectionUntilRemovalOrFailure() {
-        let camera = BuiltinCatalog.screenshots, memo = BuiltinCatalog.memo
-        let ids = [camera, memo]
-        let manifests = BuiltinCatalog.manifests.filter { ids.contains($0.id) }
-        func state(_ origin: ModuleManagementSection?, removed: Bool = false) -> ModuleManagementInventory {
-            ModuleManagementInventory(manifests: manifests,
-                preferences: [.init(id: camera, enabled: false), .init(id: memo, enabled: true)],
-                missing: removed ? [camera] : [], removalOrigins: origin.map { [camera: $0] } ?? [:])
-        }
-        // Stop and disk cleanup are separate commits. A failed deletion must
-        // reveal the true saved state once the pending operation is retired.
-        #expect(state(.enabled).enabled.map(\.id) == ids)
-        #expect(state(.enabled).disabled.isEmpty)
-        #expect(state(.enabled).buttons == [memo])
-        #expect(state(.disabled).disabled.map(\.id) == [camera])
-        #expect(state(nil).disabled.map(\.id) == [camera])
-        let origins: [ModuleManagementSection?] = [.enabled, .disabled, .available, nil]
-        for origin in origins {
-            let page = state(origin, removed: true)
-            #expect(page.available.map(\.id) == [camera])
-            #expect(page.disabled.isEmpty && page.buttons == [memo])
-        }
     }
 
     @Test func cardGridUsesWholeRowsAtEveryCountAndAllowsLongNotices() {

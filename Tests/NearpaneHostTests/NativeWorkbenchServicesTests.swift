@@ -26,7 +26,7 @@ import NearpaneCore
         #expect(restored && index == snapshots.count)
     }
 
-    private func modulePanel(_ host: HostSession, modules: EmbeddedModules, compact: Bool) -> NSPanel {
+    private func modulePanel(_ host: HostSession, modules: EmbeddedModules, compact: Bool, navigation nav: SettingsNavigation) -> NSPanel {
         // Single-column rows are shorter than the old cards. Keep the compact
         // fixture shorter than the list so that revealing a hidden row is still exercised.
         let size = compact ? CGSize(width: 740, height: 348) : CGSize(width: 920, height: 660)
@@ -36,7 +36,6 @@ import NearpaneCore
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
-        let nav = SettingsNavigation()
         nav.showModules()
         let settings = SettingsView(host: host, inventory: SettingsScreenInventory(),
             previewExposure: SettingsPreviewExposure(), navigation: nav, domains: modules, placementChanged: {})
@@ -50,7 +49,7 @@ import NearpaneCore
     }
 
     @Test(arguments: [true, false])
-    func availableModuleOffersInstallAfterLeavingTheVisibleRows(compact: Bool) async throws {
+    func missingBundledResourcesOfferTheCompleteAppInsteadOfAStandaloneInstall(compact: Bool) async throws {
         _ = NSApplication.shared
         let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: base) }
@@ -65,20 +64,27 @@ import NearpaneCore
         let host = modules.makeHost(store: MemoryConfigurationStore(config))
         await host.start()
         defer { if host.isRunning { host.stop() } }
-        let panel = modulePanel(host, modules: modules, compact: compact)
+        let navigation = SettingsNavigation()
+        let panel = modulePanel(host, modules: modules, compact: compact, navigation: navigation)
         defer { panel.orderOut(nil); panel.close() }
-        let key = "module-download-" + id
-        try #require(try await SettingsModuleLifecycleAcceptance.offersReinstall(id, in: panel))
-        let frame = try #require(UnifiedWorkbenchAcceptance.nativeControlFrame(key, in: panel))
+        let key = "module-recover-app-" + id
+        try await SettingsModuleLifecycleAcceptance.revealControl(key, in: panel)
+        let frame = try #require(UnifiedWorkbenchAcceptance.nativeControlFrame(key, in: panel, roles: ["AXLink", "AXButton"]))
         #expect(panel.frame.contains(frame))
+        let toggles = UnifiedWorkbenchAcceptance.nativeControlObservations("module-enabled-" + id,
+            named: [], roles: ["AXSwitch", "AXCheckBox"], in: panel)
+        try #require(toggles.count == 1)
+        #expect(toggles[0]["enabled"] as? Bool == false)
         #expect(!UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("module-actions-" + id, in: panel))
+        #expect(!UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("module-download-" + id, in: panel))
+        #expect(!UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("module-uninstall-" + id, in: panel))
         #expect(!installation.isInstalled(id))
         host.stop()
         await modules.finishStopping(restoreWindows: false)
     }
 
     @Test(arguments: [true, false], [false, true])
-    func disabledHistoryIsReachableBeyondTheVisibleModuleRows(compact: Bool, both: Bool) async throws {
+    func disabledHistoryOpensReadOnlyInTheOriginalLibraryPage(compact: Bool, both: Bool) async throws {
         _ = NSApplication.shared
         let fm = FileManager.default
         let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -115,7 +121,8 @@ import NearpaneCore
         defer { board.releaseGlobally() }
         let before = try writingFiles()
         try #require(!before.isEmpty)
-        let panel = modulePanel(host, modules: modules, compact: compact)
+        let navigation = SettingsNavigation()
+        let panel = modulePanel(host, modules: modules, compact: compact, navigation: navigation)
         defer { panel.orderOut(nil); panel.close() }
         let view = try #require(panel.contentView)
         let size = view.bounds.size
@@ -155,11 +162,14 @@ import NearpaneCore
             let button = "module-history-" + owner
             if owner != id { try await SettingsModuleLifecycleAcceptance.revealControl(button, in: panel) }
             try #require(try await UnifiedWorkbenchAcceptance.press(button, in: panel, diagnostics: base))
-            try #require(await SettingsModuleLifecycleAcceptance.waitUntil { panel.attachedSheet?.isVisible == true })
-            let sheet = try #require(panel.attachedSheet)
-            defer { if panel.attachedSheet === sheet { panel.endSheet(sheet); sheet.orderOut(nil) } }
+            let page = owner == id ? "memoArchive" : "tasksArchive"
+            try #require(await SettingsModuleLifecycleAcceptance.waitUntil {
+                navigation.selectedSectionIdentifier == "library" && navigation.selectedPageIdentifier == page &&
+                    UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("retained-history-" + owner, in: panel)
+            })
+            #expect(panel.attachedSheet == nil)
             let readable = await SettingsModuleLifecycleAcceptance.waitUntil {
-                guard let root = sheet.contentView else { return false }
+                guard let root = panel.contentView else { return false }
                 var stack = [root]
                 while let view = stack.popLast() {
                     stack.append(contentsOf: view.subviews)
@@ -172,14 +182,16 @@ import NearpaneCore
             }
             try #require(readable)
             board.clearContents()
-            try #require(try await UnifiedWorkbenchAcceptance.press("history-copy", in: sheet, diagnostics: base))
+            try #require(try await UnifiedWorkbenchAcceptance.press("history-copy", in: panel, diagnostics: base))
             let copied = await SettingsModuleLifecycleAcceptance.waitUntil {
                 guard let text = board.string(forType: .string) else { return false }
                 return text.contains(expected) && !text.contains(excluded)
             }
             try #require(copied)
-            try #require(try await UnifiedWorkbenchAcceptance.press("module-history-close", in: sheet, diagnostics: base))
-            try #require(await SettingsModuleLifecycleAcceptance.waitUntil { panel.attachedSheet == nil })
+            try #require(try await UnifiedWorkbenchAcceptance.press("main-nav-modules", in: panel, diagnostics: base))
+            try #require(await SettingsModuleLifecycleAcceptance.waitUntil {
+                navigation.selectedPageIdentifier == "modules" && panel.attachedSheet == nil
+            })
             #expect(host.registry.states[owner] == .disabled)
             #expect(try writingFiles() == before)
         }

@@ -12,9 +12,7 @@ import NearpaneTray
 /// still be inspected without changing the registry or navigation bookmarks.
 @MainActor struct RetainedModuleHistory: View {
     let manifest: ModuleManifest
-    var embedded = false
     let modules: EmbeddedModules
-    @Environment(\.dismiss) private var dismiss
 
     static func available(in modules: EmbeddedModules, disabled: Set<String>) async -> Set<String> {
         var available = Set<String>()
@@ -58,14 +56,6 @@ import NearpaneTray
                 Text(ModulePresentation.title(manifest) + "历史资料").font(.headline)
                 Text("只读").font(.caption).foregroundStyle(.secondary)
                 Spacer()
-                if !embedded {
-                    NativeActionButton(title: "完成", label: "完成", identifier: "module-history-close",
-                                       cancelAction: true, windowAction: { _ in
-                        dismiss()
-                        return true
-                    })
-                    .frame(width: 56, height: 28)
-                }
             }
             switch manifest.id {
             #if canImport(NearpaneTray)
@@ -83,7 +73,6 @@ import NearpaneTray
             }
         }
         .padding(20)
-        .frame(width: embedded ? nil : 640, height: embedded ? nil : 460)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("retained-history-" + manifest.id)
         .nativeVerificationAccessibility()

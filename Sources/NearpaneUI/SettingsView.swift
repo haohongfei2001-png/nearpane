@@ -26,24 +26,15 @@ struct ModuleSettingsAction {
     let status: String?
     let title: String
 
-    init(id: String, installation: OfficialModuleInstallation?, enabled: Bool?) {
-        switch installation {
-        case .notInstalled?:
-            status = "未安装"
-            title = "在模块中安装"
-        case .downloading?:
-            status = "正在下载"
-            title = "查看进度"
-        case .verifying?:
-            status = "正在安装"
-            title = "查看进度"
-        case .failed?:
-            status = "安装未完成"
-            title = "在模块中处理"
-        case .installed?, nil:
-            status = enabled == false ? "未启用" : nil
-            title = enabled == false ? "在模块中启用" : "管理模块"
+    init(installation: OfficialModuleInstallation?, enabled: Bool?) {
+        if installation?.isBusy == true {
+            status = "正在启用"
+        } else if enabled == false {
+            status = "未启用"
+        } else {
+            status = installation?.isInstalled == false ? "暂不可用" : nil
         }
+        title = enabled == false && installation?.isBusy != true ? "在模块中启用" : "管理模块"
     }
 }
 
@@ -98,9 +89,15 @@ public struct SettingsView: View {
     // Missing keys are still being read. A bookmark is not proof of saved content.
     @SettingsState private var retained: [String: Bool] = [:]
     private var inactiveArchives: Set<String> {
-        guard domains != nil, mountedWork || navigation.section == .library else { return [] }
-        return Set([BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.screenshots, BuiltinCatalog.voice]
-            .filter { id in !moduleEnabled(id) && host.registry.manifests.contains { $0.id == id } })
+        guard let domains, mountedWork || navigation.section != .settings else { return [] }
+        var ids = Set([BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.screenshots, BuiltinCatalog.voice]
+            .filter { id in !moduleArchiveAvailable(id) && host.registry.manifests.contains { $0.id == id } })
+        #if canImport(NearpaneVoice)
+        // Reprobe when shutdown releases ownership of the saved files.
+        if domains.tray.active { ids.remove(BuiltinCatalog.screenshots) }
+        if domains.voice.active { ids.remove(BuiltinCatalog.voice) }
+        #endif
+        return ids
     }
     private let inventory: SettingsScreenInventory
     private let previewExposure: SettingsPreviewExposure
@@ -427,7 +424,7 @@ public struct SettingsView: View {
 
     @ViewBuilder private var headerAction: some View {
         if let id = navigation.moduleID {
-            let action = ModuleSettingsAction(id: id,
+            let action = ModuleSettingsAction(
                 installation: PublicReleasePreset.moduleIDs.contains(id) ? domains?.installation?.state(id) : nil,
                 enabled: host.registry.preferences.first { $0.id == id }?.enabled)
             if let status = action.status {
@@ -583,7 +580,7 @@ public struct SettingsView: View {
         } else if page.section == .library && !availablePages.contains(where: { $0.section == .library }) {
             VStack(spacing: 16) {
                 MainWindowEmptyState(symbol: "tray", title: "暂时没有启用的资料库",
-                    message: "已有资料会继续保留。可在「模块」中查看历史资料或重新启用。")
+                    message: "在「模块」中启用工具后，就可以在这里查看资料。")
                 Button("查看模块") { navigation.select(.modules) }
                     .accessibilityIdentifier("empty-library-modules")
             }.padding(24)
@@ -594,7 +591,7 @@ public struct SettingsView: View {
                                  message: "请在「模块」中选择可用的工具。已有资料会继续保留。")
         } else if let id = page.retainedModule, !moduleArchiveAvailable(id), let domains,
                   let item = host.registry.manifests.first(where: { $0.id == id }) {
-            RetainedModuleHistory(manifest: item, embedded: true, modules: domains).id(id)
+            RetainedModuleHistory(manifest: item, modules: domains).id(id)
         } else {
             pageContent(for: page, layout: layout)
         }
@@ -624,7 +621,8 @@ public struct SettingsView: View {
             open: { navigation.showModuleContent($0) }, canOpen: { id in
                 let page = SettingsNavigation.contentPage(for: id)
                 return page == .module ? host.registry.manifests.contains { $0.id == id && $0.capabilities.settings } : isAvailable(page)
-            }, initialModuleID: navigation.workspaceModuleID, prepareVoice: { navigation.showModule(BuiltinCatalog.voice) })
+            }, historyIDs: inactiveArchives.filter { retained[$0] == true },
+            initialModuleID: navigation.workspaceModuleID, prepareVoice: { navigation.showModule(BuiltinCatalog.voice) })
         case .module:
             if navigation.moduleID == BuiltinCatalog.clock {
                 Form {

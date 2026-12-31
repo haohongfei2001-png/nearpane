@@ -190,19 +190,15 @@ import NearpaneCore
         }
     }
 
-    @Test func screenshotSettingsDistinguishDownloadFromActivationAndDoNotAdvertiseASecondDownload() {
-        func action(_ state: OfficialModuleInstallation, enabled: Bool = false) -> ModuleSettingsAction {
-            ModuleSettingsAction(id: BuiltinCatalog.screenshots, installation: state, enabled: enabled)
+    @Test func moduleSettingsReferToTheSwitchRegardlessOfLegacyResourceState() {
+        for state: OfficialModuleInstallation in [.notInstalled, .failed("缺失"), .installed(version: "1")] {
+            let action = ModuleSettingsAction(installation: state, enabled: false)
+            #expect(action.status == "未启用")
+            #expect(action.title == "在模块中启用")
         }
-        #expect(action(.notInstalled).status == "未安装")
-        #expect(action(.notInstalled).title == "在模块中安装")
-        #expect(action(.downloading).title == "查看进度")
-        #expect(action(.verifying).title == "查看进度")
-        #expect(action(.failed("离线")).status == "安装未完成")
-        #expect(action(.installed(version: "1")).title == "在模块中启用")
-        #expect(action(.installed(version: "1"), enabled: true).status == nil)
-        #expect(ModuleSettingsAction(id: BuiltinCatalog.lyrics, installation: .notInstalled,
-            enabled: false).title == "在模块中安装")
+        #expect(ModuleSettingsAction(installation: .verifying, enabled: false).status == "正在启用")
+        #expect(ModuleSettingsAction(installation: .notInstalled, enabled: true).status == "暂不可用")
+        #expect(ModuleSettingsAction(installation: .installed(version: "1"), enabled: true).status == nil)
     }
 
     @Test func visualControlsHaveOneOwnerAndExposeOnlyWidthAndBoundedTypography() {

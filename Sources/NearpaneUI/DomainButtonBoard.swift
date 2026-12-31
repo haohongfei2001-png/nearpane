@@ -80,15 +80,10 @@ private struct SelectorLayout: Layout {
 
 enum ModuleRecoveryRoute: Equatable {
     case obtainCompleteApplication
-    case reinstallBundled
-    case retryDownload
     case restart
 
-    static func resolve(isPublicModule: Bool, isInstalled: Bool,
-                        requiresApplicationReplacement: Bool, hasBundledArchive: Bool) -> Self {
-        guard isPublicModule, !isInstalled else { return .restart }
-        if requiresApplicationReplacement { return .obtainCompleteApplication }
-        return hasBundledArchive ? .reinstallBundled : .retryDownload
+    static func resolve(isPublicModule: Bool, isInstalled: Bool) -> Self {
+        isPublicModule && !isInstalled ? .obtainCompleteApplication : .restart
     }
 }
 
@@ -201,26 +196,13 @@ struct DomainButtonBoard: View {
                     let installation = modules?.installation
                     let route = ModuleRecoveryRoute.resolve(
                         isPublicModule: PublicReleasePreset.moduleIDs.contains(id),
-                        isInstalled: installation?.isInstalled(id) ?? true,
-                        requiresApplicationReplacement: installation?.requiresApplicationReplacement(id) ?? false,
-                        hasBundledArchive: installation?.hasBundledArchive(id) ?? false)
+                        isInstalled: installation?.isInstalled(id) ?? true)
                     switch route {
                     case .obtainCompleteApplication:
-                        Text("随附模块未通过验证，不能重复安装这份文件。请重新获取完整应用。")
+                        Text("随附资源不可用，请重新获取完整应用。")
                             .font(.callout)
                         Link("获取完整应用", destination: PublicReleasePreset.downloadPage)
                             .accessibilityIdentifier("module-recovery-replace-app-" + id)
-                    case .reinstallBundled, .retryDownload:
-                        if let modules, modules.moduleSwitches.changing.contains(id) {
-                            ProgressView("正在恢复模块…").controlSize(.small)
-                        } else {
-                            Text(modules?.moduleSwitches.visibleIssue(id, host: host) ?? "模块尚未安装。")
-                                .font(.callout)
-                            Button(route == .reinstallBundled ? "重新安装" : "重新下载") {
-                                modules?.moduleSwitches.download(id, host: host, modules: modules)
-                            }
-                            .accessibilityIdentifier("module-recovery-reinstall-" + id)
-                        }
                     case .restart:
                         Text("模块暂时无法启动。")
                         Button("重新启动模块") {

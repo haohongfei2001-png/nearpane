@@ -174,17 +174,10 @@ struct DomainButtonBoardTests {
         #expect(display.domainSelection.activeModuleID == nil)
     }
 
-    @Test func moduleRecoveryRouteMatchesTheActualAvailableRecoveryAction() {
-        #expect(ModuleRecoveryRoute.resolve(isPublicModule: true, isInstalled: false,
-            requiresApplicationReplacement: true, hasBundledArchive: true) == .obtainCompleteApplication)
-        #expect(ModuleRecoveryRoute.resolve(isPublicModule: true, isInstalled: false,
-            requiresApplicationReplacement: false, hasBundledArchive: true) == .reinstallBundled)
-        #expect(ModuleRecoveryRoute.resolve(isPublicModule: true, isInstalled: false,
-            requiresApplicationReplacement: false, hasBundledArchive: false) == .retryDownload)
-        #expect(ModuleRecoveryRoute.resolve(isPublicModule: true, isInstalled: true,
-            requiresApplicationReplacement: false, hasBundledArchive: false) == .restart)
-        #expect(ModuleRecoveryRoute.resolve(isPublicModule: false, isInstalled: false,
-            requiresApplicationReplacement: true, hasBundledArchive: true) == .restart)
+    @Test func missingResourcesOnlyOfferTheCompleteApplication() {
+        #expect(ModuleRecoveryRoute.resolve(isPublicModule: true, isInstalled: false) == .obtainCompleteApplication)
+        #expect(ModuleRecoveryRoute.resolve(isPublicModule: true, isInstalled: true) == .restart)
+        #expect(ModuleRecoveryRoute.resolve(isPublicModule: false, isInstalled: false) == .restart)
     }
 
     @Test func additionalToolsStayOnTheScrollableBoardWithoutAMoreButton() async throws {
@@ -535,11 +528,8 @@ struct DomainButtonBoardTests {
         #expect(nav.section == .library)
         _ = Self.press(empty)
         try #require(nav.section == .modules)
-        switches.download(camera, host: host, modules: modules)
-        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
-        while switches.changing.contains(camera), ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        await switches.setEnabled(camera, true, host: host, modules: modules)
+        #expect(!host.registry.preferences.contains { $0.id == camera && $0.enabled })
         #expect(switches.issues[camera] != nil && !switches.changing.contains(camera))
         nav.select(.library)
         _ = try await requireNode("empty-library-modules", in: panel)
@@ -565,7 +555,7 @@ struct DomainButtonBoardTests {
 
     #if canImport(NearpaneVoice)
     @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_DEVELOPMENT_APP"] != nil))
-    func protectedConfigurationCannotAuthorizeRemovingAnInstalledModule() async throws {
+    func protectedConfigurationCannotReverseAnOlderRemoval() async throws {
         let path = try #require(ProcessInfo.processInfo.environment["NEARPANE_DEVELOPMENT_APP"])
         let app = try #require(Bundle(path: path))
         // A /var alias is intentionally rejected by the signed installer.
@@ -584,6 +574,9 @@ struct DomainButtonBoardTests {
 
         try await installation.install(camera)
         try #require(installation.isInstalled(camera))
+        try await installation.remove(camera)
+        await installation.prepare(seedScreenshots: true)
+        try #require(!installation.isInstalled(camera))
         var future = HostConfiguration()
         future.version += 1
         let file = support.appendingPathComponent("host-configuration.json")
@@ -594,14 +587,10 @@ struct DomainButtonBoardTests {
         defer { host.stop() }
         try #require(host.configurationProtected)
         let switches = modules.moduleSwitches
-        switches.remove(camera, host: host, modules: modules)
-        let limit = ContinuousClock.now.advanced(by: .seconds(10))
-        while switches.changing.contains(camera), ContinuousClock.now < limit {
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        await switches.setEnabled(camera, true, host: host, modules: modules)
         #expect(!switches.changing.contains(camera))
         #expect(switches.visibleIssue(camera, host: host) != nil)
-        #expect(installation.isInstalled(camera))
+        #expect(!installation.isInstalled(camera))
         #expect(try Data(contentsOf: file) == bytes)
         host.stop()
         await modules.finishStopping()
@@ -653,11 +642,7 @@ struct DomainButtonBoardTests {
             try await Task.sleep(for: .milliseconds(10))
         }
         try #require(popoverVisible())
-        switches.download(camera, host: host, modules: modules)
-        let limit = ContinuousClock.now.advanced(by: .seconds(10))
-        while switches.changing.contains(camera), ContinuousClock.now < limit {
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        await switches.setEnabled(camera, true, host: host, modules: modules)
         try #require(installation.isInstalled(camera))
         #expect(!switches.changing.contains(camera) && switches.issues[camera] == nil)
         #expect(!ModulePresentation.needsRecovery(camera, registry: host.registry, installation: installation))

@@ -377,7 +377,7 @@ struct SidebarVisualV2RenderTests {
     }
 
     @Test(arguments: [261.0, 460.0])
-    func missingModuleAllowsDisablingWithoutDownloadingOrLosingHistory(width: Double) async throws {
+    func missingResourcesAllowDisablingAndReadingHistoryInPlace(width: Double) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let id = BuiltinCatalog.screenshots
@@ -394,12 +394,12 @@ struct SidebarVisualV2RenderTests {
         let manifest = try #require(host.registry.manifests.first { $0.id == id })
         var historyOpened = false
         let row = ModuleManagementRow(host: host, modules: modules, switches: ModuleSwitchCoordinator(),
-            manifest: manifest, enabled: false, movable: false, open: { _ in }, canOpen: { _ in false },
+            manifest: manifest, enabled: true, movable: false, open: { _ in }, canOpen: { _ in false },
             openHistory: { historyOpened = true }).environment(\.workbenchCompact, width < 300)
         let (panel, view) = try await mounted(row, size: .init(width: width, height: 150), dark: width > 300,
                                               publishAccessibility: true)
         defer { panel.close() }
-        let disable = "module-disable-missing-" + id, history = "module-history-" + id
+        let disable = "module-enabled-" + id, history = "module-history-" + id
         let keys = [disable, history, "module-recover-app-" + id]
         let nodes = try await accessibility(in: panel, requiring: Set(keys))
         var frames: [CGRect] = []
@@ -413,7 +413,12 @@ struct SidebarVisualV2RenderTests {
         _ = try bitmap(view, name: width < 300 ? "module-recover-compact" : "module-recover-regular")
         let button = try #require(nodes.first { $0.accessibilityIdentifier() == disable })
         try #require(button.accessibilityPerformPress())
-        let after = try await accessibility(in: panel, requiring: [history, "module-download-" + id])
+        let limit = ContinuousClock.now.advanced(by: .seconds(2))
+        while !host.hasSavedModuleState(id, enabled: false), ContinuousClock.now < limit {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let after = try await accessibility(in: panel, requiring: [history])
+        #expect(!after.contains { $0.accessibilityIdentifier() == "module-download-" + id })
         #expect(host.hasSavedModuleState(id, enabled: false) && !historyOpened)
         #expect(!installation.isInstalled(id) && !installation.state(id).isBusy)
         try #require(after.first { $0.accessibilityIdentifier() == history }?.accessibilityPerformPress() == true)

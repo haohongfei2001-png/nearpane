@@ -219,7 +219,7 @@ import NearpaneCore
         let management = ModuleManagementView(host: host, modules: modules, switches: switches,
             open: { _ in }, canOpen: { _ in true })
         #expect(management.disabled.contains { $0.id == BuiltinCatalog.memo })
-        #expect(!management.available.contains { $0.id == BuiltinCatalog.memo })
+        #expect(!management.enabled.contains { $0.id == BuiltinCatalog.memo })
         await switches.setEnabled(BuiltinCatalog.memo, true, host: host, modules: modules)
         #expect(switches.issues[BuiltinCatalog.memo] == nil)
         #expect(management.enabled.contains { $0.id == BuiltinCatalog.memo })

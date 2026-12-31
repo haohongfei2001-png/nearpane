@@ -117,6 +117,7 @@ enum SettingsModuleLifecycleAcceptance {
     }
 
     struct ScreenshotBookmark {
+        let tile: String
         let heading: String
         let title: String
 
@@ -125,6 +126,7 @@ enum SettingsModuleLifecycleAcceptance {
             guard let tile, tile.hasPrefix(prefix),
                   let id = UUID(uuidString: String(tile.dropFirst(prefix.count))),
                   let title, title.hasPrefix("截图 ") else { return nil }
+            self.tile = tile
             heading = "screenshot-detail-title-" + id.uuidString
             self.title = title
         }
@@ -149,7 +151,7 @@ enum SettingsModuleLifecycleAcceptance {
             let report: Facts = ["schema": 1, "status": finished ? "PASS" : "FAIL",
                 "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown",
                 "fixtureSession": session.directory.lastPathComponent,
-                "scope": "Native module toggles, retained warehouse bookmarks, real menu/confirmation and removal of a local fixture ZIP installation",
+                "scope": "Native module switches, read-only archives, restored bookmarks, order menus and recovery from a legacy removal using bundled resources",
                 "excluded": "Network downloads and official release signature qualification",
                 "checks": checks, "screenshots": pictures]
             if let data = try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]) {
@@ -177,8 +179,8 @@ enum SettingsModuleLifecycleAcceptance {
                 diagnostics: output, expecting: expected)
             try require(name, result.passed, result.diagnostic.merging(["identifier": id]) { _, new in new })
         }
-        func image(_ name: String, target: NSWindow? = nil) async throws {
-            pictures.append(try await UnifiedWorkbenchAcceptance.capture(target ?? window, name: name, to: output))
+        func image(_ name: String) async throws {
+            pictures.append(try await UnifiedWorkbenchAcceptance.capture(window, name: name, to: output))
         }
         func openArchive(_ page: String) async throws {
             if navigation.selectedSectionIdentifier == "settings" {
@@ -197,8 +199,14 @@ enum SettingsModuleLifecycleAcceptance {
         let screenshotsReady = await installation.permitsStart(BuiltinCatalog.screenshots)
         try require("local-zip-installations-ready", musicReady && screenshotsReady,
             ["catalog": "settings-module-packages/fixture-catalog.json", "signatureScope": "Local ad-hoc fixture seals"])
-        // Only generated fixture content is seeded; every following transition is
-        // driven through production native controls and independently read back.
+        func receipt(_ id: String) throws -> String {
+            let url = installation.root.appendingPathComponent("Installed/" + id + "/install-receipt.json")
+            return digest(try Data(contentsOf: url))
+        }
+        let screenshots = BuiltinCatalog.screenshots
+        let music = BuiltinCatalog.lyrics
+        let initialReceipts = try [music: receipt(music), screenshots: receipt(screenshots)]
+        // Generate user content only in the isolated settings profile.
         guard modules.quickNotesActivate(), let note = modules.quickNotesAppendTextBlock(),
               modules.quickNotesUpdateRecord(note, body: "Lifecycle note — preserve this exact saved text."),
               let task = modules.quickNotesAppendTaskBlock("Lifecycle task — preserve completion and text."),
@@ -218,6 +226,35 @@ enum SettingsModuleLifecycleAcceptance {
         try require("nonempty-user-payload-baseline", payloads.keys.contains { $0.hasSuffix(".png") }
             && payloads.keys.contains { $0.hasSuffix("sidebar-notebook.json") }
             && payloads.keys.contains { $0.hasSuffix("Lifecycle-document.txt") }, ["sha256": payloads])
+
+        func readDisabledArchive(_ id: String, page: String, stage: String) async throws {
+            let name = "lifecycle-" + page + "-" + stage
+            try await action("settings-nav-" + page, name + "-open") {
+                navigation.selectedSectionIdentifier == "library" && navigation.selectedPageIdentifier == page
+            }
+            if id == screenshots {
+                try await action(screenshot.tile, name + "-open-original") {
+                    screenshot.matches(UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window))
+                }
+            } else {
+                _ = await waitUntil { writingHistoryContainsFixture(id, in: window) }
+            }
+            try await image(name)
+            let snapshot = UnifiedWorkbenchAcceptance.nativeIdentifierSnapshot(in: window, includeDiagnostics: true)
+            let readable = id == screenshots ? screenshot.matches(snapshot.diagnostics)
+                : writingHistoryContainsFixture(id, in: window)
+            try JSONSerialization.data(withJSONObject: snapshot.diagnostics, options: [.prettyPrinted, .sortedKeys])
+                .write(to: output.appendingPathComponent(name + "-accessibility.json"), options: .atomic)
+            let editing = ["notebook-editor-document", "tasks-add", "screenshot-library-delete",
+                           "screenshot-archive-delete-selected", "screenshot-library-restore", "module-history-close"]
+            try require(name + "-read-only", readable && window.attachedSheet == nil &&
+                snapshot.ids.contains("retained-history-" + id) && snapshot.ids.isDisjoint(with: editing) &&
+                !enabled(id) && host.hasSavedModuleState(id, enabled: false) &&
+                (id != screenshots || (!modules.tray.active && !modules.tray.connected)),
+                ["page": page, "originalContentVisible": readable, "diagnostics": name + "-accessibility.json"])
+            try await openModules(stage + "-" + id)
+            try require(name + "-data-preserved", try userPayloads(in: session.support, files: files) == payloads && !enabled(id))
+        }
 
         for (id, page, content, search) in [
             (BuiltinCatalog.memo, "memoArchive", "notebook-editor-document", "notebook-search"),
@@ -258,7 +295,7 @@ enum SettingsModuleLifecycleAcceptance {
             try require("warehouse-open-" + id, has(content))
             try await image("lifecycle-" + page + "-before")
             try await openModules("disable-" + id)
-            if [BuiltinCatalog.memo, BuiltinCatalog.tasks].contains(id) {
+            if DualSurfacePolicy.hasButton(id) {
                 try await revealControl("module-open-" + id, in: window)
                 // A host-built-in module cannot be uninstalled, but its
                 // enabled rail button can have an order-only native menu.
@@ -275,7 +312,7 @@ enum SettingsModuleLifecycleAcceptance {
                     let unchanged = before == host.registry.preferences
                     inspected["preferencesUnchanged"] = unchanged
                     try require("builtin-has-no-delete-" + id, inspected["passed"] as? Bool == true &&
-                                unchanged && confirmationWindow(main: window) == nil &&
+                                unchanged && window.attachedSheet == nil &&
                                 !has("module-uninstall-" + id), inspected)
                 } else {
                     var row: ModuleRow?
@@ -291,34 +328,11 @@ enum SettingsModuleLifecycleAcceptance {
             }
             let disabled = try await FileConfigurationStore(url: session.support.appendingPathComponent("Nearpane/host-configuration.json")).load()
             try require("disabled-state-persisted-" + id, disabled.modules.contains { $0.id == id && !$0.enabled })
-            let remaining = page == "memoArchive" ? "tasksArchive" : "memoArchive"
-            try await action("settings-nav-" + remaining, "disabled-warehouse-recovers-" + id) {
-                navigation.selectedSectionIdentifier == "library" && navigation.selectedPageIdentifier != page
+            try await readDisabledArchive(id, page: page, stage: "disabled")
+            if id == screenshots {
+                try require("disabled-retains-bundled-resources", try receipt(id) == initialReceipts[id] &&
+                    installation.isInstalled(id) && !has("module-download-" + id))
             }
-            let disabledIDs = UnifiedWorkbenchAcceptance.nativeIdentifierSnapshot(in: window).ids
-            // SwiftUI's search field still requires the real native placeholder probe.
-            let contentExposed = searchPlaceholders[content] != nil ? has(content) : disabledIDs.contains(content)
-            try require("disabled-warehouse-entry-and-page-closed-" + id,
-                !disabledIDs.contains("settings-nav-" + page) && navigation.selectedPageIdentifier != page && !contentExposed)
-            try await image("lifecycle-" + page + "-disabled")
-            try await openModules("enable-" + id)
-            try await action("module-history-" + id, "native-open-disabled-history-" + id) {
-                window.attachedSheet?.isVisible == true
-            }
-            guard let history = window.attachedSheet else { throw Failure("No history sheet for " + id) }
-            let readable = await waitUntil { historyContainsFixture(id, in: history) }
-            try await image("lifecycle-" + page + "-read-only", target: history)
-            let historySnapshot = UnifiedWorkbenchAcceptance.nativeIdentifierSnapshot(in: history, includeDiagnostics: true)
-            try JSONSerialization.data(withJSONObject: historySnapshot.diagnostics, options: [.prettyPrinted, .sortedKeys])
-                .write(to: output.appendingPathComponent("lifecycle-" + page + "-read-only-accessibility.json"), options: .atomic)
-            try require("disabled-history-has-real-content-" + id, readable && !enabled(id)
-                && !historySnapshot.ids.contains("screenshot-library-delete")
-                && !historySnapshot.ids.contains("tasks-add"))
-            let closed = try await UnifiedWorkbenchAcceptance.press("module-history-close", in: history, diagnostics: output)
-            let dismissed = await waitUntil { window.attachedSheet == nil }
-            try require("history-dismissed-without-reactivation-" + id, closed && dismissed && !enabled(id),
-                ["accepted": closed, "sheetDismissed": dismissed, "moduleEnabled": enabled(id)])
-            try require("history-browsing-did-not-write-" + id, try userPayloads(in: session.support, files: files) == payloads)
             try await action("module-enabled-" + id, "native-reenable-" + id) {
                 enabled(id) && host.registry.states[id] == .resident && host.hasSavedModuleState(id, enabled: true)
             }
@@ -413,100 +427,69 @@ enum SettingsModuleLifecycleAcceptance {
         try require("lyrics-preferences-stay-out-of-library", !has("settings-nav-lyrics"),
             ["detail": "Only the current-song reader belongs in the library."])
 
-        // The installed screenshot module uses the same real Menu and confirmation
-        // as production. No direct coordinator/remove call or forged receipt is used.
-        try await openModules("uninstall")
-        let container = installation.root.appendingPathComponent("Installed/" + BuiltinCatalog.screenshots)
-        let installReceipt = container.appendingPathComponent("install-receipt.json")
-        let beforeReceipt = try Data(contentsOf: installReceipt)
-        try require("real-installed-payload-before-removal", FileManager.default.fileExists(atPath:
-            container.appendingPathComponent("Riftlet.nearmodule/Contents/Resources/Riftlet_RiftletAdapters.bundle").path),
-            ["installReceiptSHA256": digest(beforeReceipt)])
-        // Both removable modules must identify the actual target, including
-        // when the confirmation sheet covers the originating module row.
-        for (id, title) in [(BuiltinCatalog.lyrics, "音乐板"), (BuiltinCatalog.screenshots, "截图板")] {
-            let cancellationOutput = output.appendingPathComponent("uninstall-cancel-" + id, isDirectory: true)
-            try FileManager.default.createDirectory(at: cancellationOutput, withIntermediateDirectories: true)
-            let beforeEnabled = enabled(id)
-            let receipt = installation.root.appendingPathComponent("Installed/" + id + "/install-receipt.json")
-            let originalReceipt = try Data(contentsOf: receipt)
-            try await revealControl("module-open-" + id, in: window)
-            let selected = try await chooseRemoval(in: window, id: id, output: cancellationOutput)
-            try require("native-uninstall-cancel-menu-" + id, selected["passed"] as? Bool == true, selected)
-            let ready = await waitUntil {
-                guard let sheet = confirmationWindow(main: window) else { return false }
-                return identifiesRemovalTarget(sheet, expectedTitle: title)
-            }
-            try require("native-uninstall-confirmation-identifies-" + id, ready, ["expectedModule": title])
-            guard let sheet = confirmationWindow(main: window) else { throw Failure("The actual uninstall confirmation is unavailable.") }
-            try await image("lifecycle-uninstall-cancel-" + id, target: sheet)
-            let cancelled = try await clickRemovalConfirmation(in: sheet, owner: window, output: cancellationOutput,
-                buttonTitle: "取消", expecting: {
-                    confirmationWindow(main: window) == nil && installation.isInstalled(id) && enabled(id) == beforeEnabled
-                })
-            try require("native-uninstall-cancel-preserves-" + id,
-                cancelled["passed"] as? Bool == true && (try? Data(contentsOf: receipt)) == originalReceipt,
-                cancelled)
+        try await openModules("bundled-resources")
+        try await revealControl("module-enabled-" + music, in: window)
+        try require("music-has-switch-only", has("module-enabled-" + music) &&
+            !has("module-actions-" + music) && !has("module-download-" + music) && !has("module-uninstall-" + music))
+        let currentReceipts = try [music: receipt(music), screenshots: receipt(screenshots)]
+        try require("switches-preserve-bundled-resources", currentReceipts == initialReceipts,
+                    ["installedReceiptSHA256": currentReceipts])
+
+        // Seed a user who removed the screenshot module in an older build.
+        // Only this isolated legacy setup calls remove. Recovery must work
+        // from the ordinary 24 switch, using the app's own sealed archive.
+        try await action("module-enabled-" + screenshots, "disable-before-legacy-removal") {
+            !enabled(screenshots) && host.hasSavedModuleState(screenshots, enabled: false)
         }
-        try await revealControl("module-open-" + BuiltinCatalog.screenshots, in: window)
-        let menu = try await chooseRemoval(in: window, id: BuiltinCatalog.screenshots, output: output)
-        try require("native-module-menu-uninstall-item", menu["passed"] as? Bool == true, menu)
-        let confirmationReady = await waitUntil { confirmationWindow(main: window) != nil }
-        try require("native-removal-confirmation-visible", confirmationReady)
-        guard let confirmation = confirmationWindow(main: window) else { throw Failure("The actual uninstall confirmation is unavailable.") }
-        try require("native-removal-confirmation-identifies-target", await waitUntil {
-            identifiesRemovalTarget(confirmation, expectedTitle: "截图板")
-        })
-        try await image("lifecycle-uninstall-confirmation", target: confirmation)
-        let confirmed = try await clickRemovalConfirmation(in: confirmation, owner: window, output: output, expecting: {
-                !installation.isInstalled(BuiltinCatalog.screenshots) && !enabled(BuiltinCatalog.screenshots)
-            })
-        try await image("lifecycle-uninstall-result", target: confirmation.isVisible ? confirmation : window)
-        try require("native-confirmation-removes-installed-module", confirmed["passed"] as? Bool == true, confirmed)
         await modules.tray.finishStopping()
-        let tombstone = installation.root.appendingPathComponent(BuiltinCatalog.screenshots + ".removed")
+        try await installation.remove(screenshots)
+        let container = installation.root.appendingPathComponent("Installed/" + screenshots)
+        let tombstone = installation.root.appendingPathComponent(screenshots + ".removed")
         let removed = !FileManager.default.fileExists(atPath: container.path)
         let tombstoneBytes = try Data(contentsOf: tombstone)
         let remainingPayloads = try userPayloads(in: session.support, files: files)
-        let removalSaved = try await FileConfigurationStore(url: session.support.appendingPathComponent("Nearpane/host-configuration.json")).load()
-        try require("module-program-removed-and-data-kept",
-            removed && tombstoneBytes == Data("removed\n".utf8) && remainingPayloads == payloads
-                && modules.quickNotesVerificationState == originalNotes
-                && !modules.tray.active && !modules.tray.connected
-                && removalSaved.modules.contains { $0.id == BuiltinCatalog.screenshots && !$0.enabled },
+        try require("legacy-module-removed-and-data-kept",
+            removed && tombstoneBytes == Data("removed\n".utf8) && remainingPayloads == payloads &&
+                !installation.isInstalled(screenshots) && installation.hasBundledArchive(screenshots) &&
+                !modules.tray.active && !modules.tray.connected && !enabled(screenshots),
             ["userPayloadSHA256": remainingPayloads, "installedContainerRemoved": removed])
-        let offered = try await offersReinstall(BuiltinCatalog.screenshots, in: window)
-        try require("removed-module-offers-install-control", offered && installation.hasBundledArchive(BuiltinCatalog.screenshots))
-        try await image("lifecycle-available-after-removal")
-        try await action("settings-nav-memoArchive", "uninstalled-warehouse-recovers") {
-            navigation.selectedSectionIdentifier == "library" && navigation.selectedPageIdentifier != "screenshotArchive"
+        try await revealControl("module-enabled-" + screenshots, in: window)
+        try require("legacy-removal-offers-single-switch", has("module-enabled-" + screenshots) &&
+            !has("module-download-" + screenshots) && !has("module-uninstall-" + screenshots))
+        try await image("lifecycle-legacy-removal")
+        try await readDisabledArchive(screenshots, page: "screenshotArchive", stage: "legacy-removal")
+        try await action("module-enabled-" + screenshots, "native-reenable-after-legacy-removal") {
+            enabled(screenshots) && host.registry.states[screenshots] == .resident &&
+                host.hasSavedModuleState(screenshots, enabled: true) && installation.isInstalled(screenshots)
         }
-        let remainingIDs = UnifiedWorkbenchAcceptance.nativeIdentifierSnapshot(in: window).ids
-        try require("uninstalled-warehouse-entry-closed",
-            !remainingIDs.contains("settings-nav-screenshotArchive") && !remainingIDs.contains("screenshot-library-copy"))
-        try await image("lifecycle-uninstalled-library")
+        let restored = await installation.permitsStart(screenshots)
+        let restoredReceipt = try receipt(screenshots)
+        try require("legacy-recovery-uses-bundled-resources", restored &&
+            !FileManager.default.fileExists(atPath: tombstone.path) && window.attachedSheet == nil,
+            ["installedReceiptSHA256": restoredReceipt])
+        try await openArchive("screenshotArchive")
+        let selected = await waitUntil {
+            screenshot.matches(UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window))
+        }
+        try await image("lifecycle-legacy-restored")
+        try require("legacy-recovery-restores-original-data", try userPayloads(in: session.support, files: files) == payloads &&
+            selected && modules.quickNotesVerificationState == originalNotes, ["expected": screenshot.heading])
         finished = true
         return Report(checks: checks, pictures: pictures)
     }
 
-    private static func historyContainsFixture(_ id: String, in sheet: NSWindow) -> Bool {
-        guard sheet.isVisible, let content = sheet.contentView else { return false }
-        if id == BuiltinCatalog.memo || id == BuiltinCatalog.tasks {
-            let original = id == BuiltinCatalog.memo ? "Lifecycle note — preserve this exact saved text."
-                : "Lifecycle task — preserve completion and text."
-            var stack: [NSView] = [content]
-            while let view = stack.popLast() {
-                stack.append(contentsOf: view.subviews)
-                if let text = view as? NSTextView, text.accessibilityIdentifier() == "history-readonly-body",
-                   !text.isHiddenOrHasHiddenAncestor, !text.visibleRect.isEmpty, !text.isEditable, text.isSelectable,
-                   text.string.contains(original) { return true }
-            }
-            return false
+    private static func writingHistoryContainsFixture(_ id: String, in window: NSWindow) -> Bool {
+        guard window.isVisible, let content = window.contentView else { return false }
+        let original = id == BuiltinCatalog.memo ? "Lifecycle note — preserve this exact saved text."
+            : "Lifecycle task — preserve completion and text."
+        var stack: [NSView] = [content]
+        while let view = stack.popLast() {
+            stack.append(contentsOf: view.subviews)
+            if let text = view as? NSTextView, text.accessibilityIdentifier() == "history-readonly-body",
+               !text.isHiddenOrHasHiddenAncestor, !text.visibleRect.isEmpty, !text.isEditable, text.isSelectable,
+               text.string.contains(original) { return true }
         }
-        let rows = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: sheet)
-        return id == BuiltinCatalog.screenshots && rows.contains {
-            ($0["identifier"] as? String)?.hasPrefix("archive-capture-") == true
-        }
+        return false
     }
 
     static func waitUntil(_ condition: () -> Bool) async -> Bool {
@@ -534,19 +517,8 @@ enum SettingsModuleLifecycleAcceptance {
         return values
     }
 
-    static func offersReinstall(_ id: String, in window: NSWindow) async throws -> Bool {
-        // Uninstall moves this item from Enabled into a different lazy grid.
-        // Inspect the real action in its new row without triggering a download.
-        let button = "module-download-" + id
-        try await revealControl(button, in: window)
-        return await waitUntil {
-            let ids = UnifiedWorkbenchAcceptance.nativeIdentifierSnapshot(in: window).ids
-            return ids.contains(button) && !ids.contains("module-actions-" + id)
-        }
-    }
-
     static func revealControl(_ id: String, in window: NSWindow) async throws {
-        let roles: Set<String> = ["AXButton", "AXCheckBox", "AXSwitch", "AXPopUpButton", "AXMenuButton"]
+        let roles: Set<String> = ["AXButton", "AXCheckBox", "AXSwitch", "AXPopUpButton", "AXMenuButton", "AXLink"]
         guard let content = window.contentView else { throw Failure("Missing module window content") }
         func locate() -> NSRect? {
             content.layoutSubtreeIfNeeded()
@@ -813,115 +785,10 @@ enum SettingsModuleLifecycleAcceptance {
         return updated
     }
 
-    private static func confirmationWindow(main: NSWindow) -> NSWindow? {
-        // During uninstall, inspect the owned sheet before the entire module
-        // grid. Keep the main-window check for unexpected inline confirmations.
-        let sheets = NSApp.windows.filter { $0.isVisible && ($0.sheetParent === main || $0 === main.attachedSheet) }
-        return (sheets + [main]).first { candidate in
-            guard candidate.isVisible else { return false }
-            let rows = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: candidate)
-            return rows.contains { row in
-                ["label", "title", "value"].contains { (row[$0] as? String) == "只移除模块程序，不删除本机已保存的用户资料。" }
-            }
-        }
-    }
-
-    private static func identifiesRemovalTarget(_ sheet: NSWindow, expectedTitle: String) -> Bool {
-        let expected = "卸载「\(expectedTitle)」？"
-        if sheet.title == expected { return true }
-        return UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: sheet).contains { row in
-            ["label", "title", "value"].contains { (row[$0] as? String) == expected }
-        }
-    }
-
-    /// The actual AppKit confirmation button can have AXUnknown on its NSButton
-    /// wrapper. Resolve only the exact destructive title in this owner's sheet;
-    /// do not broaden the shared AX role matcher or invoke the removal model.
-    private static func clickRemovalConfirmation(in sheet: NSWindow, owner: NSWindow, output: URL,
-                                                  buttonTitle: String = "卸载模块",
-                                                  expecting expected: () -> Bool) async throws -> Facts {
-        let before = expected()
-        let attached = sheet !== owner && (sheet.sheetParent === owner || owner.attachedSheet === sheet)
-        var evidence: Facts = ["passed": false, "expectedBeforeAction": before, "attachedToSettingsWindow": attached,
-            "method": "One AppKit mouse event pair at the unique enabled NSButton in the verified uninstall sheet",
-            "selectedButton": buttonTitle,
-            "constructedDialog": false, "directRemoveCall": false,
-            "nodesBefore": UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: sheet)]
-        defer {
-            evidence["sheetVisibleAfter"] = sheet.isVisible
-            evidence["nodesAfter"] = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: sheet)
-            if let data = try? JSONSerialization.data(withJSONObject: evidence, options: [.prettyPrinted, .sortedKeys]) {
-                try? data.write(to: output.appendingPathComponent("lifecycle-native-removal-confirmation.json"), options: .atomic)
-            }
-        }
-        guard !before, attached, confirmationWindow(main: owner) === sheet, let content = sheet.contentView else { return evidence }
-        func buttons(named title: String) -> [(button: NSButton, frame: NSRect)] {
-            var pending = [content]
-            var result: [(button: NSButton, frame: NSRect)] = []
-            while let view = pending.popLast() {
-                pending.append(contentsOf: view.subviews)
-                guard let button = view as? NSButton, button.window === sheet, button.isEnabled,
-                      !button.isHiddenOrHasHiddenAncestor, button.visibleRect.intersects(button.bounds),
-                      button.title == title || button.accessibilityLabel() == title else { continue }
-                let frame = sheet.convertToScreen(button.convert(button.bounds, to: nil))
-                guard frame.width > 1, frame.height > 1, frame.width.isFinite, frame.height.isFinite,
-                      sheet.frame.contains(frame) else { continue }
-                result.append((button, frame))
-            }
-            return result
-        }
-        var destructive: [(button: NSButton, frame: NSRect)] = []
-        var cancel: [(button: NSButton, frame: NSRect)] = []
-        _ = await waitUntil {
-            destructive = buttons(named: "卸载模块"); cancel = buttons(named: "取消")
-            return destructive.count == 1 && cancel.count == 1
-        }
-        evidence["destructiveButtonCount"] = destructive.count
-        evidence["cancelButtonCount"] = cancel.count
-        guard destructive.count == 1, cancel.count == 1 else { return evidence }
-        // A local mouseDown can reach the event monitor but only activate
-        // a background sheet. Acquire focus before the single click, then
-        // resolve the buttons again after any Space transition.
-        if !NSApp.isActive { NSApp.activate(ignoringOtherApps: true) }
-        if !sheet.isKeyWindow { sheet.makeKey() }
-        let ready = await waitUntil {
-            guard NSApp.isActive, sheet.isKeyWindow, sheet.isOnActiveSpace,
-                  confirmationWindow(main: owner) === sheet else { return false }
-            destructive = buttons(named: "卸载模块")
-            cancel = buttons(named: "取消")
-            return destructive.count == 1 && cancel.count == 1
-        }
-        evidence["keySheetOnActiveSpace"] = ready
-        guard ready, !expected() else { return evidence }
-        let frame = (buttonTitle == "取消" ? cancel[0] : destructive[0]).frame
-        evidence["buttonFrame"] = NSStringFromRect(frame)
-        var delivered = false
-        let monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
-            MainActor.assumeIsolated {
-                if event.window === sheet, frame.contains(sheet.convertPoint(toScreen: event.locationInWindow)) { delivered = true }
-            }
-            return event
-        }
-        defer { if let monitor { NSEvent.removeMonitor(monitor) } }
-        let point = sheet.convertPoint(fromScreen: NSPoint(x: frame.midX, y: frame.midY))
-        let events = [NSEvent.EventType.leftMouseDown, .leftMouseUp].compactMap { type in
-            NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
-                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: sheet.windowNumber,
-                context: nil, eventNumber: 1, clickCount: 1, pressure: 1)
-        }
-        guard events.count == 2 else { return evidence }
-        for event in events { NSApp.postEvent(event, atStart: false) }
-        let removed = await waitUntil { delivered && expected() }
-        evidence.merge(["nativeMouseDownObserved": delivered, "observedExpectedResult": removed, "passed": removed]) { _, new in new }
-        return evidence
-    }
-
     @MainActor private final class MenuProbe: NSObject {
         var active = false
         var menus: [NSMenu] = []
         var items: [Facts] = []
-        var invoked: NSMenuItem?
-        var sent = false
         var trackedActionSent = false
         var finished = false
         var orderObservations = 0
@@ -933,19 +800,12 @@ enum SettingsModuleLifecycleAcceptance {
         @objc func acted(_ notification: Notification) {
             guard let item = notification.userInfo?["MenuItem"] as? NSMenuItem else { return }
             if menus.contains(where: { $0.items.contains(where: { $0 === item }) }) { trackedActionSent = true }
-            if item === invoked { sent = true }
         }
     }
 
-    private static func chooseRemoval(in window: NSWindow, id: String, output: URL) async throws -> Facts {
-        try await exerciseModuleMenu(in: window, id: id, output: output)
-    }
-
-    /// Open the real SwiftUI/AppKit popup with a single native event pair.
-    /// For built-ins, inspect it without invoking any command. For independently
-    /// installable modules, keep the original real uninstall action witness.
+    /// Inspect the actual order menu without invoking any command.
     private static func exerciseModuleMenu(in window: NSWindow, id: String, output: URL,
-                                           expectedOrderOnly: [String: Bool]? = nil) async throws -> Facts {
+                                           expectedOrderOnly: [String: Bool]) async throws -> Facts {
         var row: ModuleRow?
         _ = await waitUntil {
             row = nativeModuleRow(id, in: window)
@@ -957,16 +817,16 @@ enum SettingsModuleLifecycleAcceptance {
             "passed": false, "constructedMenu": false, "directRemoveCall": false,
             "nodesBefore": UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
         ]) { _, new in new }
-        if let expectedOrderOnly { evidence["expectedOrderOnly"] = expectedOrderOnly }
+        evidence["expectedOrderOnly"] = expectedOrderOnly
         defer {
             evidence["nodesAfter"] = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
             if let data = try? JSONSerialization.data(withJSONObject: evidence, options: [.prettyPrinted, .sortedKeys]) {
-                let name = expectedOrderOnly == nil ? "lifecycle-native-module-menu.json" : "lifecycle-builtin-order-menu-" + id + ".json"
+                let name = "lifecycle-builtin-order-menu-" + id + ".json"
                 try? data.write(to: output.appendingPathComponent(name), options: .atomic)
             }
         }
         guard let row, row.menus.count == 1, let popup = row.menus.first, popup.button.isEnabled,
-              confirmationWindow(main: window) == nil else { return evidence }
+              window.attachedSheet == nil else { return evidence }
         let popupFrame = popup.frame
         let probe = MenuProbe()
         NotificationCenter.default.addObserver(probe, selector: #selector(MenuProbe.opened(_:)), name: NSMenu.didBeginTrackingNotification, object: nil)
@@ -975,48 +835,32 @@ enum SettingsModuleLifecycleAcceptance {
         let timer = Timer(timeInterval: 0.05, repeats: true) { _ in
             MainActor.assumeIsolated {
                 guard !probe.finished else { return }
-                let candidates = probe.menus.flatMap { menu in menu.items.enumerated().compactMap { index, item -> (NSMenu, Int, NSMenuItem)? in
-                    item.title == "卸载模块" && item.isEnabled && !item.isHidden && item.action != nil ? (menu, index, item) : nil
-                } }
                 probe.items = probe.menus.flatMap { $0.items.map { ["title": $0.title, "enabled": $0.isEnabled,
                     "hidden": $0.isHidden, "action": $0.action.map(NSStringFromSelector) ?? "",
                     "separator": $0.isSeparatorItem, "submenu": $0.submenu != nil] } }
-                if let expectedOrderOnly {
-                    // A pull-down button may have a display-only first item
-                    // which is not part of the opened menu. Ignore only that
-                    // exact empty label or a non-action separator. Every real
-                    // item, including a hidden/disabled delete, is audited.
-                    let commands = probe.menus.flatMap { menu in
-                        menu.items.enumerated().compactMap { index, item -> NSMenuItem? in
-                            if item.isSeparatorItem { return nil }
-                            if item.title.isEmpty, item.submenu == nil,
-                               item.action == nil || (index == 0 && popup.button.pullsDown &&
-                                   menu === popup.button.menu && popup.button.title.isEmpty) { return nil }
-                            return item
-                        }
+                // A pull-down button may have a display-only first item
+                // which is not part of the opened menu. Ignore only that
+                // exact empty label or a non-action separator. Every real
+                // item, including a hidden/disabled delete, is audited.
+                let commands = probe.menus.flatMap { menu in
+                    menu.items.enumerated().compactMap { index, item -> NSMenuItem? in
+                        if item.isSeparatorItem { return nil }
+                        if item.title.isEmpty, item.submenu == nil,
+                           item.action == nil || (index == 0 && popup.button.pullsDown &&
+                               menu === popup.button.menu && popup.button.title.isEmpty) { return nil }
+                        return item
                     }
-                    let matches = probe.menus.count == 1 &&
-                        commands.count == expectedOrderOnly.count &&
-                        Set(commands.map(\.title)) == Set(expectedOrderOnly.keys) &&
-                        commands.allSatisfy { item in
-                            !item.isHidden && item.submenu == nil &&
-                                (!item.isEnabled || item.action != nil) &&
-                                expectedOrderOnly[item.title] == item.isEnabled
-                        }
-                    probe.orderObservations = matches ? probe.orderObservations + 1 : 0
-                    if probe.orderObservations >= 2 {
-                        probe.finished = true
-                        probe.menus.forEach { $0.cancelTrackingWithoutAnimation() }
-                    } else if ProcessInfo.processInfo.systemUptime >= deadline {
-                        probe.finished = true
-                        probe.menus.forEach { $0.cancelTrackingWithoutAnimation() }
+                }
+                let matches = probe.menus.count == 1 &&
+                    commands.count == expectedOrderOnly.count &&
+                    Set(commands.map(\.title)) == Set(expectedOrderOnly.keys) &&
+                    commands.allSatisfy { item in
+                        !item.isHidden && item.submenu == nil &&
+                            (!item.isEnabled || item.action != nil) &&
+                            expectedOrderOnly[item.title] == item.isEnabled
                     }
-                } else if candidates.count == 1, let (menu, index, item) = candidates.first {
-                    probe.invoked = item
-                    probe.finished = true
-                    menu.performActionForItem(at: index)
-                    menu.cancelTrackingWithoutAnimation()
-                } else if ProcessInfo.processInfo.systemUptime >= deadline {
+                probe.orderObservations = matches ? probe.orderObservations + 1 : 0
+                if probe.orderObservations >= 2 || ProcessInfo.processInfo.systemUptime >= deadline {
                     probe.finished = true
                     probe.menus.forEach { $0.cancelTrackingWithoutAnimation() }
                 }
@@ -1048,20 +892,14 @@ enum SettingsModuleLifecycleAcceptance {
         }
         guard events.count == 2 else { return evidence }
         for event in events { NSApp.postEvent(event, atStart: false) }
-        let passed: Bool
-        if expectedOrderOnly != nil {
-            let inspected = await waitUntil { delivered && probe.finished }
-            passed = inspected && probe.orderObservations >= 2 && probe.invoked == nil &&
-                !probe.trackedActionSent && confirmationWindow(main: window) == nil
-            evidence["stableOrderMenuObservations"] = probe.orderObservations
-            evidence["noMenuActionInvoked"] = probe.invoked == nil && !probe.trackedActionSent
-        } else {
-            let opened = await waitUntil { delivered && probe.sent && confirmationWindow(main: window) != nil }
-            passed = opened && probe.invoked != nil
-        }
+        let inspected = await waitUntil { delivered && probe.finished }
+        let passed = inspected && probe.orderObservations >= 2 &&
+            !probe.trackedActionSent && window.attachedSheet == nil
+        evidence["stableOrderMenuObservations"] = probe.orderObservations
+        evidence["noMenuActionInvoked"] = !probe.trackedActionSent
         evidence.merge(["passed": passed, "nativeMouseDownObserved": delivered,
             "observedMenuItems": probe.items, "menuTrackingObserved": !probe.menus.isEmpty,
-            "nativeMenuActionNotification": probe.sent]) { _, new in new }
+            "nativeMenuActionNotification": probe.trackedActionSent]) { _, new in new }
         return evidence
     }
 }

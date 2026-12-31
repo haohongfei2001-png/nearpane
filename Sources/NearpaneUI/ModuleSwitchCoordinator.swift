@@ -10,9 +10,6 @@ import SwiftUI
 final class ModuleSwitchCoordinator {
     typealias PrepareSpaces = @MainActor (@escaping @MainActor () -> Bool) async throws -> Void
     private(set) var changing = Set<String>()
-    // Keep the affected card in its original section while the runtime
-    // drains. This never changes whether the module can actually run.
-    private(set) var removalOrigins = [String: ModuleManagementSection]()
     private(set) var issues = [String: String]()
     @ObservationIgnored private let navigation: NativeSidebarNavigation
     @ObservationIgnored private let prepareSpacesOverride: PrepareSpaces?
@@ -20,7 +17,7 @@ final class ModuleSwitchCoordinator {
     @ObservationIgnored private var completionWatch: Task<Void, Never>?
     private static let unsavedPreferenceMessage = "模块状态已更改，但设置尚未保存。请检查资料目录。"
 
-    static let protectedMessage = "主设置只读，无法启用或卸载模块。请检查资料目录，并用兼容版本重新打开 Nearpane。"
+    static let protectedMessage = "主设置只读，无法启用模块。请检查资料目录，并用兼容版本重新打开 Nearpane。"
 
     func canSetEnabled(_ enabled: Bool, host: HostSession) -> Bool {
         // HostSession still permits a public profile to stop a running
@@ -72,7 +69,19 @@ final class ModuleSwitchCoordinator {
         }
         if enabled, PublicReleasePreset.moduleIDs.contains(id),
            let installation = modules?.installation, !installation.isInstalled(id) {
-            issues[id] = "请先安装模块。"
+            // Only an explicit enable reverses an older version's removal.
+            // Do not change the saved choice or request permissions until the
+            // signed resources shipped with this app are ready.
+            changing.insert(id)
+            defer { changing.remove(id) }
+            do { try await installation.install(id) }
+            catch {
+                issues[id] = installation.requiresApplicationReplacement(id) || installation.artifact(id) == nil
+                    ? "无法使用随附资源，请获取完整应用。" : error.localizedDescription
+                return
+            }
+            guard host.isRunning else { return }
+            await apply(id, true, host: host, modules: modules)
             return
         }
         if [BuiltinCatalog.memo, BuiltinCatalog.tasks].contains(id), !enabled {
@@ -131,58 +140,6 @@ final class ModuleSwitchCoordinator {
         }
     }
 
-    func download(_ id: String, host: HostSession, modules: EmbeddedModules?) {
-        guard PublicReleasePreset.moduleIDs.contains(id), let installation = modules?.installation,
-              !changing.contains(id) else { return }
-        changing.insert(id); issues[id] = nil
-        Task { @MainActor [weak self, weak host, weak modules] in
-            guard let self else { return }
-            defer { changing.remove(id) }
-            do {
-                try await installation.install(id)
-                if let host, host.registry.preferences.first(where: { $0.id == id })?.enabled == true {
-                    await apply(id, true, host: host, modules: modules)
-                }
-                // Download alone must not summon runtime permissions. Restoring
-                // an enabled module already goes through apply() above.
-                modules?.permissions.scheduleRefresh()
-                host?.presentationChanged?()
-            } catch { issues[id] = error.localizedDescription }
-        }
-    }
-
-    func remove(_ id: String, host: HostSession, modules: EmbeddedModules?) {
-        guard PublicReleasePreset.moduleIDs.contains(id), let installation = modules?.installation,
-              !changing.contains(id) else { return }
-        guard !host.configurationProtected else {
-            issues[id] = "当前设置只读，未删除模块。请先恢复设置。"
-            return
-        }
-        let enabled = host.registry.preferences.contains { $0.id == id && $0.enabled }
-        removalOrigins[id] = installation.isInstalled(id) ? (enabled ? .enabled : .disabled) : .available
-        changing.insert(id); issues[id] = nil
-        Task { @MainActor [weak self, weak host, weak modules] in
-            guard let self else { return }
-            defer { removalOrigins[id] = nil; changing.remove(id) }
-            guard let host else { return }
-            guard await host.handle(.setEnabled(id, false)) == .accepted, host.hasSavedModuleState(id, enabled: false) else {
-                issues[id] = "尚未保存停用状态，请重试后删除。"; return
-            }
-            #if canImport(NearpaneTray)
-            if id == BuiltinCatalog.screenshots { await modules?.tray.finishStopping() }
-            #endif
-            #if canImport(NearpaneLyricsModule)
-            if id == BuiltinCatalog.lyrics { await modules?.lyrics?.finishStopping() }
-            #endif
-            // The profile may have stopped or been re-enabled while draining.
-            guard host.hasSavedModuleState(id, enabled: false), host.registry.states[id] == .disabled else {
-                issues[id] = "模块状态已变化，未删除模块。请重新确认。"; return
-            }
-            do { try await installation.remove(id); modules?.permissions.scheduleRefresh(); host.presentationChanged?() }
-            catch { issues[id] = error.localizedDescription }
-        }
-    }
-
     private func finish(_ operation: UUID) {
         guard request == operation else { return }
         changing.remove(BuiltinCatalog.desktop)
@@ -216,26 +173,14 @@ struct ModuleSwitchNotice: View {
     let host: HostSession
     let modules: EmbeddedModules?
 
-    // Installation controls already own their progress and error. Keep this
-    // notice for domain stop/start failures, instead of displaying the same
-    // download problem both beside the button and below the module row.
-    private var installationOwnsNotice: Bool {
-        guard let state = modules?.installation?.state(id) else { return false }
-        switch state {
-        case .downloading, .verifying: return true
-        case .failed(let message): return switches.issues[id] == message
-        default: return false
-        }
-    }
-
     var body: some View {
-        if !installationOwnsNotice, switches.changing.contains(id) {
+        if switches.changing.contains(id) {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
                 Text(id == BuiltinCatalog.desktop ? "正在让已隐藏的窗口返回…" : "正在处理模块…").font(.caption).foregroundStyle(.secondary)
             }.accessibilityIdentifier("module-changing-" + id)
                 .padding(.bottom, 12)
-        } else if !installationOwnsNotice, let issue = switches.visibleIssue(id, host: host) {
+        } else if let issue = switches.visibleIssue(id, host: host) {
             HStack(alignment: .top, spacing: 10) {
                 Text(issue).font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
