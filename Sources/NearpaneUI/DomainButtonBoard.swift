@@ -94,9 +94,11 @@ enum ModuleRecoveryRoute: Equatable {
     let reservedSlot: Int?
     let stopTitle: String?
     let status: String
+    private let isCaptureGroup: Bool
     private let voice: VoiceModule?
 
     init(voice: VoiceModule?, slot: Int? = nil, keyCount: Int = 0) {
+        isCaptureGroup = keyCount > 0
         let live = voice?.isListening == true
         let canStop = voice?.canPauseFromButtonBoard == true
         reservedSlot = keyCount >= 4 && (live || canStop)
@@ -114,7 +116,11 @@ enum ModuleRecoveryRoute: Equatable {
 
     func body(content: Content) -> some View {
         content
-            .accessibilityValue(reservedSlot == nil ? status : "")
+            // AppKit groups do not expose AXValue. Announce status on the
+            // group's own label without changing the three button names.
+            .accessibilityLabel(Text("截图方式，" + status),
+                                isEnabled: isCaptureGroup && reservedSlot == nil && !status.isEmpty)
+            .accessibilityValue(Text(status), isEnabled: !isCaptureGroup)
             .accessibilityActions { stopAction }
             .contextMenu { stopAction }
     }

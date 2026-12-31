@@ -1417,8 +1417,8 @@ struct SidebarVisualV2RenderTests {
         let nodes = try await accessibility(in: panel, requiring: keys.union(["capture-rail"]))
         #expect(keys.isSubset(of: Set(nodes.compactMap { $0.accessibilityIdentifier() })))
         let group = try #require(nodes.first { $0.accessibilityIdentifier() == "capture-rail" })
-        let value = V2AccessibilityNode.objectValue(group.object, "accessibilityValue") as? String
-        #expect(value == (interrupted ? "收音中断" : "正在收音"))
+        let status = group.accessibilityLabel()
+        #expect(status == (interrupted ? "截图方式，收音中断" : "截图方式，正在收音"))
         try await performVoiceAction(interrupted ? "停止自动恢复收音" : "暂停收音", in: panel, on: "capture-rail")
         let end = ContinuousClock.now.advanced(by: .seconds(1))
         while (voice.canPauseFromButtonBoard || voice.busy) && ContinuousClock.now < end {
