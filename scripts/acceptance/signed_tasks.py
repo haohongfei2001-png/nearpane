@@ -79,10 +79,44 @@ def run(case,u):
             key(0,cmd)
             action("type",identifier=ident,text=text)
             verify(text)
+    # A contiguous replacement with different text must not retarget a stale delete.
+    def select_middle(which):
+        select(which)
+        key(123,cmd)
+        key(124)
+        key(124,shift)
+        require(pair()[which].get("selectedRange")==[1,1],"Unable to select the middle character")
+    outcomes=[]
+    for modifier in [0,1<<19]:
+        select(0)
+        key(0,cmd)
+        action("type",identifier=ident,text="甲乙丙")
+        verify("甲乙丙")
+        select_middle(0)
+        select_middle(1)
+        action("type",identifier=ident,text="丁")
+        verify("甲丁丙")
+        frame=case.node("nearpane-main-window")["frame"]
+        # Return through the title bar without touching the selected text.
+        action("pointer",point=[frame[0]+frame[2]//2,frame[1]+12])
+        until(lambda:pair()[0].get("AXFocused") and not pair()[1].get("AXFocused"),5,"Title click did not restore the original editor")
+        before=pair()[0].get("selectedRange")
+        key(51,modifier)
+        time.sleep(.3)
+        result=[r.get("value") for r in pair()]
+        outcomes.append(dict(option=bool(modifier),before=before,after=result))
+        case.receipt["afterPeerReplacedSelection"]=outcomes
+        case.save()
     case.terminate("save-both")
-    require(case.read_json(primary)["taskRecords"][0]["body"]==text*2,"Storage mismatch")
+    stored=case.read_json(primary)["taskRecords"][0]["body"]
+    case.receipt["postDeleteStorage"]=stored
     case.launch("verify-closed",require_window=True)
-    until(lambda:any(n.get("value")==text*2 for n in rows()),8,"Wrong content on reopen")
+    if not rows():
+        if not case.node("settings-nav-tasksArchive"):click("main-go-back")
+        click("settings-nav-tasksArchive")
+    until(lambda:rows() and all(n.get("value")==stored for n in rows()),8,"Wrong content on reopen")
     case.terminate("after-readback")
-    case.passed("reopensWithExactTask")
-    case.receipt.update(status="PASS_SCOPED_TASKS",scope="Duplicate task, prepend and append, native delete, undo, save and reopen.")
+    case.passed("reopensWithExactTask",actual=stored)
+    require(all(i["after"]==["甲丁丙","甲丁丙"] for i in outcomes) and stored=="甲丁丙","Selection replaced in peer permitted a stale delete")
+    case.passed("noStaleDeleteOrWordDeleteAfterFullPeerSync")
+    case.receipt.update(status="PASS_SCOPED_TASKS",scope="Duplicate task prepended and appended, delete, undo, replace peer selection, delete and word-delete across windows, persisted result.")
