@@ -27,7 +27,9 @@ SCHEMA = {
             6: {"880d36991e72f91afbf29e3942b350ec9a139332e8a33b354afec8094fd4206b",
                 "d28328752b2cd5807d08a529cdfbbc0b631ad9aaad33dc4664c32726548c04de",
                 # Same schema with the 30-second trigger for future paragraphs.
-                "9f2f8d0d0bd00caf27bfb831522d9a0f9d672225547b88cfa0577ae59760122f"}},
+                "9f2f8d0d0bd00caf27bfb831522d9a0f9d672225547b88cfa0577ae59760122f",
+                # Voice service schema including the audio-loss index and its three triggers.
+                "361c000e2ef82d8a3ad4a20b8bb7f08f30612d3751ae4350fab50def3aef29e5"}},
     TRAY: {4: {"04b043caf5f2b592719c1a5a7ef57e876ea2bb874462b01c6254a493d739f096", RIFTLET_LEGACY, RIFTLET_CURRENT},
            5: {RIFTLET_LEGACY, RIFTLET_CURRENT},
            6: {"9c81809eb2880c260fb9cd4dbccffba13fd4a556acec12aeebcff651dae4aa01",
@@ -37,7 +39,8 @@ SCHEMA = {
 }
 SECTIONS = {"voice", "tray", "settings"}
 VOICE_TEXT = {"recordings", "revisions", "editing_drafts", "frozen_revisions", "archive_draft_bases",
-              "timeline_settings", "transcript_timeline", "natural_paragraph_schema", "timeline_paragraphs"}
+              "timeline_settings", "transcript_timeline", "natural_paragraph_schema", "timeline_paragraphs",
+              "nearpane_audio_loss"}
 
 
 def require(ok, message):

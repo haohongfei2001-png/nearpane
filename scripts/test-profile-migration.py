@@ -14,6 +14,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
 import uuid
 
@@ -275,6 +276,43 @@ class Transactions(unittest.TestCase):
                           "editing_drafts", "archive_draft_bases", "revisions"):
                 query = "SELECT * FROM " + table + " ORDER BY rowid"
                 self.assertEqual(list(before.execute(query)), list(after.execute(query)), table)
+
+    def test_voice_service_extension_preserves_recovery_and_rejects_changed_triggers(self):
+        active = m.generation(self.container, self.apply()["active"])
+        bridge = HERE.parent / "Sources/NearpaneSaytileBridge/NearpaneAudioIntegrity.swift"
+        ddl = textwrap.dedent(bridge.read_text().split('try db.script("""\n', 1)[1].split('"""', 1)[0])
+        with sqlite3.connect(active / m.domains.VOICE) as db:
+            db.executescript(ddl)
+            record, = db.execute("SELECT id FROM recordings").fetchone()
+            db.execute("INSERT INTO nearpane_audio_loss VALUES(?, 'truncated')", (record,))
+            db.execute("UPDATE recordings SET last_error='采集已中断：测试。未确认的尾部不计入已保存范围。'")
+
+        def verify_loss(root):
+            with m.domains.snapshot(root, m.domains.VOICE) as voice:
+                self.assertEqual(list(voice.execute("SELECT * FROM nearpane_audio_loss ORDER BY kind")),
+                                 [(record, "interrupted"), (record, "truncated")])
+                self.assertEqual(voice.execute("SELECT count(*) FROM chunks").fetchone(), (0,))
+                self.assertEqual(voice.execute("SELECT count(*) FROM recording_cloud_authorizations").fetchone(), (0,))
+
+        text = self.case / "text"
+        text.mkdir()
+        m.domains.import_profile(active, text, ["voice"], self.current)
+        verify_loss(text)
+        verify_loss(m.generation(self.container, self.apply(["tray"])["active"]))
+        token = m.state(self.container)["rollbackToken"]
+        with m.writer(self.container):
+            restored = m.rollback_locked(self.container, token)
+        verify_loss(m.generation(self.container, restored["active"]))
+
+        with sqlite3.connect(text / m.domains.VOICE) as db:
+            db.execute("DROP TRIGGER nearpane_audio_forget")
+        with self.assertRaisesRegex(ValueError, "结构"):
+            m.safe_summary(text)
+        with sqlite3.connect(text / m.domains.VOICE) as db:
+            db.execute("CREATE TRIGGER nearpane_audio_forget AFTER UPDATE OF deleted ON recordings "
+                       "BEGIN DELETE FROM editing_drafts; END")
+        with self.assertRaisesRegex(ValueError, "结构"):
+            m.safe_summary(text)
 
     def test_schema_upgrade_refuses_an_unfinished_recording(self):
         shutil.rmtree(self.current)
