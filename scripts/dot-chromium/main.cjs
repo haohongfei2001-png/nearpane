@@ -634,9 +634,25 @@ function startNoticeTimer() {
     }
   }, 6000)
 }
-// Normal native editing applies to both the conversation and the currently
-// displayed trusted login provider. No host clipboard or field data is read.
-function editMenu(wc, { isEditable, editFlags = {}, frameURL }) {
+// The page can change focus within the same frame while a native menu is
+// open. Bind its editable items to the original field, including on sign-in.
+let menuID = 0
+async function isolated(wc, code) {
+  try { return await wc.executeJavaScriptInIsolatedWorld(1001, [{code}]) }
+  catch { return false } // The original document is no longer available.
+}
+async function nativeEdit(wc, action, current, consume, cancel) {
+  if (!current()) return
+  const frame = wc.mainFrame
+  try {
+    if (await isolated(wc, consume) === true && current()) wc[action]()
+  } finally {
+    // Retire the one-shot guard in the renderer after the native command,
+    // even if Chromium had nothing to paste. Never claim the next gesture.
+    if (!wc.isDestroyed() && wc.mainFrame === frame) await isolated(wc, cancel)
+  }
+}
+function editMenu(wc, { isEditable, editFlags = {}, frameURL, x, y }) {
   if (!isActivePage(wc)) return
   const page = active(), revision = editRevision, frame = wc.mainFrame
   const current = () => isActivePage(wc) && active() === page && editRevision === revision &&
@@ -644,40 +660,39 @@ function editMenu(wc, { isEditable, editFlags = {}, frameURL }) {
     wc.getURL() === frameURL && trusted(frameURL)
   if (!frame || !current()) return
   const items = []
+  const token = ++menuID
+  let bound
   for (const [id, label] of [['undo','撤销'], ['redo','重做'], ['cut','剪切'],
     ['copy','复制'], ['paste','粘贴'], ['selectAll','全选']]) {
     if (!isEditable && id !== 'copy') continue
     const enabled = !!editFlags['can' + id[0].toUpperCase() + id.slice(1)]
     if (!isEditable && !enabled) continue
     if (isEditable && (id === 'cut' || id === 'selectAll')) items.push({ type: 'separator' })
-    items.push({ id, label, enabled, click() { if (enabled && current()) wc[id]() } })
+    items.push({ id, label, enabled, async click() {
+      if (!enabled || !current()) return
+      if (!isEditable) return wc.copy()
+      if (await bound !== true) return
+      const same = `globalThis.dotMenu?.id === ${token} && globalThis.dotMenu`
+      return nativeEdit(wc, id, current, `${same}.consume('${id}')`, `${same}.cancel()`)
+    } })
   }
-  if (items.some(item => item.enabled)) return Menu.buildFromTemplate(items)
+  if (!items.some(item => item.enabled)) return
+  if (isEditable) {
+    const { bindMenu, pasteGuard } = require('./question-row.cjs')
+    bound = isolated(wc, `(${bindMenu})(${token},${Number(x)},${Number(y)},${pasteGuard})`)
+  }
+  return Menu.buildFromTemplate(items)
 }
 
 // Only an explicit click inside the isolated controls can resolve the
 // one-shot request. Never expose clipboard-read or a generic IPC bridge.
-async function pasteIntoQuestion(wc) {
+function pasteIntoQuestion(wc) {
   if (!isActiveChat(wc)) return
   const frame = wc.mainFrame, revision = editRevision, url = wc.getURL()
   const valid = () => isActiveChat(wc) && wc.isFocused() && frame && wc.focusedFrame === frame &&
     wc.mainFrame === frame && editRevision === revision && wc.getURL() === url &&
     trusted(url) && !!conversationReturnURL(url, home)
-  if (!valid()) return
-  const ready = await wc.executeJavaScriptInIsolatedWorld(1001, [
-    {code:'globalThis.consumeDotPaste?.()'}
-  ])
-  if (ready !== true) return
-  let issued = false
-  try {
-    if (!valid()) return
-    wc.paste()
-    issued = true
-  } finally {
-    if (!issued && !wc.isDestroyed() && wc.mainFrame === frame) {
-      await wc.executeJavaScriptInIsolatedWorld(1001, [{code:'globalThis.cancelDotPaste?.()'}])
-    }
-  }
+  return nativeEdit(wc, 'paste', valid, 'globalThis.consumeDotPaste?.()', 'globalThis.cancelDotPaste?.()')
 }
 
 function createPage(options = {}, child = false) {

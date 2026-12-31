@@ -883,7 +883,7 @@ async function requestSystemAudio() { return true }
         await showBoard({x:pos.x+24,y:pos.y+24,width:240,height:144}, 'embedded return')
       }
       console.log('PASS embedded Dot transcript, compact composer, profile and input targets through nine viewport sizes')
-      const options = { frameURL:wc.getURL(), isEditable:true, editFlags:{canPaste:true,canSelectAll:true} }
+      const options = { frameURL:wc.getURL(), x:26, y:26, isEditable:true, editFlags:{canPaste:true,canSelectAll:true} }
       const menu = editMenu(wc, options)
       if (!menu?.getMenuItemById('paste').enabled || menu.getMenuItemById('copy').enabled ||
           editMenu(wc,{...options,frameURL:'about:blank'}) || editMenu(wc,{...options,isEditable:false}))
@@ -913,6 +913,61 @@ async function requestSystemAudio() { return true }
           "document.activeElement.selectionEnd - document.activeElement.selectionStart === 5"), 'right-click edit')
       } finally { Menu.prototype.popup = originalPopup }
       console.log('PASS native right-click selection, frame and edit flags')
+      if (process.env.GITHUB_ACTIONS === 'true' && process.env.NEARPANE_DOT_TEST_PASTE === 'github-hosted') {
+        require('electron').clipboard.writeText('isolated-paste')
+        await wc.executeJavaScript(`(() => {
+          const b = document.createElement('input')
+          b.id = 'qa-other'
+          b.style.cssText='position:fixed;right:0;top:0;width:24px;z-index:99'
+          document.body.append(b)
+        })()`)
+        const menuActive = () => wc.executeJavaScriptInIsolatedWorld(1001, [{code:'!!globalThis.dotMenu'}])
+        const open = async () => {
+          await wc.executeJavaScript("document.querySelector('textarea').focus()")
+          const item = editMenu(wc, options).getMenuItemById('paste')
+          await check(menuActive, 'missing menu target')
+          return item
+        }
+        const pick = async item => {
+          item.click()
+          await check(async () => !await menuActive(), 'menu did not retire')
+        }
+        const focusOther = () => wc.executeJavaScript("document.getElementById('qa-other').focus()")
+        const value = () => wc.executeJavaScript("document.getElementById('qa-other').value")
+        const pending = await open()
+        await focusOther()
+        await pick(pending)
+        if (await value()) throw Error('right-click followed focus into another editor')
+        // Move focus only after authorization, immediately before the actual
+        // browser command. The event in B must be blocked, not just detected.
+        const late = await open()
+        const execute = wc.executeJavaScriptInIsolatedWorld
+        let switched = false
+        try {
+          wc.executeJavaScriptInIsolatedWorld = async function (world, scripts) {
+            const ok = await execute.call(wc, world, scripts)
+            if (ok === true && scripts[0].code.includes(".consume('paste')")) {
+              await focusOther()
+              switched = true
+            }
+            return ok
+          }
+          await pick(late)
+        } finally { wc.executeJavaScriptInIsolatedWorld = execute }
+        if (!switched || await value()) throw Error('late focus change reached another editor')
+        const native = wc.paste
+        let commands = 0
+        try {
+          wc.paste = () => { commands++ } // Native command produced no event.
+          await pick(await open())
+          if (commands !== 1) throw Error('original field did not receive one command')
+        } finally { wc.paste = native }
+        await focusOther()
+        wc.paste()
+        await check(async () => await value() === 'isolated-paste', 'independent native paste swallowed')
+        await wc.executeJavaScript("document.getElementById('qa-other').remove();document.querySelector('textarea').focus()")
+        console.log('PASS same-frame menu retarget rejected and next native paste independent')
+      }
       if (!app.commandLine.hasSwitch('use-fake-device-for-media-stream') || wc.getURL() !== base+'/dots/slow')
         throw Error('not isolated')
       // Keep unsent state only in the isolated document. Do not serialize a

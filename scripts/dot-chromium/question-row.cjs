@@ -117,7 +117,7 @@ exports.pasteGuard = function pasteGuard(listen, scope, valid) {
     if (!delivery || !event.isTrusted) return
     const current = delivery
     delivery = undefined
-    if (current.invalid || performance.now() > current.until ||
+    if (current.invalid ||
         !current.field.contains(event.target) || !valid(current.field)) {
       event.preventDefault()
       event.stopImmediatePropagation()
@@ -127,14 +127,30 @@ exports.pasteGuard = function pasteGuard(listen, scope, valid) {
     request(field) { request = field },
     invalidate,
     cancel() { request = delivery = undefined },
-    consume() {
+    consume(command = 'paste') {
       const field = request
       request = undefined
       if (!field || !valid(field)) return false
-      delivery = {field, until:performance.now() + 1500}
+      if (command === 'paste') delivery = {field}
       return true
     }
   }
+}
+
+// Called only for a native editable context menu in the isolated world.
+// Keep the field identity here. Never return its value or selection to the host.
+exports.bindMenu = function bindMenu(id, x, y, guardPaste) {
+  globalThis.dotMenu?.cancel()
+  const field = document.activeElement
+  if (!field?.matches('input,textarea') && !field?.isContentEditable) return false
+  if (!field.contains(document.elementFromPoint(x, y))) return false
+  const life = new AbortController()
+  const listen = (el, type, fn, capture) => el.addEventListener(type, fn, { capture, signal:life.signal })
+  const guard = guardPaste(listen, window, target =>
+    document.hasFocus() && document.activeElement === target && target.isConnected)
+  guard.request(field)
+  globalThis.dotMenu = { id, consume:guard.consume, cancel() { life.abort(); delete globalThis.dotMenu } }
+  return true
 }
 
 exports.mount = function mountQuestionRow(enabled, guardPaste) {
