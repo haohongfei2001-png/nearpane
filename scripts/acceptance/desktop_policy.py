@@ -4,7 +4,19 @@ import os
 import math
 import sys
 
-BACKGROUND = "NearpaneCoreTests|WindowGeometryCoreTests"
+# These tests exercise the native product code without using the general
+# pasteboard, an active desktop, mic capture, or production profile. The voice
+# suite also contains UI/audio tests, so admit only these audited methods.
+BACKGROUND_SCOPES = (
+    "NearpaneCoreTests", "WindowGeometryCoreTests",
+    "CopyBetweenModulesTests", "LaunchRecoveryTests", "QuickNotesShutdownTests",
+    "VoiceArchiveTests/reviewedConflictMustStillMatchAndPreserveTheIndependentDraft",
+    "VoiceArchiveTests/failedAutosaveCannotRetireAnIndependentDraft",
+    "VoiceArchiveTests/failedDraftSettlementBelongsToItsEditor",
+    "VoiceArchiveTests/revisionFailuresBelongToTheRecordingAndClearIndependently",
+    "VoiceArchiveUndoTests/retryingQuitDoesNotDismissReviewOrOverwriteAnotherWriter",
+)
+BACKGROUND = "|".join(BACKGROUND_SCOPES)
 DEFERRED = 78
 
 
@@ -39,7 +51,7 @@ def check_swift(args):
             filters.append(arg.split("=", 1)[1])
         elif arg in ("--list-tests", "-l", "--help", "-h", "--version"):
             return
-    if not filters or any(f not in (BACKGROUND, *BACKGROUND.split("|")) for f in filters):
+    if not filters or any(scope not in BACKGROUND_SCOPES for f in filters for scope in f.split("|")):
         require_isolated()
 
 
