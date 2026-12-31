@@ -36,8 +36,9 @@ private final class ArchiveImageWriter: NSObject, NSPasteboardWriting {
     private let intent: ClipboardCopyIntent
     var id: UUID { intent.id }
     let board: NSPasteboard
-    private(set) var superseded = false
-    private(set) var deliveryFailed = false
+    private var delivery: ClipboardCopyIntent.Delivery?
+    var superseded: Bool { delivery == .superseded }
+    var deliveryFailed: Bool { delivery == .failed }
 
     init(_ board: NSPasteboard) {
         self.board = board
@@ -45,22 +46,19 @@ private final class ArchiveImageWriter: NSObject, NSPasteboardWriting {
     }
 
     func commit(_ bytes: Data?) -> Bool {
-        let image = bytes.flatMap { NSImage(data: $0) }
-        superseded = !intent.finish(changeCount: board.changeCount)
-        guard !superseded, let image, let bytes else { return false }
-        let writer: NSPasteboardWriting = ArchiveImageWriter(image: image, original: bytes) ?? image
-        deliveryFailed = !ClipboardCopyIntent.publish(writer, to: board, expected: board.changeCount)
-        return !deliveryFailed
+        let writer: (any NSPasteboardWriting)?
+        if let bytes, let image = NSImage(data: bytes) {
+            writer = ArchiveImageWriter(image: image, original: bytes) ?? image
+        } else {
+            writer = nil
+        }
+        delivery = intent.finish(writing: writer, to: board)
+        return delivery == .copied
     }
 
-    /// Share the existing copy intent order with image, voice and notebook
-    /// copies. Recognition failure, cancellation and a missing result never
-    /// clear the clipboard.
     func commitText(_ text: String?) -> Bool {
-        superseded = !intent.finish(changeCount: board.changeCount)
-        guard !superseded, let text, !text.isEmpty else { return false }
-        deliveryFailed = !ClipboardCopyIntent.writeText(text, to: board)
-        return !deliveryFailed
+        delivery = intent.finish(text: text, to: board)
+        return delivery == .copied
     }
 }
 

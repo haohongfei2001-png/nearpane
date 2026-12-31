@@ -16,12 +16,8 @@ public struct ClipboardCopyIntent: Sendable {
 
     @MainActor public var isCurrent: Bool { Self.latest[name] == id }
 
-    /// Call exactly once, including on failure. The actual write must occur
-    /// in the same synchronous MainActor turn, without yielding after this.
-    @discardableResult @MainActor public func finish(changeCount: Int) -> Bool {
-        guard isCurrent else { return false }
-        Self.latest[name] = nil
-        return initialChange == changeCount && !Task.isCancelled
+    @MainActor public func cancel() {
+        if isCurrent { Self.latest[name] = nil }
     }
 }
 
@@ -29,23 +25,33 @@ public struct ClipboardCopyIntent: Sendable {
 import AppKit
 
 extension ClipboardCopyIntent {
-    /// Materialize the new representation before taking ownership. Never fetch,
-    /// retain or replay the previous user's data to simulate a rollback.
+    public enum Delivery: Equatable { case copied, superseded, unavailable, failed }
+
+    /// A synchronous copy is also a new gesture, even if preparation fails.
     @MainActor public static func writeText(_ text: String, to board: NSPasteboard) -> Bool {
-        guard !text.isEmpty else { return false }
-        let expected = board.changeCount
-        let item = NSPasteboardItem()
-        guard item.setString(text, forType: .string) else { return false }
-        return publish(item, to: board, expected: expected)
+        Self(board: board.name.rawValue, changeCount: board.changeCount)
+            .finish(text: text, to: board) == .copied
     }
 
-    @MainActor public static func publish(_ writer: any NSPasteboardWriting, to board: NSPasteboard,
-                                          expected: Int) -> Bool {
-        guard !writer.writableTypes(for: board).isEmpty, !Task.isCancelled,
-              board.changeCount == expected else { return false }
+    @MainActor public func finish(text: String?, to board: NSPasteboard) -> Delivery {
+        guard let text, !text.isEmpty else { return finish(writing: nil, to: board) }
+        let item = NSPasteboardItem()
+        guard item.setString(text, forType: .string) else { cancel(); return .failed }
+        return finish(writing: item, to: board)
+    }
+
+    /// Compare against the board at the original click, after all preparation.
+    /// Never read, retain or replay the previous user's data.
+    @MainActor public func finish(writing writer: (any NSPasteboardWriting)?, to board: NSPasteboard) -> Delivery {
+        defer { cancel() }
+        let prepared = writer?.writableTypes(for: board).isEmpty == false
+        guard isCurrent, !Task.isCancelled, board.name.rawValue == name,
+              board.changeCount == initialChange else { return .superseded }
+        guard let writer else { return .unavailable }
+        guard prepared else { return .failed }
         let ownership = board.clearContents()
-        guard board.changeCount == ownership else { return false }
-        return board.writeObjects([writer])
+        guard board.changeCount == ownership else { return .superseded }
+        return board.writeObjects([writer]) ? .copied : .failed
     }
 }
 #endif

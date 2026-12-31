@@ -12,13 +12,28 @@ import UniformTypeIdentifiers
         defer { board.releaseGlobally() }
         try #require(ClipboardCopyIntent.writeText("A", to: board))
         let original = board.changeCount
-        #expect(!ClipboardCopyIntent.publish(NSPasteboardItem(), to: board, expected: original))
+        let invalid = ClipboardCopyIntent(board: board.name.rawValue, changeCount: original)
+        #expect(invalid.finish(writing: NSPasteboardItem(), to: board) == .failed)
         #expect(board.changeCount == original && board.string(forType: .string) == "A")
-        try #require(ClipboardCopyIntent.writeText("B", to: board))
+        let pending = ClipboardCopyIntent(board: board.name.rawValue, changeCount: original)
+        board.clearContents()
+        try #require(board.setString("B", forType: .string))
         let attempted = NSPasteboardItem()
         try #require(attempted.setString("C", forType: .string))
-        #expect(!ClipboardCopyIntent.publish(attempted, to: board, expected: original))
+        #expect(pending.finish(writing: attempted, to: board) == .superseded)
         #expect(board.string(forType: .string) == "B")
+    }
+
+    @Test func failedImmediateCopyStillSupersedesAnOlderPendingRequest() throws {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        try #require(ClipboardCopyIntent.writeText("original", to: board))
+        let pending = ArchiveCopyRequest(board)
+        let original = board.changeCount
+        #expect(!ClipboardCopyIntent.writeText("", to: board))
+        #expect(!pending.commitText("late"))
+        #expect(pending.superseded)
+        #expect(board.changeCount == original && board.string(forType: .string) == "original")
     }
 
     @Test func textCopyPreservesExistingClipboardOnFailureAndSupersession() throws {

@@ -272,7 +272,8 @@ struct VoiceTests {
         #expect(module.rows.last?.recognitionState == .failed)
         let pasteboard = NSPasteboard.withUniqueName()
         defer { pasteboard.releaseGlobally() }
-        #expect(VoiceSurface(module).copy(module.transcript, to: pasteboard))
+        let token = module.beginVoiceCopyIntent(pasteboard)
+        #expect(token.intent.finish(text: module.transcript, to: pasteboard) == .copied)
         #expect(pasteboard.string(forType: .string) == expected)
         #expect(try !module.snapshot().message.contains("原话"))
         module.stop(); await module.waitForTransition()

@@ -302,35 +302,35 @@ public struct VoiceSurface: View {
             let token = module.beginVoiceCopyIntent(pasteboard)
             copyNotice = nil
             if let reviewing, let id = editing?.id, reviewing.id == module.boardEditConflicts[id]?.id {
-                guard token.intent.finish(changeCount: pasteboard.changeCount) else { return }
-                _ = copy(textSelection.text ?? reviewing.saved.text, to: pasteboard)
+                if token.intent.finish(text: textSelection.text ?? reviewing.saved.text, to: pasteboard) != .copied {
+                    copyNotice = "复制未完成，请重试。"
+                }
                 return
             }
             let selected = editing == nil ? textSelection.text : TranscriptEditor.selectedText(draft, draftSelection)
             if let selected {
-                guard token.intent.finish(changeCount: pasteboard.changeCount) else { return }
-                if !copy(selected, to: pasteboard) { copyNotice = "未能复制选区，请重新选择。" }
+                if token.intent.finish(text: selected, to: pasteboard) != .copied {
+                    copyNotice = "未能复制选区，请重新选择。"
+                }
                 return
             }
             guard let request = module.prepareBoardCopy(selectedParagraph, editing: editing, draft: draft,
                                                         intent: token) else {
-                token.intent.finish(changeCount: pasteboard.changeCount)
+                token.intent.cancel()
                 return
             }
             Task { @MainActor in
                 let result = await module.copiedParagraph(request)
-                let current = module.active && module.isCurrentVoiceCopy(token)
-                let allowed = token.intent.finish(changeCount: pasteboard.changeCount)
-                guard current, !Task.isCancelled else { return }
-                guard allowed else {
-                    copyNotice = "剪贴板已有新内容，未覆盖。"
+                guard module.active, module.isCurrentVoiceCopy(token), !Task.isCancelled else {
+                    token.intent.cancel()
                     return
                 }
-                guard let result, !result.isEmpty else {
-                    copyNotice = "未能复制完整段落，剪贴板未更改。"
-                    return
+                switch token.intent.finish(text: result, to: pasteboard) {
+                case .copied: break
+                case .superseded: copyNotice = "剪贴板已有新内容，未覆盖。"
+                case .unavailable: copyNotice = "未能复制完整段落，剪贴板未更改。"
+                case .failed: copyNotice = "复制未完成，请重试。"
                 }
-                if !copy(result, to: pasteboard) { copyNotice = "复制未完成，请重试。" }
             }
         } label: {
             VoiceCopyMark()
@@ -425,10 +425,6 @@ public struct VoiceSurface: View {
         }
         .accessibilityValue(module.captureStatus + (bound ? "，已绑定输入框" : ""))
         .accessibilityHint(openingIssue ?? module.issue ?? hint)
-    }
-
-    func copy(_ text: String, to pasteboard: NSPasteboard) -> Bool {
-        ClipboardCopyIntent.writeText(text, to: pasteboard)
     }
 }
 

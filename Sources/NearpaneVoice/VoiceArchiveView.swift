@@ -161,9 +161,12 @@ struct VoiceArchiveCopy {
     }
 
     func finish(_ text: String) -> String {
-        guard intent.finish(changeCount: board.changeCount) else { return "剪贴板已更改，未覆盖新内容。" }
-        guard !text.isEmpty else { return "这段语音还没有文字。" }
-        return ClipboardCopyIntent.writeText(text, to: board) ? "已复制完整自然段" : "复制未完成，请重试。"
+        switch intent.finish(text: text, to: board) {
+        case .copied: return "已复制完整自然段"
+        case .superseded: return "剪贴板已更改，未覆盖新内容。"
+        case .unavailable: return "这段语音还没有文字。"
+        case .failed: return "复制未完成，请重试。"
+        }
     }
 }
 
