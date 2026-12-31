@@ -38,3 +38,41 @@
 +        }
          if let editingID {
              let (keep, _) = Self.archivePredicate(query: "", filter: filter == .transcribed ? .all : filter)
+@@ -307,8 +320,22 @@
+     /// cannot veto an explicit edit to the text the person saw; a newer human edit
+     /// or wrong paragraph rolls the whole keystroke back without losing versions.
+-    @MainActor public func editArchiveParagraph(id: Int64, edits: [PanelRowEdit]) throws -> [TimelineEntry] {
++    @MainActor public func editArchiveParagraph(id: Int64, edits: [PanelRowEdit], reviewed: [Recording] = []) throws -> [TimelineEntry] {
+         try panelEditor.use(at: directory.appendingPathComponent("Saytile.sqlite")) { writer in
+             try writer.transaction {
+-                guard Set(edits.map(\.id)).count == edits.count else { throw StoreError.invalidBoundary }
++                let edited = Set(edits.map(\.id))
++                guard edited.count == edits.count else { throw StoreError.invalidBoundary }
++                // Adopted fragments are not edits. Check them under the same writer
++                // lock as their siblings, even when there is nothing else to save.
++                var result = [TimelineEntry]()
++                for saved in reviewed {
++                    guard let row = try writer.rows(Self.timelineSelection + " AND p.paragraph_start=? AND r.id=?",
++                                                    [.int(id), .text(saved.id.uuidString)]).first else { throw StoreError.missingRecording }
++                    let current = try Self.decodeTimelineEntry(row)
++                    guard current.recording.preferredRevisionID == saved.preferredRevisionID,
++                          current.recording.text.utf16.elementsEqual(saved.text.utf16) else {
++                        throw StoreError.database("保存的文字已变化，请重新核对。")
++                    }
++                    if !edited.contains(saved.id) { result.append(current) }
++                }
+                 for edit in edits {
+                     guard let before = edit.before,
+@@ -321,8 +348,9 @@
+                 }
+                 try Self.writePanelEdits(edits, to: writer, at: .now)
+-                return try edits.map { edit in
++                for edit in edits {
+                     guard let row = try writer.rows(Self.timelineSelection + " AND r.id=?", [.text(edit.id.uuidString)]).first else { throw StoreError.missingRecording }
+-                    return try Self.decodeTimelineEntry(row)
+-                }.sorted { $0.position < $1.position }
++                    result.append(try Self.decodeTimelineEntry(row))
++                }
++                return result.sorted { $0.position < $1.position }
+             }
+         }
