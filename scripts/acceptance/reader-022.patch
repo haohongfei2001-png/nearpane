@@ -84,8 +84,41 @@
          r=command(["open","-a","Music",files[1]]);time.sleep(1.5);b=read("after-open-B")
          observed_b=view("nearpane-B",titles[1])
          for attempt in range(1,7):
-@@ -324,7 +332,7 @@
-         report["checks"]={
+@@ -321,10 +329,39 @@
+             from music_lyrics import exercise, exercise_queue
+             exercise(host=host,mpid=music_start,title=titles[1],app=app,tmp=tmp,out=out,ctl=ctl,node=node,press=press,script=script,read=read,command=command,emit=emit,report=report)
+             exercise_queue(titles=titles,host=host,ctl=ctl,node=node,press=press,script=script,read=read,emit=emit,shot=shot,report=report)
+-        report["checks"]={
++        if report.get("hostQueueTransport",{}).get("status")!="OBSERVED" or not reveal_transport(titles[0]):
++            raise RuntimeError("Not on the controlled test track before seeking")
++        track="lyric-track-position"
++        slider=ctl("within",host,"nearpane-lyrics-card",track)
++        report["seek"]={"slider":slider}
++        if not slider.get("frame") or slider.get("role")!="AXSlider":
++            raise RuntimeError("No live playback slider")
++        x,y,w,h=slider["frame"]
++        before=read("before-native-drag")
++        if not ready(before,titles[0]) or before.get("seconds") is None or float(before["seconds"])>=25:
++            raise RuntimeError("Missing initial time for the local 80 second signal")
++        start=(round(x+6+(w-12)*float(before["seconds"])/80),round(y+h/2))
++        end=(round(x+w/2),start[1])
++        for point in (start,end):
++            hit=ctl("rowhit",*point,track)
++            if not owns_mouse_point(hit,host) or not any(item.get("id")==track for item in hit.get("ancestors",[])):
++                report["seek"]["hit"]=hit
++                raise RuntimeError("The track slider is covered")
++        if not ctl("drag",*start,*end).get("posted"):
++            raise RuntimeError("Drag not posted")
++        for attempt in range(8):
++            time.sleep(.23)
++            after=read("after-native-drag")
++            if ready(after,titles[0]) and after["state"]=="playing" and 37<=float(after["seconds"])<=45:
++                break
++        else:
++            raise RuntimeError("Music did not confirm the requested half-track position")
++        report["seek"].update(before=before,after=after,start=start,end=end)
++        report["exitExpectedTitle"]=titles[0]
++        report["checks"]={"nativeSeekConfirmed":True,
              "hostObservedBothTracks":report["nearpaneObservedAandB"],
              "realPlayerTrackTransition":report["playerTrackTransition"],
 -            "hostPauseAndResume":len(controls)==2 and all(x["hostConfirmedByMusic"] for x in controls),
@@ -93,6 +126,15 @@
          }
          if opts.lyrics:
              report["checks"].update(
+@@ -334,7 +371,7 @@
+     except (RuntimeError,OSError,ValueError,KeyError,subprocess.SubprocessError) as exc:
+         report["status"]="BLOCKED";report["reason"]=str(exc)[:750]
+     finally:
+-        if music_start:
++        if music_start and not report.get('exitExpectedTitle'):
+             # The player was absent on entry. Only terminate the matching process this run created.
+             try:
+                 if any(row["pid"]==music_start for row in ctl("apps",MUSIC)):
 --- a/audit/music_lyrics.py
 +++ b/audit/music_lyrics.py
 @@ -113,9 +113,11 @@

@@ -31,7 +31,17 @@ def run(case,u):
     case.receipt.update(playerChecks=report.get('checks',{}),playerStatus=report['status'],playerReason=report.get('reason'))
     case.save()
     case.terminate('after-music')
+    if report.get("exitExpectedTitle"):
+        pid=int(report["musicPID"])
+        active=subprocess.check_output(["/bin/ps","-p",str(pid),"-o","comm="],text=True).strip()
+        require(active.endswith("/Music.app/Contents/MacOS/Music") or active=="Music","Original player did not survive host exit")
+        script='tell application id "com.apple.Music" to return (name of current track as text) & linefeed & (player state as text) & linefeed & (player position as text)'
+        player=subprocess.check_output(["osascript","-e",script],text=True).strip().splitlines()
+        require(player[0]==report["exitExpectedTitle"] and player[1]=="playing" and float(player[2])>=float(report["seek"]["after"]["seconds"]),"Changed track or playback on host exit")
+        case.passed("playerUnaffectedByHostExit",playerPID=pid,afterSeconds=float(player[2]))
+        subprocess.run(["osascript","-e",'tell application id "com.apple.Music" to quit'],check=True)
     require(result.returncode==0 and report['status']=='COMPLETED','Player or reader observations incomplete')
+    require(report['checks'].get('nativeSeekConfirmed') and case.receipt['checks'].get('playerUnaffectedByHostExit')=='PASS','No complete seek / exit observation')
     case.passed('hostedLocalPlayback',**report['checks'])
     subprocess.run(['python3','-I','scripts/acceptance/verify-lyric-selection.py',out/'receipt.json'],check=True,env=env)
     case.passed('localLyricSelection')
