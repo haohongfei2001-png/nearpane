@@ -38,9 +38,9 @@ FEED_PATH = "/updates/nearpane/appcast.xml"
 # matches all three signed 136→139 runs linked from docs/release/0.0.18/VERIFIED.md.
 BASELINES = {
     # Private predecessor; never a publication or public feed baseline.
-    "149": ("0.0.24", "8e35a531e7350c5a245805aee658fcee8a22130c", 977055408, 189495407,
-            "b63141baa7eb4ad090d80f2ab2bc1132a19696e07c64ff18d844af20ea800a9d",
-            "552c15a6edb71f870a74e541c532b1a09afcf0257cd2d266d3dde94135e6eea4"),
+    "149": ("0.0.24", "da3c0bea319958d6f3bc9835824c507f446faa7a", 977973708, 189495948,
+            "ecb907531c8305a53980ed60ea4f2ac7d355132658cd5c1351cab41e95ff719c",
+            "e3f1151527736f70043a7806ae764039a21bf97c5bd4b454c1dfe1dd21fd7b0c"),
     "136": ("0.0.15", "d80275188a53067c27cdc23252908cd3d6a4cab9", 896151061, 26970736,
             "009daa09859ecd0a15dcf77dd9ffecba84decb5e54a4504a2fc38d610ed742a7",
             "f0e88b80ec15010c1f107c860127a3005b22dcd6a51a034297b838b1267ac106"),
@@ -508,12 +508,12 @@ class Upgrade(install.Smoke):
                 "Gatekeeper is not enabled; no setting will be changed")
         self.receipt["checks"]["GatekeeperEnabledOnRunner"]="PASS"
         require(BASE_BUILD=="149" and TARGET_BUILD=="150" and BASE_VERSION==TARGET_VERSION=="0.0.24" and
-                os.environ.get("GITHUB_REF")=="refs/heads/qa/024-stage-149-1231" and self.args.release_id!=505139000,
+                os.environ.get("GITHUB_REF")=="refs/heads/qa/024-stage-149-1231" and self.args.release_id!=505333228,
                 "Private QA handoff only; never use this verifier for a public release")
-        old=self.api("/releases/505139000")
-        require(old["id"]==505139000 and old["draft"] is True and old["prerelease"] is True and
+        old=self.api("/releases/505333228")
+        require(old["id"]==505333228 and old["draft"] is True and old["prerelease"] is True and
                 old["published_at"] is None and old["target_commitish"]==BASE_SOURCE and
-                old["tag_name"]=="nearpane-engineering-0.0.24-149-8e35a53",
+                old["tag_name"]=="nearpane-engineering-0.0.24-149-da3c0be",
                 "Expected the exact unpublished 149 draft")
         self.receipt.update(candidateRole="exiting", candidateSource=BASE_SOURCE, candidateExecutableSHA256=BASE_EXE,
                             scope="Private signed 149 to private 150 under isolated loopback only; never publish")
