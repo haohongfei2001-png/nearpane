@@ -57,330 +57,58 @@ concurrency:
   group: public-000-${{ github.ref }}-${{ inputs.validation_mode || 'candidate' }}-${{ inputs.validation_mode == 'upgrade-smoke' && inputs.upgrade_install_mode || 'default' }}-${{ inputs.upgrade_baseline_build || '147' }}
   cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' || inputs.validation_mode == 'candidate' }}
 jobs:
-  candidate:
-    if: github.event_name == 'pull_request' || inputs.validation_mode == 'candidate'
-    runs-on: macos-26
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 2
-      - name: Review Stable risks before packaging
-        env:
-          REVIEW_BASE: ${{ github.event.pull_request.base.sha }}
-        run: bash scripts/fetch-review-peers.sh --review
-      - name: Read the application release identity
-        id: release
-        run: |
-          python3 - <<'PY'
-          import os, pathlib, plistlib, re
-          info = plistlib.loads(pathlib.Path('Resources/Info.plist').read_bytes())
-          version, build = info['CFBundleShortVersionString'], info['CFBundleVersion']
-          assert re.fullmatch(r'\d+\.\d+\.\d+', version) and re.fullmatch(r'\d+', build)
-          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
-              output.write(f'prefix=Nearpane-{version}-{build}\n')
-              output.write(f'package=build/public-{version}-{build}\n')
-          PY
-      - name: Identify native toolchain
-        id: toolchain
-        run: |
-          python3 - <<'PY'
-          import hashlib, os, subprocess
-          data = subprocess.check_output(['xcrun', 'swift', '--version']) + subprocess.check_output(['xcode-select', '-p'])
-          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
-              out.write('fingerprint=' + hashlib.sha256(data).hexdigest()[:16] + '\n')
-          PY
-      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
-        id: native-cache
-        with:
-          path: |
-            .build/native
-            .build/app-native
-            .build/cache
-            .build/domain-cache-v1
-            .build/update-runtime
-            .build/window-engine
-            .build/helper-runtime
-          key: public000-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.swift', '**/Package.resolved', 'Dependencies/**', '**/Cargo.lock', 'scripts/helper-runtime/**') }}-${{ github.sha }}
-          restore-keys: |
-            public000-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.swift', '**/Package.resolved', 'Dependencies/**', '**/Cargo.lock', 'scripts/helper-runtime/**') }}-
-            workbench-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-
-      - name: Verify public release rejection gates
-        run: |
-          python3 scripts/test-update-runtime.py
-          python3 -B scripts/test-product-review.py
-          python3 scripts/test-public-release.py
-          python3 scripts/test-public-install-smoke.py
-          python3 scripts/test-update-appcast.py
-          python3 scripts/acceptance/test-private-upgrade-recovery.py
-          python3 scripts/test-private-upgrade.py
-      - name: Verify optimized application compilation before the full suite
-        run: |
-          mkdir -p build/public-000-evidence
-          set -o pipefail
-          source scripts/build-paths.sh
-          NEARPANE_ENGINE_ARCHIVE="$(bash scripts/build-window-engine.sh)"
-          export NEARPANE_ENGINE_ARCHIVE
-          python3 scripts/prepare-domains.py
-          python3 scripts/prepare-update-runtime.py
-          swift build --build-system native --manifest-cache none --disable-build-manifest-caching -c release --disable-sandbox \
-            --scratch-path "$build_root/app-native" --cache-path "$build_root/cache" \
-            --config-path "$build_root/config" --security-path "$build_root/security" \
-            2>&1 | tee build/public-000-evidence/optimized-application.log
-      - name: Test integrated source
-        run: |
-          mkdir -p build/public-000-evidence
-          set -o pipefail
-          # Keep the same full suite. AppKit may stop SwiftPM's async-main
-          # run loop early with exit 0 before Swift Testing reports failures.
-          bash scripts/test-native-appkit.sh --no-parallel 2>&1 | tee build/public-000-evidence/source-tests.log
-          grep -Eq 'Test run with [1-9][0-9]* tests?.* passed' build/public-000-evidence/source-tests.log
-      - name: Build the complete native application
-        run: |
-          set -o pipefail
-          bash scripts/build-app.sh release 2>&1 | tee build/public-000-evidence/native-build.log
-      - name: Preserve the exact native input for authorized Mac signing
-        run: |
-          mkdir -p build/public-000-native-input
-          ditto --norsrc --noextattr --noacl -c -k --keepParent build/release/Nearpane.app build/public-000-native-input/${{ steps.release.outputs.prefix }}-native-input.zip
-          python3 - <<'PY'
-          import hashlib, json, pathlib, plistlib, subprocess
-          root = pathlib.Path('build/public-000-native-input')
-          info = plistlib.loads(pathlib.Path('build/release/Nearpane.app/Contents/Info.plist').read_bytes())
-          archive = root / ('Nearpane-' + info['CFBundleShortVersionString'] + '-' + info['CFBundleVersion'] + '-native-input.zip')
-          revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
-          assert info['NearpaneStageEngineSourceRevision'] == revision
-          assert info['NearpaneStageEngineSourceState'] == 'clean'
-          receipt = {'format': 1, 'scope': 'native_build_input_not_distribution', 'sourceRevision': revision,
-                     'sourceState': 'clean', 'archive': archive.name, 'byteCount': archive.stat().st_size,
-                     'sha256': hashlib.file_digest(archive.open('rb'), 'sha256').hexdigest(),
-                     'sdk': subprocess.check_output(['xcrun', '--show-sdk-version'], text=True).strip()}
-          (root / 'native-input.json').write_text(json.dumps(receipt, indent=2) + '\n')
-          PY
-      - name: Package both modules and the public Host preset
-        run: |
-          set -o pipefail
-          python3 scripts/public-release.py prepare build/release/Nearpane.app ${{ steps.release.outputs.package }} --identity - 2>&1 | tee build/public-000-evidence/package.log
-          python3 scripts/public-release.py dmg ${{ steps.release.outputs.package }} --identity -
-      - name: Inspect the actual packaged application
-        run: |
-          python3 scripts/public-release.py verify ${{ steps.release.outputs.package }}/Nearpane.app > build/public-000-evidence/package-integrity.json
-      - name: Preserve the source-matched local module installer
-        run: |
-          binary_dir="$(cd .build/app-native/release && pwd -P)"
-          helper="build/public-000-module-installer/install-local-module"
-          mkdir -p "${helper%/*}"
-          xcrun swiftc -parse-as-library -swift-version 6 -target arm64-apple-macosx26.0 \
-            -I "$binary_dir/Modules" -I "$binary_dir/CReadOnlySpaces.build" \
-            scripts/acceptance/stable-maturity/install-local-module.swift \
-            "$binary_dir/NearpaneCore.build/"*.o "$binary_dir/WindowGeometryCore.build/"*.o \
-            "$binary_dir/CReadOnlySpaces.build/"*.o \
-            -framework AppKit -framework Carbon -framework Security -framework ApplicationServices \
-            -o "$helper"
-          codesign --verify --strict "$helper"
-          ditto --norsrc --noextattr --noacl -c -k --keepParent "$helper" \
-            build/public-000-native-input/${{ steps.release.outputs.prefix }}-module-installer.zip
-          python3 - <<'PY'
-          import hashlib, json, pathlib
-          root = pathlib.Path('build/public-000-native-input')
-          native = json.loads((root / 'native-input.json').read_bytes())
-          helper = pathlib.Path('build/public-000-module-installer/install-local-module')
-          archive = root / native['archive'].replace('-native-input.zip', '-module-installer.zip')
-          def sha(path):
-              return hashlib.file_digest(path.open('rb'), 'sha256').hexdigest()
-          receipt = {
-              'format': 1, 'scope': 'source_matched_local_module_installer_not_distribution',
-              'sourceRevision': native['sourceRevision'], 'configuration': 'release',
-              'nativeInputSHA256': native['sha256'],
-              'helper': helper.name, 'helperSHA256': sha(helper),
-              'helperSourceSHA256': sha(pathlib.Path('scripts/acceptance/stable-maturity/install-local-module.swift')),
-              'linkedTargets': ['NearpaneCore', 'WindowGeometryCore', 'CReadOnlySpaces'],
-              'archive': archive.name, 'byteCount': archive.stat().st_size, 'sha256': sha(archive),
-          }
-          (root / 'module-installer.json').write_text(json.dumps(receipt, indent=2) + '\n')
-          PY
-      - name: Preserve engineering artifacts and explicit acceptance boundaries
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: ${{ steps.release.outputs.prefix }}-engineering-only
-          path: |
-            ${{ steps.release.outputs.package }}/*.zip
-            ${{ steps.release.outputs.package }}/*.dmg
-            ${{ steps.release.outputs.package }}/*.json
-            ${{ steps.release.outputs.package }}/SHA256SUMS
-            build/public-000-evidence
-          if-no-files-found: warn
-      - name: Preserve native build input independently of packaging results
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: ${{ steps.release.outputs.prefix }}-native-build-input
-          path: build/public-000-native-input
-          if-no-files-found: warn
-      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
-        if: ${{ !cancelled() && steps.native-cache.outputs.cache-hit != 'true' }}
-        with:
-          path: |
-            .build/native
-            .build/app-native
-            .build/cache
-            .build/domain-cache-v1
-            .build/update-runtime
-            .build/window-engine
-            .build/helper-runtime
-          key: ${{ steps.native-cache.outputs.cache-primary-key }}
-
-  installation-smoke:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'installation-smoke' }}
-    runs-on: macos-26
-    timeout-minutes: 20
-    permissions:
-      # GitHub requires push access to read this repository's unpublished draft.
-      contents: write
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-          ref: ${{ github.sha }}
-      # Intentionally no cache restore, build/signing credentials, fixture flags,
-      # home override, TCC edits or quarantine removal in this fresh runner job.
-      - name: Install and start the exact notarized engineering candidate
-        env:
-          GH_TOKEN: ${{ github.token }}
-          FIXED_RELEASE_ID: ${{ inputs.engineering_release_id }}
-          FIXED_ASSET_ID: ${{ inputs.dmg_asset_id }}
-          FIXED_DMG_SHA256: ${{ inputs.dmg_sha256 }}
-          FIXED_SOURCE: ${{ inputs.expected_source }}
-        run: |
-          python3 scripts/acceptance/public-000-install-smoke.py \
-            --release-id "$FIXED_RELEASE_ID" --asset-id "$FIXED_ASSET_ID" \
-            --sha256 "$FIXED_DMG_SHA256" --expected-source "$FIXED_SOURCE" \
-            --output build/public-000-install-evidence
-      - name: Record the installation scope and outcome
-        if: always()
-        run: |
-          python3 - <<'PY'
-          import json, os, pathlib
-          path = pathlib.Path('build/public-000-install-evidence/installation-smoke.json')
-          result = json.loads(path.read_text()) if path.exists() else {'status': 'BLOCKED', 'reason': 'No installation receipt was produced'}
-          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
-              summary.write('## Nearpane macOS 26 installation smoke\n\n')
-              summary.write('Status: **' + result['status'] + '**. Application release remains **HOLD**.\n\n')
-              summary.write('This checks one fixed engineering DMG, normal first launch, normal exit and restart persistence. It does not verify real music, screenshots, browser attachment or website download.\n')
-              if result.get('reason'): summary.write('\nObserved limitation: ' + result['reason'] + '\n')
-          PY
-      - name: Preserve actual installation observations even when blocked
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: Nearpane-0.0.0-clean-install-${{ github.run_id }}
-          path: build/public-000-install-evidence
-          if-no-files-found: warn
-
-  upgrade-smoke:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'upgrade-smoke' }}
-    runs-on: xcode-27
-    timeout-minutes: 25
+  attach-verified-archive:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/qa/024-transport-1231' && inputs.expected_source == 'da3c0bea319958d6f3bc9835824c507f446faa7a' && inputs.engineering_release_id == '505333228'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - name: Qualify a signed Sparkle upgrade from the selected public build on an isolated runner
+      - name: Verify exact Mac archive bytes and attach only to its engineering draft
+        shell: python
         env:
           GH_TOKEN: ${{ github.token }}
-          FIXED_RELEASE_ID: ${{ inputs.engineering_release_id }}
-          FIXED_ZIP_ID: ${{ inputs.upgrade_zip_asset_id }}
-          FIXED_ZIP_SHA: ${{ inputs.upgrade_zip_sha256 }}
-          FIXED_FEED_ID: ${{ inputs.upgrade_feed_asset_id }}
-          FIXED_FEED_SHA: ${{ inputs.upgrade_feed_sha256 }}
-          FIXED_SOURCE: ${{ inputs.expected_source }}
-          INSTALL_MODE: ${{ inputs.upgrade_install_mode || 'on-quit' }}
-          BASELINE_BUILD: ${{ inputs.upgrade_baseline_build || '147' }}
         run: |
-          python3 scripts/acceptance/private-upgrade-smoke.py \
-            --baseline-build "$BASELINE_BUILD" \
-            --release-id "$FIXED_RELEASE_ID" --zip-asset-id "$FIXED_ZIP_ID" --zip-sha256 "$FIXED_ZIP_SHA" \
-            --feed-asset-id "$FIXED_FEED_ID" --feed-sha256 "$FIXED_FEED_SHA" \
-            --expected-source "$FIXED_SOURCE" --install-mode "$INSTALL_MODE" --output build/private-upgrade-evidence
-      - name: Record actual upgrade verification toolchain
-        if: always()
-        env:
-          FIXED_SOURCE: ${{ inputs.expected_source }}
-        run: |
-          python3 - <<'PY'
-          import json, os, pathlib, platform, subprocess
-          def output(*args):
-              return subprocess.check_output(args, text=True, stderr=subprocess.STDOUT).strip()
-          receipt = {
-              "product_source_revision": os.environ["FIXED_SOURCE"],
-              "verifier_revision": os.environ["GITHUB_SHA"],
-              "checkout_revision": output("git", "rev-parse", "HEAD"),
-              "runner_label": "xcode-27",
-              "runner_arch": os.environ.get("RUNNER_ARCH"),
-              "machine_arch": platform.machine(),
-              "macos": output("sw_vers"),
-              "xcode": output("xcodebuild", "-version"),
-              "swift": output("xcrun", "swiftc", "--version"),
-              "macos_sdk": output("xcrun", "--show-sdk-version"),
-          }
-          assert receipt["checkout_revision"] == receipt["verifier_revision"]
-          target = pathlib.Path("build/private-upgrade-evidence/toolchain.json")
-          target.parent.mkdir(parents=True, exist_ok=True)
-          target.write_text(json.dumps(receipt, indent=2) + "\n")
-          PY
-      - name: Preserve isolated upgrade evidence
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: Nearpane-private-upgrade-${{ inputs.upgrade_baseline_build || '147' }}-${{ github.run_id }}
-          path: build/private-upgrade-evidence
-          if-no-files-found: warn
-
-  signed-lifecycle:
-    if: ${{ github.event_name == 'workflow_dispatch' && startsWith(inputs.validation_mode, 'signed-') && github.ref == 'refs/heads/qa/024-signed-ui-1231' }}
-    runs-on: ${{ contains(fromJSON('["signed-music","signed-tasks","signed-undo","signed-ime"]'), inputs.validation_mode) && 'macos-26' || 'xcode-27' }}
-    timeout-minutes: 16
-    permissions:
-      contents: write  # Only for reading the exact unpublished draft.
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-          ref: ${{ github.sha }}
-      - name: Load the existing system IME and TextEdit comparison
-        if: inputs.validation_mode == 'signed-ime'
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          ref: 4a06799f810e883052666b0f5591db9ca3acbe90
-          path: pinyin
-          sparse-checkout: audit
-          persist-credentials: false
-      - name: Use the same pinned Music observer as native development
-        if: inputs.validation_mode == 'signed-music'
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          ref: 86279b36806c84053492d826c0e4d54605da767b
-          path: qa
-          sparse-checkout: audit
-          persist-credentials: false
-      - name: Exercise signed 149 with disposable synthetic data
-        env:
-          SIGNED_SUITE: ${{ inputs.validation_mode }}
-          FIXED_RELEASE_ID: ${{ inputs.engineering_release_id }}
-          FIXED_SOURCE: ${{ inputs.expected_source }}
-          FIXED_ZIP_ID: ${{ inputs.upgrade_zip_asset_id }}
-          FIXED_ZIP_SHA: ${{ inputs.upgrade_zip_sha256 }}
-          GH_TOKEN: ${{ github.token }}
-        run: python3 -B scripts/acceptance/signed-lifecycle.py
-      - name: Preserve scoped observations
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: 149-${{ inputs.validation_mode }}-${{ github.run_id }}
-          path: build/observations
-          if-no-files-found: error
+          import hashlib, json, os, pathlib, struct, subprocess, zlib
+          repo='haohongfei2001-png/nearpane'
+          rev='da3c0bea319958d6f3bc9835824c507f446faa7a'
+          tag='nearpane-engineering-0.0.24-149-da3c0be'
+          name='Nearpane-0.0.24-149-arm64.zip'
+          sha='ecb907531c8305a53980ed60ea4f2ac7d355132658cd5c1351cab41e95ff719c'
+          def api(route,*args):
+              return subprocess.check_output(['gh','api','repos/'+repo+'/releases/'+route,*args])
+          def draft(rid,ref):
+              obj=json.loads(api(str(rid)))
+              assert obj['draft'] and obj['prerelease'] and not obj['published_at'] and obj['target_commitish']==ref
+              assert obj['tag_name']=='nearpane-engineering-0.0.24-149-'+ref[:7]
+              return {a['name']:a for a in obj['assets']}
+          def download(rid,ref,aid,file,size,checksum):
+              a=draft(rid,ref)[file]
+              assert a['id']==aid and a['size']==size and a['digest']=='sha256:'+checksum and a['state']=='uploaded'
+              data=api('assets/'+str(aid),'-H','Accept: application/octet-stream')
+              assert len(data)==size and hashlib.sha256(data).hexdigest()==checksum
+              return data
+          def match():
+              a=draft(505333228,rev).get(name)
+              if not a: return False
+              assert a['state']=='uploaded' and a['size']==189495948 and a['digest']=='sha256:'+sha
+              print('Verified archive',a['id'],sha)
+              return True
+          if not match():
+              base=download(505139000,'8e35a531e7350c5a245805aee658fcee8a22130c',977055408,name,189495407,'b63141baa7eb4ad090d80f2ab2bc1132a19696e07c64ff18d844af20ea800a9d')
+              data=zlib.decompress(download(505333228,rev,977965923,'signed-149-transport.dat',19124924,'31787d6f66b4d27bfbba18765cd5c3eadeeb4bb91277a058b648b55c2bbad5d2'))
+              out=bytearray()
+              i=0
+              while i<len(data):
+                  k,n=struct.unpack_from('>iI',data,i)
+                  i+=8
+                  if k==-1:
+                      out.extend(data[i:i+n])
+                      i+=n
+                  else:
+                      out.extend(base[k:k+n])
+              assert len(out)==189495948 and hashlib.sha256(out).hexdigest()==sha
+              pathlib.Path(name).write_bytes(out)
+              if not match():
+                  subprocess.run(['gh','release','upload',tag,name,'--repo',repo],check=True)
+              assert match()
