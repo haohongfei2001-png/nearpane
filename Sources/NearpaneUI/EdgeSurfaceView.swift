@@ -16,10 +16,6 @@ public struct EdgeSurfaceView: View {
     @ViewState private var localDomainSelection = DualSurfaceSelection()
     @ViewState private var localNotebookEditorSession = NotebookTextEditor.Session()
     @ViewState private var localTaskBoardSession = TaskBoardSession()
-    #if NEARPANE_LEGACY_FILES && canImport(NearpaneTray)
-    @ViewState private var localFileBoardSession = FileBoardSession()
-    @ViewState private var fileDropTargeted = false
-    #endif
     public init(host: HostSession, modules: EmbeddedModules? = nil,
                 openManagement: ((String, String?) -> Void)? = nil) {
         self.host = host; self.modules = modules; display = nil; self.openManagement = openManagement
@@ -51,51 +47,11 @@ public struct EdgeSurfaceView: View {
         false
         #endif
     }
-    @discardableResult
-    private func presentDomain(_ id: String, automatic: Bool = false,
-                               preservingIntent revision: UInt64? = nil) -> Bool {
+    private func presentDomain(_ id: String) {
         guard eligiblePreferences.contains(where: { $0.id == id }),
-              !ModulePresentation.needsRecovery(id, registry: host.registry, installation: modules?.installation) else { return false }
-        #if NEARPANE_LEGACY_FILES && canImport(NearpaneTray)
-        if automatic {
-            guard !host.configuration.surfaceHidden, display?.interactionVisible != false else { return false }
-            let editor = display?.notebookEditorSession ?? localNotebookEditorSession
-            var busy = editor.editingDocument || modules?.blocksAutomaticBoardPresentation == true || fileDropTargeted
-            #if canImport(NearpaneTray)
-            busy = busy || (display?.fileBoardSession ?? localFileBoardSession).hasActiveInteraction
-            #endif
-            return domainSelection.presentAutomatically(id,
-                interactionInProgress: busy, preservingIntent: revision)
-        }
-        #endif
+              !ModulePresentation.needsRecovery(id, registry: host.registry, installation: modules?.installation) else { return }
         domainSelection.selectManually(id)
-        return true
     }
-
-    #if NEARPANE_LEGACY_FILES && canImport(NearpaneTray)
-    private func acceptFileDrop(_ providers: [NSItemProvider]) -> Bool {
-        let filesEnabled = eligiblePreferences.contains { $0.id == BuiltinCatalog.files }
-        guard filesEnabled, let files = modules?.fileTray else { return false }
-        let selection = domainSelection
-        if selection.activeModuleID == BuiltinCatalog.files {
-            guard files.importDroppedFiles(providers, alreadyPresented: true) else { return false }
-            selection.adoptCurrentDomain(BuiltinCatalog.files)
-            return true
-        }
-        // Admission is not a saved file. A delayed or failed drop must not
-        // replace another board (including a selection made while it loads).
-        let revision = selection.manualIntentRevision
-        guard files.importDroppedFiles(providers, onFirstSaved: {
-            guard self.domainSelection === selection,
-                  self.presentDomain(BuiltinCatalog.files, automatic: true, preservingIntent: revision) else { return }
-            selection.adoptCurrentDomain(BuiltinCatalog.files)
-            // The compact selector retains a transient Files key, while
-            // removing the More overlay leaves the new workspace usable.
-        }) else { return false }
-        fileDropTargeted = false
-        return true
-    }
-    #endif
 
     private var settings: DisplaySettings {
         let id = display?.id ?? host.configuration.preferredDisplayID ?? ""
@@ -227,12 +183,6 @@ public struct EdgeSurfaceView: View {
             // manual tool giving way to it counts as closing that tool.
             if old != next { display?.selectionChanged?(next == BuiltinCatalog.lyrics ? nil : next) }
         }
-        #if NEARPANE_LEGACY_FILES && canImport(NearpaneTray)
-        .onChange(of: modules?.fileTray.importedFilesRevision ?? 0) { old, next in
-            if next != old { presentDomain(BuiltinCatalog.files, automatic: true) }
-        }
-        .onDrop(of: [.fileURL], isTargeted: $fileDropTargeted, perform: acceptFileDrop)
-        #endif
         #if canImport(NearpaneTray)
         .onChange(of: captureActive, initial: true) { old, active in
             if old != active { display?.boardChanged?() }
@@ -339,18 +289,6 @@ public struct EdgeSurfaceView: View {
                     voice
                 case BuiltinCatalog.screenshots:
                     screenshots
-                #if NEARPANE_LEGACY_FILES
-                case BuiltinCatalog.files:
-                    #if canImport(NearpaneTray)
-                    if let files = modules?.fileTray {
-                        FileTraySurface(files, settings: settings,
-                            session: display?.fileBoardSession ?? localFileBoardSession, acceptDrop: acceptFileDrop,
-                            onContentUse: { domainSelection.adoptCurrentDomain(BuiltinCatalog.files) })
-                    }
-                    #else
-                    EmptyView()
-                    #endif
-                #endif
                 case BuiltinCatalog.tasks:
                     if let notebook = modules?.notebook {
                         TaskBoardCard(notebook: notebook, session: display?.taskBoardSession ?? localTaskBoardSession)

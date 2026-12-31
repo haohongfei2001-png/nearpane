@@ -81,19 +81,7 @@ if full {
     guard let witness = tray.resourceRouting ?? tray.draftWitness else { fatalError("Missing Riftlet resource routing") }
     guard let capture = tray.filteredCapture else { fatalError("Missing Riftlet filtered capture adaptation") }
     let voiceSuffix = [speech.captureReadiness, speech.naturalParagraph].compactMap { $0 }.map { "-" + $0.compiledSHA256 }.joined()
-    // 0.0.19+ Stable ships no file board. Keep the historical implementation in
-    // this checkout, outside the executable and the screenshot target's source set.
-    // TrayFileFingerprint is shared with screenshot archive identity checks.
-    let retiredFileSources = [
-        "DownloadFileCollection", "DroppedFileURLs", "FileArchiveIndex", "FileBoardInput",
-        "FileQuickLook", "FileTrayModule", "RetainedFileHistory", "SavedFileAttachment",
-        "SavedFileAttachmentProgram", "SavedFileIcon", "TrayFiles"
-    ].map { "Host/" + $0 + ".swift" }
-    let retiredFileTests = [
-        "ArchiveTransferTests", "DownloadFileCollectionTests", "FileArchiveContinuityTests",
-        "FileArchiveIndexTests", "FileArchiveManagementTests", "FileBoardInputTests",
-        "FileOriginTests", "FileQuickLookTests", "FileTrayTests", "SavedFileAttachmentTests"
-    ].map { $0 + ".swift" }
+    // Stable ships screenshots only; retired file-board sources remain in Git history.
     let lyricSources = "Products/LyricTile/Sources/"
     targets += [
         .target(name: "LyricCore", path: lyricSources + "LyricCore"),
@@ -126,10 +114,9 @@ if full {
         .target(name: "RiftletUI", dependencies: ["RiftletCore", "RiftletCapture"], path: riftlet + "RiftletUI",
                 exclude: ["ThumbnailCache.swift"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "NearpaneTray", dependencies: ["NearpaneCore", "RiftletCore", "RiftletCapture", "RiftletAdapters", "RiftletUI", "CSQLite"],
-                path: cache + "tray-" + tray.key, exclude: retiredFileSources, sources: ["Host", "Upstream"],
+                path: cache + "tray-" + tray.key, sources: ["Host", "Upstream"],
                 swiftSettings: [.swiftLanguageMode(.v5)]),
-        .testTarget(name: "NearpaneTrayTests", dependencies: ["NearpaneTray", "NearpaneCore", "RiftletCore", "RiftletCapture"],
-                    exclude: retiredFileTests),
+        .testTarget(name: "NearpaneTrayTests", dependencies: ["NearpaneTray", "NearpaneCore", "RiftletCore", "RiftletCapture"]),
         .target(name: "NearpaneVoice", dependencies: ["NearpaneCore", "SaytileKit", "SaytileVoiceUI"]),
         .testTarget(name: "NearpaneVoiceTests", dependencies: ["NearpaneVoice", "SaytileKit", "CAudio"])
     ]

@@ -148,20 +148,6 @@ public final class EmbeddedModules {
         0
         #endif
     }
-    /// Read at the event boundary, including playback that starts before any
-    /// SwiftUI surface mounts. This never mutates editor or gesture state.
-    var blocksAutomaticBoardPresentation: Bool {
-        if let editor = NSApp?.keyWindow?.firstResponder as? NSTextView,
-           editor.isEditable || editor.hasMarkedText() { return true }
-        // A drop/drag can belong to another app or to a different surface.
-        // Do not activate or replace our content while a pointer is held.
-        if NSEvent.pressedMouseButtons != 0 { return true }
-        #if canImport(NearpaneTray)
-        return tray.blocksAutomaticBoardPresentation
-        #else
-        return false
-        #endif
-    }
     private var loadedNotebook: SidebarNotebook?
     public var hasPendingWriting: Bool { loadedNotebook?.hasUnsavedChanges == true }
     var notebook: SidebarNotebook {
