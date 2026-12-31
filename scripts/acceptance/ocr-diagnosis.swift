@@ -46,7 +46,21 @@ import VisionKit
                     print("LiveText", name, languages, output.transcript.debugDescription)
                 } catch { report("LiveText \(name) \(languages)", error) }
             }
-            for revision in revisions.reversed() {
+            var text = RecognizeTextRequest()
+            text.recognitionLevel = .accurate
+            text.recognitionLanguages = locales.map { Locale.Language(identifier: $0) }
+            do {
+                let result = try await text.perform(on: image)
+                print("Swift Text", name, result.compactMap { $0.topCandidates(1).first?.string })
+            } catch { report("Swift Text \(name) \(error)", error) }
+            var document = RecognizeDocumentsRequest()
+            document.textRecognitionOptions.recognitionLanguages = text.recognitionLanguages
+            do {
+                let result = try await document.perform(on: image)
+                print("Swift Document", name, result.map(\.document.text.transcript))
+            } catch { report("Swift Document \(name) \(error)", error) }
+
+            for revision in revisions.reversed().prefix(1) {
                 let base = VNRecognizeTextRequest()
                 base.revision = revision
                 base.recognitionLevel = .accurate
@@ -56,12 +70,18 @@ import VisionKit
                     do { print("Vision", revision, try base.supportedComputeStageDevices) }
                     catch { report("compute stages \(revision)", error) }
                 }
-                for mode in ["normal", "default-language", "cpu", "legacy-cpu", "fast-control"] {
+                for mode in ["normal", "no-correction", "cpu", "latin-only", "hans-only", "autodetect"] {
                     let req = VNRecognizeTextRequest()
                     req.revision = revision
-                    req.recognitionLevel = mode == "fast-control" ? .fast : .accurate
-                    if mode != "default-language" && mode != "fast-control" && revision > 1 { req.recognitionLanguages = locales }
+                    req.recognitionLevel = .accurate
+                    if revision > 1 { req.recognitionLanguages = locales }
+                    if mode == "no-correction" { req.usesLanguageCorrection = false }
+                    if mode == "latin-only" { req.recognitionLanguages = ["en-US"] }
+                    if mode == "hans-only" { req.recognitionLanguages = ["zh-Hans"] }
+                    if mode == "autodetect" { req.automaticallyDetectsLanguage = true }
                     let label = "Vision \(name) r\(revision) \(mode)"
+                    print("start", label)
+                    fflush(nil)
                     do {
                         if mode == "cpu" {
                             let stages = try req.supportedComputeStageDevices
@@ -70,8 +90,6 @@ import VisionKit
                                 guard let cpu else { throw CocoaError(.featureUnsupported) }
                                 req.setComputeDevice(cpu, for: stage)
                             }
-                        } else if mode == "legacy-cpu" {
-                            req.usesCPUOnly = true
                         }
                         try VNImageRequestHandler(cgImage: image, orientation: .up, options: [:]).perform([req])
                         print(label, (req.results ?? []).compactMap { $0.topCandidates(1).first?.string })

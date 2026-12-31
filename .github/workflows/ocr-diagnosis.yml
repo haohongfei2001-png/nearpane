@@ -30,4 +30,11 @@ jobs:
           xcrun swiftc -swift-version 6 -target arm64-apple-macosx26.0 -parse-as-library \
             Sources/NearpaneTray/ScreenshotTextRecognition.swift "$RUNNER_TEMP/Fixture.swift" \
             scripts/acceptance/ocr-diagnosis.swift -o "$RUNNER_TEMP/probe"
-          "$RUNNER_TEMP/probe"
+          "$RUNNER_TEMP/probe" &
+          child=$!
+          result=0
+          wait "$child" || result=$?
+          /usr/bin/log show --style compact --last 6m --info \
+            --predicate "processID == $child AND (messageType == error OR messageType == fault OR senderImagePath CONTAINS 'TextRecognition' OR senderImagePath CONTAINS 'Espresso')" |
+            awk '!seen[substr($0,55)]++ && ++n <= 80 { print substr($0,1,450) }'
+          exit "$result"
