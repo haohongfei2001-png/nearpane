@@ -8,7 +8,6 @@ import NearpaneCore
     @ObservationIgnored private var visible = false
     @ObservationIgnored private weak var selection: AdmissionSelection?
     @ObservationIgnored private weak var glassHost: HostSession?
-    @ObservationIgnored private var glassDisplay: String?
     private(set) var glassWithdrawal: UInt64 = 0
 
     public init() {}
@@ -20,21 +19,20 @@ import NearpaneCore
         visible = false
         selection?.close()
         selection = nil
-        if let glassDisplay {
-            glassHost?.previewGlass(nil, on: glassDisplay)
-            self.glassDisplay = nil
-            glassHost = nil
+        if let glassHost {
+            glassHost.previewGlass(nil)
+            self.glassHost = nil
             glassWithdrawal += 1
         }
     }
-    func previewGlass(_ value: PanelGlassSettings?, host: HostSession, display: String) {
+    func previewGlass(_ value: PanelGlassSettings?, host: HostSession) {
         guard value == nil || visible else { return }
-        if value != nil, let previous = glassDisplay, previous != display {
-            glassHost?.previewGlass(nil, on: previous)
+        if let prior = glassHost, prior !== host {
+            guard value != nil else { return }
+            prior.previewGlass(nil)
         }
-        host.previewGlass(value, on: display)
-        if value != nil { glassHost = host; glassDisplay = display }
-        else if glassDisplay == display { glassHost = nil; glassDisplay = nil }
+        host.previewGlass(value)
+        glassHost = value == nil ? nil : host
     }
     func open(_ next: AdmissionSelection) -> Bool {
         guard visible else { return false }

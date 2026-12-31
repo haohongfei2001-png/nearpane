@@ -144,12 +144,12 @@ struct SidebarVisualV2RenderTests {
         defer { host.stop() }
         var glass = PanelGlassSettings()
         glass.overallTransparency = 62
-        host.previewGlass(glass, on: "selection")
+        host.previewGlass(glass)
         let result = TranslationResultContent(text: "湖岸 · lakeshore", request: UUID(), host: host,
                                               displayID: "selection")
         #expect(result.glass == glass)
         #expect(TranslationResultContent(text: "", request: UUID(), host: host,
-                                         displayID: "another").glass != glass)
+                                         displayID: "another").glass == glass)
         let size = CGSize(width: 280, height: 70)
         let (panel, view) = try await mounted(result, size: size, dark: !dark)
         defer { panel.close() }

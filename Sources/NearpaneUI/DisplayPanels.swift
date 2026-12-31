@@ -252,7 +252,9 @@ import NearpaneCore
         workRect?.setOrdinaryHold("systemWindowDispatch", active: !windowDispatchEligible)
         host.glassPreviewChanged = { [weak self] id in
             self?.primary.refreshGlass(on: id)
-            self?.secondary[id]?.refreshGlass(on: id)
+            guard let self else { return }
+            if let id { secondary[id]?.refreshGlass(on: id) }
+            else { for panel in secondary.values { panel.refreshGlass(on: nil) } }
         }
     }
     private func windowOcclusionChanged(_ id: ObjectIdentifier, ordinaryWindow: Bool) {

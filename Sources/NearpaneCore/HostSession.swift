@@ -9,25 +9,32 @@ public final class HostSession {
     public private(set) var workspaceIssue: WorkspaceFailure?
     @ObservationIgnored private var workspaceGestures = WorkspaceGestureRouter()
     @ObservationIgnored public var presentationChanged: (() -> Void)?
-    @ObservationIgnored public var glassPreviewChanged: ((String) -> Void)?
-    private var glassPreviews: [String: PanelGlassSettings] = [:]
+    @ObservationIgnored public var glassPreviewChanged: ((String?) -> Void)?
+    private var glassPreview: PanelGlassSettings?
     private var notebookHeightPreviews: [String: Double] = [:]
 
     public func panelPresentationSettings(on display: String) -> DisplaySettings {
         var settings = (configuration.displays[display] ?? .init()).applyingWorkbenchVisualPolicy()
         if isPublicRelease && configurationProtected { settings.fullscreenTools.enabled = false }
-        if let preview = glassPreviews[display] { settings.glass = preview }
+        settings.glass = glassPreview ?? savedGlass(on: display)
         if let height = notebookHeightPreviews[display] { settings.notebookHeight = height }
         return settings
     }
 
     /// Only the panel presenter observes these drafts. WorkRect and the profile store
     /// always resolve from the committed configuration.
-    public func previewGlass(_ value: PanelGlassSettings?, on display: String) {
-        guard value?.valid != false, glassPreviews[display] != value else { return }
-        glassPreviews[display] = value
-        glassPreviewChanged?(display)
+    public func previewGlass(_ value: PanelGlassSettings?) {
+        guard value?.valid != false, glassPreview != value else { return }
+        glassPreview = value
+        glassPreviewChanged?(nil)
     }
+
+    public func savedGlass(on display: String) -> PanelGlassSettings {
+        if let global = configuration.paneAppearance.glass { return global }
+        let legacy = configuration.displays[display] ?? configuration.preferredDisplayID.flatMap { configuration.displays[$0] }
+        return legacy?.applyingWorkbenchVisualPolicy().glass ?? .init()
+    }
+
     /// A pointer preview is never written to the profile. Only the release commits.
     public func previewNotebookHeight(_ height: Double?, on display: String) {
         guard height.map(DisplaySettings.notebookHeightRange.contains) != false,
@@ -189,7 +196,7 @@ public final class HostSession {
         desktopSettlingDeadline = 0
         desktopSettlingReadsRemaining = 0
         panelContents = [:]
-        glassPreviews.removeAll()
+        glassPreview = nil
         fullscreenStatus.removeAll()
         cancelWorkspaceGesture()
         desktopTask?.cancel()
@@ -307,7 +314,12 @@ public final class HostSession {
         await persistSettings(change: { $0.candidateTrayConnected = connected })
     }
     public func updatePaneAppearance(_ change: @escaping @MainActor (inout PaneAppearance) -> Void) async {
-        await persistSettings(updatePresentation: false, change: { change(&$0.paneAppearance) })
+        await persistSettings(updatePresentation: false, change: { change(&$0.paneAppearance) },
+            committed: { [weak self] before, after in
+                if before.paneAppearance.glass != after.paneAppearance.glass {
+                    self?.glassPreviewChanged?(nil)
+                }
+            })
     }
 
     public func setAccent(_ accent: ProductAccent) async {

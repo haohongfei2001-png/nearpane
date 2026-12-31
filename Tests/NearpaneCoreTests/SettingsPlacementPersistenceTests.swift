@@ -13,7 +13,7 @@ struct SettingsPlacementPersistenceTests {
         let host = HostSession(store: store)
         await host.start()
         defer { host.stop() }
-        var allPanels = 0, glassDisplays: [String] = []
+        var allPanels = 0, glassDisplays: [String?] = []
         host.presentationChanged = { allPanels += 1 }
         host.glassPreviewChanged = { glassDisplays.append($0) }
         var settings = DisplaySettings()
