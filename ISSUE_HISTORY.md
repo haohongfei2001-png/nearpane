@@ -3841,3 +3841,11 @@ macOS 26.7.2（25G332），Apple 芯片，临时用户资料和开发工程包�
 - <a id="np-010-quit-update-block-001"></a>[NP-010-QUIT-UPDATE-BLOCK-001](https://github.com/haohongfei2001-png/nearpane/blob/371ec8aaf05a53d9fff8310959029762dfdc1446/ISSUE_CENTER.md#L229)　在台前调度下，用独立应用的实际最小化窗口和正常窗口作对照。149 普通退出、重开和通过 Sparkle 退出更新至隔离后继 150，8 次回读均保持原窗口、最小化状态和事件记录。未动公开更新源。[签名包实测](https://github.com/haohongfei2001-png/nearpane/actions/runs/52958662969)
 
 - <a id="np-note-search-focus-001"></a>[NP-NOTE-SEARCH-FOCUS-001](https://github.com/haohongfei2001-png/nearpane/blob/371ec8aaf05a53d9fff8310959029762dfdc1446/ISSUE_CENTER.md#L236)　从中文组词进入搜索和恢复上次搜索各实点一次，两次各连续取样 5 次均在搜索框。未选词时的行为与系统「文本编辑」一致，重启新进程后全文相同。[普通首键与命中](https://github.com/haohongfei2001-png/nearpane/actions/runs/52937781519)另测两轮。[签名包实测](https://github.com/haohongfei2001-png/nearpane/actions/runs/52959322874)
+
+## 2026-12-31 · 0.0.24（149）跨窗口编辑复验
+
+签名程序 [da3c0bea](https://github.com/haohongfei2001-png/nearpane/commit/da3c0bea319958d6f3bc9835824c507f446faa7a)，可执行文件 SHA-256 为 `e3f1151527736f70043a7806ae764039a21bf97c5bd4b454c1dfe1dd21fd7b0c`。复验用独立的 macOS 账户和合成资料。
+
+- <a id="np-022-writing-delete"></a>[NP-022-WRITING-DELETE](https://github.com/haohongfei2001-png/nearpane/blob/da3c0bea319958d6f3bc9835824c507f446faa7a/ISSUE_CENTER.md#L66)　macOS 26.7.3。仓库选中同一待办的「乙」，侧栏改为「丁」，再点仓库标题栏。[旧包](https://github.com/haohongfei2001-png/nearpane/actions/runs/52960222154)在两种退格下都误删「丁」，重开仍丢字。现在由选区映射记录原目标已失效，返回窗口不会改用光标旁的字。普通和按词退格后两端及重开均为「甲丁丙」。显式重选后可删除与撤销。同文前插和后插分别验证删除、剪切、替换和撤销，剪贴板与无关笔记保持正确。[签名包实测](https://github.com/haohongfei2001-png/nearpane/actions/runs/52965942334)
+
+- <a id="np-022-note-base"></a>[NP-022-NOTE-BASE](https://github.com/haohongfei2001-png/nearpane/blob/da3c0bea319958d6f3bc9835824c507f446faa7a/ISSUE_CENTER.md#L193)　macOS 27.0.1。在真实编辑器写入后，用合成快照模拟另一窗口整理日志。文字单元完全一致时，续写能直接保存。外部将 3 个 UTF-16 单元换成 4 个，或保留 5 个单元但调换组合标记顺序时，退出均暂停，磁盘原件与本地续写分别保留。将测试快照还原到准确基底后，经界面重试，三次重开正文与副本一致。[签名包实测](https://github.com/haohongfei2001-png/nearpane/actions/runs/52966421279)
