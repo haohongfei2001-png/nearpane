@@ -3825,3 +3825,19 @@ macOS 26.7.2（25G332），Apple 芯片，临时用户资料和开发工程包�
 以下为 23 版整合前的原记录。原受测版本、环境、条件和附件见各编号链接。现由[审查中心](REVIEW_CENTER.md#每版必验的设计与交互)按相同编号在每个最终候选实操，未据此宣布新版本通过。跨屏尚待实机核对，继续列在当前问题中。
 
 [NP-022-RAIL](https://github.com/haohongfei2001-png/nearpane/blob/0000218d5517a3ededbd810ff02cc7c136cefeca/ISSUE_CENTER.md#L115) · [NP-022-BOARD-DRAG](https://github.com/haohongfei2001-png/nearpane/blob/0000218d5517a3ededbd810ff02cc7c136cefeca/ISSUE_CENTER.md#L116) · [NP-022-MODULES](https://github.com/haohongfei2001-png/nearpane/blob/0000218d5517a3ededbd810ff02cc7c136cefeca/ISSUE_CENTER.md#L118) · [NP-022-ARCHIVE-SCROLL](https://github.com/haohongfei2001-png/nearpane/blob/0000218d5517a3ededbd810ff02cc7c136cefeca/ISSUE_CENTER.md#L119) · [NP-022-VOICE-DAYS](https://github.com/haohongfei2001-png/nearpane/blob/0000218d5517a3ededbd810ff02cc7c136cefeca/ISSUE_CENTER.md#L120) · [NP-022-WRITE-TODAY](https://github.com/haohongfei2001-png/nearpane/blob/0000218d5517a3ededbd810ff02cc7c136cefeca/ISSUE_CENTER.md#L121) · [NP-022-RAIL-PROOF](https://github.com/haohongfei2001-png/nearpane/blob/0000218d5517a3ededbd810ff02cc7c136cefeca/ISSUE_CENTER.md#L122)
+
+## 2026-12-31 · Nearpane 0.0.24（149）签名候选
+
+在独立 macOS 26.7.3 账户中，用[同一公证成品](https://github.com/haohongfei2001-png/nearpane/commit/8e35a531e7350c5a245805aee658fcee8a22130c)和合成资料验证。主程序 SHA-256 为 `552c15a6edb71f870a74e541c532b1a09afcf0257cd2d266d3dde94135e6eea4`。以下结案仅覆盖原问题，冻结版本的发行验收仍按原范围进行。
+
+- <a id="np-022-journal"></a>[NP-022-JOURNAL](https://github.com/haohongfei2001-png/nearpane/blob/371ec8aaf05a53d9fff8310959029762dfdc1446/ISSUE_CENTER.md#L233)　外部待办日志和本地笔记并存，恢复副本写入失败会拦住退出。重试后两个快照一致、外部原件单独保留，确认后正常重开。独立截图索引仍见 NP-020-DOWNGRADE。[签名包实测](https://github.com/haohongfei2001-png/nearpane/actions/runs/52937775326)
+
+- <a id="np-022-journal-tail"></a>[NP-022-JOURNAL-TAIL](https://github.com/haohongfei2001-png/nearpane/blob/371ec8aaf05a53d9fff8310959029762dfdc1446/ISSUE_CENTER.md#L129)　外部把两行 LF 改为 CRLF 再追加时，退出重试保留逐字节相同的原件，复原中断点后冷读没有误用日志。[签名包实测](https://github.com/haohongfei2001-png/nearpane/actions/runs/52937775326)
+
+- <a id="np-022-note-undo-replay"></a>[NP-022-NOTE-UNDO-REPLAY](https://github.com/haohongfei2001-png/nearpane/blob/371ec8aaf05a53d9fff8310959029762dfdc1446/ISSUE_CENTER.md#L130)　两天连续输入的「甲乙」「丙」删去「乙」再撤销，恢复文件不可写时保留编辑。普通重试、冷重开和模拟中断后重开均保留两天正文、日期与记录归属。[签名包实测](https://github.com/haohongfei2001-png/nearpane/actions/runs/52958043514)
+
+- <a id="np-020-feedback-limit"></a>[NP-020-FEEDBACK-LIMIT](https://github.com/haohongfei2001-png/nearpane/blob/371ec8aaf05a53d9fff8310959029762dfdc1446/ISSUE_CENTER.md#L235)　含头部 131,072 字节可保存，超出 1 字节连续两次退出均保留编辑和上次已存原件。实点复制中文和表情全文逐字节一致，缩短后退出再开正文一致，未提交反馈。[签名包实测](https://github.com/haohongfei2001-png/nearpane/actions/runs/52937781519)
+
+- <a id="np-010-quit-update-block-001"></a>[NP-010-QUIT-UPDATE-BLOCK-001](https://github.com/haohongfei2001-png/nearpane/blob/371ec8aaf05a53d9fff8310959029762dfdc1446/ISSUE_CENTER.md#L229)　在台前调度下，用独立应用的实际最小化窗口和正常窗口作对照。149 普通退出、重开和通过 Sparkle 退出更新至隔离后继 150，8 次回读均保持原窗口、最小化状态和事件记录。未动公开更新源。[签名包实测](https://github.com/haohongfei2001-png/nearpane/actions/runs/52958662969)
+
+- <a id="np-note-search-focus-001"></a>[NP-NOTE-SEARCH-FOCUS-001](https://github.com/haohongfei2001-png/nearpane/blob/371ec8aaf05a53d9fff8310959029762dfdc1446/ISSUE_CENTER.md#L236)　从中文组词进入搜索和恢复上次搜索各实点一次，两次各连续取样 5 次均在搜索框。未选词时的行为与系统「文本编辑」一致，重启新进程后全文相同。[普通首键与命中](https://github.com/haohongfei2001-png/nearpane/actions/runs/52937781519)另测两轮。[签名包实测](https://github.com/haohongfei2001-png/nearpane/actions/runs/52959322874)
