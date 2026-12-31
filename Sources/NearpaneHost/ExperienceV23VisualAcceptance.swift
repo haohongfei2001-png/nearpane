@@ -12,9 +12,6 @@ import Security
         let errorDescription: String?
         init(_ message: String) { errorDescription = message }
     }
-    private struct MissingModuleFrame: LocalizedError {
-        let errorDescription: String?
-    }
     @MainActor private final class MenuProbe: NSObject {
         let menu: NSMenu
         var beganAt: TimeInterval?, picture: [String: Any]?, error: Error?
@@ -119,7 +116,8 @@ import Security
         func receipt(_ status: String, error: Error? = nil) throws {
             var result: [String: Any] = ["schema": 1, "status": status, "checks": checks, "pictures": pictures, "menu": menuScope,
                 "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown",
-                "scope": "Production EdgeWindowController with Dock temporarily hidden; actual native material frames and WindowServer pixels; isolated lyric fixture, not real-player or normal-Dock avoidance qualification",
+                "scope": "Current selector and one active workspace on production EdgeWindowController. Dock temporarily hidden. Native material frames and WindowServer pixels with isolated playback.",
+                "retiredChecks": ["One simultaneous card per enabled module", "Inline camera cell", "Fixed 52/144 point tray", "Paused music card"],
                 "profile": "Same nonce-bound disposable host; module/display preferences and application presentation options restored; user profile and persistent OS settings untouched",
                 "privacy": "Opaque owned floating-level cover; own PID, nonce-authenticated targets, authenticated bounded menu bars and fresh all-zero-alpha proofs for the exact live Apple Screenshot overlay may precede it; every screenshot has pre/post guards",
                 "desktopPrivacy": privacyScope?.receipt ?? [:],
@@ -151,6 +149,7 @@ import Security
                 cover.backgroundColor = NSColor(white: 0.84, alpha: 1); cover.level = .floating; cover.ignoresMouseEvents = true
                 cover.collectionBehavior = [.canJoinAllSpaces, .fullScreenNone]; cover.orderFront(nil); backdrops.append(cover)
             }
+            let camera = "nearpane-domain-" + BuiltinCatalog.screenshots
             let configurations: [(String, Set<String>)] = [("both", [BuiltinCatalog.screenshots, BuiltinCatalog.lyrics]),
                 ("music", [BuiltinCatalog.lyrics]), ("tray", [BuiltinCatalog.screenshots])]
             for (displayIndex, native) in NSScreen.screens.enumerated() {
@@ -159,7 +158,9 @@ import Security
                       let screen = SystemScreens.geometry().first(where: { $0.id == CFUUIDCreateString(nil, uuid) as String }) else { throw Failure("Actual display identity unavailable") }
                 for (configuration, enabled) in configurations {
                     for preference in host.registry.preferences { await host.handle(.setEnabled(preference.id, enabled.contains(preference.id))) }
-                    if enabled.contains(BuiltinCatalog.screenshots) { await modules.tray.connect() }
+                    let hasCamera = enabled.contains(BuiltinCatalog.screenshots)
+                    let workspace = hasCamera ? BuiltinCatalog.screenshots : BuiltinCatalog.lyrics
+                    if hasCamera { await modules.tray.connect() }
                     if enabled.contains(BuiltinCatalog.lyrics), !modules.installLyricsVerificationState("playing") { throw Failure("Isolated lyric fixture unavailable") }
                     let sides: [SurfaceEdge] = configuration == "both" ? [.right, .left, .top, .bottom] : [.right]
                     for side in sides {
@@ -170,48 +171,42 @@ import Security
                             backdrops[displayIndex].backgroundColor = NSColor(white: appearance == .aqua ? 0.84 : 0.16, alpha: 1)
                             panel.appearance = NSAppearance(named: appearance)
                             edge.place(on: screen, primary: screen.id, content: .toolsOnly); edge.presentIfNeeded(); panel.orderFront(nil)
+                            if hasCamera && modules.selectedDomainID != BuiltinCatalog.screenshots {
+                                try await ExperienceV24Acceptance.click(camera, in: panel)
+                                try await UnifiedWorkbenchAcceptance.waitForDomains([workspace], in: panel)
+                                try await ExperienceV24Acceptance.click("tray-capture-cancel", in: panel)
+                                try await ExperienceV23DesktopPrivacy.parkPointerForOwnedCapture(on: native)
+                            }
+                            try await UnifiedWorkbenchAcceptance.waitForDomains([workspace], in: panel)
                             try await Task.sleep(for: .milliseconds(350))
                             panel.contentView?.layoutSubtreeIfNeeded(); panel.displayIfNeeded()
-                            let warehouse: WarehouseViewport?
-                            if enabled.contains(BuiltinCatalog.screenshots) {
-                                warehouse = try await settledWarehouse(panel) {
-                                    modules.tray.visibleIDs.isEmpty && modules.tray.hasRecentHistory &&
-                                    modules.tray.rowCount == 1 && modules.tray.captureSelection == nil
-                                }
-                            } else { warehouse = nil }
+                            guard let activeFrame = UnifiedWorkbenchAcceptance.visibleDomainFrame(workspace, in: panel) else {
+                                throw Failure("Active workspace not visible")
+                            }
+                            let entry = UnifiedWorkbenchAcceptance.nativeControlFrame(camera, in: panel)
+                            let warehouse = hasCamera ? try expiredWarehouse(panel) : nil
                             let frame = panel.frame, safe = native.visibleFrame
                             guard let requested = edge.requestedFrame else { throw Failure("Production requested frame unavailable") }
                             let name = "visual-\(displayIndex)-\(configuration)-\(side.rawValue)-\(appearance == .aqua ? "light" : "dark")"
                             let materials = materialFrames(panel, horizontal: side.isHorizontal)
-                            let reduced = materials.isEmpty && NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+                            let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
                             let firstPicture = pictures.count
                             var frameSource = "Actual NSVisualEffectView material frames"
                             var frameObservation: [String: Any] = [:]
                             let cards: [CGRect]
+                            // Retain both original images even when a geometry observation fails.
+                            for window in [panel as NSWindow?, nil] {
+                                pictures.append(try capture(name + (window == nil ? "-desktop" : "-panel"),
+                                    window: window, screen: native, backdrop: backdrops[displayIndex],
+                                    externalPID: externalPID, output: output, observing: panel))
+                            }
+                            guard panel.frame == frame else { throw Failure("Native panel moved during pixel observation") }
                             if reduced {
-                                // Geometry must come from the native surface even when
-                                // SwiftUI omits the semantic container from its AX tree.
-                                // Retain these guarded originals before any observation fails.
-                                for window in [panel as NSWindow?, nil] {
-                                    pictures.append(try capture(name + (window == nil ? "-desktop" : "-panel"),
-                                        window: window, screen: native, backdrop: backdrops[displayIndex],
-                                        externalPID: externalPID, output: output, observing: panel))
-                                }
-                                guard panel.frame == frame else { throw Failure("Native panel moved during its pixel observation") }
-                                frameSource = "Bounded real module AX frames plus native warehouse clip and original WindowServer alpha/content verification"
-                                do {
-                                    cards = try reducedTransparencyFrames(panel, enabled: enabled, warehouse: warehouse, horizontal: side.isHorizontal)
-                                } catch let error as MissingModuleFrame {
-                                    for index in firstPicture..<pictures.count {
-                                        pictures[index]["missingSemanticFrames"] = error.localizedDescription
-                                    }
-                                    let measured = try opaqueModuleFrames(output.appendingPathComponent(name + "-panel.png"),
-                                        panel: panel, enabled: enabled, warehouse: warehouse, horizontal: side.isHorizontal)
-                                    cards = measured.frames
-                                    frameObservation = measured.detail
-                                    frameObservation["missingSemanticFrames"] = error.localizedDescription
-                                    frameSource = "Independent opaque components measured in the original WindowServer PNG; tray identified by actual clip and native entry controls"
-                                }
+                                let measured = try opaqueModuleFrames(output.appendingPathComponent(name + "-panel.png"),
+                                    panel: panel, horizontal: side.isHorizontal)
+                                cards = measured.frames
+                                frameObservation = measured.detail
+                                frameSource = "Opaque components measured in original WindowServer pixels"
                             } else { cards = materials }
                             let clearance: CGFloat, requestedClearance: CGFloat
                             switch side {
@@ -229,15 +224,23 @@ import Security
                                 abs(frame.maxX - requested.maxX) <= 1.01 &&
                                 abs(frame.maxY - requested.maxY) <= 1.01
                             let gap = cards.count == 2 ? (side.isHorizontal ? cards[1].minX - cards[0].maxX : cards[0].minY - cards[1].maxY) : nil
-                            let trayCards = warehouse.map { viewport in
-                                cards.indices.filter { cards[$0].insetBy(dx: -0.75, dy: -0.75).contains(viewport.screenFrame) }
-                            } ?? []
-                            let expectedTrayHeight = min(frame.height, CGFloat(modules.tray.rowCount > 1 ? 144 : WorkbenchVisualPolicy.emptyTrayHeight))
-                            let dimensions = cards.indices.allSatisfy { index in
-                                side.isHorizontal
-                                    ? abs(cards[index].height - (trayCards.contains(index) ? expectedTrayHeight : frame.height)) < 0.75
-                                    : abs(cards[index].width - frame.width) < 0.75
+                            // The selector and the active workspace are separate cards.
+                            // On top/bottom edges the selector is a vertical strip.
+                            let expectedCount = hasCamera ? 2 : 1
+                            let dimensions = cards.count == expectedCount && cards.allSatisfy { card in
+                                side.isHorizontal ? abs(card.height - frame.height) < 0.75 : abs(card.width - frame.width) < 0.75
                             }
+                            let content = warehouse?.clip ?? activeFrame
+                            let workspaceFits = cards.last.map {
+                                $0.insetBy(dx: -0.75, dy: -0.75).contains(content) && content.width > 20 && content.height > 20
+                            } == true
+                            let selectorFits: Bool
+                            if hasCamera, let key = entry, let board = cards.first {
+                                selectorFits = board.insetBy(dx: -0.75, dy: -0.75).contains(key) &&
+                                    abs(key.width - 56) <= 0.75 && abs(key.height - 56) <= 0.75 &&
+                                    abs((side.isHorizontal ? board.width : board.height) - WorkbenchVisualPolicy.keyStripThickness) <= 0.75 &&
+                                    !key.intersects(content)
+                            } else { selectorFits = !hasCamera && entry == nil }
                             let aligned = cards.allSatisfy { card in
                                 if side == .top { return abs(card.maxY - frame.maxY) < 0.75 }
                                 if side == .bottom { return abs(card.minY - frame.minY) < 0.75 }
@@ -247,24 +250,18 @@ import Security
                                 "requestedFrame": NSStringFromRect(requested), "requestedEdgeInset": requestedClearance,
                                 "requestedTopInset": safe.maxY - requested.maxY, "acceptedFrameMatchesRequestWithinOnePoint": acceptedFrameMatchesRequest,
                                 "topInset": safe.maxY - frame.maxY, "moduleFrames": cards.map(NSStringFromRect), "moduleGap": gap as Any? ?? NSNull(),
-                                "commonOuterEdge": side.rawValue, "trayCardIndices": trayCards,
-                                "expectedHorizontalTrayHeight": expectedTrayHeight,
+                                "commonOuterEdge": side.rawValue, "activeWorkspace": workspace,
+                                "workspaceFrame": NSStringFromRect(content), "cameraFrame": entry.map(NSStringFromRect) ?? "absent",
                                 "frameSource": frameSource, "frameObservation": frameObservation,
                                 "backingScale": panel.backingScaleFactor, "panelLevel": panel.level.rawValue]
-                            try require(name, panel.isVisible && panel.level == .floating && safe.contains(frame) && cards.count == enabled.count && aligned && dimensions &&
-                                (warehouse == nil || trayCards.count == 1) &&
+                            try require(name, panel.isVisible && panel.level == .floating && safe.contains(frame) && aligned && dimensions &&
+                                workspaceFits && selectorFits && UnifiedWorkbenchAcceptance.visibleDomainIDs(in: panel) == [workspace] &&
                                 acceptedFrameMatchesRequest &&
                                 abs(requestedClearance - WorkbenchVisualPolicy.outerEdgeInset) < 0.01 &&
                                 abs(clearance - WorkbenchVisualPolicy.outerEdgeInset) <= 1.01 &&
                                 (side.isHorizontal || (abs(safe.maxY - requested.maxY - WorkbenchVisualPolicy.menuBarGap) < 0.01 &&
                                     abs(safe.maxY - frame.maxY - WorkbenchVisualPolicy.menuBarGap) <= 1.01)) &&
-                                (gap == nil || abs(gap! - WorkbenchVisualPolicy.moduleGap) <= 0.75), detail)
-                            if !reduced {
-                                for window in [panel as NSWindow?, nil] {
-                                    pictures.append(try capture(name + (window == nil ? "-desktop" : "-panel"), window: window, screen: native,
-                                        backdrop: backdrops[displayIndex], externalPID: externalPID, output: output, observing: panel))
-                                }
-                            }
+                                (gap == nil || abs(gap! - DualSurfacePolicy.boardGap) <= 0.75), detail)
                             for index in firstPicture..<pictures.count {
                                 pictures[index]["geometry"] = detail
                             }
@@ -274,13 +271,13 @@ import Security
                                 try require(name + "-reduced-transparency-pixels", proof.passed, proof.detail)
                             }
                             if let warehouse {
-                                var state = warehouse.receipt
-                                state["visibleScreenshotIDs"] = modules.tray.visibleIDs.map(\.uuidString)
-                                state["retainedWarehouse"] = modules.tray.hasRecentHistory
-                                state["rowCount"] = modules.tray.rowCount
+                                let state: [String: Any] = ["clip": NSStringFromRect(warehouse.clip),
+                                    "historyButton": NSStringFromRect(warehouse.history),
+                                    "visibleScreenshotIDs": modules.tray.visibleIDs.map(\.uuidString),
+                                    "retainedWarehouse": modules.tray.hasRecentHistory]
                                 try require(name + "-expired-latest-viewport", modules.tray.visibleIDs.isEmpty &&
-                                    modules.tray.hasRecentHistory && modules.tray.rowCount == 1 &&
-                                    modules.tray.captureSelection == nil && warehouse.onlyLatestEntriesVisible, state)
+                                    modules.tray.hasRecentHistory && modules.tray.captureSelection == nil &&
+                                    warehouse.clip.contains(warehouse.history), state)
                             }
                         }
                     }
@@ -312,58 +309,15 @@ import Security
         var pending = panel.contentView.map { [$0] } ?? [], frames: [CGRect] = []
         while let view = pending.popLast() {
             pending.append(contentsOf: view.subviews)
-            guard let material = view as? NSVisualEffectView, material.material == .underWindowBackground,
+            guard let material = view as? NSVisualEffectView, material.material == .popover,
                   !material.isHiddenOrHasHiddenAncestor, material.alphaValue > 0.01 else { continue }
             let rect = panel.convertToScreen(material.convert(material.bounds, to: nil))
-            // Horizontal tray cards have their own natural height. Their
-            // dimensions and common outer edge are checked against the actual
-            // collection viewport above, not inferred from the full panel.
             if rect.width > 0, rect.height > 0 { frames.append(rect) }
         }
         return frames.sorted { horizontal ? $0.minX < $1.minX : $0.maxY > $1.maxY }
     }
-    private static func reducedTransparencyFrames(_ panel: NSWindow, enabled: Set<String>,
-        warehouse: WarehouseViewport?, horizontal: Bool) throws -> [CGRect] {
-        let observations = UnifiedWorkbenchAcceptance.nativeSemanticFrames(in: panel)
-        // The Host's existing scroll area is the whole music card. The older
-        // inner lyric-panel group is only a compatibility observation source;
-        // it is no longer manufactured around the lyric/control children.
-        let musicCard = "nearpane-lyrics-card"
-        let hasMusicCard = observations.contains { $0.identifier == musicCard && $0.role == "AXScrollArea" }
-        let expected = [BuiltinCatalog.screenshots: "tray-content",
-                        BuiltinCatalog.lyrics: hasMusicCard ? musicCard : "lyric-panel"]
-        var found: [String: CGRect] = [:]
-        for observation in observations where expected.values.contains(observation.identifier) {
-            if observation.identifier == musicCard && observation.role != "AXScrollArea" { continue }
-            guard let rect = observation.frame, !rect.isNull,
-                  rect.origin.x.isFinite, rect.origin.y.isFinite, rect.width.isFinite, rect.height.isFinite,
-                  rect.width > 20, rect.height > 20,
-                  panel.frame.insetBy(dx: -0.75, dy: -0.75).contains(rect) else { continue }
-            if let previous = found[observation.identifier], previous != rect {
-                throw Failure("Ambiguous native module frame: " + observation.identifier)
-            }
-            found[observation.identifier] = rect
-        }
-        var frames: [CGRect] = []
-        for id in enabled {
-            guard let identifier = expected[id], let rect = found[identifier] else {
-                let sample = observations.prefix(16).map { node in
-                    "\(node.identifier) [\(node.role)] \(node.frame.map { NSStringFromRect($0) } ?? "frame unavailable")"
-                }
-                throw MissingModuleFrame(errorDescription: "Visible native module frame missing under Reduce Transparency: \(expected[id] ?? id); observed \(found.keys.sorted()); bounded native AX sample \(sample)")
-            }
-            if id == BuiltinCatalog.screenshots {
-                guard let warehouse, abs(rect.minX - warehouse.screenFrame.minX) < 0.75,
-                      abs(rect.minY - warehouse.screenFrame.minY) < 0.75,
-                      abs(rect.width - warehouse.screenFrame.width) < 0.75,
-                      abs(rect.height - warehouse.screenFrame.height) < 0.75 else { throw Failure("Tray semantic frame differs from its actual native clip") }
-            }
-            frames.append(rect)
-        }
-        return frames.sorted { horizontal ? $0.minX < $1.minX : $0.maxY > $1.maxY }
-    }
-    private static func opaqueModuleFrames(_ url: URL, panel: NSWindow, enabled: Set<String>,
-        warehouse: WarehouseViewport?, horizontal: Bool) throws -> (frames: [CGRect], detail: [String: Any]) {
+    private static func opaqueModuleFrames(_ url: URL, panel: NSWindow,
+        horizontal: Bool) throws -> (frames: [CGRect], detail: [String: Any]) {
         let data = try Data(contentsOf: url), frame = panel.frame, scale = panel.backingScaleFactor
         guard NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency,
               let bitmap = NSBitmapImageRep(data: data), bitmap.hasAlpha,
@@ -407,34 +361,9 @@ import Security
             components.append(["pixelBounds": [minX, minY, maxX - minX + 1, maxY - minY + 1],
                                "opaquePixelCount": queue.count, "screenFrame": NSStringFromRect(rect)])
         }
-        guard frames.count == enabled.count, !frames.isEmpty else {
-            throw Failure("Opaque native component count differs from enabled modules: \(components)")
-        }
-        var trayIndex: Int?, controls: [CGRect] = []
-        if enabled.contains(BuiltinCatalog.screenshots) {
-            guard let warehouse,
-                  let camera = UnifiedWorkbenchAcceptance.nativeControlFrame("tray-camera-entry", in: panel),
-                  UnifiedWorkbenchAcceptance.nativeControlFrame("tray-file-drop", in: panel) == nil else {
-                throw Failure("Opaque tray cannot be associated with its actual clip and entry controls")
-            }
-            controls = [camera]
-            let matches = frames.indices.filter { index in
-                let card = frames[index], clip = warehouse.screenFrame
-                return abs(card.minX - clip.minX) < 0.75 && abs(card.minY - clip.minY) < 0.75 &&
-                    abs(card.width - clip.width) < 0.75 && abs(card.height - clip.height) < 0.75 &&
-                    controls.allSatisfy { card.insetBy(dx: -0.75, dy: -0.75).contains($0) }
-            }
-            guard matches.count == 1 else { throw Failure("Opaque tray component has no unique native clip/control match") }
-            trayIndex = matches[0]
-        }
-        let remaining = frames.indices.filter { $0 != trayIndex }
-        guard remaining.count == (enabled.contains(BuiltinCatalog.lyrics) ? 1 : 0) else {
-            throw Failure("Opaque music component is ambiguous")
-        }
         return (frames.sorted { horizontal ? $0.minX < $1.minX : $0.maxY > $1.maxY },
             ["file": url.lastPathComponent, "sha256": SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined(),
              "minimumAlpha": 0.85, "connectivity": 4, "components": components,
-             "trayComponentIndex": trayIndex.map { $0 as Any } ?? NSNull(), "entryControlFrames": controls.map(NSStringFromRect),
              "geometrySource": "Measured original PNG alpha only; no expected layout dimensions used to construct frames"])
     }
     private static func reducedTransparencyPixels(_ url: URL, panel: CGRect, cards: [CGRect], horizontal: Bool,
@@ -481,78 +410,31 @@ import Security
                 outside.append(try color(point).alphaComponent)
             }
         }
-        // A short horizontal tray must not leave an opaque full-height shell.
-        for card in cards where horizontal && card.height < panel.height - 2 {
-            let point = CGPoint(x: card.midX, y: card.minY > panel.minY + 1
-                ? (panel.minY + card.minY) / 2 : (card.maxY + panel.maxY) / 2)
-            if !cards.contains(where: { $0.contains(point) }) { outside.append(try color(point).alphaComponent) }
-        }
         return (opaque && content && outside.allSatisfy { $0 <= 0.35 },
             ["file": url.lastPathComponent, "cards": cardProofs, "gapAndUnusedSpaceAlpha": outside,
              "minimumInteriorAlpha": 0.85, "maximumGapAlphaIncludingShadows": 0.35,
              "minimumContentLuminanceRange": 0.10, "scope": "Original WindowServer PNG; observed module bounds corroborated by opaque card interiors/edges, visible content and transparent inter-card gaps"])
     }
-    private struct WarehouseViewport: Equatable {
-        struct Item: Equatable { let identity: String; let frame: CGRect; let visible: CGRect }
-        let viewport: CGRect
-        let screenFrame: CGRect
-        let scrollOffset: CGFloat
-        let storedItemCount: Int
-        let items: [Item]
-        var onlyLatestEntriesVisible: Bool {
-            let content = items.filter { $0.identity != "spacer" }
-            guard abs(scrollOffset) <= 0.5, storedItemCount > 1, content.count == 1,
-                  let camera = content.first, camera.identity == "camera" else { return false }
-            return viewport.contains(camera.frame) &&
-                abs(camera.frame.minX - viewport.minX - 6) <= 0.75 &&
-                abs(camera.frame.minY - viewport.minY - 6) <= 0.75 &&
-                abs(camera.frame.width - (viewport.width - 18) / 2) <= 0.75 &&
-                abs(camera.frame.height - 40) <= 0.75
-        }
-        var receipt: [String: Any] {
-            ["viewport": NSStringFromRect(viewport), "screenFrame": NSStringFromRect(screenFrame),
-             "scrollOffset": scrollOffset, "storedItemCount": storedItemCount,
-             "scope": "Actual NSCollectionView item identities and native clip intersections; no AX visibility substitute",
-             "visibleItems": items.map { ["identity": $0.identity, "frame": NSStringFromRect($0.frame),
-                                           "intersection": NSStringFromRect($0.visible)] }]
-        }
-    }
-    private static func warehouseViewport(_ panel: NSWindow) throws -> WarehouseViewport {
+    // An expired, retained history has zero projected cells. Its native
+    // history button is the only gallery action in the empty image viewport.
+    private static func expiredWarehouse(_ panel: NSWindow) throws -> (clip: CGRect, history: CGRect) {
         var pending = panel.contentView.map { [$0] } ?? [], scrolls: [NSScrollView] = []
         while let view = pending.popLast() {
             pending.append(contentsOf: view.subviews)
-            if let scroll = view as? NSScrollView, scroll.documentView is NSCollectionView,
+            if let scroll = view as? NSScrollView, scroll.identifier?.rawValue == "nearpane-screenshot-scroll",
                !scroll.isHiddenOrHasHiddenAncestor, scroll.alphaValue > 0 { scrolls.append(scroll) }
         }
-        guard panel.isVisible, scrolls.count == 1, let scroll = scrolls.first,
-              let collection = scroll.documentView as? NSCollectionView else { throw Failure("One visible native warehouse is required") }
-        let viewport = collection.convert(scroll.contentView.bounds, from: scroll.contentView).intersection(collection.visibleRect)
-        let items = collection.indexPathsForVisibleItems().compactMap { index -> WarehouseViewport.Item? in
-            guard let item = collection.item(at: index), !item.view.isHiddenOrHasHiddenAncestor,
-                  item.view.alphaValue > 0, let identity = item.representedObject as? String else { return nil }
-            let frame = collection.convert(item.view.bounds, from: item.view), visible = frame.intersection(viewport)
-            guard !visible.isNull, visible.width > 0.5, visible.height > 0.5 else { return nil }
-            return .init(identity: identity, frame: frame, visible: visible)
-        }.sorted { $0.frame.minY == $1.frame.minY ? $0.frame.minX < $1.frame.minX : $0.frame.minY < $1.frame.minY }
-        guard !viewport.isNull, viewport.width > 0, viewport.height > 0 else { throw Failure("Warehouse native clip is empty") }
-        return .init(viewport: viewport, screenFrame: panel.convertToScreen(collection.convert(viewport, to: nil)),
-            scrollOffset: scroll.contentView.bounds.minY, storedItemCount: collection.numberOfItems(inSection: 0), items: items)
-    }
-    private static func settledWarehouse(_ panel: NSWindow, latest: () -> Bool) async throws -> WarehouseViewport {
-        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
-        var previous: WarehouseViewport?
-        while ContinuousClock.now < deadline {
-            panel.contentView?.layoutSubtreeIfNeeded(); panel.displayIfNeeded()
-            if let current = try? warehouseViewport(panel) {
-                if latest(), abs(current.scrollOffset) <= 0.5, previous == current { return current }
-                previous = current
-            }
-            try await Task.sleep(for: .milliseconds(60))
+        guard scrolls.count == 1, let scroll = scrolls.first,
+              let collection = scroll.documentView as? NSCollectionView,
+              collection.numberOfItems(inSection: 0) == 0, collection.indexPathsForVisibleItems().isEmpty,
+              let button = scroll.subviews.compactMap({ $0 as? NSButton }).first(where: { $0.identifier?.rawValue == "tray-reveal-history" }),
+              !button.isHiddenOrHasHiddenAncestor, button.alphaValue > 0, button.isEnabled,
+              button.visibleRect.width >= 20, button.visibleRect.height >= 20 else {
+            throw Failure("Expected empty image grid and visible native screenshot history button")
         }
-        // Return the observed state so the named assertion and its original
-        // pixels explain a real failure; never reset the user's scroll position.
-        guard let previous else { throw Failure("Native warehouse did not appear") }
-        return previous
+        let clip = panel.convertToScreen(scroll.contentView.convert(scroll.contentView.bounds, to: nil))
+        let history = panel.convertToScreen(button.convert(button.bounds, to: nil))
+        return (clip, history)
     }
     private static func bounds(_ row: [String: Any]) -> CGRect? {
         guard let value = row[kCGWindowBounds as String] as? [String: Any] else { return nil }
