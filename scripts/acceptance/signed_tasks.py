@@ -50,7 +50,7 @@ def run(case,u):
     until(pair,8,"Expected two views of one task")
     verify(text)
     case.passed("sameTaskInBothEditors",areas=[n["frame"] for n in pair()])
-    for i,front in enumerate([True,False]):
+    for i,(op,front) in enumerate((o,f) for o in ('delete','cut','replace') for f in [True,False]):
         select(0)
         key(123,cmd)
         key(124,shift)
@@ -69,13 +69,21 @@ def run(case,u):
         action("pointer",point=[frame[0]+frame[2]//2,frame[1]+12])
         until(lambda:pair()[0].get("AXFocused") and not pair()[1].get("AXFocused"),5,"Title click did not restore the original editor")
         require(pair()[0].get("selectedRange")==expected,"Moved selection on window return")
-        key(51)
-        verify("甲乙乙" if front else "乙甲乙")
-        case.passed("deleteOriginal"+str(i),selected=expected)
+        if op=="replace":
+            action("type",identifier=ident,text="丁")
+            verify("甲乙丁乙" if front else "丁乙甲乙")
+        else:
+            if op=="cut":
+                key(7,cmd)
+                require(subprocess.check_output(["/usr/bin/pbpaste"],env={"LANG":"en_US.UTF-8","LC_ALL":"en_US.UTF-8"})=="甲".encode(),"Clipboard did not contain the exact original")
+            else:
+                key(51)
+            verify("甲乙乙" if front else "乙甲乙")
+        case.passed(op+"Original"+str(i),selected=expected)
         key(6,cmd)
         verify(text*2)
-        case.passed("undoDelete"+str(i))
-        if front:
+        case.passed("undo"+op.title()+str(i))
+        if i!=5:
             key(0,cmd)
             action("type",identifier=ident,text=text)
             verify(text)
@@ -107,16 +115,25 @@ def run(case,u):
         outcomes.append(dict(option=bool(modifier),before=before,after=result))
         case.receipt["afterPeerReplacedSelection"]=outcomes
         case.save()
+        if result==["甲丁丙","甲丁丙"]:
+            select_middle(0)
+            key(51)
+            verify("甲丙")
+            key(6,cmd)
+            verify("甲丁丙")
+            case.passed("explicitReselectDeleteUndo"+str(modifier))
     case.terminate("save-both")
-    stored=case.read_json(primary)["taskRecords"][0]["body"]
-    case.receipt["postDeleteStorage"]=stored
+    # Only the cold launch reads both the checkpoint and the accepted journal.
+    case.receipt["checkpointBeforeJournalReplay"]=case.read_json(primary)["taskRecords"][0]["body"]
+    stored="甲丁丙"
     case.launch("verify-closed",require_window=True)
     if not rows():
         if not case.node("settings-nav-tasksArchive"):click("main-go-back")
         click("settings-nav-tasksArchive")
     until(lambda:rows() and all(n.get("value")==stored for n in rows()),8,"Wrong content on reopen")
+    require(case.notebook().get("value")==u.MARKER,"Unrelated note was altered")
     case.terminate("after-readback")
     case.passed("reopensWithExactTask",actual=stored)
-    require(all(i["after"]==["甲丁丙","甲丁丙"] for i in outcomes) and stored=="甲丁丙","Selection replaced in peer permitted a stale delete")
+    require(all(i["after"]==["甲丁丙","甲丁丙"] for i in outcomes),"Selection replaced in peer permitted a stale delete")
     case.passed("noStaleDeleteOrWordDeleteAfterFullPeerSync")
     case.receipt.update(status="PASS_SCOPED_TASKS",scope="Duplicate task prepended and appended, delete, undo, replace peer selection, delete and word-delete across windows, persisted result.")
