@@ -180,9 +180,6 @@ public struct EdgeSurfaceView: View {
             scrollOffset = 0
             proxy.scrollTo(captureScrollAnchor, anchor: .topLeading)
         }
-        .onChange(of: captureScrollAnchor) { _, target in
-            proxy.scrollTo(target, anchor: .topLeading)
-        }
         .onChange(of: size) { _, _ in
             if captureActive { proxy.scrollTo(captureScrollAnchor, anchor: .topLeading) }
         }
@@ -226,12 +223,10 @@ public struct EdgeSurfaceView: View {
             }
             if next == BuiltinCatalog.screenshots { Task { await modules?.tray.prepareCaptureDomain() } }
             #endif
-            updateDesktopExposure(activeID: next)
             // Automatic music must not become a saved fullscreen tool. A
             // manual tool giving way to it counts as closing that tool.
             if old != next { display?.selectionChanged?(next == BuiltinCatalog.lyrics ? nil : next) }
         }
-        .onChange(of: display?.interactionVisible) { _, _ in updateDesktopExposure(activeID: activeID) }
         #if NEARPANE_LEGACY_FILES && canImport(NearpaneTray)
         .onChange(of: modules?.fileTray.importedFilesRevision ?? 0) { old, next in
             if next != old { presentDomain(BuiltinCatalog.files, automatic: true) }
@@ -250,12 +245,6 @@ public struct EdgeSurfaceView: View {
             }
         }
         #endif
-    }
-
-    private func updateDesktopExposure(activeID: String?) {
-        guard let display, let id = display.id else { return }
-        display.pointer?.windowPreviews?.setVisible(
-            activeID == BuiltinCatalog.desktop && display.interactionVisible, on: id)
     }
 
     /// In a shared-height column, point the keys at the same edge as the

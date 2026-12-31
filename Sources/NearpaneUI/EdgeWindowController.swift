@@ -167,7 +167,7 @@ public final class EdgeWindowController: NSWindowController {
         panel.titlebarAppearsTransparent = true
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.hasShadow = true
+        panel.hasShadow = false
         panel.level = .floating
         panel.isFloatingPanel = true
         panel.hidesOnDeactivate = false
@@ -532,7 +532,6 @@ public final class EdgeWindowController: NSWindowController {
         // A settings change can also update the corner without resizing the panel.
         let size = window?.frame.size ?? frame.size
         let radius = SurfaceCardGeometry.shellRadius(settings: config, size: size)
-        window?.hasShadow = false
         if surface.layer?.cornerRadius != radius { surface.layer?.cornerRadius = radius }
         material.configure(size: size, layout: layout.content, settings: config)
         // Drag in visible workspace points, including temporary narrow views.
@@ -550,6 +549,9 @@ public final class EdgeWindowController: NSWindowController {
             surface.layoutSubtreeIfNeeded()
         }
         hasPlacement = true
+        // Only the committed native workspace owns the desktop-preview service.
+        // A render/refit must not reopen a hidden or geometrically suppressed board.
+        if display.interactionVisible { updateDesktopExposure() }
         if let window, window.isVisible, window.frame != previousFrame {
             placementDidChange?(screen.id, window.frame)
         }
@@ -695,27 +697,31 @@ public final class EdgeWindowController: NSWindowController {
         place(on: placement.screen, primary: placement.primary, content: placement.content)
     }
 
+    private func updateDesktopExposure() {
+        guard let id = display.id else { return }
+        let visible = display.interactionVisible && hasPlacement &&
+            appliedDomain == BuiltinCatalog.desktop && display.viewport?.workspaceSuppressed != true &&
+            display.pointer?.navigation?.dispatchAvailable != false
+        display.pointer?.windowPreviews?.setVisible(visible, on: id)
+    }
+
     private func updateInteraction(hidden: Bool) {
-        if let id = display.id {
-            let spaces = display.domainSelection.activeModuleID == BuiltinCatalog.desktop &&
-                (display.content == .full || display.content == .spacesOnly)
-            display.pointer?.windowPreviews?.setVisible(!hidden && spaces, on: id)
-        }
-        guard interactionHidden != hidden else { return }
+        let changed = interactionHidden != hidden
         interactionHidden = hidden
-        display.interactionVisible = !hidden
-        modules?.setInteractionHidden(hidden)
+        if changed { display.interactionVisible = !hidden }
+        updateDesktopExposure()
+        if changed { modules?.setInteractionHidden(hidden) }
     }
 
     /// Show the mounted surface only after a valid placement.
     public func presentIfNeeded() {
         guard host.isRunning, hasPlacement, presentationAllowed, !captureSuppressed,
               !permissionSettingsSuppressed, !host.configuration.surfaceHidden else { hide(); return }
-        updateInteraction(hidden: false)
-        if let window, !window.isVisible {
-            window.orderFront(nil)
-            if window.isVisible, let placement { placementDidChange?(placement.screen.id, window.frame) }
-        }
+        guard let window else { return }
+        let wasVisible = window.isVisible
+        if !wasVisible { window.orderFront(nil) }
+        updateInteraction(hidden: !window.isVisible)
+        if !wasVisible, window.isVisible, let placement { placementDidChange?(placement.screen.id, window.frame) }
     }
     public func hide() {
         clearRailGesture()

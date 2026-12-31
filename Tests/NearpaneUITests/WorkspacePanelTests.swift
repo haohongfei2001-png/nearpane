@@ -42,6 +42,52 @@ import Testing
         #expect(panel.window?.isVisible == false)
     }
 
+    @Test func desktopPreviewFollowsCommittedWorkspaceAndNotRawSelection() async throws {
+        _ = NSApplication.shared
+        let host = HostSession(store: MemoryConfigurationStore())
+        await host.start()
+        let preview = WindowContentPreview(), pointer = WorkspacePointerRegistry()
+        let lane = NativeSidebarNavigation()
+        pointer.windowPreviews = preview
+        pointer.navigation = lane
+        let panel = EdgeWindowController(host: host)
+        panel.usePointer(pointer)
+        defer { panel.removePlacement(); panel.close(); host.stop() }
+        let id = UUID().uuidString
+        let rect = SurfaceRect(width: 1440, height: 900)
+        let screen = ScreenGeometry(id: id, frame: rect, visibleFrame: rect)
+        panel.domainSelection.selectManually(BuiltinCatalog.desktop)
+        panel.place(on: screen, primary: id, content: .full)
+        #expect(!preview.visibleDisplays.contains(id))
+        panel.presentIfNeeded()
+        #expect(panel.window?.isVisible == true)
+        #expect(preview.visibleDisplays.contains(id))
+        let openGeneration = try #require(preview.visibilityGeneration[id])
+        // Repeated native placement is not a new presentation.
+        panel.place(on: screen, primary: id, content: .full)
+        panel.presentIfNeeded()
+        #expect(preview.visibilityGeneration[id] == openGeneration)
+
+        panel.place(on: screen, primary: id, content: .toolsOnly)
+        #expect(panel.domainSelection.activeModuleID == BuiltinCatalog.desktop)
+        #expect(!preview.visibleDisplays.contains(id))
+        let suppressedGeneration = try #require(preview.visibilityGeneration[id])
+        panel.presentIfNeeded()
+        #expect(preview.visibilityGeneration[id] == suppressedGeneration)
+
+        lane.setDispatchAvailable(false)
+        panel.place(on: screen, primary: id, content: .full)
+        panel.presentIfNeeded()
+        #expect(!preview.visibleDisplays.contains(id))
+        lane.setDispatchAvailable(true)
+        panel.place(on: screen, primary: id, content: .full)
+        panel.presentIfNeeded()
+        #expect(preview.visibleDisplays.contains(id))
+        panel.hide()
+        #expect(!preview.visibleDisplays.contains(id))
+        #expect(panel.domainSelection.activeModuleID == BuiltinCatalog.desktop)
+    }
+
     @Test func userMinimizeKeepsTheSamePanelVisibleAsAnEdgeRailAndCanExpandInPlace() async throws {
         let host = HostSession(store: MemoryConfigurationStore())
         await host.start()
