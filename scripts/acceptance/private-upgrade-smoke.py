@@ -255,6 +255,14 @@ def serve(work, source):
     servers[0].serve_forever(poll_interval=.2)
 
 
+def isolated_hosts(original):
+    # Keep the runner's bytes intact, with one unambiguous address and name
+    # per line. Never add an alias alongside a pre-existing production entry.
+    require(not re.search(rb"(?im)^[^#\n]*\bnearpane\.com\b", original),
+            "Runner already overrides the production hostname")
+    return b"127.0.0.1\tnearpane.com\n::1\tnearpane.com\n" + original
+
+
 class PrivateHTTPS:
     def __init__(self, smoke, feed, archive):
         self.smoke = smoke
@@ -267,9 +275,7 @@ class PrivateHTTPS:
         # changed; asserted recovery phases begin later with a manual download.
         self.set_transfer_mode("unavailable" if smoke.args.install_mode == "recovery" else "normal")
         self.original = HOSTS.read_bytes()
-        require(not re.search(rb"(?m)^[^#\n]*\bnearpane\.com\b", self.original),
-                "Runner already overrides the production hostname")
-        self.replacement = self.original.rstrip(b"\n") + b"\n127.0.0.1 nearpane.com # nearpane-isolated-qualification\n::1 nearpane.com # nearpane-isolated-qualification\n"
+        self.replacement = isolated_hosts(self.original)
         self.trusted = False
         self.routed = False
         self.proc = None

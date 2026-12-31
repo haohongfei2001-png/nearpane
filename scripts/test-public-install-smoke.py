@@ -211,6 +211,39 @@ class InstallationCandidateAdmission(unittest.TestCase):
                 driver.verify_installed_signatures(dict(root="/test", active="new", installedReceiptSHA256=dict.fromkeys(ids)))
                 self.assertEqual([args[1] for args, _ in verify.call_args_list], ids)
 
+    def test_finder_installation_is_bound_to_the_new_task_folder(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            driver = object.__new__(smoke.Smoke)
+            driver.work = Path(folder).resolve()
+            driver.app = driver.work / "Applications/Nearpane.app"
+            source = driver.work / "mount/Nearpane.app"
+            source.mkdir(parents=True)
+            driver.console_ready = True
+            driver.receipt = {}
+            def copy(label, args, **options):
+                self.assertEqual(args[0], "/usr/bin/osascript")
+                self.assertEqual(args[-3:], [source, driver.app.parent, driver.work / "Staging"])
+                self.assertIn("move stagedApp to installFolder without replacing", args[2])
+                self.assertIn("without replacing", args[2])
+                driver.app.mkdir()
+                return SimpleNamespace(returncode=0, stdout=str(driver.app).encode())
+            driver.run = copy
+            with patch.dict(smoke.os.environ, RUNNER_ENVIRONMENT="self-hosted"):
+                with self.assertRaises(ValueError):
+                    driver.copy_from_disk_image(source)
+            with patch.dict(smoke.os.environ, RUNNER_ENVIRONMENT="github-hosted"):
+                with self.assertRaises(ValueError):
+                    driver.copy_from_disk_image(driver.work)
+                driver.app.parent.symlink_to(driver.work)
+                with self.assertRaises(ValueError):
+                    driver.copy_from_disk_image(source)
+                driver.app.parent.unlink()
+                driver.copy_from_disk_image(source)
+                self.assertEqual(driver.receipt["installMethod"], "Finder")
+                with self.assertRaises(FileExistsError):
+                    driver.copy_from_disk_image(source)
+
     def test_native_copy_proof_receives_the_same_fixed_version_and_build(self):
         driver = smoke.Smoke.__new__(smoke.Smoke)
         driver.args, driver.session = self.args, Path("install-session")
