@@ -182,8 +182,17 @@ class Lifecycle(u.Upgrade):
         self.normal_open = opened
         require(sample["pid"] == self.receipt["runtimeCopies"][0]["pid"], "Unverified sample PID")
         self.passed("firstOpenToEnabledNavigationUpperBound", **sample)
-        self.launch("reopen", require_window=False)
-        self.check_note("persistedEditOnReopen")
+        self.normal_open = measured_open
+        times = []
+        for n in range(1, 4):
+            sample.clear()
+            require(self.launch(f"reopen{n}", require_window=True) == self.baseline_profile, "Profile changed")
+            require(sample["pid"] == self.active_identity["pid"], "Wrong live process")
+            times.append(sample["elapsedMs"])
+            self.check_note(f"persistedEditOnReopen{n}")
+        self.normal_open = opened
+        self.passed("threeReopensToEnabledNavigationUpperBound", samplesMs=times,
+                    medianMs=sorted(times)[1], slowestMs=max(times), includesLaunchServicesAndAX=True)
         self.receipt["status"] = "PASS_SCOPED_COLD"
 
 def main():
