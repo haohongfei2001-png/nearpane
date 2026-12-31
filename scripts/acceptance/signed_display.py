@@ -14,7 +14,22 @@ def run(case, u):
     source = Path(__file__).with_name("signed-cover.swift")
     case.receipt.update(chartDriver=u.install.digest(source))
     case.run("compile_chart",["xcrun","swiftc",source,"-o",cover],timeout=100)
+    # Separate ordinary signed launch from an authorized runner-process launch.
+    # No TCC writes, profile overrides, debug code, or private launch arguments.
+    import time
+    previous=case.normal_open
+    children=[]
+    def from_runner(label):
+        when=time.time()
+        children.append(subprocess.Popen([case.app/"Contents/MacOS/NearpaneHost"],
+            env={k:v for k,v in os.environ.items() if k not in ("GH_TOKEN","GITHUB_TOKEN")},
+            stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL))
+        return when
+    case.normal_open=from_runner
+    case.receipt.update(launchMethod="Direct signed executable from hosted Actions worker, no change to TCC")
     profile=case.launch("first",require_window=True)
+    require(children[0].pid==case.active_identity["pid"], "Wrong runtime")
+    case.normal_open=previous
     case.verify_installed_signatures(profile)
     root=Path(profile["root"])/"generations"/profile["active"]/"Riftlet"
     camera="nearpane-domain-com.holdsnow.nearpane.riftlet"
@@ -23,7 +38,7 @@ def run(case, u):
     def names():
         return sorted(set(n["id"] for n in case.tree() if n.get("id","").startswith(("tray-","nearpane-domain-","main-nav-","settings-nav-","sidebar-"))))
     def images():
-        return {p for p in root.rglob("*") if p.is_file() and not p.is_symlink() and
+        return {p for p in (root/"media").glob("*") if p.is_file() and not p.is_symlink() and
                 root.resolve() in p.resolve().parents and p.suffix.lower()==".png"}
     def click(ident):
         until(lambda:case.node(ident),6,"Missing "+ident)
@@ -37,6 +52,10 @@ def run(case, u):
         if not case.node(camera) and case.node("nearpane-domain-more"):
             click("nearpane-domain-more")
         click(camera)
+    if case.node("tray-camera-entry"):
+        click("tray-camera-entry")
+    case.receipt["afterCamera"]=names()
+    case.save()
     click(full)
     until(lambda:case.node(cancel),5,"No active selector")
     case.passed("realFullDisplaySelector",controls=names())
@@ -50,13 +69,16 @@ def run(case, u):
         require(proof.returncode==0 and child.poll() is None,"No verified full display, stopping before commit")
         code,obs=case.control("pointer",point=meta["point"])
         require(code==0 and obs.get("inputPosted"),"Selector did not own the click")
-        until(lambda:not case.node(cancel),10,"Capture mode active after click")
+
         until(lambda:images()-before,12,"No new PNG")
         time.sleep(0.8)
         require(child.poll() is None,"Lost authored chart")
     finally:
         if child.poll() is None: child.terminate()
         child.wait(timeout=6)
+    require(case.node(cancel),"Missing continuous capture after one shot")
+    click(cancel)
+    until(lambda:not case.node(cancel),6,"Cancel did not end capture")
     def verified(items):
         found=[]
         for image in items:
@@ -71,6 +93,7 @@ def run(case, u):
     require(data["matches"]==16 and data["pixels"]==meta["size"],"Chart mismatched")
     case.passed("realFullDisplayCapture",sha256=digest,**data)
     case.terminate("saved")
+    require(children[0].wait(timeout=5)==0,"Direct process exit")
     case.launch("reread",require_window=False)
     require(verified(images()-before)==found,"Full display screenshot lost or duplicated")
     case.terminate("closed")
