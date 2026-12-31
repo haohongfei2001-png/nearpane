@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "version": "0.0.24",
+  "build": 149,
+  "sourceRevision": "da3c0bea319958d6f3bc9835824c507f446faa7a",
+  "executableSHA256": "e3f1151527736f70043a7806ae764039a21bf97c5bd4b454c1dfe1dd21fd7b0c",
+  "prepublicationCheck": {
+    "result": "HOLD",
+    "firstIncomplete": "real_artwork_and_lyrics",
+    "checks": {
+      "application_automatic_update": "PARTIAL",
+      "clean_install": "PASS",
+      "combined_modules": "NOT_RUN",
+      "continuous_notebook_input_and_recovery": "PARTIAL",
+      "first_launch_no_unrelated_permissions": "PASS",
+      "four_edges_light_dark": "NOT_RUN",
+      "host_avoidance_disable_and_nonblocking_exit": "PARTIAL",
+      "module_disable_delete_reinstall": "PARTIAL",
+      "multiple_attachments_and_drag": "NOT_RUN",
+      "no_unreleased_services_and_resource_health": "NOT_RUN",
+      "permission_deny_reauthorize_recover": "NOT_RUN",
+      "real_artwork_and_lyrics": "PARTIAL",
+      "real_browser_attachment": "NOT_RUN",
+      "real_music_pause_resume_seek_switch_exit": "PASS",
+      "real_music_playback": "PASS",
+      "restart_and_data_preservation": "PARTIAL",
+      "riftlet_offline_install": "PARTIAL",
+      "system_screenshot_collection": "PARTIAL",
+      "website_download_readback": "NOT_RUN"
+    },
+    "evidenceSHA256": "d94b73261cdcbba49458e2b510565681dce7122f7e50d31d1412a41fdc9df6b1"
+  },
+  "signedObservations": [
+    {
+      "run": 52971093442,
+      "result": "PASS_SCOPED_MUSIC",
+      "sha256": "36bc8017a6c1dede7e1b4320cf7831f3f6e2d7c73e2e58444898eae220562057"
+    },
+    {
+      "run": 52966421279,
+      "result": "PASS_SCOPED_BASE",
+      "sha256": "6365749fa44e2dbf931aa78bf4a2dcbb9b3eb71846181f9bd4496c675242261c"
+    },
+    {
+      "run": 52965957425,
+      "result": "PASS",
+      "sha256": "30105d07cff0b4c15de7d3b0494ef640319e42c722a60f9e1f50d096e0708640"
+    },
+    {
+      "run": 52969204055,
+      "result": "PASS_SCOPED_DRAFT_SEARCH",
+      "sha256": "4968833ed3211e09d988aaa165aecf0b68515cccd5a42f5ec8c27b311c895571"
+    },
+    {
+      "run": 52965933692,
+      "result": "PASS_SCOPED_IME",
+      "sha256": "e5368f98a204b60924d6b4c33b1fe31f4e98acee7446ac9474ccb633062d7f55"
+    },
+    {
+      "run": 52969219117,
+      "result": "PASS_SCOPED_MODULES",
+      "sha256": "5d41d9f7e8bf92b63b35e76bb1f185570465607956e021d8c6e875224040fce0"
+    },
+    {
+      "run": 52965964819,
+      "result": "PASS_SCOPED_MUSIC",
+      "sha256": "6e6afdd9883329dd110e33b48a8b3526ebd9326fc743ef529edbadbd142cb7c5"
+    },
+    {
+      "run": 52965949338,
+      "result": "PASS_SCOPED_ONBOARDING",
+      "sha256": "5a44a49dedd7d2fb65798d5ee4ad540b0ad6bb172d5a8e8a1333e4af41c32c54"
+    },
+    {
+      "run": 52969607651,
+      "result": "PASS_SCOPED_PASTE",
+      "sha256": "7f0dfeabab8acb63add1a285efe6c32d1d106aef80fd86af05a4334e30055e0b"
+    },
+    {
+      "run": 52965942334,
+      "result": "PASS_SCOPED_TASKS",
+      "sha256": "d9c9386f029256a6e613534837dba0fecd5befc4a6cfadac8c9f64a36c147888"
+    },
+    {
+      "run": 52965938955,
+      "result": "PASS_SCOPED_UNDO",
+      "sha256": "14a7959cf5f3878d9dfb728775afabd41aa66e9f7ad268637075c609d601cc38"
+    },
+    {
+      "run": 52965951891,
+      "result": "PASS_SCOPED_WRITING",
+      "sha256": "4add10f3cac663998fba6a3c0213e6166189c3d56c8f4738f43617234754d4cf"
+    }
+  ],
+  "draftAssetVerification": {
+    "sha256": {
+      "Nearpane-0.0.24-149-lyrics.zip": "95ae7bdae983a715f701eaec20f598fecf6921b94e3940d37d6bb652c7c2ba6a",
+      "Nearpane-0.0.24-149-riftlet.zip": "c9b99d670b1eb1667ec8a46871206b55205706fc2ed3c84ff70538daf56649a0",
+      "published-modules-pin.json": "4360e4f611ff346d55641d0d4a9de13d1707a2829c659c604595980dc0c55023",
+      "Nearpane-0.0.24-149-arm64.dmg": "61942f9e386c8d5ffbeda558534efaecf6dde52e3ece6d4175a1b85db5699968",
+      "Nearpane-0.0.24-149-arm64.zip": "ecb907531c8305a53980ed60ea4f2ac7d355132658cd5c1351cab41e95ff719c"
+    },
+    "method": "GitHub asset sizes and digests checked against the signed local package and module pin."
+  },
+  "previousFeedSHA256": "4f1d2e8969bbdfa85431aff1598fa0aa63d33fb2f87496ebb7fa9f2c6f047896"
+}

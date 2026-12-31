@@ -4,9 +4,9 @@ Nearpane 是 macOS 桌面伴随式工作台。在主应用旁记事、处理待�
 
 ## 使用与发行
 
-当前正式版为 [0.0.24（149）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.24)，适用于 Apple 芯片 Mac 和 macOS 26 或更高版本。可从[官网](https://nearpane.com/)下载。
+当前正式版为 [0.0.24（149）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.24)，适用于 Apple 芯片 Mac 和 macOS 26 或更高版本。可在应用内检查更新或从[官网](https://nearpane.com/)下载。
 
-本次按已验证的安装与升级范围发行，完整产品验收尚未完成。分阶段推送尚未开启。升级前请先备份并保存重要草稿。[安装与升级](docs/release/0.0.24/INSTALL.md) · [验收范围与公开下载校验](docs/release/0.0.24/DOWNLOAD.json) · [发行源码](https://github.com/haohongfei2001-png/nearpane/commit/da3c0bea319958d6f3bc9835824c507f446faa7a)
+本次按已核验的安装和升级范围分阶段推送，完整产品验收尚未完成。升级前请先备份并保存重要草稿。[安装与升级](docs/release/0.0.24/INSTALL.md) · [验收范围](docs/release/0.0.24/UPDATE-RELEASE.json) · [成品与更新源](docs/release/0.0.24/PUBLICATION.json) · [发行源码](https://github.com/haohongfei2001-png/nearpane/commit/da3c0bea319958d6f3bc9835824c507f446faa7a)
 
 上一正式版为 [0.0.23（147）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.23)。回退前请先备份资料。
 
