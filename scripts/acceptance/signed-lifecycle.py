@@ -15,8 +15,8 @@ spec = importlib.util.spec_from_file_location("upgrade", HERE / "private-upgrade
 u = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(u)
 install, require, until = u.install, u.require, u.until
-SOURCE = "6d60e1f6949c560ecb93375be4791ff022e340ca"
-EXE = "1a4dbcc7bdd2beed499df93df776b6982258d55c27950f084e23691292e4e34d"
+SOURCE = "4ae3ddbe4eb5d5edcc19d7f87f44826eeec9764c"
+EXE = "e7a51e7ad1c02509c3d3fbfdc011408b1e158c87ca2e15c301153f58dbde6b9e"
 u.MARKER = "NEARPANE_149_READBACK_28361"
 
 
