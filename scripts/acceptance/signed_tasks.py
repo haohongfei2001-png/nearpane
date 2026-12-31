@@ -3,7 +3,7 @@ import json, time, uuid
 import subprocess
 
 
-def run(case,u):
+def run(case,u,paste=False):
     u.hosted()
     require,until=u.require,u.until
     case.prepare()
@@ -50,7 +50,7 @@ def run(case,u):
     until(pair,8,"Expected two views of one task")
     verify(text)
     case.passed("sameTaskInBothEditors",areas=[n["frame"] for n in pair()])
-    for i,(op,front) in enumerate((o,f) for o in ('delete','cut','replace') for f in [True,False]):
+    for i,(op,front) in enumerate([] if paste else (o,f) for o in ('delete','cut','replace') for f in [True,False]):
         select(0)
         key(123,cmd)
         key(124,shift)
@@ -95,7 +95,7 @@ def run(case,u):
         key(124,shift)
         require(pair()[which].get("selectedRange")==[1,1],"Unable to select the middle character")
     outcomes=[]
-    for modifier in [0,1<<19]:
+    for modifier in ([0] if paste else [0,1<<19]):
         select(0)
         key(0,cmd)
         action("type",identifier=ident,text="甲乙丙")
@@ -109,6 +109,30 @@ def run(case,u):
         action("pointer",point=[frame[0]+frame[2]//2,frame[1]+12])
         until(lambda:pair()[0].get("AXFocused") and not pair()[1].get("AXFocused"),5,"Title click did not restore the original editor")
         before=pair()[0].get("selectedRange")
+        if paste:
+            subprocess.run(["/usr/bin/pbcopy"], input="新".encode(),check=True)
+            key(9,cmd)
+            time.sleep(.3)
+            require(all(n.get("value")=="甲丁丙" for n in pair()),"Stale paste retargeted after external replacement")
+            require(subprocess.check_output(["/usr/bin/pbpaste"],env={"LC_ALL":"en_US.UTF-8"})=="新".encode(),"Changed clipboard on refusal")
+            case.passed("stalePasteRetainsTextAndClipboard")
+            # Explicit repositioning should immediately allow paste.
+            select(0)
+            key(124,cmd)
+            key(123)
+            require(pair()[0].get("selectedRange")==[2,0],"Wrong explicit paste caret")
+            key(9,cmd)
+            verify("甲丁新丙")
+            key(6,cmd)
+            verify("甲丁丙")
+            case.passed("explicitPasteOnceUndo")
+            select_middle(0)
+            key(9,cmd)
+            verify("甲新丙")
+            key(6,cmd)
+            verify("甲丁丙")
+            case.passed("selectedReplaceUndo")
+            break
         key(51,modifier)
         time.sleep(.3)
         result=[r.get("value") for r in pair()]
@@ -134,6 +158,10 @@ def run(case,u):
     require(case.notebook().get("value")==u.MARKER,"Unrelated note was altered")
     case.terminate("after-readback")
     case.passed("reopensWithExactTask",actual=stored)
-    require(all(i["after"]==["甲丁丙","甲丁丙"] for i in outcomes),"Selection replaced in peer permitted a stale delete")
+    if paste:
+        require(case.receipt["checks"]["selectedReplaceUndo"]=="PASS","No paste trial")
+        case.receipt.update(status="PASS_SCOPED_PASTE",scope="Two surfaces and one same-document stale paste, then explicit repositioning, paste, selection replacement, undo and reopen.")
+        return
+    require(len(outcomes)==2 and all(i["after"]==["甲丁丙","甲丁丙"] for i in outcomes),"Selection replaced in peer permitted a stale delete")
     case.passed("noStaleDeleteOrWordDeleteAfterFullPeerSync")
     case.receipt.update(status="PASS_SCOPED_TASKS",scope="Duplicate task prepended and appended, delete, undo, replace peer selection, delete and word-delete across windows, persisted result.")
