@@ -50,7 +50,8 @@ def run(case,u,paste=False):
     until(pair,8,"Expected two views of one task")
     verify(text)
     case.passed("sameTaskInBothEditors",areas=[n["frame"] for n in pair()])
-    for i,(op,front) in enumerate([] if paste else (o,f) for o in ('delete','cut','replace') for f in [True,False]):
+    operations=[] if paste else [(o,f) for o in ('delete','cut','replace') for f in [True,False]]
+    for i,(op,front) in enumerate(operations):
         select(0)
         key(123,cmd)
         key(124,shift)
