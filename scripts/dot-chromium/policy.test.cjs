@@ -288,8 +288,9 @@ test('active login panes get native editing without relaxing voice eligibility o
   const run = code => require('node:vm').runInContext(code, context)
   const field = { isConnected:true, matches: () => true, contains: node => node === field }
   const events = new EventTarget()
+  events.location = new URL('https://auth.openai.com/login')
   const isolated = require('node:vm').createContext({
-    window:events, AbortController,
+    window:events, AbortController, URL,
     document:{activeElement:field, hasFocus:()=>true, elementFromPoint:()=>field}
   })
   context.evaluate = async (world, [{code}]) => {
@@ -1815,7 +1816,7 @@ test('a delayed native paste cannot follow focus, a remount, input or compositio
   const guard = require('./question-row.cjs').pasteGuard((scope, type, fn, capture) => {
     assert.equal(capture, true)
     handlers[type] = fn
-  }, {}, field => focused === field && field === current)
+  }, {location:new URL('https://chatgpt.com/dots')}, field => focused === field && field === current)
   const paste = target => {
     let prevented = false, stopped = false
     handlers.paste({isTrusted:true, target, preventDefault(){ prevented = true }, stopImmediatePropagation(){ stopped = true }})
@@ -1836,6 +1837,35 @@ test('a delayed native paste cannot follow focus, a remount, input or compositio
   guard.request(a)
   handlers.focusout()
   assert.equal(guard.consume(), false)
+})
+
+test('menu paste follows the bound conversation even when the page reuses the focused field', () => {
+  const { bindMenu, pasteGuard } = require('./question-row.cjs')
+  const field = { isConnected:true, matches:()=>true, contains:node=>node === field }
+  const events = {}
+  const window = { addEventListener(type, callback) { events[type] = callback } }
+  const renderer = require('node:vm').createContext({
+    window, AbortController, URL,
+    document:{ activeElement:field, hasFocus:()=>true, elementFromPoint:()=>field }
+  })
+  const paste = () => {
+    let prevented = false, stopped = false
+    events.paste({ isTrusted:true, target:field, preventDefault(){ prevented = true },
+      stopImmediatePropagation(){ stopped = true } })
+    assert.equal(stopped, prevented)
+    return !prevented
+  }
+  for (const [route, allowed] of [['/dots?id=b', false], ['/dots/other', false],
+     ['/dots?id=a&message_id=anchor#reply', true]]) {
+    window.location = new URL('https://chatgpt.com/dots?id=a')
+    assert.equal(require('node:vm').runInContext(`(${bindMenu})(1,0,0,${pasteGuard})`, renderer), true)
+    assert.equal(renderer.dotMenu.consume('paste'), true)
+    // Navigation after the host has issued the native command and before Chromium delivers it.
+    window.location = new URL(route, window.location)
+    assert.equal(paste(), allowed, route)
+    assert.equal(paste(), true, 'a subsequent native gesture is independent')
+    renderer.dotMenu.cancel()
+  }
 })
 
 test('the explicit paste gesture stays in the active and focused Dot document', async () => {

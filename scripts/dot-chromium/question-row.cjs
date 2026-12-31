@@ -105,6 +105,10 @@ exports.styles = `
 // Run in the isolated document. Do not read clipboardData or retain a copy.
 // The host's focus check cannot distinguish two editors in the same frame.
 exports.pasteGuard = function pasteGuard(listen, scope, valid) {
+  // One SPA editor can survive a switch of conversation. Ignore transient
+  // message anchors and use the same identity as the compact question row.
+  const routeKey = () => scope.location.pathname + '?' + (new URL(scope.location.href).searchParams.get('id') || '')
+  const matches = target => target.route === routeKey() && valid(target.field)
   let request, delivery
   const invalidate = () => {
     request = undefined
@@ -118,20 +122,21 @@ exports.pasteGuard = function pasteGuard(listen, scope, valid) {
     const current = delivery
     delivery = undefined
     if (current.invalid ||
-        !current.field.contains(event.target) || !valid(current.field)) {
+        !current.field.contains(event.target) || !matches(current)) {
       event.preventDefault()
       event.stopImmediatePropagation()
     }
   }, true)
   return {
-    request(field) { request = field },
+    routeKey,
+    request(field) { request = { field, route:routeKey() } },
     invalidate,
     cancel() { request = delivery = undefined },
     consume(command = 'paste') {
-      const field = request
+      const target = request
       request = undefined
-      if (!field || !valid(field)) return false
-      if (command === 'paste') delivery = {field}
+      if (!target || !matches(target)) return false
+      if (command === 'paste') delivery = target
       return true
     }
   }
@@ -207,7 +212,6 @@ exports.mount = function mountQuestionRow(enabled, guardPaste) {
   more.setAttribute('aria-label','更多操作')
   let pane, field, footer, log, list, spacer, route
   let tools = false, composing = false, frame, pasteReady
-  const routeKey = () => location.pathname + '?' + (new URL(location.href).searchParams.get('id') || '')
   const size = matchMedia('(min-width: 176px) and (min-height: 96px)')
   const empty = () => !field.textContent.trim() && !field.querySelector('img,video,[contenteditable=false]')
   const stopSelector = 'button:is([data-testid*="stop" i],[aria-label*="停止"],[aria-label^="stop" i],[title^="stop" i],[title*="停止"])'
@@ -266,8 +270,9 @@ exports.mount = function mountQuestionRow(enabled, guardPaste) {
   }
   const pasteGuard = guardPaste(listen, window, target =>
     target === field && field.isConnected && field.isContentEditable && document.hasFocus() &&
-    document.activeElement === field && routeKey() === route && empty() && !composing && !busy() &&
+    document.activeElement === field && empty() && !composing && !busy() &&
     inEditor(window.getSelection()))
+  const { routeKey } = pasteGuard
   globalThis.consumeDotPaste = pasteGuard.consume
   globalThis.cancelDotPaste = pasteGuard.cancel
   function release() {
