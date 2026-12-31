@@ -12,7 +12,7 @@ import Testing
         func updateNSView(_ view: NSView, context: Context) { read(context.environment.colorScheme) }
     }
 
-    @Test func glassFollowsItsWindowUnlessExplicitlySelectedAndNeverMovesTheSidebar() async throws {
+    @Test func legacyDisplaysKeepTheirValuesUntilTheFirstGlobalChange() async throws {
         let a = ScreenGeometry(id: "left", frame: .init(width: 1440, height: 900),
                                visibleFrame: .init(width: 1440, height: 900))
         let b = ScreenGeometry(id: "right", frame: .init(x: 1440, width: 1280, height: 800),
@@ -27,32 +27,37 @@ import Testing
         let host = HostSession(store: store, includeSampleModules: false)
         await host.start()
         defer { host.stop() }
-        func resolve(_ screens: [ScreenGeometry], window: String, chosen: String = "") -> GlassEditDisplay {
-            GlassEditDisplay(screens: screens, windowID: window,
-                             preferredID: host.configuration.preferredDisplayID, chosenID: chosen)
-        }
-        let auto = resolve([a, b], window: b.id)
-        #expect(auto.target == b && auto.sidebar == a)
-        #expect(auto.name(a) != auto.name(b))
-        #expect(resolve([a, b], window: a.id).target == a)
-        let selected = try #require(resolve([a, b], window: b.id, chosen: a.id).target)
-        #expect(selected == a)
-        #expect(resolve([b], window: b.id, chosen: a.id).target == nil)
-        #expect(resolve([b, a], window: b.id, chosen: a.id).target == a)
-        #expect(resolve([b], window: b.id).target == b)
-        #expect(resolve([], window: b.id).target == nil)
+        #expect(host.savedGlass(on: a.id).overallTransparency == 11)
+        #expect(host.savedGlass(on: b.id).overallTransparency == 73)
+        #expect(host.savedGlass(on: "new").overallTransparency == 11)
         var draft = PanelGlassSettings()
         draft.overallTransparency = 48
-        host.previewGlass(draft, on: selected.id)
+        host.previewGlass(draft)
+        for id in [a.id, b.id, "new"] {
+            #expect(host.panelPresentationSettings(on: id).glass == draft)
+        }
+        #expect(store.value.paneAppearance.glass == nil)
+        host.previewGlass(nil)
+        #expect(host.panelPresentationSettings(on: a.id).glass.overallTransparency == 11)
         #expect(host.panelPresentationSettings(on: b.id).glass.overallTransparency == 73)
-        #expect(host.panelPresentationSettings(on: a.id).glass.overallTransparency == 48)
-        host.previewGlass(nil, on: selected.id)
-        let saved = await host.updateDisplaySettings(id: selected.id) { $0.glass.overallTransparency = 51 }
-        #expect(saved)
-        #expect(store.value.preferredDisplayID == a.id)
-        #expect(store.value.displays[a.id]?.glass.overallTransparency == 51)
-        #expect(store.value.displays[b.id]?.glass.overallTransparency == 73)
-        #expect(resolve([a, b], window: b.id).target == b)
+        await host.updatePaneAppearance { $0.glass = draft }
+        let saved = try JSONEncoder().encode(store.value)
+        let restored = try JSONDecoder().decode(HostConfiguration.self, from: saved).validated()
+        #expect(restored.preferredDisplayID == a.id)
+        #expect(restored.displays[a.id]?.glass.overallTransparency == 11)
+        #expect(restored.displays[b.id]?.glass.overallTransparency == 73)
+        let next = HostSession(store: MemoryConfigurationStore(restored), includeSampleModules: false)
+        await next.start()
+        defer { next.stop() }
+        for id in [a.id, b.id, "new"] {
+            #expect(next.panelPresentationSettings(on: id).glass == draft)
+        }
+        await next.updatePaneAppearance { $0.glass = PanelGlassSettings() }
+        #expect(next.savedGlass(on: a.id) == PanelGlassSettings())
+        #expect(next.savedGlass(on: b.id) == PanelGlassSettings())
+        var invalid = restored
+        invalid.paneAppearance.glass?.overallTransparency = 101
+        #expect(throws: ConfigurationError.invalid) { try invalid.validated() }
     }
 
     @Test func followSystemRestoresTheInheritedSchemeOnTheSamePanel() throws {

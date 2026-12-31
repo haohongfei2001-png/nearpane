@@ -393,8 +393,8 @@ public final class EdgeWindowController: NSWindowController {
     }
 
     func usePointer(_ registry: WorkspacePointerRegistry) { display.pointer = registry }
-    func refreshGlass(on id: String) {
-        guard let placement, placement.screen.id == id else { return }
+    func refreshGlass(on id: String?) {
+        guard let placement, id == nil || placement.screen.id == id else { return }
         place(on: placement.screen, primary: placement.primary, content: placement.content)
     }
     public func place(on screen: ScreenGeometry, primary: String, content: PanelContent) {

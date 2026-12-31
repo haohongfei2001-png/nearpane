@@ -30,6 +30,16 @@ BACKGROUND_SCOPES = (
     "ApplicationTerminationPreparationTests/independentWindowFailureCannotBeOverwrittenByAnOrdinaryRecovery",
     "ApplicationTerminationPreparationTests/aRealFailureNamesItsPhaseAndACommittedAttemptHasNoLateTimeout",
     "TrayDomainTests/futureScreenshotIndexRejectsBothOpenPathsAndPreservesTheOriginal",
+    "PaneAppearanceTests",
+    "PanelGlassSettingsTests",
+    "HostedCaptureProofTests",
+    "ProductPermissionsTests/revocationAndGrantAreLiveAndDoNotChangeModuleRequirements",
+    "ProductPermissionsTests/liveGrantReusesPermissionEvenWhenButtonWasDrawnBeforeGrant",
+    "ProductPermissionsTests/repeatedActionUsesSettingsInsteadOfRequestingSameGrantAgain",
+    "ProductPermissionsTests/stoppingDuringPermissionReadCannotPresentNativePrompt",
+    "SidebarVisualV2RenderTests/captureModesRetainAnInterruptedVoiceStopWithoutALiveMark",
+    "SidebarVisualV2RenderTests/sidebarReadingPairKeepsTheSameScaleAndFrame",
+    "SidebarVisualV2RenderTests/translationUsesTheSelectionDisplayAndForcedAppearance",
 )
 BACKGROUND = "|".join(BACKGROUND_SCOPES)
 DEFERRED = 78

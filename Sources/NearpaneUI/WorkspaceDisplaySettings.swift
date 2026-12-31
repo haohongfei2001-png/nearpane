@@ -21,8 +21,6 @@ public struct WorkspaceDisplaySettings: View {
     let stillCurrent: (ScreenGeometry) -> Bool
     let scope: DisplaySettingsScope
     let previewExposure: SettingsPreviewExposure?
-    let windowDisplayID: String?
-    @ViewState private var chosen = ""
 
     // Historical acceptance callers remain source-compatible; old element-size
     // arguments no longer expose controls or override product defaults.
@@ -30,19 +28,15 @@ public struct WorkspaceDisplaySettings: View {
                 dismiss: @escaping (String) -> Void, initialMetric: DisplayMetric = .panelWidth,
                 stillCurrent: @escaping (ScreenGeometry) -> Bool = { _ in true },
                 previewExposure: SettingsPreviewExposure? = nil, voiceCompact: Bool = false,
-                trayRows: Int = 0, lyricsHeight: Double = 0, scope: DisplaySettingsScope = .global,
-                windowDisplayID: String? = nil) {
+                trayRows: Int = 0, lyricsHeight: Double = 0, scope: DisplaySettingsScope = .global) {
         self.host = host; self.screens = screens; self.request = request; self.dismiss = dismiss
         self.stillCurrent = stillCurrent; self.scope = scope
         self.previewExposure = previewExposure
-        self.windowDisplayID = windowDisplayID
     }
 
     public var body: some View {
         if scope == .global {
-            PaneAppearanceSettings(host: host, display: GlassEditDisplay(screens: screens, windowID: windowDisplayID,
-                preferredID: host.configuration.preferredDisplayID, chosenID: chosen),
-                choose: { chosen = $0 }, stillCurrent: stillCurrent, previewExposure: previewExposure)
+            PaneAppearanceSettings(host: host, fallbackDisplay: screens.first?.id, previewExposure: previewExposure)
         } else {
             ModuleTextSizeSettings(host: host, screens: screens, scope: scope, stillCurrent: stillCurrent)
         }

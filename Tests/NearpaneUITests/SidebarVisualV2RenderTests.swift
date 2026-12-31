@@ -6,6 +6,7 @@ import Testing
 import NearpaneCore
 @testable import NearpaneUI
 @testable import NearpaneVoice
+@testable import NearpaneTray
 @testable import SaytileKit
 
 /// Native component rendering in isolated NSHostingViews. AX fixtures are
@@ -143,12 +144,12 @@ struct SidebarVisualV2RenderTests {
         defer { host.stop() }
         var glass = PanelGlassSettings()
         glass.overallTransparency = 62
-        host.previewGlass(glass, on: "selection")
+        host.previewGlass(glass)
         let result = TranslationResultContent(text: "湖岸 · lakeshore", request: UUID(), host: host,
                                               displayID: "selection")
         #expect(result.glass == glass)
         #expect(TranslationResultContent(text: "", request: UUID(), host: host,
-                                         displayID: "another").glass != glass)
+                                         displayID: "another").glass == glass)
         let size = CGSize(width: 280, height: 70)
         let (panel, view) = try await mounted(result, size: size, dark: !dark)
         defer { panel.close() }
@@ -1362,15 +1363,18 @@ struct SidebarVisualV2RenderTests {
         await voice.waitForTransition()
         defer { voice.stop() }
         for count in 2...5 {
-            let grid = WorkbenchButtonGrid(count: count, horizontal: false, thickness: 68, captureIndex: 0)
+            let grid = WorkbenchButtonGrid(count: count, horizontal: true,
+                thickness: Double(count) * WorkbenchButtonGrid.railPitch + 8, captureIndex: 0)
             let keyCount = grid.frames.count
+            #expect(keyCount == max(3, count))
+            if count == 2 { #expect(grid.height == 124 && grid.frames.allSatisfy { $0.height == 36 }) }
             await voice.toggle(requestPermission: false)
             let device = try #require(input)
             let live = CaptureVoiceControl(voice: voice, slot: 1, keyCount: keyCount)
-            #expect(live.stopTitle == "暂停收音" && voice.isListening)
+            #expect(live.stopTitle == "暂停收音" && voice.isListening && live.status == "正在收音")
             device.changed(.interrupted("设备断开"), 0, nil)
             let paused = CaptureVoiceControl(voice: voice, slot: 1, keyCount: keyCount)
-            #expect(paused.stopTitle == "停止自动恢复收音" && !voice.isListening)
+            #expect(paused.stopTitle == "停止自动恢复收音" && !voice.isListening && paused.status == "收音中断")
             #expect(paused.reservedSlot == (keyCount >= 4 ? 1 : nil))
             #expect(paused.reservedSlot == live.reservedSlot)
             let overflow = CaptureVoiceControl(voice: voice, slot: nil, keyCount: keyCount)
@@ -1379,9 +1383,49 @@ struct SidebarVisualV2RenderTests {
             device.changed(.listening, 0, nil)
             #expect(voice.capture == .paused && !voice.isListening)
             let stopped = CaptureVoiceControl(voice: voice, slot: 1, keyCount: keyCount)
-            #expect(stopped.stopTitle == nil && stopped.reservedSlot == nil)
+            #expect(stopped.stopTitle == nil && stopped.reservedSlot == nil && stopped.status.isEmpty)
             #expect(device.pauseCount == count - 1)
         }
+    }
+
+    @Test(arguments: [false, true])
+    func compactCaptureRailKeepsAllThreeKeysWhenPausingVoice(interrupted: Bool) async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SaytileStore(directory: root)
+        var input: V2RenderVoiceInput?
+        let voice = VoiceModule(openStore: { store }, makeInput: { _, changed in
+            let device = V2RenderVoiceInput(changed)
+            input = device
+            return device
+        })
+        try voice.start()
+        defer { voice.stop() }
+        await voice.waitForTransition()
+        await voice.toggle(requestPermission: false)
+        let device = try #require(input)
+        if interrupted { device.changed(.interrupted("设备断开"), 0, nil) }
+
+        let grid = WorkbenchButtonGrid(count: 2, horizontal: true, thickness: 124, captureIndex: 0)
+        let tray = TrayModule { _, _ in throw CancellationError() }
+        let rail = TrayCaptureModeBoard(module: tray, grid: grid).controls(selected: .window)
+            .modifier(CaptureVoiceControl(voice: voice, slot: 1, keyCount: grid.frames.count))
+            .accessibilityIdentifier("capture-rail")
+        let (panel, _) = try await mounted(rail, size: CGSize(width: 68, height: 124), publishAccessibility: true)
+        defer { panel.close() }
+        let keys: Set<String> = ["tray-capture-cancel", "tray-capture-mode-region", "tray-capture-mode-fullScreen"]
+        let nodes = try await accessibility(in: panel, requiring: keys.union(["capture-rail"]))
+        #expect(keys.isSubset(of: Set(nodes.compactMap { $0.accessibilityIdentifier() })))
+        let group = try #require(nodes.first { $0.accessibilityIdentifier() == "capture-rail" })
+        let value = V2AccessibilityNode.objectValue(group.object, "accessibilityValue") as? String
+        #expect(value == (interrupted ? "收音中断" : "正在收音"))
+        try await performVoiceAction(interrupted ? "停止自动恢复收音" : "暂停收音", in: panel, on: "capture-rail")
+        let end = ContinuousClock.now.advanced(by: .seconds(1))
+        while (voice.canPauseFromButtonBoard || voice.busy) && ContinuousClock.now < end {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        device.changed(.listening, 0, nil)
+        #expect(device.pauseCount == 1 && voice.capture == .paused && !voice.canPauseFromButtonBoard)
     }
 
     @Test func failedAndBriefArchivePlaybackNoticesStayVisibleAfterStopping() async throws {
@@ -1807,7 +1851,7 @@ struct SidebarVisualV2RenderTests {
                     #expect(editingNodes.first { $0.accessibilityIdentifier() == "voice-copy" }?.accessibilityFrame() == left)
                     let edited = text + "\n在原位修订。"
                     editor.insertText(edited, replacementRange: NSRange(location: 0, length: editor.string.utf16.count))
-                    try await performVoiceEdit("保存修改", in: panel)
+                    try await performVoiceAction("保存修改", in: panel)
                     // The model may finish before SwiftUI replaces the editor.
                     // Within the same two seconds require the saved text on screen.
                     let revised = try await savedVoiceText(edited, module: module, in: hosting)
@@ -1815,7 +1859,7 @@ struct SidebarVisualV2RenderTests {
                     #expect(revised.accessibilityPerformPress())
                     let cancellingEditor = try await voiceEditor(in: hosting)
                     cancellingEditor.insertText("取消这次修改", replacementRange: NSRange(location: 0, length: cancellingEditor.string.utf16.count))
-                    try await performVoiceEdit("取消修改", in: panel)
+                    try await performVoiceAction("取消修改", in: panel)
                     _ = try await savedVoiceText(edited, module: module, in: hosting)
                     #expect(!module.isEditingOnBoard && module.transcript == edited)
                     expectedCopy = edited
@@ -1858,12 +1902,12 @@ struct SidebarVisualV2RenderTests {
         throw CocoaError(.coderValueNotFound)
     }
 
-    private func performVoiceEdit(_ title: String, in panel: NSPanel) async throws {
+    private func performVoiceAction(_ title: String, in panel: NSPanel, on identifier: String = "voice-copy") async throws {
         let end = ContinuousClock.now.advanced(by: .seconds(2))
         repeat {
             try await Task.sleep(for: .milliseconds(30))
             panel.contentView?.layoutSubtreeIfNeeded()
-            for node in accessibility(in: panel, includeHitTests: true) where node.accessibilityIdentifier() == "voice-copy" {
+            for node in accessibility(in: panel, includeHitTests: true) where node.accessibilityIdentifier() == identifier {
                 let actions = V2AccessibilityNode.objectValue(node.object, "accessibilityCustomActions") as? [NSAccessibilityCustomAction]
                 guard let action = actions?.first(where: { $0.name == title }) else { continue }
                 if let handler = action.handler { try #require(handler()); return }
@@ -1873,7 +1917,7 @@ struct SidebarVisualV2RenderTests {
                 }
             }
         } while ContinuousClock.now < end
-        Issue.record("Missing voice editor action \(title)")
+        Issue.record("Missing voice action \(title)")
     }
 
     private func windowPixels() throws -> CGImage {

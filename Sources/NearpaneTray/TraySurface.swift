@@ -339,7 +339,8 @@ public struct TrayCaptureModeBoard: View {
                     else if hoveredMode == key.id { hoveredMode = nil }
                 }
                 .allowsWindowActivationEvents()
-                .accessibilityLabel(module.captureLabel(for: key.id))
+                .accessibilityLabel(cancel ? "退出截图" : key.id.label)
+                .accessibilityValue(cancel ? key.id.label : "")
                 .accessibilityAddTraits(cancel ? .isSelected : [])
                 .accessibilityHint(cancel ? module.activeCaptureFeedback ?? "" : "")
                 .accessibilityIdentifier(cancel ? "tray-capture-cancel" : "tray-capture-mode-" + String(describing: key.id))

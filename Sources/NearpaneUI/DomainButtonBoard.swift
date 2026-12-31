@@ -88,18 +88,35 @@ enum ModuleRecoveryRoute: Equatable {
 }
 
 #if canImport(NearpaneVoice)
-/// When the three capture actions take every slot, pause remains available
-/// from the existing capture context menu.
-struct CaptureVoiceControl {
+/// The waveform key owns pause when visible. A compact capture board inherits
+/// the same status and action without replacing any of its three mode keys.
+@MainActor struct CaptureVoiceControl: ViewModifier {
     let reservedSlot: Int?
     let stopTitle: String?
+    let status: String
+    private let voice: VoiceModule?
 
-    @MainActor init(voice: VoiceModule, slot: Int?, keyCount: Int) {
-        let live = voice.isListening
-        let canStop = voice.canPauseFromButtonBoard
+    init(voice: VoiceModule?, slot: Int? = nil, keyCount: Int = 0) {
+        let live = voice?.isListening == true
+        let canStop = voice?.canPauseFromButtonBoard == true
         reservedSlot = keyCount >= 4 && (live || canStop)
             ? slot.flatMap { (0..<keyCount).contains($0) ? $0 : nil } : nil
+        self.voice = voice
         stopTitle = canStop ? (live ? "暂停收音" : "停止自动恢复收音") : nil
+        status = live ? "正在收音" : (canStop ? voice?.captureStatus ?? "" : "")
+    }
+
+    @ViewBuilder private var stopAction: some View {
+        if reservedSlot == nil, let voice, let stopTitle {
+            Button(stopTitle) { Task { await voice.pauseFromButtonBoard() } }
+        }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityValue(reservedSlot == nil ? status : "")
+            .accessibilityActions { stopAction }
+            .contextMenu { stopAction }
     }
 }
 #endif
@@ -244,11 +261,7 @@ struct DomainButtonBoard: View {
         return ZStack(alignment: .topLeading) {
                 TrayCaptureModeBoard(module: modules.tray, grid: grid,
                                      reservedSlot: control.reservedSlot)
-                    .contextMenu {
-                        if control.reservedSlot == nil, let title = control.stopTitle {
-                            Button(title) { Task { await modules.voice.pauseFromButtonBoard() } }
-                        }
-                    }
+                    .modifier(control)
                 if let index = control.reservedSlot {
                     let frame = grid.frames[index]
                     domainButton(manifests[slots.start + index])
@@ -332,22 +345,12 @@ private struct DomainButtonCell: View {
         .boardActivationEvents()
         .accessibilityLabel(ModulePresentation.title(manifest))
         #if canImport(NearpaneVoice)
-        .accessibilityValue(announcesCapture ? "正在收音" : "")
-        .contextMenu {
-            if manifest.id == BuiltinCatalog.voice, let modules, modules.voice.canPauseFromButtonBoard {
-                Button(modules.voiceKeyLive ? "暂停收音" : "停止自动恢复收音") {
-                    Task { await modules.voice.pauseFromButtonBoard() }
-                }
-            }
-        }
+        .modifier(CaptureVoiceControl(voice: manifest.id == BuiltinCatalog.voice ? modules?.voice : nil))
         #endif
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("nearpane-domain-" + manifest.id)
     }
 
-    private var announcesCapture: Bool {
-        manifest.id == BuiltinCatalog.voice && modules?.voiceKeyLive == true
-    }
     private var symbol: some View {
         SidebarMark(.module(manifest.id), fallback: manifest.symbol, selected: selected,
                     accent: host.configuration.accent.color, hovered: hovered)

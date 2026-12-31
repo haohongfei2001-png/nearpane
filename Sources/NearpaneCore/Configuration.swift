@@ -40,6 +40,9 @@ enum QuickNotesModuleMigration {
 public struct PaneAppearance: Codable, Equatable, Sendable {
     public enum Mode: String, Codable, CaseIterable, Sendable { case system, light, dark }
     public var mode: Mode = .system
+    /// nil preserves the original per-display choices until a person adjusts
+    /// transparency. An explicit default applies to every display as well.
+    public var glass: PanelGlassSettings?
     public var opaque = false
     public var highContrast = false
     public init() {}
@@ -105,7 +108,7 @@ public struct HostConfiguration: Codable, Equatable, Sendable {
                 metric == .panelWidth || metric == .panelHeight ? measure.validPanelExtent : measure.valid
             }
         }
-        guard workspaces.excludedApps.allSatisfy({ !$0.isEmpty && $0.count <= 255 }), displays.count <= 64, displays.allSatisfy({ key, value in
+        guard paneAppearance.glass?.valid != false, workspaces.excludedApps.allSatisfy({ !$0.isEmpty && $0.count <= 255 }), displays.count <= 64, displays.allSatisfy({ key, value in
             !key.isEmpty && key.count <= 120 && (0...WorkbenchVisualPolicy.revision).contains(value.visualStyleRevision)
                 && value.glass.valid && value.retiredGlassOverrides?.valid != false
                 && value.toolAnchor?.anchor.geometry.isValid != false && value.floatingPosition?.x.isFinite != false

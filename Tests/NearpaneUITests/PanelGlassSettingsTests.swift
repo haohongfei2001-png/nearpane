@@ -11,9 +11,9 @@ import NearpaneCore
         await host.start()
         defer { host.stop() }
         let edit = PanelGlassEditSession()
-        let preview: (PanelGlassSettings?) -> Void = { host.previewGlass($0, on: "right") }
+        let preview: (PanelGlassSettings?) -> Void = { host.previewGlass($0) }
         let apply: @MainActor (PanelGlassSettings) async -> Void = { value in
-            await host.updateDisplaySettings(id: "right") { $0.glass = value }
+            await host.updatePaneAppearance { $0.glass = value }
         }
         var custom = PanelGlassSettings()
         custom.overallTransparency = 73
@@ -25,7 +25,7 @@ import NearpaneCore
         await first?.value
         await last?.value
         #expect(edit.draft == nil)
-        #expect(host.configuration.displays["right"]?.glass.overallTransparency == nil)
+        #expect(host.configuration.paneAppearance.glass == PanelGlassSettings())
         #expect(host.panelPresentationSettings(on: "right").glass == .init())
     }
 
@@ -37,23 +37,23 @@ import NearpaneCore
         let edit = PanelGlassEditSession()
         let exposure = SettingsPreviewExposure()
         exposure.update(visible: true, miniaturized: false, appHidden: false, sessionUnavailable: false)
-        let preview: (PanelGlassSettings?) -> Void = { exposure.previewGlass($0, host: host, display: "right") }
+        let preview: (PanelGlassSettings?) -> Void = { exposure.previewGlass($0, host: host) }
         var saves = 0
         let apply: @MainActor (PanelGlassSettings) async -> Void = { value in
             saves += 1
-            await host.updateDisplaySettings(id: "right") { $0.glass = value }
+            await host.updatePaneAppearance { $0.glass = value }
         }
         for value in [30.0, 60, 90, 45] {
             var glass = PanelGlassSettings(); glass.overallTransparency = value
             edit.change(glass, preview: preview)
             #expect(host.panelPresentationSettings(on: "right").glass == glass)
-            #expect(host.panelPresentationSettings(on: "left").glass == .init())
+            #expect(host.panelPresentationSettings(on: "left").glass == glass)
             #expect(saves == 0 && store.value.displays["right"] == nil)
         }
         let commit = edit.commit(preview: preview, apply: apply)
         #expect(edit.commit(preview: preview, apply: apply) == nil)
         await commit?.value
-        #expect(saves == 1 && store.value.displays["right"]?.glass.overallTransparency == 45)
+        #expect(saves == 1 && store.value.paneAppearance.glass?.overallTransparency == 45)
         #expect(edit.draft == nil)
 
         var cancelled = PanelGlassSettings(); cancelled.overallTransparency = 80
@@ -62,7 +62,7 @@ import NearpaneCore
         edit.withdraw(preview: preview)
         #expect(edit.commit(preview: preview, apply: apply) == nil)
         #expect(host.panelPresentationSettings(on: "right").glass.overallTransparency == 45)
-        #expect(store.value.displays["right"]?.glass.overallTransparency == 45 && saves == 1)
+        #expect(store.value.paneAppearance.glass?.overallTransparency == 45 && saves == 1)
     }
 
     @Test func anOlderGlassSaveCannotClearANewerUnsignedPreview() async throws {
@@ -217,7 +217,7 @@ import NearpaneCore
         #expect(reset.glass.rimWidth == nil && reset.glass.innerTransparency == 63)
     }
 
-    @Test func livePreviewDoesNotCommitOrLeakToAnotherDisplayAndSavedSettingsRoundTrip() async throws {
+    @Test func globalPreviewDoesNotCommitAndLegacySettingsRoundTrip() async throws {
         let store = MemoryConfigurationStore()
         let host = HostSession(store: store)
         await host.start()
@@ -229,18 +229,18 @@ import NearpaneCore
         glass.rimWidth = Measure(3.5, .percent)
         var committedEvents = 0
         host.presentationChanged = { committedEvents += 1 }
-        host.previewGlass(glass, on: "right")
+        host.previewGlass(glass)
         #expect(host.panelPresentationSettings(on: "right").glass == glass)
-        #expect(host.panelPresentationSettings(on: "left").glass == .init())
+        #expect(host.panelPresentationSettings(on: "left").glass == glass)
         #expect(store.value.displays["right"] == nil && committedEvents == 0)
-        host.previewGlass(nil, on: "right")
+        host.previewGlass(nil)
         #expect(host.panelPresentationSettings(on: "right").glass == .init())
         let exposure = SettingsPreviewExposure()
         exposure.update(visible: true, miniaturized: false, appHidden: false, sessionUnavailable: false)
-        exposure.previewGlass(glass, host: host, display: "right")
+        exposure.previewGlass(glass, host: host)
         exposure.update(visible: true, miniaturized: true, appHidden: false, sessionUnavailable: false)
         #expect(exposure.glassWithdrawal == 1 && host.panelPresentationSettings(on: "right").glass == .init())
-        exposure.previewGlass(glass, host: host, display: "right")
+        exposure.previewGlass(glass, host: host)
         #expect(host.panelPresentationSettings(on: "right").glass == .init())
         var settings = DisplaySettings()
         settings.glass = glass
