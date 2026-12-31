@@ -15,6 +15,7 @@ spec = importlib.util.spec_from_file_location("upgrade", HERE / "private-upgrade
 u = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(u)
 install, require, until = u.install, u.require, u.until
+OLD = "4ae3ddbe4eb5d5edcc19d7f87f44826eeec9764c"
 SOURCE = "8e35a531e7350c5a245805aee658fcee8a22130c"
 EXE = "552c15a6edb71f870a74e541c532b1a09afcf0257cd2d266d3dde94135e6eea4"
 u.MARKER = "NEARPANE_149_READBACK_28361"
@@ -83,6 +84,18 @@ class Lifecycle(u.Upgrade):
                 and draft["tag_name"] == "nearpane-engineering-0.0.24-149-"+SOURCE[:7], "Wrong draft")
         self.archive = self.asset(draft, self.args.asset_id, u.TARGET_NAME, self.args.sha256)
         if os.environ["SIGNED_SUITE"] == "signed-writing": self.predecessors()
+        if os.environ["SIGNED_SUITE"] == "signed-cold":
+            self.archive = self.archive.rename(self.work / "current.zip")
+            older = self.api("/releases/505087184")
+            require(older["draft"] and not older["published_at"] and older["target_commitish"] == OLD and
+                    older["tag_name"] == "nearpane-engineering-0.0.24-149-4ae3ddb", "Unexpected reference")
+            ref = self.asset(older, 976820187, u.TARGET_NAME, "7d61e8a906a04fe82df45257681b249ff57601c4b5e62fb36fecb1013d9be366")
+            folder = self.work / "reference"
+            folder.mkdir(mode=0o700)
+            self.run("unpack_ref", ["/usr/bin/ditto", "-x", "-k", ref, folder], timeout=90)
+            self.other = folder / "Nearpane.app"
+            self.other_proof = self.verify_app(self.other, self.version, self.build, OLD)
+            require(self.other_proof["executableSHA256"] == "e7a51e7ad1c02509c3d3fbfdc011408b1e158c87ca2e15c301153f58dbde6b9e", "Invalid comparison host")
         os.environ.pop("GH_TOKEN", None)
         self.proof = self.unpack(self.app)
         import plistlib
@@ -183,17 +196,38 @@ class Lifecycle(u.Upgrade):
         require(sample["pid"] == self.receipt["runtimeCopies"][0]["pid"], "Unverified sample PID")
         self.passed("firstOpenToEnabledNavigationUpperBound", **sample)
         self.normal_open = measured_open
-        times = []
-        for n in range(1, 4):
+        # Use the same runner, path, synthetic notebook and controller. Keep the
+        # two signed copies intact and only exchange them after a clean exit.
+        self.receipt["scope"] = "Paired QA only. Mixed revisions, not a release receipt."
+        samples = self.receipt["pairedSamples"] = []
+        current = SOURCE
+        for n, source in enumerate([OLD, SOURCE, SOURCE, OLD, OLD, SOURCE, SOURCE, OLD, OLD, SOURCE]):
+            require(self.active_identity is None and not self.writer_held(), "Still running")
+            if source != current:
+                tmp = self.work / "swap.app"
+                require(not tmp.exists() and self.app.is_dir() and self.other.is_dir(), "Expected two owned copies")
+                self.app.rename(tmp)
+                self.other.rename(self.app)
+                tmp.rename(self.other)
+                current = source
+            proof = self.proof if source == SOURCE else self.other_proof
+            self.cdhash = proof["cdHash"]
+            self.args.expected_source = source
+            self.receipt["executableSHA256"] = proof["executableSHA256"]
+            self.receipt["sourceRevision"] = source
+            self.catalog = self.read_json(self.app / "Contents/Resources/OfficialModules.json")
             sample.clear()
-            require(self.launch(f"reopen{n}", require_window=True) == self.baseline_profile, "Profile changed")
-            require(sample["pid"] == self.active_identity["pid"], "Wrong live process")
-            times.append(sample["elapsedMs"])
-            self.check_note(f"persistedEditOnReopen{n}")
+            profile = self.launch("paired"+str(n),require_window=True)
+            require(profile["active"] == self.baseline_profile["active"] and
+                    profile["moduleChoices"] == self.baseline_profile["moduleChoices"], "Profile or choices changed")
+            require(self.active_identity["pid"] == sample["pid"], "Unverified observation")
+            samples.append(dict(index=n, source=source, warmup=n<2, **sample))
+            require(u.MARKER in self.notebook().get("value",""), "Lost notebook")
+            self.terminate("paired-out"+str(n))
+            require(self.notebook_files()==self.notes, "Changed notes on read")
         self.normal_open = opened
-        self.passed("threeReopensToEnabledNavigationUpperBound", samplesMs=times,
-                    medianMs=sorted(times)[1], slowestMs=max(times), includesLaunchServicesAndAX=True)
-        self.receipt["status"] = "PASS_SCOPED_COLD"
+        self.receipt["status"] = "PAIRED_OBSERVATIONS_ONLY"
+
 
 def main():
     u.hosted()
