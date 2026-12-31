@@ -412,7 +412,7 @@ struct SidebarVisualV2RenderTests {
         }
         _ = try bitmap(view, name: width < 300 ? "module-recover-compact" : "module-recover-regular")
         let button = try #require(nodes.first { $0.accessibilityIdentifier() == disable })
-        try #require(button.accessibilityPerformPress())
+        try #require(button.accessibilityPerformPress(roles: ["AXCheckBox", "AXSwitch"]))
         let limit = ContinuousClock.now.advanced(by: .seconds(2))
         while !host.hasSavedModuleState(id, enabled: false), ContinuousClock.now < limit {
             try await Task.sleep(for: .milliseconds(10))
