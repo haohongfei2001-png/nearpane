@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+python3 -B scripts/acceptance/desktop_policy.py "$@"
 source scripts/build-paths.sh
 NEARPANE_ENGINE_ARCHIVE="$(bash scripts/build-window-engine.sh)"
 export NEARPANE_ENGINE_ARCHIVE

@@ -956,6 +956,8 @@ def main():
     parser.add_argument("--output",type=Path,required=True)
     parser.add_argument("--baseline-build", choices=tuple(BASELINES), default=BASE_BUILD)
     args=parser.parse_args()
+    from desktop_policy import require_isolated
+    require_isolated()
     select_baseline(args.baseline_build)
     validate_target(args, os.environ.get("GITHUB_SHA"))
     smoke=Upgrade(args)

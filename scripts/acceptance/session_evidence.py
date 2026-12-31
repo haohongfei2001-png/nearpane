@@ -220,7 +220,7 @@ def focus_verdict(scene, bounds, stream, idle_seconds):
     return "PASS" if ok else "INCONCLUSIVE"
 
 
-def supervise(path,command,cwd):
+def supervise(path,command,cwd,monitor=None):
     import fcntl
     # The supervisor holds the admission lock through waitpid and post-exit data collection.
     with (path/"supervisor.lock").open("a") as lock:
@@ -228,18 +228,27 @@ def supervise(path,command,cwd):
         run = str(uuid.uuid4())
         before = durable(path)
         started = time.time()
+        if monitor and monitor.resumed():
+            raise RuntimeError("NEARPANE_DISPLAY_DEFERRED: desktop changed before launch")
         child = subprocess.Popen(command,cwd=cwd,env=dict(os.environ,NEARPANE_ACCEPTANCE_RUN=run))
         stamp = dict(session=path.name,run="events-"+run,pid=child.pid,started=started,prelaunch=before)
         evidence = path/("process-"+run+".json")
         log = path/("events-"+run+".jsonl")
         try:
             while child.poll() is None:
+                if monitor and monitor.resumed():
+                    stamp["deferred"] = "desktop resumed or display changed"
+                    child.terminate()
+                    raise RuntimeError("NEARPANE_DISPLAY_DEFERRED: " + stamp["deferred"])
+                if "startup" in stamp:
+                    time.sleep(.2)
+                    continue
                 series = events(log)
                 if series and series[0]["kind"] == "opened" and series[0]["state"]["pid"] == child.pid:
                     stamp["openedAt"] = time.time()
                     stamp["startup"] = durable(path)
                     put(path/("startup-"+run+".json"),stamp)
-                    break
+                    if not monitor: break
                 time.sleep(.1)
         finally:
             status = child.wait()
@@ -251,7 +260,8 @@ def supervise(path,command,cwd):
 def restart_verdict(path, streams):
     runs = sorted((json.loads(p.read_text()) for p in path.glob("startup-*.json")),key=lambda v:v["started"])
     exits = [json.loads(p.read_text()) for p in path.glob("process-*.json")]
-    if any(e["exitCode"] != 0 for e in exits): return "FAIL"
+    if any(e["exitCode"] != 0 and not e.get("deferred") for e in exits): return "FAIL"
+    if any(e.get("deferred") for e in exits): return "INCONCLUSIVE"
     if any(not e.get("startup") for e in exits): return "INCONCLUSIVE"
     if len(runs) < 2: return "PENDING"
     statuses = []

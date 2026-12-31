@@ -464,6 +464,8 @@ def main():
     parser.add_argument("--display", help="physical secondary display UUID for passive-source")
     parser.add_argument("--read-gate", action="store_true", help="sample only the first owned window with the bundled read-only reader")
     args = parser.parse_args()
+    from desktop_policy import require_isolated
+    require_isolated()
     evidence = args.evidence.resolve()
     evidence.relative_to(ROOT / "build/verification")
     evidence.mkdir(parents=True, exist_ok=True)

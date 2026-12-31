@@ -58,6 +58,8 @@ def main() -> int:
     parser.add_argument("--workspace-study", action="store_true",
                         help="Measure 1/3/5 direct entries with long notes and screenshots in light/dark; defaults only")
     args = parser.parse_args()
+    from desktop_policy import require_isolated
+    require_isolated()
     repo = Path(__file__).resolve().parents[3]
     candidate = args.candidate.resolve()
     output = repo / "build/sidebar-desktop-evidence"

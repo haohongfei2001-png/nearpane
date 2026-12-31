@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+python3 -B scripts/acceptance/desktop_policy.py "$@"
 source scripts/build-paths.sh
 
 # Swift's async-main executor can exit 0 when AppKit stops the main run loop,

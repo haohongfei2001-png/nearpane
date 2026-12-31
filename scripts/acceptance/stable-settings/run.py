@@ -27,6 +27,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("candidate", type=Path)
     candidate = parser.parse_args().candidate.resolve()
+    from desktop_policy import require_isolated
+    require_isolated()
     output = repo / "build/stable-settings-evidence"
     with fresh_evidence(output, "prepare.log", "native-settings.log"):
         return run(repo, output, candidate)

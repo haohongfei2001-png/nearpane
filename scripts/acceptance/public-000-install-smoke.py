@@ -679,6 +679,8 @@ def main():
     parser.add_argument("--expected-source", required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    from desktop_policy import require_isolated
+    require_isolated()
     require(sys.platform == "darwin" and os.environ.get("GITHUB_ACTIONS") == "true" and
             os.environ.get("RUNNER_OS") == "macOS" and os.environ.get("GITHUB_REPOSITORY") == REPOSITORY,
             "This entry is restricted to this repository's fresh macOS Actions runner")

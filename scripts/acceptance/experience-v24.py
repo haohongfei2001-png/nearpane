@@ -192,6 +192,8 @@ def main():
     parser.add_argument("--capture-rollover", action="store_true",
                         help="Opt in to the bounded owned Nearpane capture rollover probe")
     args = parser.parse_args()
+    from desktop_policy import require_isolated
+    require_isolated()
     source = args.app.resolve()
     if sys.platform != "darwin" or not source.is_dir() or source.name != "Nearpane.app":
         raise SystemExit("A native macOS candidate is required")

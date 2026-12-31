@@ -623,6 +623,18 @@ exit 1
         self.assertIn("PARTIAL", report)
         self.assertNotIn("REUSE?", report)
 
+    def test_deferred_appkit_keeps_background_checks_and_package_without_full_pass(self):
+        shutil.copy(Path(__file__).with_name("acceptance") / "desktop_policy.py", self.scripts / "acceptance")
+        self.runner.write_text('if [[ "$*" != *WindowGeometryCoreTests* ]]; then echo "NEARPANE_DISPLAY_DEFERRED: test"; exit 78; fi\n' + self.runner.read_text())
+        self.assertIn("PARTIAL", self.cli("verify", "all", code=2))
+        data = self.receipt()
+        self.assertEqual(data["pending"], ["test"])
+        self.assertEqual([step["step"] for step in data["steps"]],
+                         ["chromium-policy", "test", "background-core", "build", "package"])
+        self.assertTrue(data["steps"][1]["deferred"])
+        self.assertEqual(data["steps"][2]["exit"], 0)
+        self.assertNotIn("REUSE?", self.cli("report", code=2))
+
     def test_missing_policy_blocks_and_reports_unrun_steps(self):
         self.policy.unlink()
         self.assertIn("BLOCKED", self.cli("verify", "all", code=2))
