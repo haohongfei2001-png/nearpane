@@ -32,21 +32,14 @@ import UniformTypeIdentifiers
         #expect(value.contains("ABC"))
     }
 
-    @Test func emptyLiveTextIsCheckedAgainstTheSamePixelsWithoutChangingOtherResults() throws {
-        let png = try Self.fixture(["截图文字 4287", "本机识别 ABC"], font: "PingFangSC-Regular")
-        let source = try #require(CGImageSourceCreateWithData(png as CFData, nil))
-        let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
-        let worker = ScreenshotTextRecognition.shared
-        let result = worker.confirmEmpty(.noText, image: image, orientation: .up)
-        guard case .text(let text) = result else {
-            Issue.record("Accurate recognition failed after an empty transcript: \(result)")
-            return
+    @Test func emptyTranscriptFinishesWithoutRepeatingRecognition() async {
+        var calls = 0
+        let result = await ScreenshotTextRecognition.shared.analyzeText {
+            calls += 1
+            return "   \n"
         }
-        #expect(text.contains("截图文字") && text.contains("4287") && text.contains("\n"))
-        #expect(text.contains("本机识别") && text.contains("ABC"))
-        for existing in [ScreenshotTextRecognition.Result.cancelled, .unavailable, .text("原始识别结果")] {
-            #expect(worker.confirmEmpty(existing, image: image, orientation: .up) == existing)
-        }
+        #expect(result == .noText)
+        #expect(calls == 1)
     }
 
     @Test func blankAndMalformedOriginalsAreDistinct() async throws {
