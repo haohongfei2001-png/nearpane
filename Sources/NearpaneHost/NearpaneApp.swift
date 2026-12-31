@@ -723,14 +723,6 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     }
 
     private func openHost() async {
-        #if canImport(RiftletCore) && canImport(SaytileKit)
-        if PublicReleasePreset.isActive, acceptanceSession == nil, passiveDisplayID == nil,
-           !IndependentStagePolicy.workspaceRequested, InstallationLocation.requiresCopy(Bundle.main.bundleURL) {
-            InstallationLocation.explain()
-            terminateAfterStartupFailure()
-            return
-        }
-        #endif
         var support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let independent = IndependentStagePolicy.workspaceRequested
         if independent {

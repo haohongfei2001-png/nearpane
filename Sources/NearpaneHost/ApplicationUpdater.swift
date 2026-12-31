@@ -102,6 +102,14 @@ final class ApplicationUpdater: NSObject, ObservableObject {
             return
         }
         #if canImport(Sparkle)
+        // Finder can launch an installed app on a read-only translocation mount.
+        // Only replacing the bundle needs a writable volume. Profiles live elsewhere.
+        if (try? bundle.bundleURL.resourceValues(forKeys: [.volumeIsReadOnlyKey]))?.volumeIsReadOnly == true {
+            status = Locale.preferredLanguages.first?.hasPrefix("en") == true
+                ? "This copy is read-only. To update, quit Nearpane and open the copy in Applications."
+                : "当前副本只读。如需更新，请退出 Nearpane，再从「应用程序」打开已安装的副本。"
+            return
+        }
         if let problem = ApplicationUpdatePolicy.configurationProblem(bundle.infoDictionary ?? [:]) {
             status = problem
             return
