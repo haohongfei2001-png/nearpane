@@ -282,7 +282,7 @@ jobs:
 
   upgrade-smoke:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'upgrade-smoke' }}
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 25
     permissions:
       contents: write
