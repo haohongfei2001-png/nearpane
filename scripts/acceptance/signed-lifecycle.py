@@ -236,11 +236,15 @@ def main():
             os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch" and
             os.environ.get("FIXED_SOURCE") == SOURCE and install.BUILD == "149" and
             install.VERSION == "0.0.24", "Unexpected verifier or candidate")
-    require(mode in ("signed-cold","signed-writing","signed-draft","signed-display","signed-onboarding"),"Unknown test")
+    require(mode in ("signed-cold","signed-writing","signed-draft","signed-display","signed-onboarding","signed-music"),"Unknown test")
     case = Lifecycle()
     try:
         if mode == "signed-cold":
             case.cold_check()
+        elif mode == "signed-music":
+            import signed_music
+            case.receipt.update(musicDriver=install.digest(Path(signed_music.__file__)))
+            signed_music.run(case,u)
         elif mode == "signed-onboarding":
             import signed_onboarding
             case.receipt.update(guideDriver=install.digest(Path(signed_onboarding.__file__)))
