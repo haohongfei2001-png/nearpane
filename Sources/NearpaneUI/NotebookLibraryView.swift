@@ -809,8 +809,7 @@ struct NotebookLibraryView: View {
                     .frame(width: 40, height: 28)
             } else {
                 Button {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(word.source + "\n" + word.translation, forType: .string)
+                    if !ClipboardCopyIntent.writeText(word.source + "\n" + word.translation, to: .general) { NSSound.beep() }
                 } label: { Image(systemName: "doc.on.doc").warehouseToolTarget() }
                     .accessibilityLabel("复制词条")
                 Button { pendingRemoval = word.id } label: { Image(systemName: "trash").warehouseToolTarget() }

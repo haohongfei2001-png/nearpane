@@ -1,10 +1,38 @@
 #if canImport(NearpaneVoice) && canImport(NearpaneTray)
 import AppKit
 import Testing
+import NearpaneCore
 @testable import NearpaneVoice
 @testable import NearpaneTray
 
 @MainActor struct CopyBetweenModulesTests {
+    @Test func synchronousProductCopySupersedesPendingModuleCopy() throws {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let other = NSPasteboard.withUniqueName()
+        defer { other.releaseGlobally() }
+        let rep = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 2, pixelsHigh: 2,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+            bytesPerRow: 0, bitsPerPixel: 0))
+        let png = try #require(rep.representation(using: .png, properties: [:]))
+        let voice = VoiceArchiveCopy(board)
+        let screenshot = ArchiveCopyRequest(board)
+        #expect(ClipboardCopyIntent.writeText("诊断或恢复摘要", to: board))
+        #expect(!screenshot.commit(png) && screenshot.superseded)
+        _ = voice.finish("迟到的语音")
+        #expect(board.string(forType: .string) == "诊断或恢复摘要")
+
+        let pending = VoiceArchiveCopy(board)
+        #expect(ClipboardCopyIntent.writeText("独立目标", to: other))
+        #expect(pending.finish("原目标") == "已复制完整自然段")
+        #expect(other.string(forType: .string) == "独立目标")
+
+        let stale = ArchiveCopyRequest(board)
+        #expect(!ClipboardCopyIntent.writeText("", to: board))
+        #expect(!stale.commit(png) && stale.superseded)
+        #expect(board.string(forType: .string) == "原目标")
+    }
+
     @Test(arguments: [false, true])
     func latestGestureWinsAcrossModules(newerFinishesFirst: Bool) throws {
         let board = NSPasteboard.withUniqueName()

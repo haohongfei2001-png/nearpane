@@ -1,6 +1,7 @@
 import AppKit
 import Darwin
 import Foundation
+import NearpaneCore
 import UniformTypeIdentifiers
 
 /// Only the user-selected .ips is opened. Apple type 309 consists of one
@@ -86,8 +87,7 @@ final class LaunchDiagnostics: NSObject {
     }
 
     @objc private func copySummary() {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(preview, forType: .string)
+        if !ClipboardCopyIntent.writeText(preview, to: .general) { NSSound.beep() }
     }
 
     @objc private func exportText() {
