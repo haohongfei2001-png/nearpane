@@ -66,18 +66,9 @@ class BundledAutomation(unittest.TestCase):
         p = subprocess.run(['/usr/bin/sandbox-exec', '-p', SANDBOX, str(host), '--check-helper-runtime'],
                            env=self.env, text=True, capture_output=True, timeout=15)
         self.assertEqual(p.returncode, 0, p.stderr + p.stdout)
-        source = target / 'Contents/Resources/WorkRect/window-management.py'
-        original = source.read_bytes()
-        source.write_bytes(original + b'\n# synthetic tamper\n')
-        p = subprocess.run([str(host), '--check-helper-runtime'], env=self.env, text=True, capture_output=True, timeout=15)
-        self.assertEqual(p.returncode, 3, p.stderr + p.stdout)
-        source.unlink()
-        sibling = self.work / 'identical-script.py'
-        sibling.write_bytes(original)
-        source.symlink_to(sibling)
-        p = subprocess.run([str(host), '--check-helper-runtime'], env=self.env, text=True, capture_output=True, timeout=15)
-        self.assertEqual(p.returncode, 3, p.stderr + p.stdout)
 
+    # Changed and linked resources are checked before launch by
+    # BundledAutomationTests, without modifying a running or signed app.
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
