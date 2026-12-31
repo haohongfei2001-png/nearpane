@@ -1,9 +1,8 @@
 import Foundation
 import ImageIO
 import VisionKit
-import Vision
 
-/// On-demand, on-device recognition. Only an empty Live Text result needs a second read.
+/// On-demand Live Text recognition. An empty transcript completes the request.
 /// No index, temporary image, clipboard access or scanning at launch.
 struct ScreenshotTextRecognition: Sendable {
     static let shared = ScreenshotTextRecognition()
@@ -35,29 +34,9 @@ struct ScreenshotTextRecognition: Sendable {
             .flatMap(CGImagePropertyOrientation.init(rawValue:)) ?? .up
         var config = ImageAnalyzer.Configuration([.text])
         config.locales = ["zh-Hans", "zh-Hant", "en-US"]
-        let result = await analyzeText {
+        return await analyzeText {
             let analysis = try await ImageAnalyzer().analyze(image, orientation: orientation, configuration: config)
             return analysis.transcript
-        }
-        return confirmEmpty(result, image: image, orientation: orientation)
-    }
-
-    // An available Live Text service can return an empty transcript for a
-    // legible image. Reuse the decoded pixels, never the clipboard or file.
-    func confirmEmpty(_ result: Result, image: CGImage, orientation: CGImagePropertyOrientation) -> Result {
-        guard !Task.isCancelled else { return .cancelled }
-        guard result == .noText else { return result }
-        let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        request.recognitionLanguages = ["zh-Hans", "zh-Hant", "en-US"]
-        do {
-            try VNImageRequestHandler(cgImage: image, orientation: orientation, options: [:]).perform([request])
-            guard !Task.isCancelled else { return .cancelled }
-            let text = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
-                .joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-            return text.isEmpty ? .noText : .text(text)
-        } catch {
-            return Task.isCancelled ? .cancelled : .unavailable
         }
     }
 
