@@ -28,6 +28,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("candidate", type=Path)
     candidate = parser.parse_args().candidate.resolve()
+    from desktop_policy import require_isolated
+    require_isolated()
     output = repo / "build/unified-workbench-evidence"
     with fresh_evidence(output, "native-prepare.log", "native-workbench.log", "status-menu.json",
                         "app-startup.jsonl", "real-player"):

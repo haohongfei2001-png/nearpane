@@ -29,6 +29,8 @@ def digest(path: Path) -> str:
 
 
 def main() -> int:
+    from desktop_policy import require_isolated
+    require_isolated()
     repo = Path(__file__).resolve().parents[3]
     output = repo / "build/quick-notes-evidence"
     with fresh_evidence(output, "legacy", "*-prepare.log", "native-ui.log", "normal-restart.log", "crash-*.log",

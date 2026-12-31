@@ -240,6 +240,9 @@ if __name__ == "__main__":
     parser.add_argument("--new-session", action="store_true")
     parser.add_argument("--compile-only", action="store_true")
     args = parser.parse_args()
+    from desktop_policy import require_isolated
+    if not args.compile_only:
+        require_isolated()
     if args.compile_only:
         compile_tools()
     elif args.app and (bool(args.session) != args.new_session):

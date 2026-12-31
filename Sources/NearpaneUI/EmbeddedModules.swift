@@ -453,6 +453,16 @@ public final class EmbeddedModules {
         #endif
     }
 
+    /// Recheck after an asynchronous drain and immediately before releasing
+    /// the writing profile. Unlike saving, this never opens a store.
+    public var voiceDraftsReadyForRelease: Bool {
+        #if canImport(NearpaneVoice)
+        voice.draftsReadyForRelease
+        #else
+        true
+        #endif
+    }
+
     @MainActor public func updateRelaunchBlock() async -> String? {
         guard await finishNotebookSaving() else {
             return "随手记或待办尚未保存。可先另存文字副本，恢复写入后再继续安装。"
@@ -468,6 +478,9 @@ public final class EmbeddedModules {
         // Recheck without yielding between this barrier and the final decision.
         guard prepareNotebookShutdown() else {
             return "随手记或待办仍在保存，或文字副本尚未写完。请稍后重试。"
+        }
+        guard voiceDraftsReadyForRelease else {
+            return voiceSaveIssue ?? "语音草稿仍在保存，请稍后重试。"
         }
         // Embedded capture and voice both participate above. Ordinary avoidance
         // has no restoration step. Only experimental window sessions continue.

@@ -69,6 +69,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", nargs="?", choices=MODES, default="roster")
     args = parser.parse_args()
+    from desktop_policy import require_isolated
+    require_isolated()
     dest = ROOT / "build/verification"
     dest.mkdir(parents=True, exist_ok=True)
     evidence = Path(tempfile.mkdtemp(prefix="current-desktop-", dir=dest))

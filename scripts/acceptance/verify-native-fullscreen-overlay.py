@@ -373,6 +373,9 @@ if __name__ == "__main__":
     trial.add_argument("--kit",type=Path,required=True)
     trial.add_argument("--manifest-sha256",required=True,help="independent freeze receipt hash of SHA256SUMS")
     args=parser.parse_args()
+    from desktop_policy import require_isolated
+    if args.action != "prepare":
+        require_isolated()
     try:
         prepare(args.app.resolve(strict=True)) if args.action == "prepare" else observe(args)
     except (OSError,KeyError,ValueError,sp.SubprocessError) as error:

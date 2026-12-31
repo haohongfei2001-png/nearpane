@@ -200,4 +200,6 @@ if __name__ == "__main__":
     parser.add_argument("session")
     parser.add_argument("--app", type=Path, default=Path.home()/"Applications/Nearpane P5.2/Nearpane P5.2 Alpha.app")
     args = parser.parse_args()
+    from desktop_policy import require_isolated
+    require_isolated()
     verify(args.app.resolve(strict=True), args.session)

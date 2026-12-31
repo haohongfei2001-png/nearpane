@@ -10,6 +10,31 @@ import SaytileKit
 
 @MainActor struct QuickNotesShutdownTests {
     #if canImport(NearpaneVoice)
+    @Test func finalWritingReleaseRejectsAnEditAdmittedAfterDrain() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let modules = EmbeddedModules(support: root, testSession: root)
+        let voice = modules.voice
+        try voice.start()
+        await voice.waitForTransition()
+        let id = try await voice.withPanelRead { store in
+            let recording = try await store.createRecording()
+            try await store.finishRecording(id: recording.id)
+            _ = try await store.saveEdit(recordingID: recording.id, text: "原文")
+            return recording.id
+        }
+        #expect(await modules.finishVoiceDraftSaving())
+        #expect(modules.voiceDraftsReadyForRelease)
+        voice.stageDraft(id, text: "新接收的草稿")
+        // The old successful drain is not a license to release this writer.
+        #expect(!modules.voiceDraftsReadyForRelease)
+        #expect(await modules.finishVoiceDraftSaving())
+        #expect(modules.voiceDraftsReadyForRelease)
+        #expect(try await voice.archiveVersions(of: id).draft == "新接收的草稿")
+        voice.stop()
+        await modules.finishStopping()
+    }
+
     @Test func updateCannotIgnoreLateNotebookFailureDuringVoiceDrain() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let fm = FileManager.default

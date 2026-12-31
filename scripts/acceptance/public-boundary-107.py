@@ -1517,6 +1517,8 @@ def main():
         return 0
     if sys.platform != "darwin" or args.app is None:
         parser.error("Provide the signed candidate on native macOS, or use --plan / --self-test")
+    from desktop_policy import require_isolated
+    require_isolated()
     return Runner(args).run()
 
 

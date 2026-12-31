@@ -250,8 +250,7 @@ enum LaunchRecovery {
     }
 
     private static func copy(_ current: LaunchJournal) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(current.summary, forType: .string)
+        if !ClipboardCopyIntent.writeText(current.summary, to: .general) { NSSound.beep() }
     }
 
     private static func allowRetry(_ current: LaunchJournal, lease: ProfileLease, active: URL) async -> Bool {

@@ -375,7 +375,9 @@ def run_step(name, command, folder, locks, suites):
             code = 127
     result = dict(step=name, command=command, exit=code, seconds=round(time.monotonic()-start, 2),
                   bytes=path.stat().st_size)
-    if name == "test":
+    if code == 78 and path.read_text(errors="replace").startswith("NEARPANE_DISPLAY_DEFERRED:"):
+        return dict(result, deferred=True, reason="Requires an isolated desktop")
+    if name in ("test", "background-core"):
         result.update(swift_result(path, suites))
         if result.get("reason") and not code:
             result["exit"] = 1
@@ -544,21 +546,33 @@ def execute(args):
                 if not step["exit"] and "all" in data["suites"]:
                     step["logSHA256"] = hashlib.sha256((folder / (name + ".log")).read_bytes()).hexdigest()
             data["pending"].pop(0)
+            data["steps"].append(step)
+            if step.get("deferred"):
+                # Isolated UI can wait. Keep checking this checkout's code and build.
+                data["pending"].append(name)
+                if name == "test" and (not data["filter"] and (not data["suites"] or "all" in data["suites"])):
+                    from acceptance.desktop_policy import BACKGROUND
+                    core = run_step("background-core", command + ["--filter", BACKGROUND], folder, locks, [])
+                    data["steps"].append(core)
+                    if core["exit"]:
+                        data.update(state="FAIL", exit=core["exit"])
+                        break
+            elif step["exit"] and name not in DESKTOP:
+                data.update(state="BLOCKED" if step.get("blocked") else "FAIL", exit=step["exit"])
+                break
             if name == "test":
                 # Other worktrees may test during our isolated build and package checks.
                 gui.close()
                 locks = [local]
-            data["steps"].append(step)
-            if step["exit"] and name not in DESKTOP:
-                data.update(state="BLOCKED" if step.get("blocked") else "FAIL", exit=step["exit"])
-                break
             if snapshot() != source:
                 data.update(state="SOURCE_CHANGED", exit=2)
                 break
             save(data, folder)
         else:
-            if any(step["exit"] for step in data["steps"]):
+            if any(step["exit"] and not step.get("deferred") for step in data["steps"]):
                 data.update(state="FAIL", exit=1)
+            elif data["pending"]:
+                data.update(state="PARTIAL", exit=2)
             elif any(step.get("skipped") for step in data["steps"]):
                 data.update(state="PARTIAL", exit=2)
             else:

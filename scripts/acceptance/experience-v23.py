@@ -32,6 +32,8 @@ def main():
     parser.add_argument("--inspect-menu", action="store_true",
                         help="Keep a failed menu-only fixture alive for 30 seconds for independent read-only observation")
     args = parser.parse_args()
+    from desktop_policy import require_isolated
+    require_isolated()
     if args.inspect_menu and not args.menu_only:
         parser.error("--inspect-menu requires --menu-only")
     source = args.app.resolve()

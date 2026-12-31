@@ -125,6 +125,8 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT / "build/stable-006/fullscreen-browser")
     parser.add_argument("--browser", type=Path, help="An installed Chrome, Chromium or Edge application bundle")
     args = parser.parse_args()
+    from desktop_policy import require_isolated
+    require_isolated()
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
     runner = {"schema": 1, "status": "NOT_RUN", "scope": "Actual browser ordinary four-edge avoidance and retention and native fullscreen; isolated cloud profiles",

@@ -175,6 +175,19 @@ struct ApplicationTerminationPreparationTests {
         #expect(laterReplies == 0 && retry.committed && replies.count == 1)
     }
 
+    @Test func finalCommitRejectsNewWritingAndLeavesTheNextAttemptIndependent() async throws {
+        var replies: [ApplicationTerminationPreparation.Failure] = []
+        let attempt = ApplicationTerminationPreparation { replies.append($0) }
+        #expect(await attempt.check(.voiceDraft, reason: { "保存失败" }, operation: { true }))
+        let late = ApplicationTerminationPreparation.Failure(stage: .voiceDraft, reason: "新草稿尚未保存", timedOut: false)
+        #expect(!attempt.commit(finalCheck: { late }))
+        #expect(replies == [late] && !attempt.committed)
+        #expect(!attempt.commit())
+        let next = ApplicationTerminationPreparation { replies.append($0) }
+        #expect(next.commit(finalCheck: { nil }))
+        #expect(next.committed && replies == [late])
+    }
+
     @Test func aRealFailureNamesItsPhaseAndACommittedAttemptHasNoLateTimeout() async throws {
         var replies: [ApplicationTerminationPreparation.Failure] = []
         let refused = ApplicationTerminationPreparation { replies.append($0) }
