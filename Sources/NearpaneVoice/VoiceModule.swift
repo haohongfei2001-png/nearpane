@@ -1475,6 +1475,13 @@ public final class VoiceModule: HostModule {
         }
     }
 
+    /// The same writing owner decides whether its profile may be released.
+    /// Checking is synchronous: a newly admitted edit must not be lost between
+    /// a successful async drain and the host's final termination decision.
+    public var draftsReadyForRelease: Bool {
+        draftWrite == nil && failedDrafts.isEmpty && archiveWrites.isEmpty && focusedArchiveEditor?.hasMarkedText() != true
+    }
+
     /// No store access for an idle module. A failed edit survives board changes,
     /// module retirement and a refused quit. Never restart capture to save it.
     public func finishDraftSaving() async -> Bool {
@@ -1487,7 +1494,7 @@ public final class VoiceModule: HostModule {
         // archive paragraph was committing. Its failure is unknown until then.
         await drainEdits()
         guard archiveWrites.isEmpty, focusedArchiveEditor?.hasMarkedText() != true else { return false }
-        guard !failedDrafts.isEmpty else { return true }
+        guard !failedDrafts.isEmpty else { return draftsReadyForRelease }
         if active && store == nil { await transition?.value }
         if active {
             guard let write = queueEdit(failure: nil, { [self] store in
@@ -1508,7 +1515,7 @@ public final class VoiceModule: HostModule {
             await retry.value
         }
         await drainEdits()
-        return failedDrafts.isEmpty && archiveWrites.isEmpty && focusedArchiveEditor?.hasMarkedText() != true
+        return draftsReadyForRelease
     }
 
     /// Every admitted edit participates in both user ordering and the store-close barrier.

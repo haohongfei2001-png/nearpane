@@ -18,5 +18,5 @@
 - `scripts/dev report` 核对本工作区最新回执。`report --suite panel visual` 或 `report --filter '原表达式'` 按范围查找，专项可由更大范围覆盖，自定义条件须原文相同。旧成功不抵消后来的失败和跳过。
 - REUSE? 需确认等效。RELATED 只提示其他工作区或仅改顶层说明的同输入开发测试，保留原提交与回执路径，退出码 2。只复用对应局部结论，不折算构建或发行通过。
 - 按[开发中心](DEVELOPMENT_CENTER.md#开发与测试环境)优先选云端 Mac。[Stable 原生回归](.github/workflows/stable-006-development.yml)包含工作台和设置。只测设置可用[设置专项](.github/workflows/stable-settings.yml)，只看侧栏实物可用[侧栏专项](.github/workflows/experience-v24.yml)的 `scope=gallery`。核对实际执行项。
-- 本机执行 `scripts/dev test --filter 'NearpaneCoreTests|WindowGeometryCoreTests'` 验核心与几何，`scripts/dev build` 只构建和校验调试包。`scripts/dev verify all` 在本机继续完成后台部分，依赖桌面的原生项目保留待验，返回 PARTIAL（退出码 2）。`--wait` 只等构建锁，`--desktop` 不授予使用当前桌面的权限。
+- 本机通过 `scripts/dev test --filter` 验核心、几何及[已审查的隔离后台场景](scripts/acceptance/desktop_policy.py)，不开放整套前台 UI 测试，`scripts/dev build` 只构建和校验调试包。`scripts/dev verify all` 在本机继续完成后台部分，依赖桌面的原生项目保留待验，返回 PARTIAL（退出码 2）。`--wait` 只等构建锁，`--desktop` 不授予使用当前桌面的权限。
 - [被动副屏](scripts/native-acceptance.py)只在已准备好的临时会话显式使用 `launch --secondary-only --session <会话>`，无合适显示条件即停止。原生焦点、跨屏、全屏、真实键鼠和整套 AppKit 在隔离的托管 Mac 验收。沿用现有原生工作流，分别记录实物、授权账号及发行证据。

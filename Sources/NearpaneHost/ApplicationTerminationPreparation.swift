@@ -108,8 +108,15 @@ final class ApplicationTerminationPreparation {
         refused(failure)
     }
 
-    func commit() -> Bool {
+    func commit(finalCheck: @MainActor () -> Failure? = { nil }) -> Bool {
         guard canProceed() else { return false }
+        // The final owner check and commit share one main-actor turn; nothing
+        // can be admitted between observing the current writers and committing.
+        if let block = finalCheck() {
+            stage = block.stage
+            refuse(reason: block.reason, timedOut: block.timedOut)
+            return false
+        }
         committed = true
         deadline?.cancel()
         deadline = nil

@@ -1112,7 +1112,15 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             }
             let ready = await prepareTermination(preparation, installation: request,
                                                  historyChange: historyChange, stoppedHost: &stoppedHost)
-            guard ready, preparation.commit() else {
+            guard ready, preparation.commit(finalCheck: {
+                if modules?.prepareNotebookShutdown() == false {
+                    return .init(stage: .notebook, reason: "最后的编辑尚未保存。可先另存文字副本，恢复写入后重试。", timedOut: false)
+                }
+                if modules?.voiceDraftsReadyForRelease == false {
+                    return .init(stage: .voiceDraft, reason: modules?.voiceSaveIssue ?? "语音草稿仍在保存，请稍后重试。", timedOut: false)
+                }
+                return nil
+            }) else {
                 if let stoppedHost {
                     await modules?.finishStopping(restoreWindows: false, retiringServices: false)
                     await stoppedHost.waitForDesktopStop()
@@ -1221,9 +1229,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         guard await preparation.check(.voiceDraft, reason: {
             modules?.voiceSaveIssue ?? "最后的语音草稿尚未保存，请恢复写入后重试。"
         }, operation: { await modules?.finishVoiceDraftSaving() != false }) else { return false }
-        return await preparation.check(.notebook, reason: {
-            "最后的编辑尚未保存。可先另存文字副本，恢复写入后重试。"
-        }, operation: { modules?.prepareNotebookShutdown() != false })
+        // The final writing check belongs to the synchronous commit above.
+        return true
     }
 
     private func presentTerminationFailure(_ failure: ApplicationTerminationPreparation.Failure,
@@ -2204,6 +2211,11 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             }
             // Don't release edits accepted while voice storage was draining.
             guard modules.prepareNotebookShutdown() else { throw pendingWriting() }
+            guard modules.voiceDraftsReadyForRelease else {
+                profileSwitch = nil
+                throw NSError(domain: "com.holdsnow.nearpane.profile", code: 4,
+                              userInfo: [NSLocalizedDescriptionKey: modules.voiceSaveIssue ?? "语音草稿仍在保存，请稍后重试。"])
+            }
             settingsPreview.withdraw()
             replaceProfileContent(ProgressView("正在保存资料并停止模块…").padding())
             panels?.withdrawForTermination()

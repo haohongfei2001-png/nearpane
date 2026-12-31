@@ -10,6 +10,7 @@ import sys
 BACKGROUND_SCOPES = (
     "NearpaneCoreTests", "WindowGeometryCoreTests",
     "CopyBetweenModulesTests", "LaunchRecoveryTests", "QuickNotesShutdownTests",
+    "ApplicationTerminationPreparationTests/finalCommitRejectsNewWritingAndLeavesTheNextAttemptIndependent",
     "VoiceArchiveTests/reviewedConflictMustStillMatchAndPreserveTheIndependentDraft",
     "VoiceArchiveTests/failedAutosaveCannotRetireAnIndependentDraft",
     "VoiceArchiveTests/failedDraftSettlementBelongsToItsEditor",
