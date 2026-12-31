@@ -15,7 +15,7 @@ on:
       validation_mode:
         description: Build source, or install one fixed notarized engineering draft
         type: choice
-        options: [candidate, installation-smoke, upgrade-smoke, signed-cold, signed-writing, signed-draft, signed-display, signed-onboarding, signed-tasks, signed-modules, signed-music]
+        options: [candidate, installation-smoke, upgrade-smoke, signed-cold, signed-writing, signed-draft, signed-display, signed-onboarding, signed-tasks, signed-modules, signed-undo, signed-music]
         default: candidate
       engineering_release_id:
         description: This repository's unpublished engineering Release ID (smoke only)
@@ -343,7 +343,7 @@ jobs:
 
   signed-lifecycle:
     if: ${{ github.event_name == 'workflow_dispatch' && startsWith(inputs.validation_mode, 'signed-') && github.ref == 'refs/heads/qa/024-signed-ui-1231' }}
-    runs-on: ${{ inputs.validation_mode == 'signed-music' && 'macos-26' || 'xcode-27' }}
+    runs-on: ${{ contains(fromJSON('["signed-music","signed-tasks","signed-undo"]'), inputs.validation_mode) && 'macos-26' || 'xcode-27' }}
     timeout-minutes: 16
     permissions:
       contents: write  # Only for reading the exact unpublished draft.
