@@ -1233,7 +1233,7 @@ extension VoiceArchiveTests {
         try await reopened.close()
     }
 
-    @Test(arguments: ["save", "retry", "discard"])
+    @Test(arguments: ["save", "retry", "discard", "same-text"])
     func failedAutosaveCannotRetireAnIndependentDraft(action: String) async throws {
         let dir = VoiceTests().directory()
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -1250,7 +1250,8 @@ extension VoiceArchiveTests {
         #expect(await module.finishDraftSaving() == false)
         try db.execute("DROP TRIGGER deny_draft")
         try db.close()
-        try await store.saveBoardDraft(recordingID: id, text: "另一份修改", basedOn: edit.base.revision)
+        let independent = action == "same-text" ? "本地修改" : "另一份修改"
+        let stamp = try await store.saveBoardDraft(recordingID: id, text: independent, basedOn: edit.base.revision)
         if action == "retry" {
             #expect(await module.finishDraftSaving() == false)
             #expect(module.pendingDraftCopy == "本地修改")
@@ -1265,7 +1266,9 @@ extension VoiceArchiveTests {
         await module.waitForTransition()
         let reopened = try SaytileStore(directory: dir)
         if action != "discard" { #expect(try await reopened.recording(id: id)?.text == "本地修改") }
-        #expect(try await reopened.loadDraft(recordingID: id) == "另一份修改")
+        let remaining = try await reopened.boardDraft(recordingID: id)
+        #expect(remaining?.text == independent)
+        #expect(remaining?.stamp == stamp)
         try await reopened.close()
     }
 
