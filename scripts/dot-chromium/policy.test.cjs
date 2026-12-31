@@ -283,29 +283,39 @@ function shellFixture(flushStore, voice = false, board = false, name = 'nearpane
   vm.runInContext(script + '\nstore=sessionStub; root=pageStub; panel=panelStub; micAllowed=voice;', context)
   return { app, paths, worker, calls, timers, context, powerMonitor, dialog, finish: () => vm.runInContext('finish(); finish(); void 0', context) }
 }
-test('active login panes get native editing without relaxing voice eligibility or stale menu delivery', () => {
+test('active login panes get native editing without relaxing voice eligibility or stale menu delivery', async () => {
   const {context} = shellFixture(async () => {})
   const run = code => require('node:vm').runInContext(code, context)
+  const field = { isConnected:true, matches: () => true, contains: node => node === field }
+  const events = new EventTarget()
+  const isolated = require('node:vm').createContext({
+    window:events, AbortController,
+    document:{activeElement:field, hasFocus:()=>true, elementFromPoint:()=>field}
+  })
+  context.evaluate = async (world, [{code}]) => {
+    assert.equal(world, 1001)
+    return require('node:vm').runInContext(code, isolated)
+  }
   run(`let pasted = 0, visible = true, rootURL = 'https://auth.openai.com/login'
     panel.isVisible = () => visible
     root.painted = true
     root.login = {}
     const frame = {}
-    Object.assign(root.webContents, {mainFrame:frame, focusedFrame:frame,
+    Object.assign(root.webContents, {mainFrame:frame, focusedFrame:frame, executeJavaScriptInIsolatedWorld:evaluate,
       getURL: () => rootURL, paste: () => pasted++})
-    const params = {isEditable:true, editFlags:{canPaste:true}, frameURL:rootURL}
+    const params = {x:12, y:14, isEditable:true, editFlags:{canPaste:true}, frameURL:rootURL}
     let rootMenu = editMenu(root.webContents, params)
   `)
   assert.equal(run("!!rootMenu?.some(i => i.id === 'paste' && i.enabled)"), true)
   assert.equal(!!run("isActiveChat(root.webContents)"), false)
-  run("rootMenu.find(i=>i.id==='paste').click()")
+  await run("rootMenu.find(i=>i.id==='paste').click()")
   assert.equal(run('pasted'), 1)
-  run("concealed(true); rootMenu.find(i=>i.id==='paste').click()") // hide even if reopened immediately
+  await run("concealed(true); rootMenu.find(i=>i.id==='paste').click()") // hide even if reopened immediately
   assert.equal(run('pasted'), 1)
-  run(`rootMenu = editMenu(root.webContents, params)
+  await run(`rootMenu = editMenu(root.webContents, params)
     const popupFrame = {}
     popup = {painted:true, login:{}, webContents:{
-      isDestroyed:()=>false, mainFrame:popupFrame, focusedFrame:popupFrame,
+      isDestroyed:()=>false, mainFrame:popupFrame, focusedFrame:popupFrame, executeJavaScriptInIsolatedWorld:evaluate,
       getURL:()=> 'https://appleid.apple.com/sign-in', paste:()=>pasted++
     }}
     const popupParams = {...params, frameURL:popup.webContents.getURL()}
@@ -314,16 +324,24 @@ test('active login panes get native editing without relaxing voice eligibility o
   `)
   assert.equal(run('pasted'), 1)
   assert.equal(run("!!popupMenu?.some(i=>i.id==='paste' && i.enabled)"), true)
-  run("popupMenu.find(i=>i.id==='paste').click()")
+  await run("popupMenu.find(i=>i.id==='paste').click()")
   assert.equal(run('pasted'), 2)
-  run("editRevision++; popupMenu.find(i=>i.id==='paste').click()")
+  await run("editRevision++; popupMenu.find(i=>i.id==='paste').click()")
   assert.equal(run('pasted'), 2)
   assert.equal(run("editMenu(popup.webContents,{...popupParams,frameURL:'https://example.invalid/login'})"), undefined)
   run("popup.webContents.focusedFrame = {}")
   assert.equal(run("editMenu(popup.webContents,popupParams)"), undefined)
   run("popup = undefined; rootURL = 'https://chatgpt.com/dots'; root.login = null")
   assert.equal(!!run("isActiveChat(root.webContents)"), true)
-  assert.equal(run("!!editMenu(root.webContents,{...params,frameURL:rootURL})"), true)
+  for (const change of ['switch', 'back', 'no-event']) {
+    run("rootMenu = editMenu(root.webContents,{...params,frameURL:rootURL})")
+    if (change === 'switch') isolated.document.activeElement = {}
+    if (change === 'back') events.dispatchEvent(new Event('focusout'))
+    await run("rootMenu.find(i=>i.id==='paste').click()")
+    isolated.document.activeElement = field
+    assert.equal(run('pasted'), change === 'no-event' ? 3 : 2, change)
+    assert.equal(isolated.dotMenu, undefined, 'a finished menu must not consume a later paste')
+  }
 })
 
 function signInFixture() {
@@ -1823,7 +1841,7 @@ test('a delayed native paste cannot follow focus, a remount, input or compositio
 test('the explicit paste gesture stays in the active and focused Dot document', async () => {
   const {context} = shellFixture(async () => {})
   const run = code => require('node:vm').runInContext(code, context)
-  run(`let pasted = 0, visible = true, focused = true, confirmed = true
+  run(`let pasted = 0, retired = 0, visible = true, focused = true, confirmed = true
     let url = 'https://chatgpt.com/dots'
     const frame = {}, target = root.webContents
     root.painted = true
@@ -1831,10 +1849,12 @@ test('the explicit paste gesture stays in the active and focused Dot document', 
     Object.assign(target, {mainFrame:frame, focusedFrame:frame,
       isFocused: () => focused, getURL: () => url, paste: () => pasted++,
       executeJavaScriptInIsolatedWorld: async (id, [script]) =>
-        id === 1001 && script.code === 'globalThis.consumeDotPaste?.()' && confirmed
+        script.code === 'globalThis.cancelDotPaste?.()' ? ++retired :
+          id === 1001 && script.code === 'globalThis.consumeDotPaste?.()' && confirmed
     })`)
   await run('pasteIntoQuestion(target)')
   assert.equal(run('pasted'), 1)
+  assert.equal(run('retired'), 1, 'no native paste event must not consume a later paste')
   for (const change of ['editRevision++','visible=false','focused=false','target.focusedFrame={}',
     'root.login={}', 'root.onboarding=true', 'root.navigating=true', "url='https://chatgpt.com/settings'"]) {
     await run(`visible=focused=true; root.login=root.onboarding=root.navigating=false
