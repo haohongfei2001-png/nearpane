@@ -57,44 +57,46 @@ concurrency:
   group: public-000-${{ github.ref }}-${{ inputs.validation_mode || 'candidate' }}-${{ inputs.validation_mode == 'upgrade-smoke' && inputs.upgrade_install_mode || 'default' }}-${{ inputs.upgrade_baseline_build || '147' }}
   cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' || inputs.validation_mode == 'candidate' }}
 jobs:
-  attach-verified-archive:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/qa/024-transport-1231' && inputs.expected_source == 'da3c0bea319958d6f3bc9835824c507f446faa7a' && inputs.engineering_release_id == '505333228' && inputs.validation_mode == 'installation-smoke'
+  public-readback:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/qa/024-transport-1231' && inputs.expected_source == 'da3c0bea319958d6f3bc9835824c507f446faa7a'
     runs-on: ubuntu-latest
-    timeout-minutes: 8
-    permissions:
-      contents: write
+    timeout-minutes: 6
+    permissions: {}
     steps:
-      - name: Copy two verified archives into the fixed unpublished distribution draft
+      - name: Download build 149 without credentials and compare all five published assets
         shell: python
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          import hashlib,json,pathlib,subprocess
-          repo='haohongfei2001-png/nearpane'
-          rev='da3c0bea319958d6f3bc9835824c507f446faa7a'
-          tag='nearpane-v0.0.24'
-          items={'Nearpane-0.0.24-149-arm64.dmg':(978120482,210775729,'61942f9e386c8d5ffbeda558534efaecf6dde52e3ece6d4175a1b85db5699968'),'Nearpane-0.0.24-149-arm64.zip':(977973708,189495948,'ecb907531c8305a53980ed60ea4f2ac7d355132658cd5c1351cab41e95ff719c')}
-          def api(route,*args):
-              return subprocess.check_output(['gh','api','repos/'+repo+'/releases/'+route,*args])
-          def draft(rid,expected):
-              obj=json.loads(api(str(rid)))
-              assert obj['draft'] and not obj['published_at'] and obj['target_commitish']==rev
-              assert obj['tag_name']==expected and obj['prerelease']==(rid==505333228)
-              return {a['name']:a for a in obj['assets']}
-          def checked(a,size,digest):
-              assert a['state']=='uploaded' and a['size']==size and a['digest']=='sha256:'+digest
-          src=draft(505333228,'nearpane-engineering-0.0.24-149-da3c0be')
-          for name,(aid,size,digest) in items.items():
-              checked(src[name],size,digest)
-              assert src[name]['id']==aid
-              dst=draft(505501036,tag)
-              assert set(dst)<=set(items)
-              if name not in dst:
-                  blob=api('assets/'+str(aid),'-H','Accept: application/octet-stream')
-                  assert len(blob)==size and hashlib.sha256(blob).hexdigest()==digest
-                  pathlib.Path(name).write_bytes(blob)
-                  assert name not in draft(505501036,tag)
-                  subprocess.run(['gh','release','upload',tag,name,'--repo',repo],check=True)
-              checked(draft(505501036,tag)[name],size,digest)
-              print('Verified draft copy',name,digest)
-          assert set(draft(505501036,tag))==set(items)
+          import pathlib,subprocess,hashlib
+          assets=[
+              [
+                  "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.24/Nearpane-0.0.24-149-arm64.dmg",
+                  210775729,
+                  "61942f9e386c8d5ffbeda558534efaecf6dde52e3ece6d4175a1b85db5699968"
+              ],
+              [
+                  "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.24/Nearpane-0.0.24-149-arm64.zip",
+                  189495948,
+                  "ecb907531c8305a53980ed60ea4f2ac7d355132658cd5c1351cab41e95ff719c"
+              ],
+              [
+                  "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.24-149/Nearpane-0.0.24-149-lyrics.zip",
+                  66060,
+                  "95ae7bdae983a715f701eaec20f598fecf6921b94e3940d37d6bb652c7c2ba6a"
+              ],
+              [
+                  "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.24-149/Nearpane-0.0.24-149-riftlet.zip",
+                  284771,
+                  "c9b99d670b1eb1667ec8a46871206b55205706fc2ed3c84ff70538daf56649a0"
+              ],
+              [
+                  "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.24-149/published-modules-pin.json",
+                  800,
+                  "4360e4f611ff346d55641d0d4a9de13d1707a2829c659c604595980dc0c55023"
+              ]
+          ]
+          for url,size,checksum in assets:
+              path=pathlib.Path(url.split('/')[-1])
+              subprocess.run(['curl','-q','-fsSL','--retry','2','--max-time','100','--proto','=https','--proto-redir','=https','-o',str(path),url],check=True)
+              assert path.stat().st_size==size
+              assert hashlib.sha256(path.read_bytes()).hexdigest()==checksum
+              print('READBACK_OK',path,size,checksum,flush=True)
