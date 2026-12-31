@@ -1,0 +1,61 @@
+{
+  "format": 1,
+  "version": "0.0.24",
+  "build": 149,
+  "sourceRevision": "da3c0bea319958d6f3bc9835824c507f446faa7a",
+  "decision": "GO_UPDATE_QUALIFIED",
+  "fullProductAcceptance": "INCOMPLETE",
+  "fullGate": {
+    "result": "HOLD",
+    "firstIncomplete": "real_artwork_and_lyrics",
+    "pass": 4,
+    "partial": 8,
+    "notRun": 7
+  },
+  "scope": "安装、升级和中断恢复。自动更新验证使用隔离测试源。公开文件的下载校验不代表客户端已收到自动更新。",
+  "limitations": "11 项高优先级问题尚未关闭。草稿保留、退出保存、语音冲突恢复、Dot 账号续用和附件、真实麦克风与权限撤回、跨屏、满盘和长时间使用仍有未验场景。语音转写可能误识别编号、金额和术语。",
+  "installationRun": 52970205709,
+  "privateUpdateRuns": [
+    {
+      "from": 147,
+      "to": 149,
+      "immediate": 52970038321,
+      "onQuit": 52970011970,
+      "recovery": 52967678195
+    },
+    {
+      "from": 149,
+      "to": 150,
+      "immediate": 52970726700,
+      "onQuit": 52965946286,
+      "recovery": 52970734769
+    }
+  ],
+  "publishedAt": "2026-12-31T15:09:33Z",
+  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.24",
+  "moduleURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-modules-0.0.24-149",
+  "anonymousReadback": "PASS",
+  "verificationURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/52988171812",
+  "artifacts": {
+    "Nearpane-0.0.24-149-arm64.dmg": {
+      "bytes": 210775729,
+      "sha256": "61942f9e386c8d5ffbeda558534efaecf6dde52e3ece6d4175a1b85db5699968"
+    },
+    "Nearpane-0.0.24-149-arm64.zip": {
+      "bytes": 189495948,
+      "sha256": "ecb907531c8305a53980ed60ea4f2ac7d355132658cd5c1351cab41e95ff719c"
+    },
+    "Nearpane-0.0.24-149-lyrics.zip": {
+      "bytes": 66060,
+      "sha256": "95ae7bdae983a715f701eaec20f598fecf6921b94e3940d37d6bb652c7c2ba6a"
+    },
+    "Nearpane-0.0.24-149-riftlet.zip": {
+      "bytes": 284771,
+      "sha256": "c9b99d670b1eb1667ec8a46871206b55205706fc2ed3c84ff70538daf56649a0"
+    },
+    "published-modules-pin.json": {
+      "bytes": 800,
+      "sha256": "4360e4f611ff346d55641d0d4a9de13d1707a2829c659c604595980dc0c55023"
+    }
+  }
+}
