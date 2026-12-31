@@ -25,6 +25,20 @@ def run(case, u):
             env={k:v for k,v in os.environ.items() if k not in ("GH_TOKEN","GITHUB_TOKEN")},
             stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL))
         return when
+    bind=case.bind_runtime_copy
+    def bind_host(label,observation):
+        products=observation["productProcesses"]
+        hosts=[p for p in products if p["bundleID"]==u.install.HOST]
+        require(len(hosts)==1,"Expected one host")
+        for child in products:
+            if child in hosts:continue
+            exe=case.app/"Contents/Helpers/NearpaneDesktopReader"
+            require(Path(child["executablePath"])==exe and not exe.is_symlink() and
+                    int(subprocess.check_output(["ps","-p",str(child["pid"]),"-o","ppid="]))==hosts[0]["pid"],
+                    "Unexpected second process on capture runner")
+            case.receipt["readerChild"]=child["pid"]
+        return bind(label,dict(observation,productProcesses=hosts))
+    case.bind_runtime_copy=bind_host
     case.normal_open=from_runner
     case.receipt.update(launchMethod="Direct signed executable from hosted Actions worker, no change to TCC")
     profile=case.launch("first",require_window=True)
