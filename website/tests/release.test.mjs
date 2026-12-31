@@ -218,3 +218,21 @@ for (const change of [
   {acceptanceScope:{...signed147.acceptanceScope, fullProductAcceptance:"PASS"}}
 ]) assert.equal(qualifiedRelease({...signed147, ...change}),null);
 console.log("PASS: 147 exact signed download, scoped results and explicit limitations");
+
+if (manifest.build === 149) {
+  assert.equal(manifest.version, "0.0.24");
+  assert(qualifiedRelease({...manifest, status:"READY_FOR_PUBLIC_READBACK"}));
+  for (const key of Object.keys(manifest.verification)) {
+    const verification = {...manifest.verification, [key]:!manifest.verification[key]};
+    assert.equal(qualifiedRelease({...manifest, verification}), null);
+  }
+  for (const change of [
+    {sourceCommit:signed147.sourceCommit}, {version:signed147.version}, {build:147}, {minimumMacOS:"25.0"},
+    {download:{...manifest.download, sha256:signed147.download.sha256}},
+    {download:{...manifest.download, bytes:manifest.download.bytes-1}},
+    {download:{...manifest.download, url:signed147.download.url}},
+    {acceptanceScope:{...manifest.acceptanceScope, limitation:" "}},
+    {acceptanceScope:{...manifest.acceptanceScope, fullProductAcceptance:"PASS"}}
+  ]) assert.equal(qualifiedRelease({...manifest, ...change}), null);
+  console.log("PASS: 149 scoped manifest, prior build mixups and disclosure");
+}

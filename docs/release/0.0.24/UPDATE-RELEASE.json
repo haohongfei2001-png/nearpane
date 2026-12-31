@@ -1,0 +1,125 @@
+{
+  "format": 1,
+  "version": "0.0.24",
+  "build": 149,
+  "sourceRevision": "da3c0bea319958d6f3bc9835824c507f446faa7a",
+  "executableSHA256": "e3f1151527736f70043a7806ae764039a21bf97c5bd4b454c1dfe1dd21fd7b0c",
+  "signing": "DEVELOPER_ID",
+  "notarization": "ACCEPTED_APP_MODULE_AND_DMG",
+  "gatekeeper": "PASS",
+  "scope": "按所有者授权，限已验证的安装、升级和中断恢复范围正式发行。自动检查沿用 23 版分阶段推送。",
+  "decision": "GO_UPDATE_QUALIFIED",
+  "fullProductAcceptance": "INCOMPLETE",
+  "fullGate": {
+    "result": "HOLD",
+    "firstIncomplete": "real_artwork_and_lyrics",
+    "checks": {
+      "application_automatic_update": "PARTIAL",
+      "clean_install": "PASS",
+      "combined_modules": "NOT_RUN",
+      "continuous_notebook_input_and_recovery": "PARTIAL",
+      "first_launch_no_unrelated_permissions": "PASS",
+      "four_edges_light_dark": "NOT_RUN",
+      "host_avoidance_disable_and_nonblocking_exit": "PARTIAL",
+      "module_disable_delete_reinstall": "PARTIAL",
+      "multiple_attachments_and_drag": "NOT_RUN",
+      "no_unreleased_services_and_resource_health": "NOT_RUN",
+      "permission_deny_reauthorize_recover": "NOT_RUN",
+      "real_artwork_and_lyrics": "PARTIAL",
+      "real_browser_attachment": "NOT_RUN",
+      "real_music_pause_resume_seek_switch_exit": "PASS",
+      "real_music_playback": "PASS",
+      "restart_and_data_preservation": "PARTIAL",
+      "riftlet_offline_install": "PARTIAL",
+      "system_screenshot_collection": "PARTIAL",
+      "website_download_readback": "NOT_RUN"
+    },
+    "evidenceSHA256": "d94b73261cdcbba49458e2b510565681dce7122f7e50d31d1412a41fdc9df6b1"
+  },
+  "candidateChecksSHA256": "7d951600ca3815779b63bcf84898de7fd189c5bdf5591a37f5551a1e02c026f9",
+  "artifacts": {
+    "Nearpane-0.0.24-149-arm64.dmg": {
+      "byteCount": 210775729,
+      "sha256": "61942f9e386c8d5ffbeda558534efaecf6dde52e3ece6d4175a1b85db5699968"
+    },
+    "Nearpane-0.0.24-149-arm64.zip": {
+      "byteCount": 189495948,
+      "sha256": "ecb907531c8305a53980ed60ea4f2ac7d355132658cd5c1351cab41e95ff719c"
+    },
+    "Nearpane-0.0.24-149-lyrics.zip": {
+      "byteCount": 66060,
+      "sha256": "95ae7bdae983a715f701eaec20f598fecf6921b94e3940d37d6bb652c7c2ba6a"
+    },
+    "Nearpane-0.0.24-149-riftlet.zip": {
+      "byteCount": 284771,
+      "sha256": "c9b99d670b1eb1667ec8a46871206b55205706fc2ed3c84ff70538daf56649a0"
+    }
+  },
+  "installation": {
+    "result": "PASS_CLEAN_INSTALL_START_RESTART",
+    "run": 52970205709,
+    "sha256": "4e0c86e48ecac7394395eaab8ddd0cfc8c1c9319f862dc6f0ba587fad9a0adf1"
+  },
+  "combinedInstallRestart": "PASS",
+  "updates": [
+    {
+      "fromBuild": 147,
+      "toBuild": 149,
+      "run": 52970038321,
+      "installMode": "immediate",
+      "systemVersion": "Version 26.7.3 (Build 25G342)",
+      "result": "PASS_REAL_SPARKLE_PRIVATE_147_TO_149_IMMEDIATE",
+      "sha256": "c2286e678f571a47702da54b96a86d3bb18a965b9d677162642bdfa6786aabc7"
+    },
+    {
+      "fromBuild": 147,
+      "toBuild": 149,
+      "run": 52970011970,
+      "installMode": "on-quit",
+      "systemVersion": "Version 26.7.3 (Build 25G342)",
+      "result": "PASS_REAL_SPARKLE_PRIVATE_147_TO_149",
+      "sha256": "7e549dd8d1b63624487e690d61cf822b17eda2d41c2f1ff11d62566e06a3344a"
+    },
+    {
+      "fromBuild": 147,
+      "toBuild": 149,
+      "run": 52967678195,
+      "installMode": "recovery",
+      "systemVersion": "Version 27.0.1 (Build 26A434)",
+      "result": "PASS_REAL_SPARKLE_PRIVATE_147_TO_149_IMMEDIATE_AFTER_CANCEL_AND_HTTP503",
+      "sha256": "bcbc391cdbdadf6b32ae57004fa2ec8883b812cdfd6b46a67d14bef95f606bfc"
+    },
+    {
+      "fromBuild": 149,
+      "toBuild": 150,
+      "run": 52965946286,
+      "installMode": "on-quit",
+      "systemVersion": "Version 26.7.3 (Build 25G342)",
+      "result": "PASS_REAL_SPARKLE_PRIVATE_149_TO_150",
+      "sha256": "0d0ba8bb38f8feb27c33970c2b2ab84f05a1421eb7212efd3da0834bbba7c2b3"
+    },
+    {
+      "fromBuild": 149,
+      "toBuild": 150,
+      "run": 52970726700,
+      "installMode": "immediate",
+      "systemVersion": "Version 26.7.3 (Build 25G342)",
+      "result": "PASS_REAL_SPARKLE_PRIVATE_149_TO_150_IMMEDIATE",
+      "sha256": "89464a83113409e343cbb8be2110429496fec4fd43fb4dc61431d2b55cf48556"
+    },
+    {
+      "fromBuild": 149,
+      "toBuild": 150,
+      "run": 52970734769,
+      "installMode": "recovery",
+      "systemVersion": "Version 26.7.3 (Build 25G342)",
+      "result": "PASS_REAL_SPARKLE_PRIVATE_149_TO_150_IMMEDIATE_AFTER_CANCEL_AND_HTTP503",
+      "sha256": "818e60d1386c1911598206343d282b5b4d986f2f09d39badf7ad6591f43bdf86"
+    }
+  ],
+  "limitations": [
+    "11 项高优先级问题尚未关闭。草稿保留、退出保存、语音冲突恢复、Dot 账号续用和附件、真实麦克风与权限撤回、跨屏、满盘和长时间使用仍有未验场景。语音转写可能误识别编号、金额和术语。",
+    "两向升级均在隔离环境使用真实 Sparkle 客户端及私有测试源。150 仅用于升级测试。147 升级至 149 的立即安装与退出安装实测系统为 macOS 26.7.3，以系统读回为准。",
+    "音乐测试使用本地合成音频，未完整验证真实封面和歌词。浏览器兼容列表来自历史版本。完整验收的统计以发行前快照为准。"
+  ]
+}

@@ -2,7 +2,7 @@
 
 ## 1. 当前未关闭的 Stable 问题
 
-**当前正式版**　[0.0.23（147）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.23) 于 2026-12-28 发布。验收限安装和升级，未完成完整产品验收。[验收范围](docs/release/0.0.23/UPDATE-RELEASE.json) · [成品与更新源](docs/release/0.0.23/PUBLICATION.json) · [使用说明](docs/release/0.0.23/INSTALL.md) · [隐私说明](docs/release/0.0.23/PRIVACY.md)
+**当前正式版**　[0.0.24（149）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.24) 于 2026-12-31 发布。验收限安装和升级，未完成完整产品验收。[验收范围](docs/release/0.0.24/UPDATE-RELEASE.json) · [成品与更新源](docs/release/0.0.24/PUBLICATION.json) · [使用说明](docs/release/0.0.24/INSTALL.md) · [隐私说明](docs/release/0.0.24/PRIVACY.md)
 
 **范围**　编号只表首次登记。142、144、146、148 为隔离构建。按[24 版定义](PRODUCT_DEFINITION.md)与上版实物核验，已撤行为只作升级样本。发行以 [Releases](https://github.com/haohongfei2001-png/nearpane/releases) 与成品回执为准。
 
@@ -10,17 +10,17 @@
 
 **维护**　由[开发中心](DEVELOPMENT_CENTER.md)统筹。同一根因只更新原行，写明影响、最短触发序列、依据和下一步。复发查旧保护为何漏过。合测分判，实测关闭后将版本、成品、环境和结论归入[历史](ISSUE_HISTORY.md)或发行记录。[常设场景](REVIEW_CENTER.md#每版必验的设计与交互)与[体验预算](PERFORMANCE_EXPERIENCE_CENTER.md#高频动作的预算)只引用。目标变更不另开平行问题、不代替复验。
 
-### 0.0.24 开发版 · 149
+### 0.0.24 正式版 · 149
 
-2026-12-31　[da3c0bea](https://github.com/haohongfei2001-png/nearpane/commit/da3c0bea319958d6f3bc9835824c507f446faa7a) 已合入 24 版主线，应用、歌词组件和安装镜像均已公证，Gatekeeper 通过。尚未公开发行。[跨窗口误删与组合字符复验](ISSUE_HISTORY.md#np-022-writing-delete)覆盖改动后重选、撤销和冷重开。上一个签名候选因[待办误删](https://github.com/haohongfei2001-png/nearpane/actions/runs/52960222154)停用。
+2026-12-31　[da3c0bea](https://github.com/haohongfei2001-png/nearpane/commit/da3c0bea319958d6f3bc9835824c507f446faa7a) 已合入 24 版主线，应用、歌词组件和安装镜像均已公证，Gatekeeper 通过。已按安装、升级和中断恢复的实测范围正式发行，自动更新分阶段推送。[跨窗口误删与组合字符复验](ISSUE_HISTORY.md#np-022-writing-delete)覆盖改动后重选、撤销和冷重开。上一个签名候选因[待办误删](https://github.com/haohongfei2001-png/nearpane/actions/runs/52960222154)停用。
 
 [跳过首次引导](https://github.com/haohongfei2001-png/nearpane/actions/runs/52965949338)后输入笔记、退出再找到原文共 17.7 秒。取消截图权限引导后回到原笔记。[系统拼音与查找](https://github.com/haohongfei2001-png/nearpane/actions/runs/52965933692)、[外部日志冲突](https://github.com/haohongfei2001-png/nearpane/actions/runs/52965951891)、[跨日撤销与中断恢复](https://github.com/haohongfei2001-png/nearpane/actions/runs/52965938955)均已复验。[超限草稿](https://github.com/haohongfei2001-png/nearpane/actions/runs/52969204055)保留原件，整段复制核对通过。[停用模块再重开](https://github.com/haohongfei2001-png/nearpane/actions/runs/52969219117)保留原选择。
 
 [普通桌面整屏取景](https://github.com/haohongfei2001-png/nearpane/actions/runs/52965957425)重开后保留原图。[系统音乐播放器](https://github.com/haohongfei2001-png/nearpane/actions/runs/52965964819)用两段本地合成音频复验切曲、暂停与返回、歌词选择，以及[拖动进度和退出后继续播放](https://github.com/haohongfei2001-png/nearpane/actions/runs/52971093442)。[macOS 26 开发环境](https://github.com/haohongfei2001-png/nearpane/actions/runs/52962212225)主套件记录 2,578 项，含 28 项跳过，另有 4 项独立测试通过。开发构建的通过项不代替签名包实测。
 
-[首次安装](https://github.com/haohongfei2001-png/nearpane/actions/runs/52970205709)和重开通过。正式 147 到候选 149 的[立即安装](https://github.com/haohongfei2001-png/nearpane/actions/runs/52970038321)、[退出安装](https://github.com/haohongfei2001-png/nearpane/actions/runs/52970011970)均保留资料。[取消与服务异常后重试](https://github.com/haohongfei2001-png/nearpane/actions/runs/52967678195)从 147 升至 149，候选也已实测[退出时升级至隔离后继](https://github.com/haohongfei2001-png/nearpane/actions/runs/52965946286)。后继仅用于验证。
+[首次安装](https://github.com/haohongfei2001-png/nearpane/actions/runs/52970205709)和重开通过。正式 147 到 149 的[立即安装](https://github.com/haohongfei2001-png/nearpane/actions/runs/52970038321)、[退出安装](https://github.com/haohongfei2001-png/nearpane/actions/runs/52970011970)均保留资料。[取消与服务异常后重试](https://github.com/haohongfei2001-png/nearpane/actions/runs/52967678195)从 147 升至 149，149 也已实测[退出时升级至隔离后继](https://github.com/haohongfei2001-png/nearpane/actions/runs/52965946286)。后继仅用于验证。[双向升级的六项记录](docs/release/0.0.24/UPDATE-RELEASE.json)覆盖两个方向的三种安装路径。
 
-发行检查未通过。19 类中 4 类通过、8 类部分完成、7 类未验（含发布后官网回读）。首项缺口是封面与歌词完整验证。真实账号续用、实麦和权限撤回、不同缩放实体跨屏、长时使用及下列资料安全场景仍待核对。详见[跨版本场景](REVIEW_CENTER.md#跨版本场景)。
+完整产品验收仍为 HOLD。发行前检查的 19 类中 4 类通过、8 类部分完成、7 类未验（含发布后官网回读）。首项缺口是封面与歌词完整验证。真实账号续用、实麦和权限撤回、不同缩放实体跨屏、长时使用及下列资料安全场景仍待核对。详见[跨版本场景](REVIEW_CENTER.md#跨版本场景)。
 
 [历次候选的实测、失败和两版复核](https://github.com/haohongfei2001-png/nearpane/blob/371ec8aaf05a53d9fff8310959029762dfdc1446/ISSUE_CENTER.md#L17-L55) · [23 版发行与验收范围](docs/release/0.0.23/UPDATE-RELEASE.json)
 
