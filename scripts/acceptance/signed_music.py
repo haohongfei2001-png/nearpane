@@ -27,6 +27,7 @@ def run(case,u):
     require(report['host']['executableSHA256']==case.receipt['executableSHA256'] and
             report['host']['pid']==case.active_identity['pid'] and report['source']==case.args.expected_source,'Wrong running Music host')
     case.write('player.json',report)
+    print(json.dumps(dict(checks=report.get("checks"),reason=report.get("fullLyrics",{}).get("reason"))),flush=True)
     case.receipt.update(playerChecks=report.get('checks',{}),playerStatus=report['status'],playerReason=report.get('reason'))
     case.save()
     case.terminate('after-music')
