@@ -1,0 +1,33 @@
+name: Isolated OCR diagnosis
+on:
+  push:
+    branches: [qa/024-ocr-1231]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: xcode-27
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Compare VisionKit and Vision on synthetic test images
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          sw_vers
+          xcodebuild -version
+          xcrun swiftc --version
+          sysctl -n hw.model
+          sysctl -n hw.memsize
+          {
+            echo 'import CoreGraphics; import CoreText; import Foundation; import ImageIO; import UniformTypeIdentifiers'
+            echo 'enum F { static func unwrap<T>(_ item: T?) -> T { item! }'
+            sed -n '/^    static func fixture/,$p' Tests/NearpaneTrayTests/ScreenshotTextRecognitionTests.swift |
+              sed -e 's/try #require(CGImageDestinationFinalize(destination))/precondition(CGImageDestinationFinalize(destination))/' -e 's/try #require(/unwrap(/g'
+          } > "$RUNNER_TEMP/Fixture.swift"
+          xcrun swiftc -swift-version 6 -target arm64-apple-macosx26.0 -parse-as-library \
+            Sources/NearpaneTray/ScreenshotTextRecognition.swift "$RUNNER_TEMP/Fixture.swift" \
+            scripts/acceptance/ocr-diagnosis.swift -o "$RUNNER_TEMP/probe"
+          "$RUNNER_TEMP/probe"
