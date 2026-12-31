@@ -16,7 +16,6 @@ def run(case, u):
     case.run("compile_chart",["xcrun","swiftc",source,"-o",cover],timeout=100)
     # Separate ordinary signed launch from an authorized runner-process launch.
     # No TCC writes, profile overrides, debug code, or private launch arguments.
-    import time
     previous=case.normal_open
     children=[]
     def from_runner(label):
@@ -30,13 +29,16 @@ def run(case, u):
         products=observation["productProcesses"]
         hosts=[p for p in products if p["bundleID"]==u.install.HOST]
         require(len(hosts)==1,"Expected one host")
-        for child in products:
-            if child in hosts:continue
-            exe=case.app/"Contents/Helpers/NearpaneDesktopReader"
-            require(Path(child["executablePath"])==exe and not exe.is_symlink() and
-                    int(subprocess.check_output(["ps","-p",str(child["pid"]),"-o","ppid="]))==hosts[0]["pid"],
-                    "Unexpected second process on capture runner")
-            case.receipt["readerChild"]=child["pid"]
+        if label=="first-runtime":
+            require(hosts[0]["pid"]==children[0].pid,"Unexpected direct host")
+        # The child can finish between enumeration and a separate ps call.
+        # Use the executable paths from the very same process snapshot.
+        reader=case.app/"Contents/Helpers/NearpaneDesktopReader"
+        companions=[p for p in products if p not in hosts]
+        require(all(Path(p["executablePath"])==reader and reader.is_file() and
+                    not reader.is_symlink() and not p["bundleID"] for p in companions),
+                "Unrecognized process on the disposable runner")
+        case.receipt.setdefault("readerSnapshot",{})[label]=[p["pid"] for p in companions]
         return bind(label,dict(observation,productProcesses=hosts))
     case.bind_runtime_copy=bind_host
     case.normal_open=from_runner
