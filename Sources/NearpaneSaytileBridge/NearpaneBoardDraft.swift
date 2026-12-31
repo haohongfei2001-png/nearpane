@@ -42,11 +42,31 @@ extension SaytileStore {
                     throw StoreError.archiveEditingConflict(row)
                 }
             }
-            guard let draft = try boardDraft(recordingID: recordingID) else { return nil }
-            guard draft.base == base, draft.stamp == stamp, previousText?.utf16.elementsEqual(draft.text.utf16) == true
-            else { return draft.text }
-            try clearDraft(recordingID: recordingID)
-            return nil
+            return try retireBoardDraft(recordingID, previousText, base, stamp)
         }
+    }
+
+    /// Check the revision, append the edit and settle the exact draft under
+    /// the same SQLite write lock. Identical text alone cannot prove ownership.
+    public func saveBoardEdit(recordingID id: UUID, text: String, basedOn revision: UUID?,
+                              previousText: String?, base: UUID?, stamp: String?) throws -> String? {
+        try db.transaction {
+            guard let row = try recording(id: id) else { throw StoreError.missingRecording }
+            if let current = row.preferredRevisionID, current != revision,
+               try db.rows("SELECT origin FROM revisions WHERE id=?", [.text(current.uuidString)])
+                .first?["origin"] == RevisionOrigin.userEdit.rawValue {
+                throw StoreError.archiveEditingConflict(row)
+            }
+            try Self.writePanelEdits([PanelRowEdit(id: id, before: row.text, after: text)], to: db, at: .now)
+            return try retireBoardDraft(id, previousText, base, stamp)
+        }
+    }
+
+    private func retireBoardDraft(_ id: UUID, _ text: String?, _ base: UUID?, _ stamp: String?) throws -> String? {
+        guard let draft = try boardDraft(recordingID: id) else { return nil }
+        guard draft.base == base, draft.stamp == stamp, text?.utf16.elementsEqual(draft.text.utf16) == true
+        else { return draft.text }
+        try clearDraft(recordingID: id)
+        return nil
     }
 }

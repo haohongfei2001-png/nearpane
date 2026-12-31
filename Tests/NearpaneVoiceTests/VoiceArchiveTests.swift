@@ -206,6 +206,57 @@ import Foundation
         await module.waitForTransition()
     }
 
+    @Test(arguments: ["adopt", "adopt-with-edit", "save"])
+    func reviewedDecisionRequiresTheSameRevisionEvenWhenTextReturns(action: String) async throws {
+        let dir = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try SaytileStore(directory: dir)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, notify in
+            Issue.record("Reviewing a conflict cannot open audio input")
+            return ScriptedInput(notify)
+        })
+        try module.start()
+        await module.waitForTransition()
+        var ids = [UUID]()
+        for (index, text) in ["今天", "去看山。"].enumerated() {
+            let recording = try await store.createRecording(createdAt: Date(timeIntervalSince1970: Double(100 + index)))
+            try await store.finishRecording(id: recording.id)
+            _ = try await store.saveEdit(recordingID: recording.id, text: text)
+            ids.append(recording.id)
+        }
+        let row = try #require(try await module.archivePage(.latest, query: "").rows.first)
+        let editor = VoiceArchiveBuffer(row)
+        _ = try await store.saveEdit(recordingID: ids[0], text: "昨天")
+        editor.submit("明天去看山。", module: module)
+        if action == "adopt-with-edit" { editor.submit("明天去看海。", module: module) }
+        let local = editor.text
+        #expect(await module.finishDraftSaving() == false)
+        await editor.compareVersions(module: module)
+        try #require(editor.conflicts.map(\.current) == ["昨天"])
+        // Another editor changes the recording and then returns to identical text.
+        // Neither an adoption nor a local correction can approve this new revision.
+        _ = try await store.saveEdit(recordingID: ids[0], text: "上周")
+        let latest = try await store.saveEdit(recordingID: ids[0], text: "昨天")
+        try await store.saveDraft(recordingID: ids[0], text: "独立草稿")
+        if action == "save" { await editor.saveReviewedCorrection(module: module) }
+        else { await editor.adoptReviewedVersion(module: module) }
+        #expect(editor.failure != nil && editor.conflicts.isEmpty && editor.text == local)
+        #expect(module.pendingDraftCopy == local)
+        #expect(try await store.recording(id: ids[0])?.preferredRevisionID == latest.id)
+        #expect(try await store.recording(id: ids[1])?.text == "去看山。")
+        await editor.compareVersions(module: module)
+        if action == "save" { await editor.saveReviewedCorrection(module: module) }
+        else { await editor.adoptReviewedVersion(module: module) }
+        #expect(await module.finishDraftSaving())
+        module.stop()
+        await module.waitForTransition()
+        let reopened = try SaytileStore(directory: dir)
+        #expect(try await reopened.recording(id: ids[0])?.text == (action == "save" ? "明天" : "昨天"))
+        #expect(try await reopened.recording(id: ids[1])?.text == (action == "adopt-with-edit" ? "去看海。" : "去看山。"))
+        #expect(try await reopened.loadDraft(recordingID: ids[0]) == "独立草稿")
+        try await reopened.close()
+    }
+
     @Test func adoptingSavedFragmentsRechecksTheReviewAndKeepsOtherCorrections() async throws {
         let dir = VoiceTests().directory()
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -1233,7 +1284,7 @@ extension VoiceArchiveTests {
         try await reopened.close()
     }
 
-    @Test(arguments: ["save", "retry", "discard"])
+    @Test(arguments: ["save", "retry", "discard", "same-text"])
     func failedAutosaveCannotRetireAnIndependentDraft(action: String) async throws {
         let dir = VoiceTests().directory()
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -1250,7 +1301,8 @@ extension VoiceArchiveTests {
         #expect(await module.finishDraftSaving() == false)
         try db.execute("DROP TRIGGER deny_draft")
         try db.close()
-        try await store.saveBoardDraft(recordingID: id, text: "另一份修改", basedOn: edit.base.revision)
+        let independent = action == "same-text" ? "本地修改" : "另一份修改"
+        let stamp = try await store.saveBoardDraft(recordingID: id, text: independent, basedOn: edit.base.revision)
         if action == "retry" {
             #expect(await module.finishDraftSaving() == false)
             #expect(module.pendingDraftCopy == "本地修改")
@@ -1265,7 +1317,9 @@ extension VoiceArchiveTests {
         await module.waitForTransition()
         let reopened = try SaytileStore(directory: dir)
         if action != "discard" { #expect(try await reopened.recording(id: id)?.text == "本地修改") }
-        #expect(try await reopened.loadDraft(recordingID: id) == "另一份修改")
+        let remaining = try await reopened.boardDraft(recordingID: id)
+        #expect(remaining?.text == independent)
+        #expect(remaining?.stamp == stamp)
         try await reopened.close()
     }
 

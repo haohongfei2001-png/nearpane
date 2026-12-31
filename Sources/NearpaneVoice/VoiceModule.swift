@@ -1400,30 +1400,26 @@ public final class VoiceModule: HostModule {
                   boardEditConflicts[id]?.id == reviewed.id else { return false }
         }
         guard let change = queueEdit(failure: "修改尚未保存，请重试。", recording: id, { [self] store in
-            let draft = try await store.boardDraft(recordingID: id)
-            // A rejected first keystroke leaves the draft seen at open in SQLite.
-            // A manual save may retire that exact draft or our last write, never a replacement.
             let opening = starting ?? failedDrafts[id]?.last?.opening
             let prior = writtenDrafts[id]
             let ownWrite = opening == nil || prior?.opening.session == opening?.session
-            let expected = ownWrite ? prior?.text : opening?.draftAtOpen
-            let expectedBase = ownWrite ? prior?.opening.revision : opening?.revision
-            let matching = draft?.base == expectedBase && draft?.stamp == (ownWrite ? prior?.stamp : opening?.stamp) &&
-                expected.map { draft?.text.utf16.elementsEqual($0.utf16) == true } == true
-            let replacesDraft = matching && (starting == nil || pendingIndex(id, for: starting) != nil)
-            let submittedDraft = replacesDraft ? (expected ?? text) : text
+            let previous = ownWrite ? prior?.text : opening?.draftAtOpen
+            let base = ownWrite ? prior?.opening.revision : opening?.revision
+            let stamp = ownWrite ? prior?.stamp : opening?.stamp
+            // A rejected autosave leaves the editor's previous version on disk.
+            // Otherwise a save cannot settle newer typing from the same editor.
+            let replacesPrevious = starting == nil || pendingIndex(id, for: starting) != nil
             let revision = reviewed.map { BoardEditBase(revision: $0.saved.preferredRevisionID) }
-                ?? opening ?? BoardEditBase(revision: draft?.base)
+                ?? opening ?? prior?.opening ?? BoardEditBase(revision: nil)
+            let remaining: String?
             do {
-                // Saytile checks the latest human revision inside the same
-                // SQLite transaction that appends and conditionally clears.
-                _ = try await store.saveEdit(recordingID: id, text: text,
-                                             clearingDraftMatching: submittedDraft, basedOn: revision.revision)
+                remaining = try await store.saveBoardEdit(recordingID: id, text: text, basedOn: revision.revision,
+                    previousText: replacesPrevious ? previous : text, base: base, stamp: stamp)
             } catch StoreError.archiveEditingConflict(let saved) {
                 if generation == epoch {
                     boardEditConflicts[id] = BoardEditConflict(saved: saved, local: text)
                 }
-                if draft == nil {
+                if try await store.boardDraft(recordingID: id) == nil {
                     try await persistBoardDraft(id, text: text, base: revision, store: store)
                     draftChanges.send((id, text))
                 }
@@ -1433,7 +1429,6 @@ public final class VoiceModule: HostModule {
             boardEditConflicts[id] = nil
             settleDraft(id, for: starting)
             draftSearchRefresh?.cancel(); draftSearchRefresh = nil
-            let remaining = draft?.text.utf16.elementsEqual(submittedDraft.utf16) == false ? draft?.text : nil
             draftChanges.send((id, failedDrafts[id]?.last?.text ?? remaining))
         }), await change.value, epoch == generation else { return false }
         await refreshPublishedRevision(epoch)

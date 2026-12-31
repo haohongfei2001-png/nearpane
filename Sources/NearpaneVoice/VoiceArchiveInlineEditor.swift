@@ -63,8 +63,9 @@ final class VoiceArchiveBuffer {
     @ObservationIgnored private var delay: Task<Void, Never>?
     private(set) var failure: String?
     struct Conflict: Equatable, Identifiable {
-        let id: UUID
-        let current: String
+        let saved: Recording
+        var id: UUID { saved.id }
+        var current: String { saved.text }
         let local: String
     }
     private(set) var conflicts = [Conflict]()
@@ -221,7 +222,7 @@ final class VoiceArchiveBuffer {
                 for entry in snapshot.entries where !entry.displayText.utf16.elementsEqual(entry.value.recording.text.utf16) {
                     guard let saved = try await store.recording(id: entry.id) else { throw StoreError.missingRecording }
                     if !saved.text.utf16.elementsEqual(entry.value.recording.text.utf16) {
-                        result.append(Conflict(id: entry.id, current: saved.text, local: entry.displayText))
+                        result.append(Conflict(saved: saved, local: entry.displayText))
                     }
                 }
                 return result
@@ -249,42 +250,41 @@ final class VoiceArchiveBuffer {
     // The profile's stop barrier drains accepted edits before it closes the
     // store. It does not race a passive reopen or borrow a microphone session.
     func commit(to store: SaytileStore, module: VoiceModule, reviewed: [Conflict] = [],
-                keeping saved: [UUID: VoiceArchiveEntry] = [:]) throws {
+                keepSaved: Bool = false) throws {
         guard module.archiveWrites[id] === self else { return }
         guard document.text.utf16.elementsEqual(text.utf16) else { throw StoreError.invalidBoundary }
-        let adopting = saved.isEmpty ? nil : editor
+        // A new keystroke invalidates the reviewed choice while waiting for the store.
+        let accepted = reviewed == conflicts ? reviewed : []
+        let adopt = keepSaved && !accepted.isEmpty
+        let adopting = adopt ? editor : nil
         if let adopting, !adopting.canAdopt(replacing: text) {
             throw StoreError.database("请先完成正在输入的文字，再重新核对。")
         }
-        let approved = reviewed == conflicts ? Dictionary(uniqueKeysWithValues: reviewed.map { ($0.id, $0.current) }) : [:]
+        let approved = Dictionary(uniqueKeysWithValues: accepted.map { ($0.id, $0.current) })
         // Never turn an accepted stored version into a new user revision.
         // Keep the entire local buffer intact until the other edits have committed.
         var entries = document.entries
-        if !saved.isEmpty { entries = entries.map { saved[$0.id] ?? $0 } }
         let edits = entries.compactMap { entry -> PanelRowEdit? in
+            if adopt, approved[entry.id] != nil { return nil }
             let original = entry.value.recording.text
             guard !original.utf16.elementsEqual(entry.displayText.utf16) else { return nil }
             return PanelRowEdit(id: entry.id, before: approved[entry.id] ?? original, after: entry.displayText)
         }
-        if !edits.isEmpty {
-            // The store validates the human baseline and appends revisions
-            // atomically. It never clears drafts or replaces original audio.
-            let stored = try store.editArchiveParagraph(id: id, edits: edits)
+        if !edits.isEmpty || adopt {
+            let stored = try store.editArchiveParagraph(id: id, edits: edits, reviewed: accepted.map(\.saved))
             let committed = Dictionary(uniqueKeysWithValues: stored.map { ($0.id, VoiceArchiveEntry($0)) })
             entries = entries.map { committed[$0.id] ?? $0 }
-        }
-        if !edits.isEmpty || !saved.isEmpty {
             module.archiveEditingHistory.revision += 1
             committedRevision = module.archiveEditingHistory.revision
             document = VoiceArchiveDocument(entries: entries)
             text = document.text
-            if !saved.isEmpty { clearHistory() }
+            if adopt { clearHistory() }
             adopting?.showAdoptedText(text)
         }
         if !conflicts.isEmpty { conflicts = [] }
         failure = nil
         module.archiveWrites[id] = nil
-        if !edits.isEmpty || !saved.isEmpty { module.archiveEditDidCommit() }
+        if !edits.isEmpty || adopt { module.archiveEditDidCommit() }
     }
 
     func retain(_ error: Error) {
@@ -304,20 +304,7 @@ final class VoiceArchiveBuffer {
             do {
                 while module.archiveWrites[id] === self {
                     try await module.withArchiveRead { store in
-                        var saved = [UUID: VoiceArchiveEntry]()
-                        if keepSaved, reviewed == conflicts {
-                            for conflict in reviewed {
-                                guard let current = try await store.archiveEntryForEditing(conflict.id, filter: .all),
-                                      current.paragraphID == id,
-                                      current.recording.text.utf16.elementsEqual(conflict.current.utf16) else {
-                                    throw StoreError.database("保存的文字已变化，请重新核对。")
-                                }
-                                saved[conflict.id] = VoiceArchiveEntry(current)
-                            }
-                            // A keystroke while the store was being read retires this choice.
-                            guard reviewed == conflicts else { return }
-                        }
-                        try self.commit(to: store, module: module, reviewed: reviewed, keeping: saved)
+                        try self.commit(to: store, module: module, reviewed: reviewed, keepSaved: keepSaved)
                     }
                 }
             } catch {

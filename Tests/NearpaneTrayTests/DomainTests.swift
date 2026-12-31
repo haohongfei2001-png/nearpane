@@ -667,6 +667,51 @@ struct TrayDomainTests {
         #expect(try Data(contentsOf: db) == original)
     }
 
+    @Test(arguments: [false, true])
+    func futureScreenshotIndexRejectsBothOpenPathsAndPreservesTheOriginal(inWAL: Bool) async throws {
+        let dir = root()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let db = dir.appendingPathComponent("queue.sqlite")
+        let wal = dir.appendingPathComponent("queue.sqlite-wal")
+        let output = dir.appendingPathComponent("captures", isDirectory: true)
+        let source = output.appendingPathComponent("synthetic.png")
+        let row: AssetRecord
+        do {
+            let library = try ExistingLibrary.open(dir, createIfMissing: true)
+            defer { library.lock.close() }
+            try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+            try makePNG(source)
+            let importer = PrivateAssetImporter(privateRoot: dir, store: library.store)
+            row = try await importer.importBuiltInScreenshot(original: source, outputDirectory: output)
+        }
+        let media = dir.appendingPathComponent("media").appendingPathComponent(row.image.fileName)
+        let original = try Data(contentsOf: source)
+        let reopened = try ExistingLibrary.open(dir)
+        #expect(try await reopened.store.assets().map(\.id) == [row.id])
+        reopened.lock.close()
+
+        // Keep SQLite connected without the app lock so a committed format
+        // change can be visible only through its WAL, as after an interrupted upgrade.
+        try withExtendedLifetime(reopened) {
+            try mutateTrayFixture(db, sql: "PRAGMA wal_checkpoint(TRUNCATE)")
+            let compatible = try Data(contentsOf: db)
+            let future = try #require(RiftletLibraryFormat.supported.max()) + 1
+            try mutateTrayFixture(db, sql: "PRAGMA user_version = \(future)")
+            if !inWAL { try mutateTrayFixture(db, sql: "PRAGMA wal_checkpoint(TRUNCATE)") }
+            let index = try Data(contentsOf: db)
+            let journal = try Data(contentsOf: wal)
+            try #require((index == compatible) == inWAL)
+            try #require(journal.isEmpty != inWAL)
+            #expect(ExistingLibrary.savedImages(at: dir) == .unavailable)
+            for create in [false, true] {
+                #expect(throws: LibraryError.incompatible) { try ExistingLibrary.open(dir, createIfMissing: create) }
+                #expect(try Data(contentsOf: db) == index)
+                #expect(try Data(contentsOf: wal) == journal)
+                #expect(try Data(contentsOf: media) == original)
+            }
+        }
+    }
+
     @Test func independentProcessHoldingTheRiftletLockIsRejectedBeforeAnyProductionFormatWrite() async throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let first = try ApplicationInstanceOwnership(root: dir)

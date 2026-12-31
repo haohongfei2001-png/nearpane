@@ -180,11 +180,13 @@ struct ApplicationTerminationPreparationTests {
         let attempt = ApplicationTerminationPreparation { replies.append($0) }
         #expect(await attempt.check(.voiceDraft, reason: { "保存失败" }, operation: { true }))
         let late = ApplicationTerminationPreparation.Failure(stage: .voiceDraft, reason: "新草稿尚未保存", timedOut: false)
-        #expect(!attempt.commit(finalCheck: { late }))
+        let accepted = attempt.commit(finalCheck: { late })
+        #expect(!accepted)
         #expect(replies == [late] && !attempt.committed)
         #expect(!attempt.commit())
         let next = ApplicationTerminationPreparation { replies.append($0) }
-        #expect(next.commit(finalCheck: { nil }))
+        let retried = next.commit(finalCheck: { nil })
+        #expect(retried)
         #expect(next.committed && replies == [late])
     }
 

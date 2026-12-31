@@ -156,8 +156,8 @@
         "Sources/SaytileKit/VoiceTranscriptFlow.swift": "Sources/SaytileVoiceUI/VoiceTranscriptFlow.swift"
       },
       "naturalParagraph": {
-        "patchSHA256": "3931d32d16376b096219f4ee49248c1f8aade4bfa59d0a38101a1f07983ee8dd",
-        "compiledSHA256": "3bc9c0b75885682596a522d2b84e8fc3db1757b13b19d63cdc1dc7c2e735e006"
+        "patchSHA256": "c38b85f06914caa44029bef2b97997b106cc4b621bff912a1f0f9550162a2eb9",
+        "compiledSHA256": "3e55efe51cf1a30ce8683e7659eab6759c6a2ed09ddd866024f4add67e119953"
       },
       "captureReadiness": {
         "patchSHA256": "7d8d62964de91f5c715439bfa7a221350b6976f15e2f17d65cc9227aef6d93d8",
