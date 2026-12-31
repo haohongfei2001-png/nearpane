@@ -64,7 +64,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Verify exact Mac archive bytes and attach only to its engineering draft
+      - name: Verify exact notarized disk image and attach only to its engineering draft
         shell: python
         env:
           GH_TOKEN: ${{ github.token }}
@@ -73,8 +73,8 @@ jobs:
           repo='haohongfei2001-png/nearpane'
           rev='da3c0bea319958d6f3bc9835824c507f446faa7a'
           tag='nearpane-engineering-0.0.24-149-da3c0be'
-          name='Nearpane-0.0.24-149-arm64.zip'
-          sha='ecb907531c8305a53980ed60ea4f2ac7d355132658cd5c1351cab41e95ff719c'
+          name='Nearpane-0.0.24-149-arm64.dmg'
+          sha='61942f9e386c8d5ffbeda558534efaecf6dde52e3ece6d4175a1b85db5699968'
           def api(route,*args):
               return subprocess.check_output(['gh','api','repos/'+repo+'/releases/'+route,*args])
           def draft(rid,ref):
@@ -91,12 +91,15 @@ jobs:
           def match():
               a=draft(505333228,rev).get(name)
               if not a: return False
-              assert a['state']=='uploaded' and a['size']==189495948 and a['digest']=='sha256:'+sha
+              assert a['state']=='uploaded' and a['size']==210775729 and a['digest']=='sha256:'+sha
               print('Verified archive',a['id'],sha)
               return True
           if not match():
-              base=download(505139000,'8e35a531e7350c5a245805aee658fcee8a22130c',977055408,name,189495407,'b63141baa7eb4ad090d80f2ab2bc1132a19696e07c64ff18d844af20ea800a9d')
-              data=zlib.decompress(download(505333228,rev,977965923,'signed-149-transport.dat',19124924,'31787d6f66b4d27bfbba18765cd5c3eadeeb4bb91277a058b648b55c2bbad5d2'))
+              base=download(505139000,'8e35a531e7350c5a245805aee658fcee8a22130c',977113483,name,210781288,'622d463539b3340c7f1df968ed770643a4db4c9d8d2ee0f1d705aeb49643b438')
+              parts=[[978070631, 'container-149-00.dat', 19000000, '7900945e0a15717ddfb384d27c236529f8a90254a5cf62732904d061def88435'], [978070528, 'container-149-01.dat', 19000000, '74de715ea80f062bc8362400dce2df371f6d48e29bb764beaa814b64731be003'], [978070526, 'container-149-02.dat', 19000000, '3037feb3ffbbceab3a826d55ec656683c5c906cd5af340d2cae2f9b11db46b9d'], [978072479, 'container-149-03.dat', 19000000, '5f50a04da253f2796a081eb48240da62241604d5620df9c0f665ac0d8f65a509'], [978072656, 'container-149-04.dat', 19000000, '130daa0e498e81d9524bec748ebd995a393d0fd6b2d0f3038e7f9234a1c0bdeb'], [978075609, 'container-149-05.dat', 19000000, '63f8ab11ee44da4e7dd9ae283eb4cfe87650ae8ac5824890386351d2a4ac226e'], [978089064, 'container-149-06.dat', 19000000, '2ff6fcf27a2ac4bd0fdfa3db39c981de843e9723f490decbfcbaf4bf5fd073f4'], [978092452, 'container-149-07.dat', 19000000, '54c7620917c99388a5492ada95bc72cbf8c72469e41696f63bad4aa9bddc69d2'], [978099922, 'container-149-08.dat', 18471671, '63e4222c81d72acc8df174913fc553de1d29ff9cb28790a7026c39c464412ee9']]
+              blob=b''.join(download(505333228,rev,*part) for part in parts)
+              assert hashlib.sha256(blob).hexdigest()=='c3db005e10bc1ff923b2f564c3b16c3c60a56167a95f6ad6c4e5baec0323a704'
+              data=zlib.decompress(blob)
               out=bytearray()
               i=0
               while i<len(data):
@@ -107,7 +110,7 @@ jobs:
                       i+=n
                   else:
                       out.extend(base[k:k+n])
-              assert len(out)==189495948 and hashlib.sha256(out).hexdigest()==sha
+              assert len(out)==210775729 and hashlib.sha256(out).hexdigest()==sha
               pathlib.Path(name).write_bytes(out)
               if not match():
                   subprocess.run(['gh','release','upload',tag,name,'--repo',repo],check=True)
