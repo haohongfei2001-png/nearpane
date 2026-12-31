@@ -281,8 +281,8 @@ jobs:
           if-no-files-found: warn
 
   upgrade-smoke:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'upgrade-smoke' && github.ref == 'refs/heads/qa/024-successor-150-8e35a53' }}
-    runs-on: xcode-27
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'upgrade-smoke' && github.ref == 'refs/heads/qa/024-stage-149-1231' }}
+    runs-on: macos-26
     timeout-minutes: 25
     permissions:
       contents: write
@@ -302,7 +302,7 @@ jobs:
           INSTALL_MODE: ${{ inputs.upgrade_install_mode || 'on-quit' }}
           BASELINE_BUILD: ${{ inputs.upgrade_baseline_build || '149' }}
         run: |
-          python3 scripts/acceptance/private-upgrade-smoke.py \
+          python3 scripts/acceptance/stage149.py \
             --baseline-build "$BASELINE_BUILD" \
             --release-id "$FIXED_RELEASE_ID" --zip-asset-id "$FIXED_ZIP_ID" --zip-sha256 "$FIXED_ZIP_SHA" \
             --feed-asset-id "$FIXED_FEED_ID" --feed-sha256 "$FIXED_FEED_SHA" \
@@ -320,7 +320,7 @@ jobs:
               "product_source_revision": os.environ["FIXED_SOURCE"],
               "verifier_revision": os.environ["GITHUB_SHA"],
               "checkout_revision": output("git", "rev-parse", "HEAD"),
-              "runner_label": "xcode-27",
+              "runner_label": "macos-26",
               "runner_arch": os.environ.get("RUNNER_ARCH"),
               "machine_arch": platform.machine(),
               "macos": output("sw_vers"),
@@ -338,5 +338,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: Nearpane-private-upgrade-${{ inputs.upgrade_baseline_build || '149' }}-${{ github.run_id }}
-          path: build/private-upgrade-evidence
+          path: |
+            build/private-upgrade-evidence
+            build/p0-stage/*.json
           if-no-files-found: warn

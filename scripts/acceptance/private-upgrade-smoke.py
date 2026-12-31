@@ -508,7 +508,7 @@ class Upgrade(install.Smoke):
                 "Gatekeeper is not enabled; no setting will be changed")
         self.receipt["checks"]["GatekeeperEnabledOnRunner"]="PASS"
         require(BASE_BUILD=="149" and TARGET_BUILD=="150" and BASE_VERSION==TARGET_VERSION=="0.0.24" and
-                os.environ.get("GITHUB_REF")=="refs/heads/qa/024-successor-150-8e35a53" and self.args.release_id!=505139000,
+                os.environ.get("GITHUB_REF")=="refs/heads/qa/024-stage-149-1231" and self.args.release_id!=505139000,
                 "Private QA handoff only; never use this verifier for a public release")
         old=self.api("/releases/505139000")
         require(old["id"]==505139000 and old["draft"] is True and old["prerelease"] is True and
@@ -888,6 +888,9 @@ class Upgrade(install.Smoke):
                   HERE/"stable-maturity/native-control.m","-o",self.controller],timeout=60)
         feed,archive=self.prepare_assets()
         with PrivateHTTPS(self,feed,archive) as server:
+            # First observe an ordinary exit without a staged update. The first
+            # launch may auto-download and install 150 before our second launch.
+            server.set_transfer_mode("unavailable")
             self.baseline_profile=self.launch("first-launch",require_window=True)
             require(self.runtime_app==self.app,"Predecessor is translocated, cannot qualify in-place update")
             old=self.active_identity
@@ -895,10 +898,32 @@ class Upgrade(install.Smoke):
             if self.args.install_mode == "recovery":
                 self.verify_download_recovery(server)
                 old = self.active_identity
+            witness=Path("build/p0-stage")
+            def observe_peer(phase):
+                if not witness.is_dir():return
+                obs=json.loads((witness/"peer.json").read_bytes())
+                require(time.time()-obs["time"]<3,"Stale pre-exit observation")
+                result=subprocess.check_output(["./Read149",str(obs["pid"]),"windows"],text=True)
+                obs.update(ax=result,confirmed=obs["mini"] and not obs["controlMini"] and "149 Document minimized=1" in result and "149 Control minimized=0" in result)
+                (witness/(phase+".json")).write_text(json.dumps(obs))
+                print(phase,obs,flush=True)
+            require(BASE_BUILD=="149" and self.args.install_mode=="on-quit" and witness.is_dir(),"Missing Stage 149 runner")
+            until(lambda:self.notebook_files_if_saved(),12,"Note missing")
+            observe_peer("ordinary-before")
+            self.terminate("ordinary-exit")
+            observe_peer("ordinary-stopped")
+            require(not any(r.get("complete") and r.get("sha256")==self.args.zip_sha256 for r in server.requests()), "Unexpected update before ordinary exit")
+            server.set_transfer_mode("normal")
+            require(self.launch("ordinary-restore",require_window=False)==self.baseline_profile,"Profile mismatch")
+            old=self.active_identity
+            require(MARKER in self.notebook().get("value",""),"Ordinary exit lost note")
+            observe_peer("ordinary-reopened")
+            self.receipt["checks"]["ordinaryExitReadbackBeforeUpgrade"]="PASS"
             self.stage_update(server)
             self.receipt["notebookFilesBeforeQuit"]=until(lambda:self.notebook_files_if_saved(),10,
                 "Accepted edit did not reach persistent notebook data before quit")
             self.save()
+            observe_peer("exit-before")
             # No manual replacement, force quit or relaunch while waiting for
             # Sparkle to perform the real in-place replacement.
             immediate_started=None
@@ -927,6 +952,7 @@ class Upgrade(install.Smoke):
                 self.receipt["checks"][f"samePathExactNotarized{TARGET_BUILD}Replacement"]="PASS"
                 self.receipt["notebookFilesAfterReplacementOrRelaunch"]=self.notebook_files()
                 self.receipt["notebookFileObservationBoundary"]="The automatic relaunch may already be running during the post-replacement read. Verify accepted text and profile readback; do not claim an unobserved writer-free interval or byte invariance across the new launch."
+            observe_peer("after-replacement")
             self.updated=True
             install.VERSION,install.BUILD=TARGET_VERSION,TARGET_BUILD
             self.args.expected_source=self.target_source
@@ -939,6 +965,7 @@ class Upgrade(install.Smoke):
             self.notebook()
             require(MARKER in self.node("notebook-editor-document").get("value",""),"Updated app did not reopen the existing synthetic note")
             self.receipt["checks"]["updatedNormalOpenProfileAndNotebookReadback"]="PASS"
+            observe_peer("updated-active")
             self.terminate("updated-normal-exit")
             self.receipt["checks"]["updatedNormalExitAndWriterRelease"]="PASS"
             self.receipt["status"]=f"PASS_REAL_SPARKLE_PRIVATE_{BASE_BUILD}_TO_{TARGET_BUILD}" + ("_IMMEDIATE" if immediate_started is not None else "")
