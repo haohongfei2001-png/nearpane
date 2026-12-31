@@ -9,7 +9,7 @@ import sys
 # suite also contains UI/audio tests, so admit only these audited methods.
 BACKGROUND_SCOPES = (
     "NearpaneCoreTests", "WindowGeometryCoreTests",
-    "CopyBetweenModulesTests", "LaunchRecoveryTests", "QuickNotesShutdownTests",
+    "CopyBetweenModulesTests", "ArchiveCopyFormatTests", "LaunchRecoveryTests", "QuickNotesShutdownTests",
     "ApplicationTerminationPreparationTests/finalCommitRejectsNewWritingAndLeavesTheNextAttemptIndependent",
     "VoiceArchiveTests/reviewedConflictMustStillMatchAndPreserveTheIndependentDraft",
     "VoiceArchiveTests/failedAutosaveCannotRetireAnIndependentDraft",

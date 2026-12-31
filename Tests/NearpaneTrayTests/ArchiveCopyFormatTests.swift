@@ -6,7 +6,26 @@ import Testing
 import UniformTypeIdentifiers
 @testable import NearpaneTray
 
+// Real NSPasteboardWriting can advertise a format without producing data.
+private final class UnavailableClipboardRepresentation: NSObject, NSPasteboardWriting {
+    func writableTypes(for pasteboard: NSPasteboard) -> [NSPasteboard.PasteboardType] { [.string] }
+    func pasteboardPropertyList(forType type: NSPasteboard.PasteboardType) -> Any? { nil }
+}
+
 @MainActor struct ArchiveCopyFormatTests {
+    @Test func unavailablePromisedRepresentationDoesNotClearTheBoardOrClaimSuccess() throws {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        try #require(ClipboardCopyIntent.writeText("原内容", to: board))
+        let older = ArchiveCopyRequest(board)
+        let original = board.changeCount
+        let failing = ClipboardCopyIntent(board: board.name.rawValue, changeCount: original)
+        #expect(failing.finish(writing: UnavailableClipboardRepresentation(), to: board) == .failed)
+        #expect(board.changeCount == original && board.string(forType: .string) == "原内容")
+        #expect(!older.commitText("迟到") && older.superseded)
+        #expect(board.string(forType: .string) == "原内容")
+    }
+
     @Test func invalidOrOutdatedRepresentationsNeverClaimTheBoard() throws {
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
