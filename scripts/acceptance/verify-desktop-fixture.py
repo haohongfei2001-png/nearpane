@@ -112,6 +112,9 @@ def main():
     parser.add_argument("--replay", action="store_true", help="Evaluate a completed marked run from its durable receipts, without launching any process or taking images")
     parser.add_argument("--inspect-layout", action="store_true", help="Read the marked panel's static accessibility outlines")
     args = parser.parse_args()
+    from desktop_policy import require_isolated
+    if not args.replay:
+        require_isolated()
     if args.replay and (args.capture or args.inspect_layout):
         parser.error("Replay reads saved receipts only")
     se.require(str(uuid.UUID(args.session)) == args.session, "Invalid session")

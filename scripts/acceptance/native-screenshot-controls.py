@@ -95,6 +95,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    from desktop_policy import require_isolated
+    require_isolated()
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True, mode=0o700)
     receipt = output / "receipt.json"

@@ -50,10 +50,12 @@ Nearpane 是 macOS 桌面伴随式工作台。在主应用旁记事、处理待�
 
 ## 构建与测试
 
+本机按[开发与测试环境](DEVELOPMENT_CENTER.md#开发与测试环境)运行后台检查，完整 AppKit 套件在独立托管 Mac 运行。
+
 要求 macOS 26 或更高版本、Apple 芯片 Mac、Swift 工具链和 Python 3。首次全量构建按 [依赖锁](Dependencies/README.md) 获取共享组件。校验缓存后可使用 `NEARPANE_OFFLINE=1`。
 
 ```sh
-scripts/test.sh
+scripts/dev test --filter 'NearpaneCoreTests|WindowGeometryCoreTests'
 scripts/build-app.sh debug
 scripts/build-app.sh release
 scripts/verify-standalone.sh

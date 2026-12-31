@@ -153,6 +153,9 @@ if __name__ == "__main__":
     mode.add_argument("--app", type=Path)
     parser.add_argument("--compare-baseline", type=Path, help="Earlier owned appearance receipt and its original PNGs")
     args = parser.parse_args()
+    from desktop_policy import require_isolated
+    if not args.compile_only:
+        require_isolated()
     if args.compile_only:
         OUT.mkdir(mode=0o700, parents=True, exist_ok=True)
         for src, name in (("ordinary-windows/SystemReadback.swift","focus"), ("fullscreen-controls.swift","controls"),

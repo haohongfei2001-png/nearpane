@@ -76,6 +76,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "build/stable-development/stage-manager")
     args = parser.parse_args()
+    from desktop_policy import require_isolated
+    require_isolated()
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
     receipt = dict(schema=1, status="NOT_RUN", scope="Real Stage Manager public-API A/B experiment",

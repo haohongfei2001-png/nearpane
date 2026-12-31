@@ -317,6 +317,8 @@ def main():
     p.add_argument("--audit",type=Path)
     p.add_argument("--output",type=Path,required=True)
     a=p.parse_args();a.expected_source=SOURCE
+    from desktop_policy import require_isolated
+    require_isolated()
     require(a.mode in ("boundary","module","transfer") or a.audit is not None,"Pinned audit helpers required")
     s=Signed(a);code=1
     try:

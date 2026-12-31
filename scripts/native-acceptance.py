@@ -270,6 +270,10 @@ def main():
     parser.add_argument("--secondary-only", action="store_true", help="Launch a passive panel on the sole secondary display, without a status menu")
     parser.add_argument("--verdict", choices=["pass","fail"])
     args = parser.parse_args()
+    if args.action == "launch":
+        import desktop_policy
+        if not args.secondary_only or args.desktop_fixture:
+            desktop_policy.require_isolated()
     if args.empty_draft and args.action != "prepare":
         parser.error("--empty-draft applies to prepare")
     if args.desktop_fixture and not args.secondary_only:
@@ -313,7 +317,8 @@ def main():
         check(hashlib.sha256(binary.read_bytes()).hexdigest() == marker["executableSHA256"], "Different build from this session")
         mode = "--native-acceptance-secondary" if args.secondary_only else "--native-acceptance-session"
         if args.desktop_fixture: mode = "--native-acceptance-secondary-desktop"
-        se.supervise(path,[str(binary),mode,path.name],ROOT)
+        monitor = desktop_policy.SecondarySession() if desktop_policy.shared_mac() else None
+        se.supervise(path,[str(binary),mode,path.name],ROOT,monitor)
     elif args.action in ("focus-start","focus-end"):
         check(args.scene,"Specify the intended focus scenario")
         edge = args.action.split("-")[1]

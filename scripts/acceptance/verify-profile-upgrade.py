@@ -458,6 +458,9 @@ if __name__ == "__main__":
     mode.add_argument("--settings", action="store_true", help="Press the real Settings controls in the marked secondary panel")
     mode.add_argument("--read-errors", action="store_true", help="Check the installed Host's profile refusal reasons without GUI")
     args = parser.parse_args()
+    from desktop_policy import require_isolated
+    if args.settings:
+        require_isolated()
     os.umask(0o077)
     if args.read_errors:
         verify_read_errors(args.new.resolve(strict=True))
