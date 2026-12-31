@@ -40,6 +40,22 @@ BACKGROUND_SCOPES = (
     "SidebarVisualV2RenderTests/captureModesRetainAnInterruptedVoiceStopWithoutALiveMark",
     "SidebarVisualV2RenderTests/sidebarReadingPairKeepsTheSameScaleAndFrame",
     "SidebarVisualV2RenderTests/translationUsesTheSelectionDisplayAndForcedAppearance",
+    "PublicBoundaryRecoveryTests/stopInvalidatesQueuedAndInFlightAdjustments",
+    "PublicBoundaryRecoveryTests/stopDoesNotAwaitAnExternalWindowOrAcceptLateFeedback",
+    "PublicBoundaryRecoveryTests/revocationRejectsAnOlderTrustedReportAndRegrantUsesOnlyCurrentDisplay",
+    "PublicBoundaryRecoveryTests/aLaterSaveRefusalResumesOnlyTheCurrentBoundary",
+    "UpdateRelaunchTests/anOrdinaryQuitAlreadySavingDoesNotAdoptALaterInstallerRequest",
+    "UpdateRelaunchTests/refusedInstallationDoesNotMakeALaterOrdinaryQuitUseTheInstallBarrier",
+    "UpdateRelaunchTests/expiredInstallRequestCannotCommitOrCancelItsReplacementAfterTheFinalSave",
+    "TrayCaptureSessionTests/missingHostGrantUsesSharedGuideAndRefreshesWithoutRestart",
+    "TrayCaptureSessionTests/revocationDuringConfirmedCaptureWithdrawsSelectorBeforeSharedGuide",
+    "TrayCaptureSessionTests/passivePermissionRevocationDoesNotInterruptWithASecondGuide",
+    "TrayCaptureSessionTests/passiveRevocationDuringExposurePreservesTheAdmittedImage",
+    "TrayCaptureSessionTests/modePressAfterPermissionLossCannotDiscardAnEarlierExposure",
+    "TrayCaptureSessionTests/passiveRevocationDuringCountdownWithdrawsUnexposedWork",
+    "TrayCaptureSessionTests/compactModeChangeAfterPermissionLossClosesTheOldSelectorAndCanRetry",
+    "SidebarVisualV2RenderTests/compactCaptureRailKeepsAllThreeKeysWhenPausingVoice",
+    "TrayCaptureSessionTests/wholeBoardReplacesTheSelectedModeWithAFullSizeCancelTarget",
 )
 BACKGROUND = "|".join(BACKGROUND_SCOPES)
 DEFERRED = 78
