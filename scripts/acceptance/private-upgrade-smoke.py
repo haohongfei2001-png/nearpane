@@ -37,6 +37,10 @@ FEED_PATH = "/updates/nearpane/appcast.xml"
 # Public Release asset IDs, never engineering draft assets. The 139 ZIP
 # matches all three signed 136→139 runs linked from docs/release/0.0.18/VERIFIED.md.
 BASELINES = {
+    # Private predecessor; never a publication or public feed baseline.
+    "149": ("0.0.24", "8e35a531e7350c5a245805aee658fcee8a22130c", 977055408, 189495407,
+            "b63141baa7eb4ad090d80f2ab2bc1132a19696e07c64ff18d844af20ea800a9d",
+            "552c15a6edb71f870a74e541c532b1a09afcf0257cd2d266d3dde94135e6eea4"),
     "136": ("0.0.15", "d80275188a53067c27cdc23252908cd3d6a4cab9", 896151061, 26970736,
             "009daa09859ecd0a15dcf77dd9ffecba84decb5e54a4504a2fc38d610ed742a7",
             "f0e88b80ec15010c1f107c860127a3005b22dcd6a51a034297b838b1267ac106"),
@@ -107,7 +111,7 @@ def select_baseline(build):
     MARKER = f"NP_PRIVATE_SIGNED_UPGRADE_{BASE_BUILD}_TO_{TARGET_BUILD}"
 
 
-select_baseline("147")  # Published 23. Older baselines remain available for cross-version checks.
+select_baseline("149")  # QA only. Both packages must remain unpublished drafts.
 
 
 def target_path(source):
@@ -455,7 +459,7 @@ class Upgrade(install.Smoke):
         super().__init__(args)
         self.target_source=args.expected_source
         self.args.expected_source=BASE_SOURCE
-        self.receipt.update(sourceRevision=self.target_source, scope=f"unmodified signed public {BASE_BUILD} to exact notarized draft {TARGET_BUILD} using real Sparkle; isolated runner-only HTTPS endpoint", status="RUNNING",
+        self.receipt.update(sourceRevision=self.target_source, scope=f"private signed {BASE_BUILD} to exact notarized draft {TARGET_BUILD} using real Sparkle; isolated runner-only HTTPS endpoint", status="RUNNING",
                             sourceBuild=int(BASE_BUILD),targetBuild=int(TARGET_BUILD),productionFeedChanged=False, signingPolicyChanged=False,
                             installMode=args.install_mode, automaticRelaunchClaimed=False,
                             productSourceRevision=self.target_source,
@@ -503,12 +507,19 @@ class Upgrade(install.Smoke):
         require(gate.returncode==0 and "assessments enabled" in (gate.stdout+gate.stderr).decode(errors="replace"),
                 "Gatekeeper is not enabled; no setting will be changed")
         self.receipt["checks"]["GatekeeperEnabledOnRunner"]="PASS"
-        old=self.api("/releases/tags/"+BASE_TAG)
-        require(old["tag_name"]==BASE_TAG and old["draft"] is False and old["prerelease"] is False and old["published_at"] and old["target_commitish"]==BASE_SOURCE,
-                "Published predecessor changed")
+        require(BASE_BUILD=="149" and TARGET_BUILD=="150" and BASE_VERSION==TARGET_VERSION=="0.0.24" and
+                os.environ.get("GITHUB_REF")=="refs/heads/qa/024-successor-150-8e35a53" and self.args.release_id!=505139000,
+                "Private QA handoff only; never use this verifier for a public release")
+        old=self.api("/releases/505139000")
+        require(old["id"]==505139000 and old["draft"] is True and old["prerelease"] is True and
+                old["published_at"] is None and old["target_commitish"]==BASE_SOURCE and
+                old["tag_name"]=="nearpane-engineering-0.0.24-149-8e35a53",
+                "Expected the exact unpublished 149 draft")
+        self.receipt.update(candidateRole="exiting", candidateSource=BASE_SOURCE, candidateExecutableSHA256=BASE_EXE,
+                            scope="Private signed 149 to private 150 under isolated loopback only; never publish")
         baseline=self.asset(old,BASE_ASSET,BASE_NAME,BASE_SHA,BASE_BYTES)
         draft=self.api("/releases/"+str(self.args.release_id))
-        require(draft["draft"] is True and draft["prerelease"] is True and draft["published_at"] is None and
+        require(draft["id"]==self.args.release_id and draft["draft"] is True and draft["prerelease"] is True and draft["published_at"] is None and
                 draft["target_commitish"]==self.target_source and draft["tag_name"]==f"nearpane-engineering-{TARGET_VERSION}-{TARGET_BUILD}-{self.target_source[:7]}",
                 "Target is not the exact unpublished engineering draft")
         target=self.asset(draft,self.args.zip_asset_id,TARGET_NAME,self.args.zip_sha256)
@@ -716,9 +727,7 @@ class Upgrade(install.Smoke):
             "profile": profile, "notebookFiles": self.notebook_files(), "actualNotebookReadback": "PASS"})
 
     def verify_download_recovery(self, server):
-        # This intentionally exercises the unmodified public predecessor's
-        # update client. It is not a claim about a future candidate-to-next update.
-        self.receipt["recoveryScope"] = f"public {BASE_BUILD} download cancellation, HTTP503 and retry toward {TARGET_BUILD}"
+        self.receipt["recoveryScope"] = f"private signed {BASE_BUILD} download cancellation, HTTP503 and retry toward {TARGET_BUILD}"
         self.settings()
         automatic = self.node("np.update.automatic-download")
         require(automatic is not None and automatic.get("value") in (0, 1),
