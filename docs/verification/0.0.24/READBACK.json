@@ -1,0 +1,81 @@
+{
+  "result": "PASS_PUBLIC_READBACK",
+  "files": {
+    "release.json": {
+      "sha256": "5fbc3e21ccbc08bf0a3b5210b1a9e8abdaf5cbec727155d8ab7fe484a03edba7",
+      "default": true
+    },
+    "updates/nearpane/appcast.xml": {
+      "sha256": "2fa0df631abd396f875463f791345c0eaab8196f25dead90dbea031dab4b9285",
+      "default": true
+    },
+    "index.html": {
+      "sha256": "c2edfac98bb961a657f85f33bc5fb319539c05b501573d48ed30ce2072bd631e",
+      "default": true
+    },
+    "assets/release.js": {
+      "sha256": "ca0d58eb3f30e941d3c8c9b05704c0f971be0f641a66c8ce86b041365cd74bb5",
+      "default": true
+    },
+    "release-notes.html": {
+      "sha256": "4f06dd7d396dc1a72e14c5d7ed11dded787f3186f7aa6f6968880ff477e1f24f",
+      "default": true
+    },
+    "help.html": {
+      "sha256": "15ddc4cbdee0dfcf6dc9dc942b06367111790a876dd7cce5d758436b1d44290c",
+      "default": true
+    },
+    "privacy.html": {
+      "sha256": "e3423bb7414dad6027914a89893141322be318f811c94f27aa2eb65b44099d13",
+      "default": true
+    },
+    "assets/home.js": {
+      "sha256": "339e966247dce8aeeddc3bdbc1b73f97598b3609fe56960da02aa7a33a61f998",
+      "default": true
+    }
+  },
+  "transition": {
+    "scope": "offline_feed_comparison",
+    "action": "release",
+    "rollout": "phased",
+    "checkedUpgradeModes": [
+      "immediate",
+      "on-quit",
+      "recovery"
+    ],
+    "currentSHA256": "4f1d2e8969bbdfa85431aff1598fa0aa63d33fb2f87496ebb7fa9f2c6f047896",
+    "nextSHA256": "2fa0df631abd396f875463f791345c0eaab8196f25dead90dbea031dab4b9285",
+    "readback": "MATCH"
+  },
+  "latest": "nearpane-v0.0.24",
+  "version": "0.0.24",
+  "build": 149,
+  "sourceRevision": "da3c0bea319958d6f3bc9835824c507f446faa7a",
+  "websiteRevision": "b869f4e5ef3d08c77fe3863b1c664ddc897155d2",
+  "readbackAt": "2026-12-31T15:24:45+00:00",
+  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.24",
+  "feedURL": "https://nearpane.com/updates/nearpane/appcast.xml",
+  "phasedRolloutInterval": 86400,
+  "signatureVerification": {
+    "appcast": "PASS",
+    "hostArchive": "PASS"
+  },
+  "downloadVerificationRun": 52988171812,
+  "publicationSHA256": "1bac9d6b70d540b1b33623028e4d1fbcc6750ac7cecd87421dbe807fa86538ed",
+  "checks": {
+    "deployment": {
+      "run": 52990028330,
+      "conclusion": "success"
+    },
+    "websiteBrowserTests": {
+      "run": 52990028219,
+      "conclusion": "success"
+    },
+    "productReview": {
+      "run": 52990028363,
+      "conclusion": "success"
+    }
+  },
+  "fullProductAcceptance": "INCOMPLETE",
+  "scope": "线上直接读取官网默认地址并比对 8 个文件。Sparkle 更新源和目标 ZIP 验签通过。分阶段投放已生效，未统计终端安装或到达情况。完整产品验收仍为 HOLD。"
+}
