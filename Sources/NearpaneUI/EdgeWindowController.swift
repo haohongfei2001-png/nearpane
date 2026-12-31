@@ -699,7 +699,7 @@ public final class EdgeWindowController: NSWindowController {
 
     private func updateDesktopExposure() {
         guard let id = display.id else { return }
-        let visible = display.interactionVisible && hasPlacement &&
+        let visible = display.interactionVisible && hasPlacement && window?.isVisible == true &&
             appliedDomain == BuiltinCatalog.desktop && display.viewport?.workspaceSuppressed != true &&
             display.pointer?.navigation?.dispatchAvailable != false
         display.pointer?.windowPreviews?.setVisible(visible, on: id)

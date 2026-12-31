@@ -285,8 +285,7 @@ struct DomainButtonBoard: View {
         if showsDotShortcut {
             DotBoardKey(host: host, selection: selection) {
                 recoveryID = nil
-                if selection.activeModuleID == BuiltinCatalog.screenshots { modules?.retireScreenshotBoardPresentation() }
-                NotebookTextEditor.finishSidebarEditing()
+                WorkbenchEntryAction.activate(DualSurfacePolicy.dot, host: host, modules: modules, selection: selection)
             }.id(DualSurfacePolicy.dot)
         }
     }
@@ -305,15 +304,12 @@ struct DomainButtonBoard: View {
 private struct DotBoardKey: View {
     let host: HostSession
     let selection: DualSurfaceSelection
-    let prepare: () -> Void
+    let action: () -> Void
     private var selected: Bool { selection.activeModuleID == DualSurfacePolicy.dot }
     @BoardState private var hovered = false
 
     var body: some View {
-        BoardKeyButton(id: DualSurfacePolicy.dot) {
-            prepare()
-            selection.toggle(DualSurfacePolicy.dot)
-        } label: {
+        BoardKeyButton(id: DualSurfacePolicy.dot, action: action) {
             SidebarMark(.dot, selected: selected, accent: host.configuration.accent.color, hovered: hovered)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))

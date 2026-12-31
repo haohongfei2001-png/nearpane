@@ -1251,9 +1251,6 @@ public final class TrayModule: HostModule {
             if let connectionTask { await connectionTask.value }
             else { await connect() }
         }
-        guard !Task.isCancelled, active, connected, captureEntry else { return }
-        cancelArrival()
-        dismissBoardAttachmentFeedback()
     }
     public func setBuiltInCaptureEnabled(_ enabled: Bool) {
         if !enabled {

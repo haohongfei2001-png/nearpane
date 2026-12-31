@@ -26,6 +26,11 @@ import AppKit
     @discardableResult
     static func activate(_ id: String, host: HostSession, modules: EmbeddedModules?,
                          selection: DualSurfaceSelection, panels: DisplayPanels? = nil) -> Bool {
+        if id != DualSurfacePolicy.dot &&
+            ModulePresentation.needsRecovery(id, registry: host.registry, installation: modules?.installation) {
+            if selection.activeModuleID == id { selection.closeDomain() }
+            return false
+        }
         NotebookTextEditor.finishSidebarEditing()
         if id != BuiltinCatalog.screenshots {
             if selection.activeModuleID == BuiltinCatalog.screenshots {
@@ -34,11 +39,6 @@ import AppKit
             #if canImport(NearpaneTray)
             modules?.tray.endBoardCapture()
             #endif
-        }
-        if id != DualSurfacePolicy.dot &&
-            ModulePresentation.needsRecovery(id, registry: host.registry, installation: modules?.installation) {
-            if selection.activeModuleID == id { selection.closeDomain() }
-            return false
         }
         if id == BuiltinCatalog.screenshots {
             #if canImport(NearpaneTray)

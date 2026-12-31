@@ -1375,6 +1375,25 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
+    @Test func passiveScreenshotBoardRefitNeverClearsCurrentAttachmentFeedback() async throws {
+        let f = try CaptureFixture()
+        try await f.open()
+        f.controller.submitSelection(f.target)
+        try await until { f.output.pending != nil }
+        try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
+        try await until { f.module.rows.count == 1 }
+        let original = try #require(f.module.rows.first)
+        f.module.endBoardCapture()
+        #expect(f.module.beginPress(original) == nil)
+        let feedback = try #require(f.module.boardFeedback)
+        for _ in 0..<2 {
+            await f.module.prepareCaptureDomain()
+            #expect(f.module.boardFeedback == feedback)
+            #expect(!f.module.captureSessionActive)
+        }
+        await f.close()
+    }
+
     @Test func passiveDismissalAndExpiryKeepTheActiveCancelTarget() async throws {
         let f = try CaptureFixture(); try await f.open()
         f.module.dismissCaptureMenuIfIdle()
