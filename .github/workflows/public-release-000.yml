@@ -320,7 +320,7 @@ jobs:
               "product_source_revision": os.environ["FIXED_SOURCE"],
               "verifier_revision": os.environ["GITHUB_SHA"],
               "checkout_revision": output("git", "rev-parse", "HEAD"),
-              "runner_label": "xcode-27",
+              "runner_label": "macos-26",
               "runner_arch": os.environ.get("RUNNER_ARCH"),
               "machine_arch": platform.machine(),
               "macos": output("sw_vers"),
