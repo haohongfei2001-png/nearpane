@@ -88,13 +88,13 @@ def run(case, u):
     require(case.launch("search",require_window=False)==case.baseline_profile, "Profile changed")
     require(case.notebook().get("value")==u.MARKER,"Note changed")
     for n in range(2):
-        case.press("notebook-show-search")
+        action("click",identifier="notebook-show-search")
         until(lambda:(case.node("notebook-search") or {}).get("AXFocused"),6,"Search focus missed")
         action("type",identifier="notebook-search",text="READBACK")
         until(lambda:case.node("notebook-search-count"),8,"Search missed")
         require(case.node("notebook-search").get("value")=="READBACK" and case.node(EDITOR).get("value")==u.MARKER,
                 "Keystroke diverted")
-        case.press("notebook-close-search")
+        action("click",identifier="notebook-close-search")
         until(lambda:case.node("notebook-show-search"),6,"Search did not close")
         case.passed("searchFocus"+str(n+1))
     case.check_note("searchPreservesDocument")
