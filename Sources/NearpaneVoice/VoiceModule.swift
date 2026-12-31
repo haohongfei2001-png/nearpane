@@ -442,7 +442,7 @@ public final class VoiceModule: HostModule {
         active && intent != nil && !busy && !changingRecognition && boundaryPause == nil
     }
 
-    var captureStatus: String {
+    package var captureStatus: String {
         switch capture {
         case .starting: "正在启动收音"
         case .listening: "待命"

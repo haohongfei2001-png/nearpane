@@ -1538,8 +1538,8 @@ struct TrayCaptureSessionTests {
         }
     }
 
-    @Test(arguments: [false, true])
-    func wholeBoardReplacesTheSelectedModeWithAFullSizeCancelTarget(vertical: Bool) async throws {
+    @Test(arguments: [CGSize(width: 240, height: 68), CGSize(width: 68, height: 240), CGSize(width: 68, height: 124)])
+    func wholeBoardReplacesTheSelectedModeWithAFullSizeCancelTarget(board: CGSize) async throws {
         let f = try CaptureFixture(defaultMode: .window)
         try f.module.start()
         await f.module.connect()
@@ -1547,9 +1547,12 @@ struct TrayCaptureSessionTests {
         let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
         let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000)
             : CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
-        let grid = WorkbenchButtonGrid(count: 3, horizontal: false,
-            thickness: vertical ? WorkbenchViewport.columnWidth : 240, captureIndex: 1)
-        let side: CGFloat = 56
+        let vertical = board.height > board.width
+        let compact = board.height == 124
+        let grid = WorkbenchButtonGrid(count: compact ? 2 : 3, horizontal: vertical,
+            thickness: max(board.width, board.height), captureIndex: compact ? 0 : 1)
+        let side: CGFloat = compact ? 36 : 56
+        #expect(CGSize(width: grid.width, height: grid.height) == board)
         let size = CGSize(width: grid.width + 248, height: max(grid.height, 144))
         let panel = NSPanel(contentRect: CGRect(origin: origin, size: size),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -1568,10 +1571,11 @@ struct TrayCaptureSessionTests {
         panel.orderFront(nil)
         defer { panel.orderOut(nil); panel.close(); f.module.stop() }
 
-        // Camera in the middle starts window capture. Its former slot is
-        // initially the cancel key. Switch to each neighbor without reordering.
+        // The camera starts in the first compact slot or the middle regular
+        // slot. Move the cover through all three keys without reordering them.
+        let order: [TrayCapture] = compact ? [.window, .region, .fullScreen] : [.region, .window, .fullScreen]
         for (index, mode) in TrayCapture.menuCases.enumerated() {
-            let position = try #require([TrayCapture.region, .window, .fullScreen].firstIndex(of: mode))
+            let position = try #require(order.firstIndex(of: mode))
             let expected = grid.frames[position]
             let id = "tray-capture-mode-" + String(describing: mode)
             if index > 0 {
@@ -1599,7 +1603,8 @@ struct TrayCaptureSessionTests {
             let activeCover = try #require(Self.accessibilityNode("tray-capture-cancel", in: panel))
             let frame = Self.accessibilityFrame(activeCover)
             let title = try #require(Self.objectValue(activeCover, "accessibilityLabel") as? String)
-            #expect(title.contains(mode.label) && title.contains("退出截图"))
+            #expect(title == "退出截图")
+            #expect(Self.objectValue(activeCover, "accessibilityValue") as? String == mode.label)
             #expect(Self.accessibilityNode(id, in: panel) == nil)
             #expect(Self.accessibilityNode("tray-camera-entry", in: panel) == nil)
             #expect(Self.accessibilityNode("screenshot-capture-controls", in: panel) == nil)
