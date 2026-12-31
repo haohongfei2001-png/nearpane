@@ -343,7 +343,7 @@ jobs:
 
   signed-lifecycle:
     if: ${{ github.event_name == 'workflow_dispatch' && startsWith(inputs.validation_mode, 'signed-') && github.ref == 'refs/heads/qa/024-signed-ui-1231' }}
-    runs-on: ${{ contains(fromJSON('["signed-music","signed-tasks","signed-undo","signed-ime"]'), inputs.validation_mode) && 'macos-26' || 'xcode-27' }}
+    runs-on: ${{ contains(fromJSON('["signed-music","signed-tasks","signed-undo","signed-ime","signed-paste","signed-modules","signed-draft"]'), inputs.validation_mode) && 'macos-26' || 'xcode-27' }}
     timeout-minutes: 16
     permissions:
       contents: write  # Only for reading the exact unpublished draft.
