@@ -15,7 +15,21 @@ BACKGROUND_SCOPES = (
     "VoiceArchiveTests/failedAutosaveCannotRetireAnIndependentDraft",
     "VoiceArchiveTests/failedDraftSettlementBelongsToItsEditor",
     "VoiceArchiveTests/revisionFailuresBelongToTheRecordingAndClearIndependently",
-    "VoiceArchiveUndoTests/retryingQuitDoesNotDismissReviewOrOverwriteAnotherWriter",
+    "VoiceArchiveUndoTests",
+    "ManualVoiceInsertionTests",
+    "VoiceArchiveTests/ordinaryBoardEditingProtectsReplacedDrafts",
+    "VoiceArchiveTests/adoptReviewedRevisionAfterRefusedDraftOnlyRetiresItsOwnVersion",
+    "VoiceArchiveTests/adoptingSavedFragmentsRechecksTheReviewAndKeepsOtherCorrections",
+    "VoiceArchiveTests/reviewedDecisionRequiresTheSameRevisionEvenWhenTextReturns",
+    "VoiceArchiveTests/shutdownWaitsForADraftAdmittedDuringArchiveCommit",
+    "VoiceArchiveTests/sidebarRejectsUnreviewedHumanChangesEvenAfterDraftRecovery",
+    "VoiceArchiveTests/inlineCorrectionsKeepOriginalOwnersAndRefuseConflictingHumanEdits",
+    "VoiceTests/draftSaveAndDiscardSurviveStoreRetirementInUserOrder",
+    "VoiceTests/realStoreProjectsOneCorrectedStreamProtectsEditsAndRestoresAfterShutdown",
+    "ApplicationTerminationPreparationTests/aNoncooperativeSaveGetsABoundedRefusalAndCannotCommitAfterItCompletes",
+    "ApplicationTerminationPreparationTests/independentWindowFailureCannotBeOverwrittenByAnOrdinaryRecovery",
+    "ApplicationTerminationPreparationTests/aRealFailureNamesItsPhaseAndACommittedAttemptHasNoLateTimeout",
+    "TrayDomainTests/futureScreenshotIndexRejectsBothOpenPathsAndPreservesTheOriginal",
 )
 BACKGROUND = "|".join(BACKGROUND_SCOPES)
 DEFERRED = 78
