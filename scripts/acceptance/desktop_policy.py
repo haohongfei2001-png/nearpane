@@ -28,6 +28,7 @@ BACKGROUND_SCOPES = (
     "VoiceArchiveTests/reviewedDecisionRequiresTheSameRevisionEvenWhenTextReturns",
     "VoiceArchiveTests/shutdownWaitsForADraftAdmittedDuringArchiveCommit",
     "VoiceArchiveTests/boardReviewBelongsToTheEditorThatRequestedIt",
+    "VoiceArchiveTests/renewedReviewKeepsTheRescuedDraftWithItsEditor",
     "VoiceArchiveTests/sidebarRejectsUnreviewedHumanChangesEvenAfterDraftRecovery",
     "VoiceArchiveTests/inlineCorrectionsKeepOriginalOwnersAndRefuseConflictingHumanEdits",
     "VoiceTests/draftSaveAndDiscardSurviveStoreRetirementInUserOrder",
