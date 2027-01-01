@@ -12,17 +12,17 @@ import Testing
 @MainActor @Suite(.serialized)
 struct ArchiveNativeTransferTests {
     @MainActor private final class ControlSource: NSView, NSDraggingSource {
-        var files: [(URL, NSImage)] = []
+        var urls: [URL] = []
         private var down: NSEvent?
         override func mouseDown(with event: NSEvent) { down = event }
         override func mouseDragged(with event: NSEvent) {
             guard let down else { return }
             self.down = nil
             let point = convert(event.locationInWindow, from: nil)
-            let items = files.map { url, icon in
+            let items = urls.map { url in
                 let item = NSDraggingItem(pasteboardWriter: url as NSURL)
                 item.setDraggingFrame(CGRect(x: point.x - 10, y: point.y - 10, width: 20, height: 20),
-                    contents: icon)
+                    contents: NSWorkspace.shared.icon(forFile: url.path))
                 return item
             }
             beginDraggingSession(with: items, event: down, source: self)
@@ -61,7 +61,11 @@ struct ArchiveNativeTransferTests {
         try await Task.sleep(for: .milliseconds(80))
         post(.leftMouseDown, start)
         var release = start
-        defer { post(.leftMouseUp, release) }
+        defer {
+            let released = ProcessInfo.processInfo.systemUptime
+            post(.leftMouseUp, release)
+            print("ARCHIVE_MOUSE_UP round=\(round) uptime=\(released)")
+        }
         try await Task.sleep(for: .milliseconds(120))
         if let beforeThreshold {
             // Keep this one press below the 4 pt drag threshold until the
@@ -150,10 +154,7 @@ struct ArchiveNativeTransferTests {
         let controlURLs = sources
         let fileHashes = try controlURLs.map { hash(try Data(contentsOf: $0)) }
         let control = ControlSource(frame: CGRect(origin: .zero, size: rect.size))
-        // The positive control measures receiver entry while the button is
-        // held. Resolve file icons before mouse-down so a cold LaunchServices
-        // lookup cannot consume the gesture in the control's mouseDragged.
-        control.files = controlURLs.map { ($0, NSWorkspace.shared.icon(forFile: $0.path)) }
+        control.urls = controlURLs
         window.contentView = control
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
@@ -236,6 +237,10 @@ struct ArchiveNativeTransferTests {
                 return value != "pending"
             }
             let result = try #require(json(receipt))
+            let hover = try #require(json(state))
+            try #require(hover["run"] as? String == run && hover["rounds"] as? Int == round)
+            let entry = try #require(hover["enteredAt"] as? Double)
+            print("ARCHIVE_RECEIVER_ENTRY round=\(round) uptime=\(entry)")
             let items = try #require(result["files"] as? [[String: Any]])
             let actual = items.compactMap { $0["sha256"] as? String }
             print("ARCHIVE_NATIVE_DRAG \(label) items=\(items.count) types=\(items.compactMap { $0["receivedType"] as? String }) hashes=\(actual) expected=\(expected)")
