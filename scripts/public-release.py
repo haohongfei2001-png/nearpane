@@ -23,6 +23,7 @@ import candidate_signing as signing
 import dot_bundle
 from domain_resources import verify_module_samples
 import product_review
+from review_distribution import host_tag
 from domain_resources import source_receipt, verify_resources
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,7 +31,7 @@ TEAM = signing.gate.PRODUCT_SIGNING_TEAM
 RELEASE_IDENTITY = plistlib.loads((ROOT / "Resources/Info.plist").read_bytes())
 VERSION = RELEASE_IDENTITY["CFBundleShortVersionString"]
 BUILD = int(RELEASE_IDENTITY["CFBundleVersion"])
-TAG = "nearpane-v" + VERSION
+TAG = host_tag(VERSION, BUILD)
 MODULE_TAG = f"nearpane-modules-{VERSION}-{BUILD}"
 HOST_ID = "com.holdsnow.nearpane.alpha"
 DOWNLOAD_BASE = "https://github.com/haohongfei2001-png/nearpane/releases/download/" + MODULE_TAG

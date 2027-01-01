@@ -486,6 +486,19 @@ class DistributionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "bytes changed"):
                 distribution.download(release)
 
+    def test_maintenance_tag_cannot_relabel_the_first_build(self):
+        original, revision = "nearpane-v0.0.24", "nearpane-v0.0.24-b151"
+        def pair(tag, build):
+            names = [f"Nearpane-0.0.24-{build}-arm64.{kind}" for kind in ("zip", "dmg")]
+            return dict(tag_name=tag, draft=False, prerelease=False, assets=[
+                dict(name=name, browser_download_url=distribution.BASE+tag+"/"+name,
+                     state="uploaded", size=1, digest="sha256:"+"a"*64) for name in names])
+        for tag, build in ((original, 149), (revision, 151)):
+            self.assertEqual(len(distribution.assets(pair(tag, build))), 2)
+        for tag, build in ((original, 151), (revision, 149), (revision, 152)):
+            with self.assertRaises(ValueError):
+                distribution.assets(pair(tag, build))
+
     def test_stale_website(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

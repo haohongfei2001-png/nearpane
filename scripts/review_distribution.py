@@ -17,18 +17,26 @@ def require(ok, message):
         raise ValueError(message)
 
 
+def host_tag(version, build):
+    # The original 24 tag is frozen at 149. Maintenance builds keep its marketing version.
+    tag = "nearpane-v" + version
+    return f"{tag}-b{build}" if version == "0.0.24" and int(build) > 149 else tag
+
+
 def assets(release):
     tag = release["tag_name"]
-    require(re.fullmatch(r"nearpane-v\d+\.\d+\.\d+", tag) and not release["draft"] and
+    label = re.fullmatch(r"nearpane-v(\d+\.\d+\.\d+)(?:-b\d+)?", tag)
+    require(label and not release["draft"] and
             not release["prerelease"], "Not a published Stable host")
     found = {}
     selected = []
     for asset in release["assets"]:
         name = asset["name"]
-        match = re.fullmatch(r"Nearpane-(" + re.escape(tag[len("nearpane-v"):]) + r"-\d+-arm64)\.(zip|dmg)", name)
+        match = re.fullmatch(r"Nearpane-" + re.escape(label[1]) + r"-(\d+)-arm64\.(zip|dmg)", name)
         if not match:
             continue
         build, kind = match.groups()
+        require(tag == host_tag(label[1], build), "Tag does not match the asset build")
         require(kind not in found and asset["size"] > 0 and asset["state"] == "uploaded" and
                 asset["browser_download_url"] == BASE + tag + "/" + name and
                 re.fullmatch("sha256:[a-f0-9]{64}", asset.get("digest") or ""), "Invalid asset " + name)
@@ -59,7 +67,7 @@ def website(root):
             require(stream.read(len(expected) + 1) == expected, "Website differs: " + name)
     data = json.loads((root / manifest).read_bytes())
     version, build = data["version"], str(data["build"])
-    link = BASE + "nearpane-v" + version + "/Nearpane-" + version + "-" + build + "-arm64."
+    link = BASE + host_tag(version, build) + "/Nearpane-" + version + "-" + build + "-arm64."
     item = ET.parse(root / feed).find("./channel/item")
     require(data["status"] == "GO" and data["download"]["url"] == link + "dmg" and
             item is not None and item.findtext("{*}version") == build and

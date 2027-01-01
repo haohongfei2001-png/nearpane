@@ -37,6 +37,9 @@ FEED_PATH = "/updates/nearpane/appcast.xml"
 # Public Release asset IDs, never engineering draft assets. The 139 ZIP
 # matches all three signed 136→139 runs linked from docs/release/0.0.18/VERIFIED.md.
 BASELINES = {
+    "149": ("0.0.24", "da3c0bea319958d6f3bc9835824c507f446faa7a", 978671720, 189495948,
+            "ecb907531c8305a53980ed60ea4f2ac7d355132658cd5c1351cab41e95ff719c",
+            "e3f1151527736f70043a7806ae764039a21bf97c5bd4b454c1dfe1dd21fd7b0c"),
     "136": ("0.0.15", "d80275188a53067c27cdc23252908cd3d6a4cab9", 896151061, 26970736,
             "009daa09859ecd0a15dcf77dd9ffecba84decb5e54a4504a2fc38d610ed742a7",
             "f0e88b80ec15010c1f107c860127a3005b22dcd6a51a034297b838b1267ac106"),
@@ -107,7 +110,7 @@ def select_baseline(build):
     MARKER = f"NP_PRIVATE_SIGNED_UPGRADE_{BASE_BUILD}_TO_{TARGET_BUILD}"
 
 
-select_baseline("147")  # Published 23. Older baselines remain available for cross-version checks.
+select_baseline("149")  # Public 24. Keep 147 available for direct upgrades from 23.
 
 
 def target_path(source):

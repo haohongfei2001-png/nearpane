@@ -44,8 +44,8 @@ on:
       upgrade_baseline_build:
         description: Published predecessor build used when preparing the private feed
         type: choice
-        options: ['136', '139', '140', '141', '143', '145', '147']
-        default: '147'
+        options: ['136', '139', '140', '141', '143', '145', '147', '149']
+        default: '149'
       upgrade_install_mode:
         description: Real update action; recovery checks cancel/HTTP503/restart before immediate install
         type: choice
@@ -54,7 +54,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: public-000-${{ github.ref }}-${{ inputs.validation_mode || 'candidate' }}-${{ inputs.validation_mode == 'upgrade-smoke' && inputs.upgrade_install_mode || 'default' }}-${{ inputs.upgrade_baseline_build || '147' }}
+  group: public-000-${{ github.ref }}-${{ inputs.validation_mode || 'candidate' }}-${{ inputs.validation_mode == 'upgrade-smoke' && inputs.upgrade_install_mode || 'default' }}-${{ inputs.upgrade_baseline_build || '149' }}
   cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' || inputs.validation_mode == 'candidate' }}
 jobs:
   candidate:
@@ -300,7 +300,7 @@ jobs:
           FIXED_FEED_SHA: ${{ inputs.upgrade_feed_sha256 }}
           FIXED_SOURCE: ${{ inputs.expected_source }}
           INSTALL_MODE: ${{ inputs.upgrade_install_mode || 'on-quit' }}
-          BASELINE_BUILD: ${{ inputs.upgrade_baseline_build || '147' }}
+          BASELINE_BUILD: ${{ inputs.upgrade_baseline_build || '149' }}
         run: |
           python3 scripts/acceptance/private-upgrade-smoke.py \
             --baseline-build "$BASELINE_BUILD" \
@@ -337,6 +337,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Nearpane-private-upgrade-${{ inputs.upgrade_baseline_build || '147' }}-${{ github.run_id }}
+          name: Nearpane-private-upgrade-${{ inputs.upgrade_baseline_build || '149' }}-${{ github.run_id }}
           path: build/private-upgrade-evidence
           if-no-files-found: warn
