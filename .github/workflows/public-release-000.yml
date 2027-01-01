@@ -15,7 +15,7 @@ on:
       validation_mode:
         description: Build source, or install one fixed notarized engineering draft
         type: choice
-        options: [candidate, installation-smoke, upgrade-smoke]
+        options: [candidate, installation-smoke, upgrade-smoke, signed-writing, signed-draft, signed-display, signed-onboarding, signed-tasks, signed-paste, signed-modules, signed-undo, signed-base, signed-ime, signed-music, signed-voice, signed-focus]
         default: candidate
       engineering_release_id:
         description: This repository's unpublished engineering Release ID (smoke only)
@@ -282,7 +282,7 @@ jobs:
 
   upgrade-smoke:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'upgrade-smoke' }}
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 25
     permissions:
       contents: write
@@ -320,7 +320,7 @@ jobs:
               "product_source_revision": os.environ["FIXED_SOURCE"],
               "verifier_revision": os.environ["GITHUB_SHA"],
               "checkout_revision": output("git", "rev-parse", "HEAD"),
-              "runner_label": "xcode-27",
+              "runner_label": "macos-26",
               "runner_arch": os.environ.get("RUNNER_ARCH"),
               "machine_arch": platform.machine(),
               "macos": output("sw_vers"),
@@ -340,3 +340,47 @@ jobs:
           name: Nearpane-private-upgrade-${{ inputs.upgrade_baseline_build || '149' }}-${{ github.run_id }}
           path: build/private-upgrade-evidence
           if-no-files-found: warn
+
+  signed-lifecycle:
+    if: ${{ github.event_name == 'workflow_dispatch' && startsWith(inputs.validation_mode, 'signed-') && github.ref == 'refs/heads/qa/024-signed-151' }}
+    runs-on: macos-26
+    timeout-minutes: 16
+    permissions:
+      contents: write  # Only for reading the exact unpublished draft.
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Load the existing system IME and TextEdit comparison
+        if: inputs.validation_mode == 'signed-ime'
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 4a06799f810e883052666b0f5591db9ca3acbe90
+          path: pinyin
+          sparse-checkout: audit
+          persist-credentials: false
+      - name: Use the same pinned Music observer as native development
+        if: inputs.validation_mode == 'signed-music'
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 86279b36806c84053492d826c0e4d54605da767b
+          path: qa
+          sparse-checkout: audit
+          persist-credentials: false
+      - name: Exercise signed 151 with disposable synthetic data
+        env:
+          SIGNED_SUITE: ${{ inputs.validation_mode }}
+          FIXED_RELEASE_ID: ${{ inputs.engineering_release_id }}
+          FIXED_SOURCE: ${{ inputs.expected_source }}
+          FIXED_ZIP_ID: ${{ inputs.upgrade_zip_asset_id }}
+          FIXED_ZIP_SHA: ${{ inputs.upgrade_zip_sha256 }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/acceptance/signed-lifecycle.py
+      - name: Preserve scoped observations
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: 151-${{ inputs.validation_mode }}-${{ github.run_id }}
+          path: build/observations
+          if-no-files-found: error

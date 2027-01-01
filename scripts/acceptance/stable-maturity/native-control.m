@@ -37,7 +37,7 @@ static void walk(AXUIElementRef e, NSUInteger depth) {
     if (depth > 24 || rows.count >= 3000) return;
     NSString *role = attr(e, kAXRoleAttribute) ?: @"", *ident = attr(e, kAXIdentifierAttribute) ?: @"";
     NSMutableDictionary *row = [@{@"role":role, @"id":ident, @"depth":@(depth)} mutableCopy];
-    for (NSString *key in @[@"AXTitle", @"AXDescription", @"AXEnabled", @"AXFocused", @"AXMinimized", @"AXFullScreen"]) {
+    for (NSString *key in @[@"AXTitle", @"AXDescription", @"AXHelp", @"AXEnabled", @"AXFocused", @"AXMinimized", @"AXFullScreen"]) {
         id value = attr(e, (__bridge CFStringRef)key);
         if ([value isKindOfClass:NSString.class] || [value isKindOfClass:NSNumber.class]) row[key] = value;
     }
@@ -64,7 +64,7 @@ static void walk(AXUIElementRef e, NSUInteger depth) {
     CFArrayRef actions = NULL;
     if (AXUIElementCopyActionNames(e, &actions) == kAXErrorSuccess) row[@"actions"] = CFBridgingRelease(actions);
     [rows addObject:row];
-    if (wanted.length && ([ident isEqual:wanted] || [row[@"AXTitle"] isEqual:wanted] ||
+    if (wanted.length && ([ident isEqual:wanted] || [row[@"AXHelp"] isEqual:wanted] || [row[@"AXTitle"] isEqual:wanted] ||
                          [row[@"AXDescription"] isEqual:wanted] || [attr(e, kAXSubroleAttribute) isEqual:wanted])) {
         BOOL duplicate = NO;
         for (id old in matches) if (CFEqual((__bridge CFTypeRef)old, e)) duplicate = YES;
@@ -228,8 +228,12 @@ int main(int argc, const char **argv) { @autoreleasepool {
             [operation isEqual:@"type"] ? request[@"text"] : nil); return 0;
     }
     rows = [NSMutableArray new]; matches = [NSMutableArray new]; wanted = request[@"identifier"];
-    for (id window in children(root, kAXWindowsAttribute)) walk((__bridge AXUIElementRef)window, 0);
-    if (![operation isEqual:@"tree"] || [request[@"includeMenus"] boolValue]) {
+    NSString *windowID = request[@"windowIdentifier"];
+    for (id window in children(root, kAXWindowsAttribute)) {
+        AXUIElementRef candidate = (__bridge AXUIElementRef)window;
+        if (!windowID || [attr(candidate, kAXIdentifierAttribute) isEqual:windowID]) walk(candidate, 0);
+    }
+    if (!windowID && (![operation isEqual:@"tree"] || [request[@"includeMenus"] boolValue])) {
         for (NSString *name in @[@"AXMenuBar", @"AXExtrasMenuBar"]) {
             id bar = attr(root, (__bridge CFStringRef)name); if (bar) walk((__bridge AXUIElementRef)bar, 0);
         }
