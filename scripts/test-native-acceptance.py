@@ -199,6 +199,28 @@ class RecognitionAttemptTests(unittest.TestCase):
 
 
 class NativeAcceptanceTests(unittest.TestCase):
+    def test_panel_capture_forwards_secondary_boundary(self):
+        import desktop_policy
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            binary = path/"Contents/MacOS/NearpaneHost"
+            binary.parent.mkdir(parents=True)
+            binary.write_bytes(b"candidate")
+            (path/"manifest.json").write_text(json.dumps(dict(subjects=dict(panelHelper={}))))
+            (path/"session.json").write_text(json.dumps(dict(executableSHA256=hashlib.sha256(b"candidate").hexdigest())))
+            for shared, args in [(True, ["--secondary-only"]), (True, []), (False, [])]:
+                (path/"events-owned.jsonl").write_text(json.dumps(event(native.time.time(), pid=7, windowID=22)))
+                with patch.object(sys, "argv", ["test", "capture-panel", "--app", tmp, *args]), \
+                     patch.object(desktop_policy, "shared_mac", return_value=shared), \
+                     patch.object(native, "folder", return_value=path), \
+                     patch.object(native.se, "verify_manifest"), \
+                     patch.object(native.se, "code_subject", return_value={}), \
+                     patch.object(native.subprocess, "run") as run:
+                    native.main()
+                    expected = [str(path/"capture-panel"), "7", "22", str(binary.resolve()), str(path/"panel.png")]
+                    run.assert_called_once_with(expected + (["--secondary-only"] if shared else []), check=True)
+
     def test_runner_retries_keep_prior_files_outside_current_evidence(self):
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp) / "workbench"
