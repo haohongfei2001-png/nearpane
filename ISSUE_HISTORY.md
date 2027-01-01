@@ -3849,3 +3849,11 @@ macOS 26.7.2（25G332），Apple 芯片，临时用户资料和开发工程包�
 - <a id="np-022-writing-delete"></a>[NP-022-WRITING-DELETE](https://github.com/haohongfei2001-png/nearpane/blob/da3c0bea319958d6f3bc9835824c507f446faa7a/ISSUE_CENTER.md#L66)　macOS 26.7.3。仓库选中同一待办的「乙」，侧栏改为「丁」，再点仓库标题栏。[旧包](https://github.com/haohongfei2001-png/nearpane/actions/runs/52960222154)在两种退格下都误删「丁」，重开仍丢字。现在由选区映射记录原目标已失效，返回窗口不会改用光标旁的字。普通和按词退格后两端及重开均为「甲丁丙」。显式重选后可删除与撤销。同文前插和后插分别验证删除、剪切、替换和撤销，剪贴板与无关笔记保持正确。[签名包实测](https://github.com/haohongfei2001-png/nearpane/actions/runs/52965942334)
 
 - <a id="np-022-note-base"></a>[NP-022-NOTE-BASE](https://github.com/haohongfei2001-png/nearpane/blob/da3c0bea319958d6f3bc9835824c507f446faa7a/ISSUE_CENTER.md#L193)　macOS 27.0.1。在真实编辑器写入后，用合成快照模拟另一窗口整理日志。文字单元完全一致时，续写能直接保存。外部将 3 个 UTF-16 单元换成 4 个，或保留 5 个单元但调换组合标记顺序时，退出均暂停，磁盘原件与本地续写分别保留。将测试快照还原到准确基底后，经界面重试，三次重开正文与副本一致。[签名包实测](https://github.com/haohongfei2001-png/nearpane/actions/runs/52966421279)
+
+## 2027-01-01 · 0.0.24 开发分支语音仓库实测
+
+macOS 26.7.3，ARM64。[首次整包复验](https://github.com/haohongfei2001-png/nearpane/actions/runs/53104761139)与[加入 Dot 修复后复验](https://github.com/haohongfei2001-png/nearpane/actions/runs/53112220134)分别核对原始包、无障碍读数及合成资料。后者使用 `e3500d78`，开发分支 `ee1906f0` 的应用源码、资源和 Dot 实现相同。此处仅关闭以下两项，未更改 149 的发行范围。
+
+- <a id="np-022-voice-undo"></a>[NP-022-VOICE-UNDO](https://github.com/haohongfei2001-png/nearpane/blob/51937ed9fe3c0b79899f6eb9ec7836bb2e741949/ISSUE_CENTER.md#L202)　在可见仓库中跨三条录音剪切，实际剪贴板含中文、肤色修饰的组合表情和组合音标。搜索到无结果，清空搜索，再撤销、重做、再撤销。逐段核对原录音标识及文本，正常退出后在新进程按同一组录音回读。
+
+- <a id="np-022-voice-conflict"></a>[NP-022-VOICE-CONFLICT](https://github.com/haohongfei2001-png/nearpane/blob/51937ed9fe3c0b79899f6eb9ec7836bb2e741949/ISSUE_CENTER.md#L203)　[修复前](https://github.com/haohongfei2001-png/nearpane/actions/runs/53100420449)侧栏核对后保存 BOARD，数据库已提交，仍持有焦点的仓库却停在 saved-2Q。`8eb1ad77` 在保存成功时推进已有版本号，更新没有本地改动且插入点明确的仓库，不覆盖选区和组字。原序列复测后下一键写成 BOARD!，退出重开一致。另验外部连改两次、退出被拒后继续编辑、旧核对失效、重新核对后采用。带未确认的侧栏草稿退出，重开恢复到原录音，取消后正文仍为 BOARD!，再次重开无残稿。
