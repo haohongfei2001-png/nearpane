@@ -200,6 +200,26 @@ def main():
                        version=os.environ["USAGE_VERSION"], expected_source=os.environ["USAGE_SOURCE"],
                        engineering_candidate=True, fixture_identity="-", temporarily_hide_other_apps=True,
                        fullscreen_quit=None)
+        if os.environ["SCENARIO"] == "stage-held":
+            # Start off. Require the standard miniaturization notifications and a
+            # real minimized frame before turning Stage Manager on for Quit.
+            class HeldWindow(runner_type):
+                def normal_quit(self, label, button=None):
+                    if label == "single-normal-quit":
+                        before = self.observe()
+                        probe["observed_frames"](before, self.applied, minimized_index=0)
+                        self.record("minimized-stage-off", before)
+                        assert stage["confirmed_state"](control(True, "before-quit"), True)
+                        self.send_target_action("front")
+                        self.await_preserved(minimized_index=0)
+                        self.record("minimized-stage-on", self.observe())
+                        self.passed("real-minimized-window-held-through-stage-enable")
+                    return super().normal_quit(label, button)
+
+            status = HeldWindow(SimpleNamespace(output=out / "with-host", **options)).run()
+            if status:
+                raise SystemExit(status)
+            return
         unmanaged(runner_type(SimpleNamespace(output=out / "without-host", **options)), probe)
         assert stage["confirmed_state"](control(active, "before-host"), active)
         if os.environ.get("SUITE") == "overview":
