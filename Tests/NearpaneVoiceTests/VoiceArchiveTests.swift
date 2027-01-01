@@ -657,6 +657,50 @@ import Foundation
     }
 
     @Test(arguments: [false, true])
+    func boardReviewBelongsToTheEditorThatRequestedIt(keepLocal: Bool) async throws {
+        let root = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SaytileStore(directory: root)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, update in
+            Issue.record("Review must not use the microphone")
+            return ScriptedInput(update)
+        })
+        try module.start()
+        await module.waitForTransition()
+        let id = try await store.createRecording().id
+        try await store.finishRecording(id: id)
+        let initial = try await store.saveEdit(recordingID: id, text: "原稿")
+        let a = try #require(await module.boardEdit(id))
+        let b = try #require(await module.boardEdit(id))
+        let draft = keepLocal ? "同样的修改" : "乙的草稿"
+        module.stageDraft(id, text: draft, base: b.base)
+        try #require(await module.finishDraftSaving())
+        let stamp = try #require(try await store.boardDraft(recordingID: id)?.stamp)
+        _ = try await store.saveEdit(recordingID: id, text: "仓库更新", clearingDraftMatching: "仓库更新", basedOn: initial.id)
+        // Two boards can show the same recording. Only A has compared this revision.
+        let local = keepLocal ? draft : "甲的修改"
+        try #require(await module.saveEdit(id, text: local, base: a.base) == false)
+        let reviewed = try #require(module.boardEditConflict(id, base: a.base))
+        #expect(module.boardEditConflict(id, base: b.base) == nil)
+        if keepLocal {
+            #expect(await module.saveEdit(id, text: draft, base: b.base, reviewed: reviewed) == false)
+        } else {
+            #expect(await module.discardDraft(id, base: b.base, reviewed: reviewed) == false)
+        }
+        #expect(try await store.recording(id: id)?.text == "仓库更新")
+        #expect(try await store.boardDraft(recordingID: id)?.stamp == stamp)
+        #expect(module.boardEditConflict(id, base: a.base)?.id == reviewed.id)
+        #expect(await module.discardDraft(id, base: a.base, reviewed: reviewed))
+        #expect(await module.finishDraftSaving())
+        module.stop()
+        await module.waitForTransition()
+        let reopened = try SaytileStore(directory: root)
+        #expect(try await reopened.loadDraft(recordingID: id) == draft)
+        #expect(try await reopened.recording(id: id)?.text == "仓库更新")
+        try await reopened.close()
+    }
+
+    @Test(arguments: [false, true])
     func sidebarRejectsUnreviewedHumanChangesEvenAfterDraftRecovery(keepLocal: Bool) async throws {
         let root = VoiceTests().directory()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -683,7 +727,7 @@ import Foundation
         #expect(await module.finishDraftSaving())
         #expect(try await store.archiveDraft(recordingID: id)?.base == original.id)
         #expect(await module.saveEdit(id, text: local, base: edit.base) == false)
-        #expect(module.boardEditConflicts[id]?.saved.text == "仓库新稿")
+        #expect(module.boardEditConflict(id, base: edit.base)?.saved.text == "仓库新稿")
         #expect(try await store.recording(id: id)?.text == "仓库新稿")
         #expect(try await store.loadDraft(recordingID: id) == local)
         module.stop()
@@ -695,7 +739,7 @@ import Foundation
         await next.waitForTransition()
         #expect(await next.editText(id) == local)
         #expect(await next.saveEdit(id, text: local) == false)
-        let first = try #require(next.boardEditConflicts[id])
+        let first = try #require(next.boardEditConflict(id))
         let current = try #require(try await next.archivePage(.latest, query: "").rows.first)
         VoiceArchiveBuffer(current).submit("仓库再改", module: next)
         #expect(await next.finishDraftSaving())
@@ -704,7 +748,7 @@ import Foundation
         } else {
             #expect(await next.discardDraft(id, reviewed: first) == false)
         }
-        let second = try #require(next.boardEditConflicts[id])
+        let second = try #require(next.boardEditConflict(id))
         #expect(second.saved.text == "仓库再改" && second.local == local && first.id != second.id)
         #expect(try await reopened.loadDraft(recordingID: id) == local)
         #expect(await next.saveEdit(id, text: local, reviewed: first) == false)
@@ -713,7 +757,7 @@ import Foundation
         } else {
             #expect(await next.discardDraft(id, reviewed: second))
         }
-        #expect(next.boardEditConflicts[id] == nil)
+        #expect(next.boardEditConflict(id) == nil)
         #expect(try await reopened.loadDraft(recordingID: id) == nil)
         #expect(try await reopened.recording(id: id)?.text == (keepLocal ? local : "仓库再改"))
         next.stop()
@@ -1347,7 +1391,7 @@ extension VoiceArchiveTests {
         _ = try await store.saveEdit(recordingID: id, text: "C", clearingDraftMatching: "C", basedOn: original.id)
         #expect(await module.saveEdit(id, text: "B", base: edit.base) == false)
         #expect(module.pendingDraftCopy == "B")
-        let reviewed = try #require(module.boardEditConflicts[id])
+        let reviewed = try #require(module.boardEditConflict(id, base: edit.base))
         try db.execute("DROP TRIGGER deny_draft")
         try db.close()
         let other: String? = action == "different" ? "D" : action == "identical" ? "A" : nil
@@ -1403,7 +1447,7 @@ extension VoiceArchiveTests {
         #expect(module.pendingDraftCopy == "正在修改")
         if action == "late-save" {
             #expect(await module.saveEdit(id, text: "正在修改", base: active.base) == false)
-            let conflict = try #require(module.boardEditConflicts[id])
+            let conflict = try #require(module.boardEditConflict(id, base: active.base))
             #expect(await module.saveEdit(id, text: "正在修改", base: active.base, reviewed: conflict))
         } else {
             #expect(await module.saveEdit(id, text: "正在修改", base: active.base))

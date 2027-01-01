@@ -22,6 +22,7 @@ BACKGROUND_SCOPES = (
     "VoiceArchiveTests/adoptingSavedFragmentsRechecksTheReviewAndKeepsOtherCorrections",
     "VoiceArchiveTests/reviewedDecisionRequiresTheSameRevisionEvenWhenTextReturns",
     "VoiceArchiveTests/shutdownWaitsForADraftAdmittedDuringArchiveCommit",
+    "VoiceArchiveTests/boardReviewBelongsToTheEditorThatRequestedIt",
     "VoiceArchiveTests/sidebarRejectsUnreviewedHumanChangesEvenAfterDraftRecovery",
     "VoiceArchiveTests/inlineCorrectionsKeepOriginalOwnersAndRefuseConflictingHumanEdits",
     "VoiceTests/draftSaveAndDiscardSurviveStoreRetirementInUserOrder",

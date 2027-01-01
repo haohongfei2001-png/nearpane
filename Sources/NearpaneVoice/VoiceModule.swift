@@ -289,9 +289,18 @@ public final class VoiceModule: HostModule {
         let id = UUID()
         let saved: Recording
         let local: String
+        let session: UUID?
     }
     @ObservationIgnored private var boardEditBases: [UUID: BoardEditBase] = [:]
-    private(set) var boardEditConflicts: [UUID: BoardEditConflict] = [:]
+    private var boardEditConflicts: [UUID: BoardEditConflict] = [:]
+
+    // The two boards may be editing the same recording, even with identical
+    // text. A review only authorizes the editor which requested it.
+    func boardEditConflict(_ id: UUID, base: BoardEditBase? = nil) -> BoardEditConflict? {
+        guard let review = boardEditConflicts[id],
+              review.session == (base ?? boardEditBases[id])?.session else { return nil }
+        return review
+    }
     private(set) var boardEditFailures: [UUID: String] = [:]
     // Archive corrections and independent recording drafts have different lifetimes.
     // A filtered-out paragraph still owns its unsaved text until its write succeeds.
@@ -1352,7 +1361,7 @@ public final class VoiceModule: HostModule {
     func stageDraft(_ id: UUID, text: String, base: BoardEditBase? = nil) {
         guard active, store != nil else { return }
         let starting = base ?? boardEditBases[id]
-        boardEditConflicts[id] = nil
+        if boardEditConflict(id, base: starting) != nil { boardEditConflicts[id] = nil }
         acceptanceEvent?("userEdit")
         _ = queueEdit(failure: nil) { [self] store in
             defer { draftChanges.send((id, failedDrafts[id]?.last?.text ?? text)) }
@@ -1363,7 +1372,7 @@ public final class VoiceModule: HostModule {
     func discardDraft(_ id: UUID, base: BoardEditBase? = nil, reviewed: BoardEditConflict? = nil) async -> Bool {
         let epoch = generation
         let starting = base ?? boardEditBases[id]
-        if let reviewed, boardEditConflicts[id]?.id != reviewed.id { return false }
+        if let reviewed, boardEditConflict(id, base: starting)?.id != reviewed.id { return false }
         guard let change = queueEdit(failure: "无法取消修改草稿。", recording: id, { [self] store in
             let opening = starting ?? failedDrafts[id]?.last?.opening
             let previous = writtenDrafts[id]
@@ -1376,13 +1385,11 @@ public final class VoiceModule: HostModule {
                     stamp: own ? previous?.stamp : opening?.stamp, reviewed: reviewed?.saved)
             } catch StoreError.archiveEditingConflict(let saved) {
                 if generation == epoch, let reviewed {
-                    boardEditConflicts[id] = BoardEditConflict(saved: saved, local: reviewed.local)
+                    boardEditConflicts[id] = BoardEditConflict(saved: saved, local: reviewed.local, session: starting?.session)
                 }
                 throw StoreError.archiveEditingConflict(saved)
             }
             settleDraft(id, for: starting)
-            boardEditBases[id] = nil
-            boardEditConflicts[id] = nil
             draftSearchRefresh?.cancel(); draftSearchRefresh = nil
             if !archiveLocation.query.isEmpty { archiveRevision += 1 }
             draftChanges.send((id, failedDrafts[id]?.last?.text ?? remaining))
@@ -1397,7 +1404,7 @@ public final class VoiceModule: HostModule {
         let starting = base ?? boardEditBases[id]
         if let reviewed {
             guard reviewed.saved.id == id, reviewed.local.utf16.elementsEqual(text.utf16),
-                  boardEditConflicts[id]?.id == reviewed.id else { return false }
+                  boardEditConflict(id, base: starting)?.id == reviewed.id else { return false }
         }
         guard let change = queueEdit(failure: "修改尚未保存，请重试。", recording: id, { [self] store in
             let opening = starting ?? failedDrafts[id]?.last?.opening
@@ -1417,7 +1424,7 @@ public final class VoiceModule: HostModule {
                     previousText: replacesPrevious ? previous : text, base: base, stamp: stamp)
             } catch StoreError.archiveEditingConflict(let saved) {
                 if generation == epoch {
-                    boardEditConflicts[id] = BoardEditConflict(saved: saved, local: text)
+                    boardEditConflicts[id] = BoardEditConflict(saved: saved, local: text, session: starting?.session)
                 }
                 if try await store.boardDraft(recordingID: id) == nil {
                     try await persistBoardDraft(id, text: text, base: revision, store: store)
@@ -1425,8 +1432,6 @@ public final class VoiceModule: HostModule {
                 }
                 throw StoreError.archiveEditingConflict(saved)
             }
-            boardEditBases[id] = nil
-            boardEditConflicts[id] = nil
             settleDraft(id, for: starting)
             draftSearchRefresh?.cancel(); draftSearchRefresh = nil
             draftChanges.send((id, failedDrafts[id]?.last?.text ?? remaining))
@@ -1452,6 +1457,8 @@ public final class VoiceModule: HostModule {
         if opening == nil || writtenDrafts[id]?.opening.session == opening?.session {
             writtenDrafts[id] = nil
         }
+        if boardEditConflict(id, base: starting) != nil { boardEditConflicts[id] = nil }
+        if boardEditBases[id]?.session == starting?.session { boardEditBases[id] = nil }
         removeFailure(id, at: pendingIndex(id, for: starting))
     }
 
