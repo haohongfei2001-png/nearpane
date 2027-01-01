@@ -176,6 +176,7 @@ private func picture(_ index: Int) -> CGImage {
     var accepting = true { didSet { needsDisplay = true } }
     var changed: (() -> Void)?
     private(set) var round = 0, pending = 0
+    private(set) var enteredAt = 0.0
     private let evidence: Evidence
     private let hashing = DispatchQueue(label: "nearpane.acceptance.drop-hash", qos: .userInitiated)
     private var sequence: Int?, entered = false, performed = false, finished = false
@@ -204,12 +205,15 @@ private func picture(_ index: Int) -> CGImage {
     }
     private func visit(_ sender: any NSDraggingInfo) {
         if sequence != sender.draggingSequenceNumber {
+            enteredAt = ProcessInfo.processInfo.systemUptime
             sequence = sender.draggingSequenceNumber; round += 1; performed = false; finished = false
         }
         entered = true; needsDisplay = true
+        // Publish the hover before negotiating pasteboard types and flushing
+        // the diagnostic log. The sender is waiting for this exact round.
+        changed?()
         evidence.record("receiverEntered", ["round": round, "sequence": sender.draggingSequenceNumber,
             "accepting": accepting, "offeredTypes": offeredTypes(sender)])
-        changed?()
     }
     override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
         visit(sender); return draggingUpdated(sender)
@@ -363,7 +367,7 @@ private func picture(_ index: Int) -> CGImage {
             "bundlePath": Bundle.main.bundleURL.path, "bundleIdentifier": Bundle.main.bundleIdentifier ?? "",
             "windowNumber": window.windowNumber, "windowAppKit": rect(window.frame),
             "coordinateUnits": "global logical points; quartz uses top-left origin of menu-bar display",
-            "acceptingDrops": receiver.accepting, "rounds": receiver.round, "pendingHashes": receiver.pending,
+            "acceptingDrops": receiver.accepting, "rounds": receiver.round, "enteredAt": receiver.enteredAt, "pendingHashes": receiver.pending,
             "receiver": location(receiver), "toggle": location(toggle),
             "sources": sources.filter { $0.window === window }.map { ["id": $0.id, "file": $0.fact.json, "location": location($0)] }], name: "state.json")
     }
