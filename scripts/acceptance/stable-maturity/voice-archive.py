@@ -1,0 +1,183 @@
+"""Exercise the visible archive in the verified application on a disposable Mac."""
+import json
+import os
+from pathlib import Path
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+
+if not (sys.platform == "darwin" and os.getenv("GITHUB_ACTIONS") == "true"
+        and os.getenv("RUNNER_ENVIRONMENT") == "github-hosted"):
+    sys.exit("Only the disposable hosted desktop is supported")
+
+app = Path(os.environ["APP"]).resolve()
+out = Path(os.environ["OUT"])
+work = Path(tempfile.mkdtemp(dir=os.environ["RUNNER_TEMP"])).resolve()
+root = work / "Library/Application Support/Nearpane Alpha Profiles"
+helper = work / "control"
+subprocess.run(["xcrun", "clang", "-fobjc-arc", "-framework", "Cocoa", "-framework", "ApplicationServices",
+                "-framework", "Carbon", Path(__file__).with_name("native-control.m"), "-o", helper], check=True)
+original = ["L\U0001f9d1\U0001f3fd\u200d\U0001f4bb", "\u4e2dx", "e\u0301R"]
+ids = [str(uuid.uuid4()).upper() for _ in original]
+steps = []
+
+
+def record(step, **data):
+    entry = dict(step=step, pid=child.pid, **data)
+    print(json.dumps(entry), flush=True)
+    steps.append(entry)
+    (out / "archive.json").write_text(json.dumps(steps, indent=2))
+
+
+def control(operation, identifier=None, **kwargs):
+    assert child.poll() is None
+    request = work / "action.json"
+    request.write_text(json.dumps(dict(pid=child.pid, bundlePath=str(app), operation=operation,
+                                       identifier=identifier or "", **kwargs)))
+    result = subprocess.run([helper, request], capture_output=True, timeout=10)
+    if result.returncode:
+        raise RuntimeError((operation, identifier, result.stdout[:250], result.stderr[:250]))
+    return json.loads(result.stdout) if result.stdout else None
+
+
+def wait_for(label, condition, seconds=10):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        value = condition()
+        if value:
+            return value
+        time.sleep(.18)
+    raise RuntimeError(label)
+
+
+def nodes():
+    return {n["id"]: n for n in control("tree") if n.get("id")}
+
+
+def archive():
+    entry = "settings-nav-voiceArchive"
+    search = "voice-archive-search"
+    time.sleep(.7)
+    if not {entry, search, "main-go-back"}.intersection(nodes()):
+        subprocess.run(["open", app], check=True)
+    control("activate")
+    for _ in range(3):
+        tree = wait_for("main navigation", lambda: (v if {entry, search, "main-go-back"}.intersection(v := nodes()) else None))
+        if search in tree:
+            return
+        control("press", entry if entry in tree else "main-go-back")
+        time.sleep(.5)
+    raise RuntimeError("Cannot reach the archive")
+
+
+def seed(db):
+    # The empty schema belongs to the candidate. Write only to this private profile, between processes.
+    assert child.returncode == 0 and db.is_file() and db.resolve().is_relative_to(work)
+    with sqlite3.connect(db) as c:
+        assert c.execute("pragma user_version").fetchone() == (6,)
+        assert c.execute("select count(*) from recordings").fetchone() == (0,)
+        for i, (rid, text) in enumerate(zip(ids, original)):
+            rev = str(uuid.uuid4()).upper()
+            t = 1704110400. + i
+            c.execute("insert into recordings values(?,?,16000,?,0,0,'deleted','cancelled',0,1,NULL,NULL,0)", (rid, t, rev))
+            c.execute("insert into revisions values(?,?,?,'userEdit',?,NULL,NULL)", (rev, rid, text, t))
+            c.execute("insert into transcript_timeline values(?,?,?,?,'2024-01-01',0,1)", (i+1, rid, t, t+.5))
+            c.execute("insert into timeline_paragraphs values(?,1,0)", (i+1,))
+        assert not c.execute("pragma foreign_key_check").fetchall()
+    c.close()
+
+
+def saved():
+    c = sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)
+    try:
+        rows = dict(c.execute("select r.id,v.text from recordings r join revisions v on v.id=r.preferred_revision"))
+        return [rows[i] for i in ids], c.execute("select count(*) from editing_drafts").fetchone()[0]
+    finally:
+        c.close()
+
+
+def editor():
+    rows = [n for n in control("tree") if n["id"].startswith("voice-archive-row-")]
+    return rows[0] if len(rows) == 1 else None
+
+
+def replay():
+    field = wait_for("single archive row", editor)
+    target = field["id"]
+    cmd, shift = 1 << 20, 1 << 17
+
+    def key(code, flags=0):
+        control("key", target, keyCode=code, flags=flags)
+
+    def verify(step, expected):
+        row = wait_for(step, lambda: r if (r := editor()) and r.get("value") == "".join(expected) else None)
+        wait_for(step + " on disk", lambda: saved() == (expected, 0))
+        record(step, frame=row["frame"], text=row["value"], recordings=expected)
+
+    verify("open", original)
+    control("click", target)
+    time.sleep(.25)
+    key(123, cmd)
+    key(124)
+    for _ in range(4):
+        key(124, shift)
+    selection = editor()["selectedText"]
+    record("select", text=selection)
+    assert selection == "".join(original)[1:-1]
+    key(7, cmd)
+    cut = ["L", "", "R"]
+    verify("cut", cut)
+    assert subprocess.check_output(["pbpaste"]).decode() == selection
+    search = "voice-archive-search"
+    control("click", search)
+    time.sleep(.25)
+    control("type", text="zzvoid")
+    wait_for("filter out", lambda: "voice-archive-empty" in nodes() and editor() is None)
+    control("press", "voice-archive-clear-search")
+    verify("return from search", cut)
+    control("click", target)
+    time.sleep(.25)
+    for label, flags, expected in [("undo", cmd, original), ("redo", cmd|shift, cut), ("undo again", cmd, original)]:
+        key(6, flags)
+        verify(label, expected)
+
+
+for phase in ("initialize", "edit", "reopen"):
+    with (work / (phase + ".log")).open("wb") as log:
+        child = subprocess.Popen([app / "Contents/MacOS/NearpaneHost"], stdout=log, stderr=log,
+                                 env=dict(os.environ, CFFIXED_USER_HOME=str(work), NEARPANE_DEVELOPMENT_APP=str(app)))
+    try:
+        index = root / "profile-index.json"
+        wait_for("private profile", index.is_file, 25)
+        generation = root / "generations" / str(uuid.UUID(json.loads(index.read_text())["active"]))
+        db = generation / "Nearpane/Voice/Saytile.sqlite"
+        wait_for("private writer", lambda: subprocess.run(["lsof", "-a", "-p", str(child.pid), "-t", root / "writer.lock"],
+                 capture_output=True).stdout.strip() == str(child.pid).encode())
+        archive()
+        if phase == "initialize":
+            wait_for("empty store", db.is_file)
+        elif phase == "edit":
+            replay()
+        else:
+            assert wait_for("reopened row", editor)["value"] == "".join(original)
+            assert saved() == (original, 0)
+            record("reopen", recordings=original)
+        control("quit")
+        assert child.wait(timeout=30) == 0
+        record(phase + " normal exit")
+        if phase == "initialize":
+            seed(db)
+        else:
+            assert saved() == (original, 0)
+    except Exception:
+        if child.poll() is None:
+            try:
+                print("visible identifiers", list(nodes())[:80], "editor", editor(), flush=True)
+                if phase != "initialize":
+                    print("stored", saved(), flush=True)
+            finally:
+                child.terminate()
+        raise

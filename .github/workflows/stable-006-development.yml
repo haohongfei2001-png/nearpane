@@ -20,7 +20,7 @@ on:
       suite:
         description: "Checks for the supplied candidate run, or dot-offline from source (leave candidate_run empty)"
         type: choice
-        options: [pinyin, recovery, overview, dot-offline]
+        options: [pinyin, recovery, overview, dot-offline, voice-archive]
         default: pinyin
       check_lyrics:
         description: "Also verify the new native candidate in an isolated Apple Music session"
@@ -158,7 +158,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: ${{ fromJSON(inputs.suite == 'overview' && '["stage-on","stage-off"]' || inputs.suite == 'recovery' && '["return","close-target","stage-on","stage-off"]' || '["pinyin"]') }}
+        scenario: ${{ fromJSON(inputs.suite == 'voice-archive' && '["voice-archive"]' || inputs.suite == 'overview' && '["stage-on","stage-off"]' || inputs.suite == 'recovery' && '["return","close-target","stage-on","stage-off"]' || '["pinyin"]') }}
     if: inputs.suite != 'dot-offline' && inputs.candidate_run != ''
     runs-on: ${{ inputs.native_runner == 'xcode-27' && 'xcode-27' || 'macos-26' }}
     timeout-minutes: 14
@@ -280,6 +280,11 @@ jobs:
           SUITE: ${{ inputs.suite }}
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: python3 -B scripts/acceptance/stage-boundary-pair.py
+      - name: Cut across recordings, search, replay and reopen the Voice archive
+        if: matrix.scenario == 'voice-archive'
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: python3 -B scripts/acceptance/stable-maturity/voice-archive.py
       - name: Exercise system Pinyin, return to search, TextEdit and a fresh process
         if: matrix.scenario == 'pinyin'
         env:
