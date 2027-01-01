@@ -3864,3 +3864,15 @@ macOS 26.7.3，ARM64。[首次整包复验](https://github.com/haohongfei2001-pn
 - 用历史隔离样本导入，验证重复导入、恢复旧资料和再次升级。两版宿主打开同一代资料，使用对应版本的语音存储组件写入、读取三轮包含中文、组合字符和表情的草稿。逐字节比对通过，原录音正文、五张图片、顺序、附件及操作队列未变，无发送或上传。
 - [开库回归](scripts/acceptance/verify-profile-upgrade.py)覆盖缺少日志文件、占用、非法库、页损坏，以及截图和语音库分别在主文件或仅在 WAL 中出现未来版本。两版各 8 项通过。另以有草稿和截图的资料复测后四种情况，逐文件核对主库、WAL、原件和配置，排除 SQLite 共享内存。独立截图索引的只读和可写入口另见[组件实测](Tests/NearpaneTrayTests/DomainTests.swift)。
 - 本机 `build/maturity-evidence/local-pair-2ee0c254/` 留存签名摘要、迁移回执路径、三轮回读及异常库结果。仅覆盖开发宿主的资料兼容性。内部组件沿用原签名，没有执行发行签名、公证或安装。
+
+## 2027-01-02 · 0.0.24（151）签名成品回归
+
+本次使用 Developer ID 签名并经 Apple 公证的同一程序。源码 `4cd22b35b23f231b460cf4ced467a466ce5c5d90`，主程序 SHA-256 为 `759eb95f72ab1b9757da453bb5f7410b7c81b3102973d09d7930dda6b28f9173`。原始记录见[本轮前的问题清单](https://github.com/haohongfei2001-png/nearpane/blob/4cd22b35b23f231b460cf4ced467a466ce5c5d90/ISSUE_CENTER.md)，测试使用隔离的 Apple 芯片 Mac 和合成资料。
+
+### NP-020-VOICE-DRAFT
+
+[语音编辑与重新打开](https://github.com/haohongfei2001-png/nearpane/actions/runs/53208483944)在 macOS 26.7.3（25G342）上完成。写入两次受阻后退出均被拒绝，两个阶段的编辑内容各自保留。恢复编辑、取消、正常退出并重新打开后核对录音与文本。结合先前同一录音并发替换、拒写重试和交错取消的事务测试，关闭本项。真实麦克风和中断恢复仍单列。
+
+### NP-020-QUIT-UNCHANGED
+
+[全新安装和普通退出重开](https://github.com/haohongfei2001-png/nearpane/actions/runs/53209505012)、[保存冲突后拒绝退出与重试](https://github.com/haohongfei2001-png/nearpane/actions/runs/53208492981)和[外部修改后保留两份文字](https://github.com/haohongfei2001-png/nearpane/actions/runs/53208515367)通过。149 到 151 以及 151 到隔离后继 152 均使用真实 Sparkle 执行立即安装、退出安装及取消与失败后重试，核对应用身份、笔记、资料和写入锁释放。[151 退出交接](https://github.com/haohongfei2001-png/nearpane/actions/runs/53208653506)与[六项记录](docs/release/0.0.24/151/UPDATE-RELEASE.json)对应。152 仅限测试。台前调度下窗口最小化退出仍归 NP-020-EXIT 跟进。

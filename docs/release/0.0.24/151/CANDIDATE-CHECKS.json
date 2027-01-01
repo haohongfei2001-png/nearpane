@@ -1,0 +1,199 @@
+{
+  "format": 1,
+  "version": "0.0.24",
+  "build": 151,
+  "sourceRevision": "4cd22b35b23f231b460cf4ced467a466ce5c5d90",
+  "executableSHA256": "759eb95f72ab1b9757da453bb5f7410b7c81b3102973d09d7930dda6b28f9173",
+  "prepublicationCheck": {
+    "result": "HOLD",
+    "firstIncomplete": "real_artwork_and_lyrics",
+    "checks": {
+      "application_automatic_update": "PARTIAL",
+      "clean_install": "PASS",
+      "combined_modules": "NOT_RUN",
+      "continuous_notebook_input_and_recovery": "PARTIAL",
+      "first_launch_no_unrelated_permissions": "PASS",
+      "four_edges_light_dark": "NOT_RUN",
+      "host_avoidance_disable_and_nonblocking_exit": "PARTIAL",
+      "module_disable_delete_reinstall": "PARTIAL",
+      "multiple_attachments_and_drag": "NOT_RUN",
+      "no_unreleased_services_and_resource_health": "NOT_RUN",
+      "permission_deny_reauthorize_recover": "NOT_RUN",
+      "real_artwork_and_lyrics": "PARTIAL",
+      "real_browser_attachment": "NOT_RUN",
+      "real_music_pause_resume_seek_switch_exit": "PASS",
+      "real_music_playback": "PASS",
+      "restart_and_data_preservation": "PARTIAL",
+      "riftlet_offline_install": "PARTIAL",
+      "system_screenshot_collection": "PARTIAL",
+      "website_download_readback": "NOT_RUN"
+    },
+    "evidenceSHA256": "20361f121e73700c923db6908ba9cdf4e626a00b3f038fe3b7b14d8d1405ccd3"
+  },
+  "nativeRegression": 53199635130,
+  "swiftSuite": {
+    "reportedTests": 2590,
+    "skipped": 28,
+    "suites": 329
+  },
+  "excludedAttempts": [
+    {
+      "run": 53208629570,
+      "scope": "149 to 151 immediate installation",
+      "result": "BLOCKED_BEFORE_UPDATE",
+      "reason": "Runner hostname did not resolve exclusively to loopback, so the isolated test stopped before installation.",
+      "retryRun": 53210535065
+    },
+    {
+      "run": 53208563338,
+      "scope": "signed-paste",
+      "result": "NO_TEST_EXECUTED",
+      "reason": "The hosted runner could not acquire this job. No product result was recorded.",
+      "retryRun": 53211172878
+    },
+    {
+      "run": 53208573884,
+      "scope": "signed-display",
+      "result": "NO_TEST_EXECUTED",
+      "reason": "The hosted runner could not acquire this job. No product result was recorded.",
+      "retryRun": 53211254847
+    },
+    {
+      "run": 53208669240,
+      "scope": "out-recovery",
+      "result": "NO_TEST_EXECUTED",
+      "reason": "The hosted runner could not acquire this job. No product result was recorded.",
+      "retryRun": 53211707927
+    }
+  ],
+  "signedObservations": [
+    {
+      "suite": "signed-voice",
+      "run": 53208483944,
+      "result": "PASS_SCOPED_VOICE_ARCHIVE",
+      "sha256": "90fab2e4d28de55fabff2df7b1f249f76410f921741aab8b0fd71a09e0f28425",
+      "artifactSHA256": "44b11967a3355f4d93fe9c123305c6266a5d0fb1be5888595440b645d737e8c0",
+      "verifier": "c2d80cc4f57a688da903cc7637e672b72aaf7e4b",
+      "systemVersion": "Version 26.7.3 (Build 25G342)"
+    },
+    {
+      "suite": "signed-writing",
+      "run": 53208492981,
+      "result": "PASS_SCOPED_WRITING",
+      "sha256": "c4a44f0a2c21fb967f24866ca487556428c385394b1d3ab4c8d4c843b15a0f87",
+      "artifactSHA256": "33c81bc9104eb7a08a792fd7bce60e394f0922ebbaf303d15e38fdf9f17df538",
+      "verifier": "c2d80cc4f57a688da903cc7637e672b72aaf7e4b",
+      "systemVersion": "Version 26.7.3 (Build 25G342)"
+    },
+    {
+      "suite": "signed-draft",
+      "run": 53208502061,
+      "result": "PASS_SCOPED_DRAFT_SEARCH",
+      "sha256": "3304578011ba481f92fdb9115de139b2460a1fc8b842bdacad80aacbc98385cf",
+      "artifactSHA256": "7bbc4a6317e231b1f21d243777ec48d466ed3589f9fb596e8c91a530d885d633",
+      "verifier": "c2d80cc4f57a688da903cc7637e672b72aaf7e4b",
+      "systemVersion": "Version 26.7.3 (Build 25G342)"
+    },
+    {
+      "suite": "signed-base",
+      "run": 53208515367,
+      "result": "PASS_SCOPED_BASE",
+      "sha256": "a64097a023c99e1205b576fe39ae13406f2b77a61f15f3be456a9e1b25b9007c",
+      "artifactSHA256": "a2d7295706bb9b7a45d2156167762ba95eb3f3425d8e1a5e33733b513e84fc12",
+      "verifier": "c2d80cc4f57a688da903cc7637e672b72aaf7e4b",
+      "systemVersion": "Version 26.7.3 (Build 25G342)"
+    },
+    {
+      "suite": "signed-undo",
+      "run": 53208524979,
+      "result": "PASS_SCOPED_UNDO",
+      "sha256": "cb96cfe3358cf00d27cb2f0ab459f3307c40cef5b689fa416bf46b283bc08825",
+      "artifactSHA256": "e316c9a25e206816838630cdf8322cd17818205115231c1b264c24ca3ec2e8fb",
+      "verifier": "c2d80cc4f57a688da903cc7637e672b72aaf7e4b",
+      "systemVersion": "Version 26.7.3 (Build 25G342)"
+    },
+    {
+      "suite": "signed-focus",
+      "run": 53208534347,
+      "result": "PASS_SCOPED_VOICE_FOCUS",
+      "sha256": "086e20fad8f689348061952c5f814ed1cf0a23aacfe3ff826a6c97bf2ee751bd",
+      "artifactSHA256": "75eec6dbdb3c93d799b4525e4eb561484869fc05a68c6c38eade35809fc3580d",
+      "verifier": "c2d80cc4f57a688da903cc7637e672b72aaf7e4b",
+      "systemVersion": "Version 26.7.3 (Build 25G342)"
+    },
+    {
+      "suite": "signed-tasks",
+      "run": 53208544513,
+      "result": "PASS_SCOPED_TASKS",
+      "sha256": "3a0be308098be4aee5c7901436a316a29e5d3b489cf9de33524a39c5a64f0ef7",
+      "artifactSHA256": "7ee0979d3dc81956e0d8e09c30a3958d6c78eac3d1ed8f376215a16b994e5312",
+      "verifier": "c2d80cc4f57a688da903cc7637e672b72aaf7e4b",
+      "systemVersion": "Version 26.7.3 (Build 25G342)"
+    },
+    {
+      "suite": "signed-paste",
+      "run": 53211172878,
+      "result": "PASS_SCOPED_PASTE",
+      "sha256": "fc8a6d5e408396191b5a8e04c69ee49db24150e853115eb5e42f833ed1bf2818",
+      "artifactSHA256": "bb1ca7466c93ed31d5164ec74169aeffc709afeceb58d9050117b8d65f6c645a",
+      "verifier": "c2d80cc4f57a688da903cc7637e672b72aaf7e4b",
+      "systemVersion": "Version 26.7.3 (Build 25G342)"
+    },
+    {
+      "suite": "signed-modules",
+      "run": 53208553741,
+      "result": "PASS_SCOPED_MODULES",
+      "sha256": "8b3f804453414afa698999516e4fa196db0a9d5142c7ae366ba08995154f7a2b",
+      "artifactSHA256": "dc5b531e9da7b3d7eb6e261c9326e8d6d8d768af94b95a90434fa80ca2b0d425",
+      "verifier": "c2d80cc4f57a688da903cc7637e672b72aaf7e4b",
+      "systemVersion": "Version 26.7.3 (Build 25G342)"
+    },
+    {
+      "suite": "signed-display",
+      "run": 53211254847,
+      "result": "PASS",
+      "sha256": "ba231cd7a8368fd085c8009a6231fb82bf8eb1b58e19caea5147508a61aef4dc",
+      "artifactSHA256": "8abf457044ccde275409b461373407e351860787ed4c005d8a49dc2adf27d37a",
+      "verifier": "c2d80cc4f57a688da903cc7637e672b72aaf7e4b",
+      "systemVersion": "Version 26.7.3 (Build 25G342)"
+    },
+    {
+      "suite": "signed-onboarding",
+      "run": 53208583319,
+      "result": "PASS_SCOPED_ONBOARDING",
+      "sha256": "4f9d5e3d4b9586d3a3eb466409965cd1964b932cd27678c3ba55665919150855",
+      "artifactSHA256": "edd993e7dbf2f1358341bff0561c3e9fa5848de05d91604de9f9fd329ed97be3",
+      "verifier": "c2d80cc4f57a688da903cc7637e672b72aaf7e4b",
+      "systemVersion": "Version 26.7.3 (Build 25G342)"
+    },
+    {
+      "suite": "signed-ime",
+      "run": 53208592875,
+      "result": "PASS_SCOPED_IME",
+      "sha256": "4de9ce20b9deeb4a35ea8089cafe591f23fabfa617727b41fa5ae455ae9535d5",
+      "artifactSHA256": "1f250b6dd6dbda824c0170b1b4268311f06c568efac8b154bf5e3019740fe3b5",
+      "verifier": "c2d80cc4f57a688da903cc7637e672b72aaf7e4b",
+      "systemVersion": "Version 26.7.3 (Build 25G342)"
+    },
+    {
+      "suite": "signed-music",
+      "run": 53208601543,
+      "result": "PASS_SCOPED_MUSIC",
+      "sha256": "3d26537800c63e3b2ef4d92ad2bf8fc701f6cb264625ff8c9beff7f1b141400c",
+      "artifactSHA256": "f9c2e8b441d7635ce1b72554bfb33865bca32f9506fccf95f5f5e12ce8d72c83",
+      "verifier": "c2d80cc4f57a688da903cc7637e672b72aaf7e4b",
+      "systemVersion": "Version 26.7.3 (Build 25G342)"
+    }
+  ],
+  "draftAssetVerification": {
+    "sha256": {
+      "Nearpane-0.0.24-151-lyrics.zip": "e50629578c1efe65298d0fd1d35a57ed5ce6ad86b420666960d6fdf9b1bfece9",
+      "Nearpane-0.0.24-151-riftlet.zip": "7bfa15ea9c3bbb7df7eec39dd5ddcac07e0835459e6f41ce98f72a9e74bb6135",
+      "published-modules-pin.json": "6a553e9dabf57419ba2868376b197d33a8ddda55a974f3417f08a6d96a0d5bd9",
+      "Nearpane-0.0.24-151-arm64.dmg": "c21086aff12cf95eb4d38e00b8dea4c40dcd83d19f8571327eed6a3046fa69fd",
+      "Nearpane-0.0.24-151-arm64.zip": "ec017396492ee0b8bf2c11940928acb1757fbbb88f822fdaac4af0afd4a35a9b"
+    },
+    "method": "Compared all five GitHub assets against the signed local package and module pin."
+  },
+  "previousFeedSHA256": "2fa0df631abd396f875463f791345c0eaab8196f25dead90dbea031dab4b9285"
+}
