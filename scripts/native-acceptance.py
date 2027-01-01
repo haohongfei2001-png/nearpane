@@ -267,7 +267,7 @@ def main():
     parser.add_argument("--scene", choices=se.SCENES)
     parser.add_argument("--empty-draft", action="store_true", help="Prepare a candidate profile without example assets for the single-asset browser gate")
     parser.add_argument("--desktop-fixture", action="store_true", help="Observe two owned windows on the secondary display, then enable the isolated read-only experiment")
-    parser.add_argument("--secondary-only", action="store_true", help="Launch a passive panel on the sole secondary display, without a status menu")
+    parser.add_argument("--secondary-only", action="store_true", help="Limit passive launch or panel capture to the sole secondary display")
     parser.add_argument("--verdict", choices=["pass","fail"])
     args = parser.parse_args()
     if args.action == "launch":
@@ -276,10 +276,10 @@ def main():
             desktop_policy.require_isolated()
     if args.empty_draft and args.action != "prepare":
         parser.error("--empty-draft applies to prepare")
-    if args.desktop_fixture and not args.secondary_only:
-        parser.error("--desktop-fixture requires --secondary-only")
-    if args.secondary_only and args.action != "launch":
-        parser.error("--secondary-only applies to launch")
+    if args.desktop_fixture and (args.action != "launch" or not args.secondary_only):
+        parser.error("--desktop-fixture requires launch --secondary-only")
+    if args.secondary_only and args.action not in ("launch", "capture-panel"):
+        parser.error("--secondary-only applies to launch or capture-panel")
     binary = args.app.resolve() / "Contents/MacOS/NearpaneHost"
     if args.action == "prepare":
         session = str(uuid.uuid4())
@@ -338,8 +338,12 @@ def main():
         marker = json.loads((path/"session.json").read_text())
         check(hashlib.sha256(binary.read_bytes()).hexdigest() == marker["executableSHA256"], "Unexpected package")
         check(se.code_subject(path/"capture-panel") == manifest["subjects"]["panelHelper"],"Panel helper changed")
-        subprocess.run([str(path/"capture-panel"),str(event["state"]["pid"]),str(event["state"]["windowID"]),
-                        str(binary),str(path/"panel.png")], check=True)
+        import desktop_policy
+        command = [str(path/"capture-panel"),str(event["state"]["pid"]),str(event["state"]["windowID"]),
+                   str(binary),str(path/"panel.png")]
+        if args.secondary_only or desktop_policy.shared_mac():
+            command.append("--secondary-only")
+        subprocess.run(command, check=True)
     elif args.action == "review-visual":
         check(args.verdict, "Record the result after inspecting the captured test panel against the visual authority")
         image = path/"panel.png"

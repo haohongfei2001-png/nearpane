@@ -258,6 +258,14 @@ def cross_surface(expected):
     wait_for("board save", lambda: saved() == (final, 0))
     wait_for("archive refresh", lambda: editor() and editor()["value"] == "".join(final))
     record("reviewed edit saved", recordings=final, drafts=0)
+    if owner == 2:
+        # The board menu must not send the next archive keystroke to an
+        # obsolete revision or to the beginning of the replacement text.
+        assert editor()["selectedRange"] == [len("".join(final).encode("utf-16-le")) // 2, 0]
+        control("type", target, text="!")
+        final[owner] += "!"
+        wait_for("next archive keystroke", lambda: saved() == (final, 0))
+        record("next archive keystroke", recordings=final)
     return final
 
 

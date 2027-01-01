@@ -207,6 +207,63 @@ import SaytileKit
         #expect(page.rows.first?.document.entries.map(\.displayText) == originals)
     }
 
+    @Test func focusedArchiveFollowsReviewedBoardSaveWithoutReplayingOldUndo() async throws {
+        _ = NSApplication.shared
+        let directory = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try SaytileStore(directory: directory)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, update in
+            Issue.record("Editing cannot start capture")
+            return ScriptedInput(update)
+        })
+        try module.start()
+        await module.waitForTransition()
+        let id = try await store.createRecording().id
+        try await store.finishRecording(id: id)
+        _ = try await store.saveEdit(recordingID: id, text: "archive")
+        let board = try #require(await module.boardEdit(id))
+        module.stageDraft(id, text: "new", base: board.base)
+        try #require(await module.finishDraftSaving())
+        let row = try #require(try await module.archivePage(.latest, query: "").rows.first)
+        let buffer = module.archiveEditingHistory.buffer(for: row)
+        let panel = NSPanel(contentRect: NSRect(x: 10000, y: 10000, width: 360, height: 80),
+                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        defer { panel.contentView = nil; panel.close() }
+        let view = VoiceArchiveTextView(frame: NSRect(x: 0, y: 0, width: 360, height: 80))
+        view.isRichText = false
+        view.delegate = view
+        view.onEdit = { buffer.submit($0, module: module, change: $1) }
+        panel.contentView = view
+        view.receive(row, buffer: buffer, query: "")
+        try #require(panel.makeFirstResponder(view) && !panel.isKeyWindow)
+        view.insertText("Q", replacementRange: NSRange(location: 7, length: 0))
+        try #require(await module.finishDraftSaving())
+        let delayed = try #require(try await module.archivePage(.latest, query: "").rows.first)
+        try #require(view.string == "archiveQ" && buffer.history.canUndo)
+        try #require(await module.saveEdit(id, text: "new", base: board.base) == false)
+        let review = try #require(module.boardEditConflict(id, base: board.base))
+        try #require(await module.saveEdit(id, text: "new", base: board.base, reviewed: review))
+        let saved = try #require(try await module.archivePage(.latest, query: "").rows.first)
+        view.setSelectedRange(NSRange(location: 1, length: 3))
+        view.receive(saved, buffer: buffer, query: "")
+        #expect(view.string == "archiveQ" && view.selectedRange().length == 3)
+        view.setSelectedRange(NSRange(location: 8, length: 0))
+        view.receive(saved, buffer: buffer, query: "")
+        #expect(view.string == "new" && buffer.text == "new")
+        #expect(view.selectedRange() == NSRange(location: 3, length: 0))
+        #expect(!buffer.history.canUndo && !buffer.history.canRedo)
+        try #require(panel.makeFirstResponder(nil))
+        view.receive(delayed, buffer: buffer, query: "")
+        #expect(view.string == "new")
+        view.insertText("!", replacementRange: NSRange(location: view.string.utf16.count, length: 0))
+        #expect(await module.finishDraftSaving())
+        #expect(try await store.recording(id: id)?.text == "new!")
+        #expect(try await store.loadDraft(recordingID: id) == nil)
+        module.stop()
+        await module.waitForTransition()
+    }
+
     @Test func delayedReadAfterClearPreservesUndoUntilAnExternalEdit() async throws {
         _ = NSApplication.shared
         let directory = VoiceTests().directory()
