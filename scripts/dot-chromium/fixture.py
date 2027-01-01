@@ -967,6 +967,23 @@ async function requestSystemAudio() { return true }
         await check(async () => await value() === 'isolated-paste', 'independent native paste swallowed')
         await wc.executeJavaScript("document.getElementById('qa-other').remove();document.querySelector('textarea').focus()")
         console.log('PASS same-frame menu retarget rejected and next native paste independent')
+        // Keep one real element and one selection. A different thread must
+        // retire the gesture, even if the user comes back before choosing it.
+        const route = suffix => wc.executeJavaScript("history.replaceState(null,''," + JSON.stringify('/dots/slow'+suffix) + ");true")
+        const boardText = () => wc.executeJavaScript("document.querySelector('textarea').value")
+        await wc.executeJavaScript("document.querySelector('textarea').select()")
+        const old = await open()
+        await route('?id=other')
+        await route('')
+        await old.click()
+        if (await boardText() !== 'board') throw Error('old menu followed a switched conversation')
+        const same = await open()
+        await route('?message_id=anchor#reply')
+        await same.click()
+        await check(async () => await boardText() === 'isolated-paste', 'message anchor cancelled same-editor menu paste')
+        await route('')
+        await wc.executeJavaScript("document.querySelector('textarea').value='board'")
+        console.log('PASS same-editor message anchor and cross-thread round trip')
       }
       if (!app.commandLine.hasSwitch('use-fake-device-for-media-stream') || wc.getURL() !== base+'/dots/slow')
         throw Error('not isolated')
