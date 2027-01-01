@@ -67,7 +67,7 @@ class UpdateNavigationTests(unittest.TestCase):
 
     def test_published_predecessors_match_frozen_hosts_and_workflow(self):
         root = Path(__file__).resolve().parents[2]
-        for build, version in (("141", "0.0.20"), ("143", "0.0.21"), ("145", "0.0.22"), ("147", "0.0.23")):
+        for build, version in (("141", "0.0.20"), ("143", "0.0.21"), ("145", "0.0.22"), ("147", "0.0.23"), ("149", "0.0.24")):
             with self.subTest(build=build):
                 folder = root / "docs/release" / version
                 publication = json.loads((folder / "PUBLICATION.json").read_bytes())
@@ -76,7 +76,7 @@ class UpdateNavigationTests(unittest.TestCase):
                 self.assertEqual(upgrade.BASELINES[build], (
                     version, publication["sourceRevision"], asset["assetID"], asset["byteCount"],
                     asset["sha256"], package["executableSHA256"]))
-        self.assertEqual(upgrade.BASE_BUILD, "147")
+        self.assertEqual(upgrade.BASE_BUILD, "149")
         self.assertGreater(int(upgrade.TARGET_BUILD), int(upgrade.BASE_BUILD))
         workflow = (root / ".github/workflows/public-release-000.yml").read_text()
         inputs = workflow.split("upgrade_baseline_build:", 1)[1].split("upgrade_install_mode:", 1)[0]
@@ -87,7 +87,7 @@ class UpdateNavigationTests(unittest.TestCase):
     def test_upgrades_preserve_user_menu_location_order_and_disabled_modules(self):
         choices = [dict(id=upgrade.install.TASKS, enabled=True, pinned=False, inStatusMenu=True),
                    dict(id=upgrade.install.SPACE_MANAGEMENT, enabled=False, pinned=False)]
-        for source, target in (("145", "147"), ("147", "149")):
+        for source, target in (("145", "147"), ("147", "149"), ("149", "151")):
             with self.subTest(source=source, target=target):
                 same = lambda items: upgrade.preserved_choices(choices, items, source, target)
                 self.assertTrue(same([choices[0], dict(choices[1], inStatusMenu=False)]))
