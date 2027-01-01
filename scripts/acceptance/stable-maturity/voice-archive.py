@@ -127,7 +127,9 @@ def replay():
     record("select", text=selection)
     assert selection == "".join(original)[1:-1]
     key(7, cmd)
-    cut = ["L", "", "R"]
+    # Deliberately joining Latin words consumes the automatic separator.
+    # Undo must still return R to its own original recording.
+    cut = ["LR", "", ""]
     verify("cut", cut)
     assert subprocess.check_output(["pbpaste"]).decode() == selection
     search = "voice-archive-search"
