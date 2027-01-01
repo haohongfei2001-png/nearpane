@@ -200,8 +200,69 @@ def conflict():
     return expected
 
 
+def cross_surface(expected):
+    # Exercise two real editors. Do not write the database from the observer.
+    def board():
+        fields = [r for r in control("tree") if r["role"] == "AXTextArea" and not r["id"].startswith("voice-archive-")]
+        if len(fields) == 1 and fields[0].get("value"):
+            return fields[0]
+
+    def menu(item):
+        anchor = nodes()["voice-copy"]["frame"]
+        control("rightClick", "voice-copy")
+        time.sleep(.35)
+        control("ownedMenuChoice", title=item, anchor=anchor)
+        time.sleep(.45)
+
+    def drafts():
+        c = sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)
+        try:
+            return dict(c.execute("select recording_id,text from editing_drafts"))
+        finally:
+            c.close()
+
+    assert saved() == (expected, 0)
+    switch = "nearpane-domain-com.holdsnow.nearpane.saytile"
+    if "voice-copy" not in nodes():
+        control("click", switch)
+    line = wait_for("board transcript", board)
+    record("board", line=line)
+    control("press", "\u4fee\u6539\u8fd9\u6bb5\u6587\u5b57\u2026")
+    field = wait_for("board edit", lambda: f if (f := board()) and f["value"] in expected else None)
+    owner = expected.index(field["value"])
+    assert owner in (0, 2)
+    x, y, w, h = field["frame"]
+    control("pointer", point=[x+w/2, y+min(10, h/2)])
+    wait_for("board focus", lambda: board() and board().get("AXFocused"))
+    control("key", keyCode=0, flags=1 << 20)
+    control("type", text="BOARD")
+    wait_for("board stage", lambda: drafts() == {ids[owner]: "BOARD"})
+    record("draft staged", owner=owner)
+    target = editor()["id"]
+    control("click", target)
+    time.sleep(.25)
+    control("key", target, keyCode=123 if owner == 0 else 124, flags=1 << 20)
+    control("type", target, text="Q")
+    other = list(expected)
+    other[owner] = "Q" + other[owner] if owner == 0 else other[owner] + "Q"
+    wait_for("archive commit", lambda: saved() == (other, 1))
+    assert drafts() == {ids[owner]: "BOARD"}
+    record("archive changed while board is editing", archive=other, draft="BOARD")
+    menu("\u4fdd\u5b58\u4fee\u6539")
+    assert saved() == (other, 1)
+    menu("\u67e5\u770b\u5df2\u4fdd\u5b58\u7248\u672c")
+    wait_for("board review", lambda: board() and board()["value"] == other[owner])
+    menu("\u4fdd\u5b58\u672c\u6b21\u4fee\u6539")
+    final = list(other)
+    final[owner] = "BOARD"
+    wait_for("board save", lambda: saved() == (final, 0))
+    wait_for("archive refresh", lambda: editor() and editor()["value"] == "".join(final))
+    record("reviewed edit saved", recordings=final, drafts=0)
+    return final
+
+
 expected = original
-for phase in ("initialize", "edit", "conflict", "reopen"):
+for phase in ("initialize", "edit", "conflict", "board", "reopen"):
     with (work / (phase + ".log")).open("wb") as log:
         child = subprocess.Popen([app / "Contents/MacOS/NearpaneHost"], stdout=log, stderr=log,
                                  env=dict(os.environ, CFFIXED_USER_HOME=str(work), NEARPANE_DEVELOPMENT_APP=str(app)))
@@ -219,6 +280,8 @@ for phase in ("initialize", "edit", "conflict", "reopen"):
             replay()
         elif phase == "conflict":
             expected = conflict()
+        elif phase == "board":
+            expected = cross_surface(expected)
         else:
             assert wait_for("reopened row", editor)["value"] == "".join(expected)
             assert saved() == (expected, 0)
@@ -234,6 +297,8 @@ for phase in ("initialize", "edit", "conflict", "reopen"):
         if child.poll() is None:
             try:
                 print("visible identifiers", list(nodes())[:80], "editor", editor(), flush=True)
+                if phase == "board":
+                    print("text areas", [n for n in control("tree") if n["role"] == "AXTextArea"], flush=True)
                 if phase != "initialize":
                     print("stored", saved(), flush=True)
             finally:
