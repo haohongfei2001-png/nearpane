@@ -22,7 +22,7 @@ public enum PublicReleasePreset {
     public static let initiallyEnabled: Set<String> = [BuiltinCatalog.memo, BuiltinCatalog.tasks,
         BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.lyrics]
     public static let version = "0.0.24"
-    public static let build = 151
+    public static let build = 152
     public static let teamID = "ZB9D4T66QB"
     public static let downloadPage = URL(string: "https://nearpane.com/#download")!
 }
