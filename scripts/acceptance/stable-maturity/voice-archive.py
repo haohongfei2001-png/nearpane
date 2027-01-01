@@ -343,7 +343,13 @@ def focus_trial():
         try:
             lock.execute("begin immediate")
             bind()
-            focus("B")
+            # Allow the native context menu to close before switching the
+            # owned first responder. The SQLite write remains blocked.
+            time.sleep(.45)
+            assert fields()["field-A"]["AXFocused"]
+            fields("focus","field-B")
+            wait_for("focus moved during bind", lambda: fields()["field-B"]["AXFocused"], 2)
+            record("focus switched before releasing the store")
         finally:
             lock.rollback()
             lock.close()
