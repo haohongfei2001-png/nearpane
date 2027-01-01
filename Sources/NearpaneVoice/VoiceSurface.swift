@@ -96,7 +96,7 @@ public struct VoiceSurface: View {
         return VStack(alignment: .leading, spacing: DisplaySettings.voiceFooterGap) {
             VStack(alignment: .leading, spacing: DisplaySettings.voiceFooterGap) {
                 if let id = editing?.id {
-                    if let reviewing, reviewing.id == module.boardEditConflicts[id]?.id {
+                    if let reviewing, reviewing.id == module.boardEditConflict(id, base: editBase)?.id {
                         ScrollView {
                             TranscriptLine(text: reviewing.saved.text, fontSize: fontSize,
                                            lineSpacing: lineSpacing, selection: textSelection, edit: { _ in self.reviewing = nil })
@@ -257,7 +257,7 @@ public struct VoiceSurface: View {
     // VoiceOver. A stale revision stays a draft until the user compares it.
     @ViewBuilder private func editActions(_ id: UUID) -> some View {
         if !settling {
-            if let conflict = module.boardEditConflicts[id] {
+            if let conflict = module.boardEditConflict(id, base: editBase) {
                 if reviewing?.id == conflict.id {
                     Button("返回本次修改") { reviewing = nil }
                     Button("采用已保存版本") { discardEdit(id, reviewed: conflict) }
@@ -301,7 +301,7 @@ public struct VoiceSurface: View {
             guard module.active else { return }
             let token = module.beginVoiceCopyIntent(pasteboard)
             copyNotice = nil
-            if let reviewing, let id = editing?.id, reviewing.id == module.boardEditConflicts[id]?.id {
+            if let reviewing, let id = editing?.id, reviewing.id == module.boardEditConflict(id, base: editBase)?.id {
                 if token.intent.finish(text: textSelection.text ?? reviewing.saved.text, to: pasteboard) != .copied {
                     copyNotice = "复制未完成，请重试。"
                 }
