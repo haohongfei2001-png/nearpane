@@ -1868,6 +1868,40 @@ test('menu paste follows the bound conversation even when the page reuses the fo
   }
 })
 
+test('a native paste remains valid only across message anchors in the same conversation', async () => {
+  const {context} = shellFixture(async () => {})
+  const run = js => require('node:vm').runInContext(js, context)
+  run(`panel.isVisible = () => true
+    panel.contentView.addChildView = () => {}
+    render = () => {}
+    createPage()
+    root.painted = true
+    root.navigating = false
+    let pasted = 0, url
+    const target = root.webContents, frame = {}
+    Object.assign(target, {mainFrame:frame, focusedFrame:frame, isFocused:()=>true,
+      getURL:()=>url, paste:()=>pasted++, executeJavaScriptInIsolatedWorld:async ()=>true})
+    function visit(path) {
+      url = 'https://chatgpt.com/dots' + path
+      target.emit('did-navigate-in-page', {}, url, true)
+    }
+    const a = '?id=12345678-1234-1234-1234-123456789abc'
+    visit(a)`)
+  await run(`{const pending = pasteIntoQuestion(target)
+    visit(a + '&message_id=12345678-1234-1234-1234-123456789abe#reply')
+    pending}`)
+  assert.equal(run('pasted'), 1, 'same input and conversation')
+  for (const path of ['?id=12345678-1234-1234-1234-123456789abd', '?id=other', '/other', '?id=a&id=b']) {
+    context.other = path
+    await run(`visit(a)
+      {const pending = pasteIntoQuestion(target)
+       visit(other)
+       visit(a)
+       pending}`)
+    assert.equal(run('pasted'), 1, path)
+  }
+})
+
 test('the explicit paste gesture stays in the active and focused Dot document', async () => {
   const {context} = shellFixture(async () => {})
   const run = code => require('node:vm').runInContext(code, context)

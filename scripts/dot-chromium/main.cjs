@@ -84,7 +84,7 @@ let pendingShow, returnConversation, voiceRestartNotice = false
 // ordered host commands. Keep one applied concealment per visible interval.
 let visibilityConcealed = false, visibilityCheckPending = false
 // Bind each native edit menu to the current visible document. Hiding or
-// navigating invalidates it even if the same URL and renderer return.
+// changing conversations invalidates it even if the same URL and renderer return.
 let editRevision = 0
 // A destroyed microphone document must never be reused. Recreate only the
 // conversation location, not its session cookies, form data or media grant.
@@ -555,11 +555,18 @@ async function recoverPage(returnHome = false, back = false) {
 const downloadInterrupted = '附件下载中断，请重新下载。'
 // A conversation may change inside one document. Message anchors do not
 // change ownership, but leaving and returning must retire the old transfer.
-function downloadContext(route) {
+function conversationContext(route) {
   if (!route) return undefined
   const url = new URL(route)
+  url.hash = ''
   url.searchParams.delete('message_id')
   return url.href
+}
+// Compare the original URLs, not just the sanitized return link. An
+// unrecognized or repeated id must not turn two destinations into one.
+function sameConversation(a, b) {
+  return !!a && !!conversationReturnURL(a, home) && trusted(b) &&
+    conversationContext(a) === conversationContext(b)
 }
 function watchDownload(item, wc) {
   // Only a result flag belongs to the current document. Never retain a name,
@@ -657,7 +664,7 @@ function editMenu(wc, { isEditable, editFlags = {}, frameURL, x, y }) {
   const page = active(), revision = editRevision, frame = wc.mainFrame
   const current = () => isActivePage(wc) && active() === page && editRevision === revision &&
     wc.focusedFrame === frame && wc.mainFrame === frame &&
-    wc.getURL() === frameURL && trusted(frameURL)
+    trusted(frameURL) && (wc.getURL() === frameURL || (isActiveChat(wc) && sameConversation(frameURL, wc.getURL())))
   if (!frame || !current()) return
   const items = []
   const token = ++menuID
@@ -690,8 +697,7 @@ function pasteIntoQuestion(wc) {
   if (!isActiveChat(wc)) return
   const frame = wc.mainFrame, revision = editRevision, url = wc.getURL()
   const valid = () => isActiveChat(wc) && wc.isFocused() && frame && wc.focusedFrame === frame &&
-    wc.mainFrame === frame && editRevision === revision && wc.getURL() === url &&
-    trusted(url) && !!conversationReturnURL(url, home)
+    wc.mainFrame === frame && editRevision === revision && sameConversation(url, wc.getURL())
   return nativeEdit(wc, 'paste', valid, 'globalThis.consumeDotPaste?.()', 'globalThis.cancelDotPaste?.()')
 }
 
@@ -801,8 +807,9 @@ function createPage(options = {}, child = false) {
     }, 4000)
   }
   function committed(url, sameDocument = false) {
-    if (sameDocument) editRevision++
-    else {
+    if (sameDocument) {
+      if (child || page.login || !sameConversation(page.resumeURL, url)) editRevision++
+    } else {
       authorizing = false
       clearTimeout(page.reveal)
       page.reveal = undefined
@@ -831,7 +838,7 @@ function createPage(options = {}, child = false) {
       if (!sameDocument) page.draftAtRisk = false
       else updateStyle()
       if (!sameDocument || page.login || !page.resumeURL ||
-          downloadContext(previousRoute) !== downloadContext(page.resumeURL)) page.downloads = {}
+          conversationContext(previousRoute) !== conversationContext(page.resumeURL)) page.downloads = {}
       if (!page.login && u.origin === new URL(home).origin &&
           (wasLogin || (!sameDocument && page === root))) checkpoint()
       page.hint = page.login?.hint || ''
