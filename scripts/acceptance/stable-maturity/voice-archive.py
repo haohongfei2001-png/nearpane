@@ -84,8 +84,7 @@ def seed(db):
             t = 1704110400. + i
             c.execute("insert into recordings values(?,?,16000,?,0,0,'deleted','cancelled',0,1,NULL,NULL,0)", (rid, t, rev))
             c.execute("insert into revisions values(?,?,?,'userEdit',?,NULL,NULL)", (rev, rid, text, t))
-            c.execute("insert into transcript_timeline values(?,?,?,?,'2024-01-01',0,1)", (i+1, rid, t, t+.5))
-            c.execute("insert into timeline_paragraphs values(?,1,0)", (i+1,))
+        assert c.execute("select count(*), count(distinct paragraph_start) from timeline_paragraphs").fetchone() == (3, 1)
         assert not c.execute("pragma foreign_key_check").fetchall()
     c.close()
 
