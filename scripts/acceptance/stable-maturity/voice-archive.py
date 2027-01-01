@@ -146,7 +146,62 @@ def replay():
         verify(label, expected)
 
 
-for phase in ("initialize", "edit", "reopen"):
+def competing_revision(value):
+    # Model a second writer at the transaction boundary, only in this disposable store.
+    assert db.resolve().is_relative_to(work) and child.poll() is None
+    with sqlite3.connect(db) as c:
+        rid = ids[-1]
+        current, = c.execute("select preferred_revision from recordings where id=?", (rid,)).fetchone()
+        rev = str(uuid.uuid4()).upper()
+        c.execute("insert into revisions values(?,?,?,'userEdit',?,NULL,?)", (rev, rid, value, time.time(), current))
+        assert c.execute("update recordings set preferred_revision=? where id=? and preferred_revision=?",
+                         (rev, rid, current)).rowcount == 1
+    c.close()
+
+
+def conflict():
+    row = wait_for("reopened row", editor)
+    assert row["value"] == "".join(original)
+    target = row["id"]
+    control("click", target)
+    time.sleep(.3)
+    control("key", target, keyCode=124, flags=1 << 20)
+    competing_revision("saved-1")
+    control("type", target, text="local")
+    retry = "voice-archive-save-retry-1"
+    keep = "np.quit.window-recovery.keep"
+    review = "\u6838\u5bf9\u65b0\u7248"
+    use = "voice-archive-adopt-saved-1"
+    local = "".join(original) + "local"
+
+    def check_pending(label, other):
+        wait_for(label, lambda: retry in nodes())
+        assert editor()["value"] == local and saved() == (original[:2] + [other], 0)
+        record(label, editor=local, saved=other)
+
+    check_pending("conflict", "saved-1")
+    control("quit")
+    wait_for("blocked quit", lambda: keep in nodes())
+    control("press", keep)
+    wait_for("resume", lambda: keep not in nodes())
+    check_pending("continued after blocked quit", "saved-1")
+    control("press", review)
+    wait_for("review", lambda: use in nodes())
+    competing_revision("saved-2")
+    control("press", use)
+    check_pending("stale review refused", "saved-2")
+    control("press", review)
+    wait_for("second review", lambda: use in nodes())
+    control("press", use)
+    expected = original[:2] + ["saved-2"]
+    wait_for("adoption", lambda: editor() and editor()["value"] == "".join(expected) and use not in nodes())
+    assert saved() == (expected, 0)
+    record("adopt after fresh review", text=editor()["value"])
+    return expected
+
+
+expected = original
+for phase in ("initialize", "edit", "conflict", "reopen"):
     with (work / (phase + ".log")).open("wb") as log:
         child = subprocess.Popen([app / "Contents/MacOS/NearpaneHost"], stdout=log, stderr=log,
                                  env=dict(os.environ, CFFIXED_USER_HOME=str(work), NEARPANE_DEVELOPMENT_APP=str(app)))
@@ -162,17 +217,19 @@ for phase in ("initialize", "edit", "reopen"):
             wait_for("empty store", db.is_file)
         elif phase == "edit":
             replay()
+        elif phase == "conflict":
+            expected = conflict()
         else:
-            assert wait_for("reopened row", editor)["value"] == "".join(original)
-            assert saved() == (original, 0)
-            record("reopen", recordings=original)
+            assert wait_for("reopened row", editor)["value"] == "".join(expected)
+            assert saved() == (expected, 0)
+            record("reopen", recordings=expected)
         control("quit")
         assert child.wait(timeout=30) == 0
         record(phase + " normal exit")
         if phase == "initialize":
             seed(db)
         else:
-            assert saved() == (original, 0)
+            assert saved() == (expected, 0)
     except Exception:
         if child.poll() is None:
             try:
