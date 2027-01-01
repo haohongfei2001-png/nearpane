@@ -30,6 +30,8 @@ BACKGROUND_SCOPES = (
     "ApplicationTerminationPreparationTests/independentWindowFailureCannotBeOverwrittenByAnOrdinaryRecovery",
     "ApplicationTerminationPreparationTests/aRealFailureNamesItsPhaseAndACommittedAttemptHasNoLateTimeout",
     "TrayDomainTests/futureScreenshotIndexRejectsBothOpenPathsAndPreservesTheOriginal",
+    "ScreenshotTextRecognitionTests",
+    "ScreenshotArchiveScrollTests/copyTextFromTheActualDetailKeepsOriginalAndRespectsCancellation",
     "PaneAppearanceTests",
     "PanelGlassSettingsTests",
     "HostedCaptureProofTests",
