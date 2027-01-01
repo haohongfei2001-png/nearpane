@@ -1,9 +1,83 @@
 import AppKit
+import SwiftUI
 import Testing
 import SaytileKit
 @testable import NearpaneVoice
 
 @MainActor @Suite(.serialized) struct VoiceArchiveUndoTests {
+    @Test func wideArchiveKeepsLongMultilingualEditsThroughSearchAndReopen() async throws {
+        _ = NSApplication.shared
+        let directory = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try SaytileStore(directory: directory)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, notify in
+            Issue.record("Archive edits cannot activate capture")
+            return ScriptedInput(notify)
+        })
+        try module.start()
+        await module.waitForTransition()
+        let left = String(repeating: "第一段里留下的内容。", count: 80)
+        let right = String(repeating: "末段用来核对搜索和重开。", count: 75)
+        let cut = ["🧑🏽‍💻", "会被整段删除的录音", "e\u{301}"]
+        let originals = [left + cut[0], cut[1], cut[2] + right]
+        var ids = [UUID]()
+        for (i, text) in originals.enumerated() {
+            let row = try await store.createRecording(createdAt: Date(timeIntervalSince1970: Double(200 + i)))
+            let ticket = try await store.beginRecognition(recordingID: row.id)
+            _ = try await store.applyRecognition(ticket: ticket, text: text, isFinal: true)
+            try await store.finishRecording(id: row.id)
+            ids.append(row.id)
+        }
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let window = NSPanel(contentRect: NSRect(x: 10000, y: 10000, width: 880, height: 820),
+                             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.contentView = nil; window.close() }
+        func locate(_ view: NSView) -> VoiceArchiveTextView? {
+            if let editor = view as? VoiceArchiveTextView { return editor }
+            for child in view.subviews {
+                if let field = locate(child) { return field }
+            }
+            return nil
+        }
+        func mount(_ row: VoiceArchiveRow, query: String) throws -> VoiceArchiveTextView {
+            let buffer = module.archiveEditingHistory.buffer(for: row)
+            let host = NSHostingView(rootView: VoiceArchiveInlineEditor(module: module, row: row, buffer: buffer,
+                query: query, pasteboard: board, focusChanged: { _ in }).frame(width: 880, height: 820))
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            let field = try #require(locate(host))
+            #expect(!window.isKeyWindow && field.bounds.width >= 800)
+            return field
+        }
+        let row = try #require(try await module.archivePage(.latest, query: "第一段").rows.first)
+        let editor = try mount(row, query: "第一段")
+        try #require(editor.string.utf16.elementsEqual(originals.joined().utf16))
+        editor.setSelectedRange(NSRange(location: left.utf16.count, length: cut.joined().utf16.count))
+        editor.cut(nil)
+        #expect(board.string(forType: .string)?.utf16.elementsEqual(cut.joined().utf16) == true)
+        #expect(editor.string == left + right)
+        try #require(await module.finishDraftSaving())
+        window.contentView = nil
+        let saved = try #require(try await module.archivePage(.latest, query: "重开").rows.first)
+        #expect(saved.document.entries.map(\.displayText) == [left, "", right])
+        let restored = try mount(saved, query: "重开")
+        restored.undo(nil)
+        #expect(restored.string.utf16.elementsEqual(originals.joined().utf16))
+        restored.redo(nil)
+        #expect(restored.string == left + right)
+        restored.undo(nil)
+        #expect(await module.finishDraftSaving())
+        window.contentView = nil
+        module.stop()
+        await module.waitForTransition()
+        let page = try await VoiceModule(directory: directory).archivePage(.latest, query: "")
+        let entries = try #require(page.rows.first?.document.entries)
+        #expect(entries.map(\.id) == ids)
+        #expect(entries.map { Array($0.displayText.utf16) } == originals.map { Array($0.utf16) })
+    }
+
     @Test func cutCopiesExactlyTheDeletedRangesAndPreservesRecordingOwnership() async throws {
         _ = NSApplication.shared
         let board = NSPasteboard.withUniqueName()
