@@ -37,6 +37,7 @@ FEED_PATH = "/updates/nearpane/appcast.xml"
 # Public Release asset IDs, never engineering draft assets. The 139 ZIP
 # matches all three signed 136→139 runs linked from docs/release/0.0.18/VERIFIED.md.
 BASELINES = {
+    "151": ('0.0.24', '4cd22b35b23f231b460cf4ced467a466ce5c5d90', 986195109, 189507037, 'ec017396492ee0b8bf2c11940928acb1757fbbb88f822fdaac4af0afd4a35a9b', '759eb95f72ab1b9757da453bb5f7410b7c81b3102973d09d7930dda6b28f9173'),
     "149": ("0.0.24", "da3c0bea319958d6f3bc9835824c507f446faa7a", 978671720, 189495948,
             "ecb907531c8305a53980ed60ea4f2ac7d355132658cd5c1351cab41e95ff719c",
             "e3f1151527736f70043a7806ae764039a21bf97c5bd4b454c1dfe1dd21fd7b0c"),
@@ -110,7 +111,7 @@ def select_baseline(build):
     MARKER = f"NP_PRIVATE_SIGNED_UPGRADE_{BASE_BUILD}_TO_{TARGET_BUILD}"
 
 
-select_baseline("149")  # Public 24. Keep 147 available for direct upgrades from 23.
+select_baseline("151")  # Private outgoing QA only.
 
 
 def target_path(source):
@@ -458,7 +459,7 @@ class Upgrade(install.Smoke):
         super().__init__(args)
         self.target_source=args.expected_source
         self.args.expected_source=BASE_SOURCE
-        self.receipt.update(sourceRevision=self.target_source, scope=f"unmodified signed public {BASE_BUILD} to exact notarized draft {TARGET_BUILD} using real Sparkle; isolated runner-only HTTPS endpoint", status="RUNNING",
+        self.receipt.update(sourceRevision=self.target_source, scope=f"unmodified signed private {BASE_BUILD} to exact notarized draft {TARGET_BUILD} using real Sparkle; isolated runner-only HTTPS endpoint", status="RUNNING",
                             sourceBuild=int(BASE_BUILD),targetBuild=int(TARGET_BUILD),productionFeedChanged=False, signingPolicyChanged=False,
                             installMode=args.install_mode, automaticRelaunchClaimed=False,
                             productSourceRevision=self.target_source,
@@ -506,9 +507,10 @@ class Upgrade(install.Smoke):
         require(gate.returncode==0 and "assessments enabled" in (gate.stdout+gate.stderr).decode(errors="replace"),
                 "Gatekeeper is not enabled; no setting will be changed")
         self.receipt["checks"]["GatekeeperEnabledOnRunner"]="PASS"
-        old=self.api("/releases/tags/"+BASE_TAG)
-        require(old["tag_name"]==BASE_TAG and old["draft"] is False and old["prerelease"] is False and old["published_at"] and old["target_commitish"]==BASE_SOURCE,
-                "Published predecessor changed")
+        require(BASE_BUILD=="151" and TARGET_BUILD=="152" and BASE_VERSION==TARGET_VERSION=="0.0.24" and os.environ.get("GITHUB_REF")=="refs/heads/qa/024-exit-151" and str(self.args.release_id)!="506961898", "Wrong private test route")
+        old=self.api("/releases/506961898")
+        require(old["id"]==506961898 and old["draft"] is True and old["prerelease"] is True and old["published_at"] is None and old["target_commitish"]==BASE_SOURCE and old["tag_name"]=="nearpane-engineering-0.0.24-151-4cd22b3", "Wrong signed 151 predecessor")
+        self.receipt.update(candidateRole="exiting",candidateSource=BASE_SOURCE,candidateExecutableSHA256=BASE_EXE,scope="Private signed 151 to private 152 under isolated loopback only. Never publish.")
         baseline=self.asset(old,BASE_ASSET,BASE_NAME,BASE_SHA,BASE_BYTES)
         draft=self.api("/releases/"+str(self.args.release_id))
         require(draft["draft"] is True and draft["prerelease"] is True and draft["published_at"] is None and
@@ -721,7 +723,7 @@ class Upgrade(install.Smoke):
     def verify_download_recovery(self, server):
         # This intentionally exercises the unmodified public predecessor's
         # update client. It is not a claim about a future candidate-to-next update.
-        self.receipt["recoveryScope"] = f"public {BASE_BUILD} download cancellation, HTTP503 and retry toward {TARGET_BUILD}"
+        self.receipt["recoveryScope"] = f"private {BASE_BUILD} download cancellation, HTTP503 and retry toward {TARGET_BUILD}"
         self.settings()
         automatic = self.node("np.update.automatic-download")
         require(automatic is not None and automatic.get("value") in (0, 1),
