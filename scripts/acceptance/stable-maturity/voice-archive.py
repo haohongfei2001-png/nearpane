@@ -20,7 +20,7 @@ root = work / "Library/Application Support/Nearpane Alpha Profiles"
 helper = work / "control"
 subprocess.run(["xcrun", "clang", "-fobjc-arc", "-framework", "Cocoa", "-framework", "ApplicationServices",
                 "-framework", "Carbon", Path(__file__).with_name("native-control.m"), "-o", helper], check=True)
-original = ["L\U0001f9d1\U0001f3fd\u200d\U0001f4bb", "\u4e2dx", "e\u0301R"]
+original = ["L\U0001f9d1\U0001f3fd\u200d\U0001f4bb", "\u4e2d\u6bb5", "e\u0301R"]
 ids = [str(uuid.uuid4()).upper() for _ in original]
 steps = []
 
