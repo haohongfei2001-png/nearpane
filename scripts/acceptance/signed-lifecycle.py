@@ -143,11 +143,12 @@ def main():
             case.prepare()
             suite = "voice-archive" if mode == "signed-voice" else "voice-focus"
             driver = HERE/"stable-maturity/voice-archive.py"
-            env = dict(os.environ, SUITE=suite, APP=str(case.app), OUT=str(case.args.output.resolve()))
+            case.receipt.update(homeOverrideUsed=True, syntheticProfile=True)
+            env = dict(os.environ, SUITE=suite, APP=str(case.app), OUT=str(case.output.resolve()))
             env.pop("GH_TOKEN", None)
             env.pop("GITHUB_TOKEN", None)
             subprocess.run([sys.executable, "-B", driver], check=True, env=env, timeout=360)
-            steps = case.read_json(case.args.output/"archive.json")
+            steps = case.read_json(case.output.resolve()/"archive.json")
             if suite == "voice-archive":
                 require([s["pending"] for s in steps if s["step"]=="draft refused quit"]==["DRAFT","RETRY-DRAFT"]
                        and steps[-1]["step"]=="reopen normal exit","Missing blocked quit or reopen")
