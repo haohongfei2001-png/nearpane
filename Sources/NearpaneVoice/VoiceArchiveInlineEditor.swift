@@ -27,7 +27,12 @@ typealias VoiceArchiveDocument = PanelTimelineDocument<VoiceArchiveEntry>
 @MainActor final class VoiceArchiveEditingHistory {
     private var recent = [VoiceArchiveBuffer]()
     // Local saves can finish before the coalesced archive refresh is published.
-    fileprivate(set) var revision = 0
+    private(set) var revision = 0
+
+    @discardableResult func didCommit() -> Int {
+        revision += 1
+        return revision
+    }
 
     func buffer(for row: VoiceArchiveRow) -> VoiceArchiveBuffer {
         recent.first { $0.id == row.id } ?? VoiceArchiveBuffer(row)
@@ -55,7 +60,7 @@ final class VoiceArchiveBuffer {
     }()
     @ObservationIgnored private(set) var document: VoiceArchiveDocument
     private(set) var text: String
-    @ObservationIgnored private var committedRevision: Int
+    @ObservationIgnored fileprivate private(set) var committedRevision: Int
     @ObservationIgnored weak var editor: VoiceArchiveTextView?
     @ObservationIgnored private var writer: Task<Void, Never>?
     @ObservationIgnored private var collectingCut = false
@@ -89,6 +94,7 @@ final class VoiceArchiveBuffer {
     func accept(_ row: VoiceArchiveRow) {
         // A query started before this paragraph was saved may arrive on remount.
         guard writer == nil, failure == nil, row.readRevision >= committedRevision else { return }
+        committedRevision = row.readRevision
         let incoming = row.document
         guard incoming != document else { return }
         // Our own write changes revision IDs. Only invalidate inverses when
@@ -274,8 +280,7 @@ final class VoiceArchiveBuffer {
             let stored = try store.editArchiveParagraph(id: id, edits: edits, reviewed: accepted.map(\.saved))
             let committed = Dictionary(uniqueKeysWithValues: stored.map { ($0.id, VoiceArchiveEntry($0)) })
             entries = entries.map { committed[$0.id] ?? $0 }
-            module.archiveEditingHistory.revision += 1
-            committedRevision = module.archiveEditingHistory.revision
+            committedRevision = module.archiveEditingHistory.didCommit()
             document = VoiceArchiveDocument(entries: entries)
             text = document.text
             if adopt { clearHistory() }
@@ -411,9 +416,28 @@ final class VoiceArchiveTextView: NSTextView, NSTextViewDelegate {
 
     func receive(_ row: VoiceArchiveRow, buffer: VoiceArchiveBuffer, query: String) {
         if displayedBuffer !== buffer { displayedBuffer = buffer }
-        guard !focused, !hasMarkedText(), !composing else { return }
+        guard !hasMarkedText(), !composing else { return }
+        // A nonactivating sidebar can commit while this editor stays first
+        // responder. Follow a newer edit only at an unchanged insertion point.
+        // Never move the next keystroke across an active selection or local edit.
+        var caret: Int?
+        if focused {
+            let range = selectedRange()
+            guard row.readRevision > buffer.committedRevision, selectedRanges.count == 1,
+                  range.length == 0, string.utf16.elementsEqual(buffer.text.utf16) else { return }
+            let incoming = row.document.text.utf16
+            if range.location == string.utf16.count {
+                caret = incoming.count
+            } else {
+                guard string.utf16.prefix(range.location).elementsEqual(incoming.prefix(range.location)) else { return }
+                caret = range.location
+            }
+        }
         buffer.accept(row)
         present(buffer.text, query: query)
+        if let caret, buffer.committedRevision == row.readRevision {
+            setSelectedRange(NSRange(location: caret, length: 0))
+        }
     }
 
     // A click on a SwiftUI button need not resign the native editor. Apply

@@ -1438,6 +1438,7 @@ public final class VoiceModule: HostModule {
             draftSearchRefresh?.cancel(); draftSearchRefresh = nil
             draftChanges.send((id, failedDrafts[id]?.last?.text ?? remaining))
         }), await change.value, epoch == generation else { return false }
+        archiveEditingHistory.didCommit()
         await refreshPublishedRevision(epoch)
         return epoch == generation
     }
