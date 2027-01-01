@@ -282,7 +282,7 @@ jobs:
 
   upgrade-smoke:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'upgrade-smoke' && github.ref == 'refs/heads/qa/024-exit-151' }}
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 25
     permissions:
       contents: write
@@ -320,7 +320,7 @@ jobs:
               "product_source_revision": os.environ["FIXED_SOURCE"],
               "verifier_revision": os.environ["GITHUB_SHA"],
               "checkout_revision": output("git", "rev-parse", "HEAD"),
-              "runner_label": "macos-26",
+              "runner_label": "xcode-27",
               "runner_arch": os.environ.get("RUNNER_ARCH"),
               "machine_arch": platform.machine(),
               "macos": output("sw_vers"),
