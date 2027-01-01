@@ -200,7 +200,7 @@ def conflict():
     return expected
 
 
-def cross_surface(expected):
+def cross_surface(expected, phase):
     # Exercise two real editors. Do not write the database from the observer.
     def board():
         fields = [r for r in control("tree") if r["role"] == "AXTextArea" and not r["id"].startswith("voice-archive-")]
@@ -221,13 +221,20 @@ def cross_surface(expected):
         finally:
             c.close()
 
-    assert saved() == (expected, 0)
+    assert saved() == (expected, int(phase == "resume"))
     switch = "nearpane-domain-com.holdsnow.nearpane.saytile"
     if "voice-copy" not in nodes():
         control("click", switch)
     line = wait_for("board transcript", board)
     record("board", line=line)
     control("press", "\u4fee\u6539\u8fd9\u6bb5\u6587\u5b57\u2026")
+    if phase == "resume":
+        wait_for("resume same draft", lambda: board() and board()["value"] == "DRAFT")
+        assert drafts() == {ids[staged_owner]: "DRAFT"}
+        menu("\u53d6\u6d88\u4fee\u6539")
+        wait_for("cancel only this draft", lambda: saved() == (expected, 0))
+        record("draft restored and cancelled", owner=staged_owner, recordings=expected)
+        return expected
     field = wait_for("board edit", lambda: f if (f := board()) and f["value"] in expected else None)
     owner = expected.index(field["value"])
     assert owner in (0, 2)
@@ -235,6 +242,11 @@ def cross_surface(expected):
     control("pointer", point=[x+w/2, y+min(10, h/2)])
     wait_for("board focus", lambda: board() and board().get("AXFocused"))
     control("key", keyCode=0, flags=1 << 20)
+    if phase == "draft":
+        control("type", text="DRAFT")
+        wait_for("pending draft displayed", lambda: board() and board()["value"] == "DRAFT")
+        record("quit with pending edit", owner=owner)
+        return owner
     control("type", text="BOARD")
     wait_for("board stage", lambda: drafts() == {ids[owner]: "BOARD"})
     record("draft staged", owner=owner)
@@ -270,7 +282,7 @@ def cross_surface(expected):
 
 
 expected = original
-for phase in ("initialize", "edit", "conflict", "board", "reopen"):
+for phase in ("initialize", "edit", "conflict", "board", "draft", "resume", "reopen"):
     with (work / (phase + ".log")).open("wb") as log:
         child = subprocess.Popen([app / "Contents/MacOS/NearpaneHost"], stdout=log, stderr=log,
                                  env=dict(os.environ, CFFIXED_USER_HOME=str(work), NEARPANE_DEVELOPMENT_APP=str(app)))
@@ -288,8 +300,10 @@ for phase in ("initialize", "edit", "conflict", "board", "reopen"):
             replay()
         elif phase == "conflict":
             expected = conflict()
-        elif phase == "board":
-            expected = cross_surface(expected)
+        elif phase in ("board", "resume"):
+            expected = cross_surface(expected, phase)
+        elif phase == "draft":
+            staged_owner = cross_surface(expected, phase)
         else:
             assert wait_for("reopened row", editor)["value"] == "".join(expected)
             assert saved() == (expected, 0)
@@ -299,13 +313,15 @@ for phase in ("initialize", "edit", "conflict", "board", "reopen"):
         record(phase + " normal exit")
         if phase == "initialize":
             seed(db)
+        elif phase == "draft":
+            assert saved() == (expected, 1)
         else:
             assert saved() == (expected, 0)
     except Exception:
         if child.poll() is None:
             try:
                 print("visible identifiers", list(nodes())[:80], "editor", editor(), flush=True)
-                if phase == "board":
+                if phase in ("board", "draft", "resume"):
                     print("text areas", [n for n in control("tree") if n["role"] == "AXTextArea"], flush=True)
                 if phase != "initialize":
                     print("stored", saved(), flush=True)

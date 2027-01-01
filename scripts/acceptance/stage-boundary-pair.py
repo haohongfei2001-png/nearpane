@@ -216,9 +216,27 @@ def main():
                         self.passed("real-minimized-window-held-through-stage-enable")
                     return super().normal_quit(label, button)
 
-            status = HeldWindow(SimpleNamespace(output=out / "with-host", **options)).run()
-            if status:
-                raise SystemExit(status)
+            # Keep App Expose and Mission Control in the independent overview
+            # matrix. Here exercise only the Stage transition across a real
+            # minimization and preserve every pre/post-quit geometry check.
+            runner = HeldWindow(SimpleNamespace(output=out / "with-host", **options))
+            runner.receipt["scope"] = "Minimize while off, enable Stage Manager, quit, then restore"
+            try:
+                runner.build()
+                runner.isolate_desktop()
+                runner.start_target_and_host()
+                runner.await_avoidance()
+                runner.minimized_quit()
+                assert runner.initial_hashes == {"binary": probe["digest"](runner.binary),
+                                                 "info": probe["digest"](runner.app / "Contents/Info.plist")}
+                runner.receipt.update(status="PASS", managed=runner.applied)
+                print("Minimized through Stage Manager and normal exit", runner.applied, flush=True)
+            except Exception as error:
+                runner.receipt.update(status="FAIL", error=str(error))
+                raise
+            finally:
+                runner.cleanup()
+            assert runner.receipt["cleanup"]["complete"]
             return
         unmanaged(runner_type(SimpleNamespace(output=out / "without-host", **options)), probe)
         assert stage["confirmed_state"](control(active, "before-host"), active)
