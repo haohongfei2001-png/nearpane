@@ -2184,10 +2184,32 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     }
 
     #if canImport(SaytileKit)
+    enum ProfileSwitchBlock: Int { case notebook = 2, voiceDraft = 4, configuration = 6 }
+
+    // Profile replacement must not withdraw input or retire a writer until all
+    // three stores agree. The last checks run on the same turn as host.stop().
+    static func stopForProfileSwitch(host: HostSession, modules: EmbeddedModules,
+                                     withdraw: () -> Void) async -> ProfileSwitchBlock? {
+        guard await modules.finishNotebookSaving() else { return .notebook }
+        guard await modules.finishVoiceDraftSaving() else { return .voiceDraft }
+        var blocked = ProfileSwitchBlock.configuration
+        let stopped = await host.stopAfterSavingConfiguration {
+            guard modules.prepareNotebookShutdown() else { blocked = .notebook; return false }
+            guard modules.voiceDraftsReadyForRelease else { blocked = .voiceDraft; return false }
+            withdraw()
+            return true
+        }
+        return stopped ? nil : blocked
+    }
+
     private func switchProfile(_ action: String, source: URL?, groups: [String], token: String) async throws -> ProfileReply {
         guard !PublicReleasePreset.isActive else {
             throw NSError(domain: "com.holdsnow.nearpane.profile", code: 3,
                           userInfo: [NSLocalizedDescriptionKey: "此版本未开放旧测试版的资料导入。当前资料已保留。"])
+        }
+        guard terminationTask == nil, !terminationCommitted else {
+            throw NSError(domain: "com.holdsnow.nearpane.profile", code: 5,
+                          userInfo: [NSLocalizedDescriptionKey: "正在准备退出，请稍后重试。"])
         }
         guard updater?.canSwitchProfile != false else {
             throw NSError(domain: "com.holdsnow.nearpane.profile", code: 1,
@@ -2196,40 +2218,34 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         guard profileSwitch == nil, let root = profileLease?.root, let host, let modules else { throw CancellationError() }
         // Own the switch before the first suspension, including the save phase.
         let operation = Task { @MainActor () throws -> ProfileReply in
-            @MainActor func pendingWriting() -> NSError {
-                profileSwitch = nil
-                settingsNavigation.showNotebookLibrary()
-                showSettings()
-                return NSError(domain: "com.holdsnow.nearpane.profile", code: 2,
-                               userInfo: [NSLocalizedDescriptionKey: "随手记或文字副本尚未保存。请完成保存后再切换资料。"])
+            let blocked = await Self.stopForProfileSwitch(host: host, modules: modules) {
+                settingsPreview.withdraw()
+                replaceProfileContent(ProgressView("正在切换资料…").padding())
+                panels?.withdrawForTermination()
+                surface?.window?.orderOut(nil)
+                modules.stopPermissionGuidance()
             }
-            guard await modules.finishNotebookSaving() else { throw pendingWriting() }
-            guard await modules.finishVoiceDraftSaving() else {
+            if let blocked {
                 profileSwitch = nil
-                throw NSError(domain: "com.holdsnow.nearpane.profile", code: 4,
-                              userInfo: [NSLocalizedDescriptionKey: modules.voiceSaveIssue ?? "语音草稿尚未保存，请恢复写入后再切换资料。"])
+                let reason: String
+                switch blocked {
+                case .notebook:
+                    settingsNavigation.showNotebookLibrary()
+                    showSettings()
+                    reason = "随手记或文字副本尚未保存。请完成保存后再切换资料。"
+                case .voiceDraft:
+                    reason = modules.voiceSaveIssue ?? "语音草稿尚未保存，请恢复写入后再切换资料。"
+                case .configuration:
+                    reason = "设置尚未保存。当前资料已保留，请恢复写入后重试。"
+                }
+                throw NSError(domain: "com.holdsnow.nearpane.profile", code: blocked.rawValue,
+                              userInfo: [NSLocalizedDescriptionKey: reason])
             }
-            // Don't release edits accepted while voice storage was draining.
-            guard modules.prepareNotebookShutdown() else { throw pendingWriting() }
-            guard modules.voiceDraftsReadyForRelease else {
-                profileSwitch = nil
-                throw NSError(domain: "com.holdsnow.nearpane.profile", code: 4,
-                              userInfo: [NSLocalizedDescriptionKey: modules.voiceSaveIssue ?? "语音草稿仍在保存，请稍后重试。"])
-            }
-            settingsPreview.withdraw()
-            replaceProfileContent(ProgressView("正在保存资料并停止模块…").padding())
-            panels?.withdrawForTermination()
-            surface?.window?.orderOut(nil)
-            modules.stopPermissionGuidance()
             do {
-                // All editing is now withdrawn. Retain the current writer lease
-                // if restoration cannot finish; report the existing restart path.
-                _ = await host.finishConfigurationSaving()
+                // Keep the window controller and writer lease through restoration.
                 guard await modules.prepareStageWindowShutdown() else { throw StageSwitchError.ownership }
                 panels?.stop()
-                host.stop()
-                _ = await host.finishConfigurationSaving()
-                await modules.finishStopping()
+                await modules.finishStopping(restoreWindows: false)
                 await host.waitForDesktopStop()
                 self.host = nil
                 self.modules = nil

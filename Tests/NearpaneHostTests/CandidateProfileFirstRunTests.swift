@@ -6,6 +6,10 @@ import Testing
 
 #if canImport(SaytileKit)
 import SQLite3
+#if canImport(NearpaneVoice)
+@testable import NearpaneVoice
+@testable import SaytileKit
+#endif
 import NearpaneTray
 @testable import NearpaneUI
 
@@ -236,6 +240,89 @@ import NearpaneTray
         await tray.finishStopping()
         #expect(try Data(contentsOf: config) == original)
     }
+
+    #if canImport(NearpaneVoice)
+    @Test func profileSwitchRetainsWriterUntilDraftAndPreferencesAreDurable() async throws {
+        let root = try emptyHome()
+        let fm = FileManager.default
+        defer { try? fm.removeItem(at: root) }
+        let config = root.appendingPathComponent("host-configuration.json")
+        let previous = root.appendingPathComponent("held-config.json")
+        @MainActor final class SwitchStore: ConfigurationStore {
+            let disk: FileConfigurationStore
+            var afterSave: (() -> Void)?
+            init(_ url: URL) { disk = FileConfigurationStore(url: url, activeProfile: true) }
+            func load() async throws -> HostConfiguration { try await disk.load() }
+            func save(_ value: HostConfiguration) async throws {
+                try await disk.save(value)
+                afterSave?()
+            }
+        }
+        let store = SwitchStore(config)
+        var initial = HostConfiguration()
+        initial.modules = [.init(id: BuiltinCatalog.voice, enabled: true)]
+        try await store.save(initial)
+        let modules = EmbeddedModules(support: root, testSession: root)
+        let voice = modules.voice
+        let host = HostSession(store: store, includeSampleModules: false,
+                               coreFactories: [BuiltinCatalog.voice: { voice }])
+        await host.start()
+        defer { host.stop() }
+        await voice.waitForTransition()
+        try #require(voice.active && !voice.isListening)
+        let id = try await voice.withPanelRead { store in
+            let row = try await store.createRecording()
+            try await store.finishRecording(id: row.id)
+            _ = try await store.saveEdit(recordingID: row.id, text: "original")
+            return row.id
+        }
+        let edit = try #require(await voice.boardEdit(id))
+        let directory = root.appendingPathComponent("Voice")
+        let db = try StoreDatabase(url: directory.appendingPathComponent("Saytile.sqlite"))
+        let deny = "CREATE TRIGGER refuse_draft BEFORE INSERT ON editing_drafts BEGIN SELECT RAISE(ABORT, 'fixture'); END"
+        try db.execute(deny)
+        voice.stageDraft(id, text: "draft one", base: edit.base)
+        var withdrawals = 0
+        func attempt() async -> HostAppDelegate.ProfileSwitchBlock? {
+            await HostAppDelegate.stopForProfileSwitch(host: host, modules: modules) { withdrawals += 1 }
+        }
+        #expect(await attempt() == .voiceDraft)
+        try #require(host.isRunning && voice.active && withdrawals == 0)
+        #expect(voice.pendingDraftCopy == "draft one")
+        try db.execute("DROP TRIGGER refuse_draft")
+        try fm.moveItem(at: config, to: previous)
+        let preference = "org.example.retain"
+        #expect(await host.updateWorkspacePreferences { $0.excludedApps.insert(preference) } == false)
+        #expect(await attempt() == .configuration)
+        #expect(withdrawals == 0)
+        try #require(host.isRunning && voice.active)
+        #expect(host.workspacePreferencesDraft.excludedApps.contains(preference))
+        #expect(!fm.fileExists(atPath: config.path))
+        voice.stageDraft(id, text: "draft two", base: edit.base)
+        try fm.moveItem(at: previous, to: config)
+        // A new edit can arrive after the first draft drain, during the
+        // settings retry. Losing this last change must also block replacement.
+        try #require(await voice.finishDraftSaving())
+        try db.execute(deny)
+        store.afterSave = { voice.stageDraft(id, text: "last edit", base: edit.base) }
+        #expect(await attempt() == .voiceDraft)
+        store.afterSave = nil
+        try #require(host.isRunning && voice.active && withdrawals == 0)
+        #expect(await voice.finishDraftSaving() == false)
+        #expect(voice.pendingDraftCopy == "last edit")
+        try db.execute("DROP TRIGGER refuse_draft")
+        try db.close()
+        #expect(await attempt() == nil)
+        #expect(withdrawals == 1 && !host.isRunning)
+        await modules.finishStopping(restoreWindows: false)
+        let reloaded = try await FileConfigurationStore(url: config, activeProfile: true).load()
+        #expect(reloaded.workspaces.excludedApps.contains(preference))
+        let reopened = try SaytileStore(directory: directory)
+        #expect(try await reopened.loadDraft(recordingID: id) == "last edit")
+        #expect(try await reopened.recording(id: id)?.text == "original")
+        try await reopened.close()
+    }
+    #endif
 
     private func emptyHome() throws -> URL {
         // Canonicalize only the trusted system temp base. Foundation can retain
