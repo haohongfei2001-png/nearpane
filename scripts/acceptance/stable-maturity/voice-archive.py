@@ -200,6 +200,21 @@ def conflict():
     return expected
 
 
+def block_draft_writes(blocked):
+    # Inject a disk refusal only in this disposable profile. Never stage text for the app.
+    assert db.resolve().is_relative_to(work) and db.is_file()
+    c = sqlite3.connect(db.as_uri() + "?mode=rw", uri=True)
+    try:
+        with c:
+            c.execute("CREATE TRIGGER fail_draft BEFORE INSERT ON editing_drafts "
+                      "BEGIN SELECT RAISE(ABORT, 'fixture'); END" if blocked else "DROP TRIGGER fail_draft")
+    finally:
+        c.close()
+
+
+retry_text = "RETRY-DRAFT"
+
+
 def cross_surface(expected, phase):
     # Exercise two real editors. Do not write the database from the observer.
     def board():
@@ -229,8 +244,8 @@ def cross_surface(expected, phase):
     record("board", line=line)
     control("press", "\u4fee\u6539\u8fd9\u6bb5\u6587\u5b57\u2026")
     if phase == "resume":
-        wait_for("resume same draft", lambda: board() and board()["value"] == "DRAFT")
-        assert drafts() == {ids[staged_owner]: "DRAFT"}
+        wait_for("resume same draft", lambda: board() and board()["value"] == retry_text)
+        assert drafts() == {ids[staged_owner]: retry_text}
         menu("\u53d6\u6d88\u4fee\u6539")
         wait_for("cancel only this draft", lambda: saved() == (expected, 0))
         record("draft restored and cancelled", owner=staged_owner, recordings=expected)
@@ -243,8 +258,27 @@ def cross_surface(expected, phase):
     wait_for("board focus", lambda: board() and board().get("AXFocused"))
     control("key", keyCode=0, flags=1 << 20)
     if phase == "draft":
-        control("type", text="DRAFT")
-        wait_for("pending draft displayed", lambda: board() and board()["value"] == "DRAFT")
+        keep = "np.quit.window-recovery.keep"
+        block_draft_writes(True)
+        try:
+            for text in ("DRAFT", retry_text):
+                control("type", text=text)
+                wait_for("pending edit", lambda: board() and board()["value"] == text)
+                control("quit")
+                wait_for("draft blocked quit", lambda: keep in nodes())
+                assert saved() == (expected, 0)
+                control("press", keep)
+                wait_for("keep editing", lambda: keep not in nodes() and board() and board()["value"] == text)
+                assert not drafts() and saved() == (expected, 0)
+                record("draft refused quit", owner=owner, pending=text, recordings=expected)
+                if text != retry_text:
+                    x, y, w, h = board()["frame"]
+                    control("pointer", point=[x+w/2, y+min(10, h/2)])
+                    wait_for("board refocus", lambda: board() and board().get("AXFocused"))
+                    control("key", keyCode=0, flags=1 << 20)
+        finally:
+            block_draft_writes(False)
+        # No further typing. A normal quit must retry the last failed edit.
         record("quit with pending edit", owner=owner)
         return owner
     control("type", text="BOARD")
