@@ -701,6 +701,51 @@ import Foundation
     }
 
     @Test(arguments: [false, true])
+    func renewedReviewKeepsTheRescuedDraftWithItsEditor(keepLocal: Bool) async throws {
+        let dir = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try SaytileStore(directory: dir)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, update in
+            Issue.record("Draft recovery must not activate the microphone")
+            return ScriptedInput(update)
+        })
+        try module.start()
+        await module.waitForTransition()
+        let id = try await store.createRecording().id
+        try await store.finishRecording(id: id)
+        let first = try await store.saveEdit(recordingID: id, text: "第一稿")
+        let editor = try #require(await module.boardEdit(id))
+        let local = "本次修改"
+        module.stageDraft(id, text: local, base: editor.base)
+        try #require(await module.finishDraftSaving())
+        let other = try #require(await module.boardEdit(id))
+        let next = try await store.saveEdit(recordingID: id, text: "第二稿", clearingDraftMatching: "第二稿", basedOn: first.id)
+        try #require(await module.saveEdit(id, text: local, base: editor.base) == false)
+        let review = try #require(module.boardEditConflict(id, base: editor.base))
+        // The second editor cancels the draft it opened while the first
+        // compares versions. Another save then invalidates that comparison.
+        try #require(await module.discardDraft(id, base: other.base))
+        try #require(try await store.loadDraft(recordingID: id) == nil)
+        _ = try await store.saveEdit(recordingID: id, text: "第三稿", clearingDraftMatching: "第三稿", basedOn: next.id)
+        try #require(await module.saveEdit(id, text: local, base: editor.base, reviewed: review) == false)
+        let updated = try #require(module.boardEditConflict(id, base: editor.base))
+        #expect(updated.saved.text == "第三稿")
+        #expect(try await store.loadDraft(recordingID: id) == local)
+        if keepLocal {
+            #expect(await module.saveEdit(id, text: local, base: editor.base, reviewed: updated))
+        } else {
+            #expect(await module.discardDraft(id, base: editor.base, reviewed: updated))
+        }
+        #expect(await module.finishDraftSaving())
+        module.stop()
+        await module.waitForTransition()
+        let reopened = try SaytileStore(directory: dir)
+        #expect(try await reopened.recording(id: id)?.text == (keepLocal ? local : "第三稿"))
+        #expect(try await reopened.loadDraft(recordingID: id) == nil)
+        try await reopened.close()
+    }
+
+    @Test(arguments: [false, true])
     func sidebarRejectsUnreviewedHumanChangesEvenAfterDraftRecovery(keepLocal: Bool) async throws {
         let root = VoiceTests().directory()
         defer { try? FileManager.default.removeItem(at: root) }

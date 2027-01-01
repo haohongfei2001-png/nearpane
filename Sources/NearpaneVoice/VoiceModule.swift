@@ -1416,18 +1416,20 @@ public final class VoiceModule: HostModule {
             // A rejected autosave leaves the editor's previous version on disk.
             // Otherwise a save cannot settle newer typing from the same editor.
             let replacesPrevious = starting == nil || pendingIndex(id, for: starting) != nil
-            let revision = reviewed.map { BoardEditBase(revision: $0.saved.preferredRevisionID) }
-                ?? opening ?? prior?.opening ?? BoardEditBase(revision: nil)
+            // A comparison changes which revision may be overwritten, never
+            // the owner of a draft rescued after another conflicting edit.
+            let owner = opening ?? prior?.opening ?? BoardEditBase(revision: nil)
+            let revision = reviewed.map { $0.saved.preferredRevisionID } ?? owner.revision
             let remaining: String?
             do {
-                remaining = try await store.saveBoardEdit(recordingID: id, text: text, basedOn: revision.revision,
+                remaining = try await store.saveBoardEdit(recordingID: id, text: text, basedOn: revision,
                     previousText: replacesPrevious ? previous : text, base: base, stamp: stamp)
             } catch StoreError.archiveEditingConflict(let saved) {
                 if generation == epoch {
                     boardEditConflicts[id] = BoardEditConflict(saved: saved, local: text, session: starting?.session)
                 }
                 if try await store.boardDraft(recordingID: id) == nil {
-                    try await persistBoardDraft(id, text: text, base: revision, store: store)
+                    try await persistBoardDraft(id, text: text, base: owner, store: store)
                     draftChanges.send((id, text))
                 }
                 throw StoreError.archiveEditingConflict(saved)
