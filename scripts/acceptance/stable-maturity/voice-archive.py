@@ -281,8 +281,90 @@ def cross_surface(expected, phase):
     return final
 
 
+def focus_trial():
+    import plistlib
+    holder = work / "Fields.app"
+    exe = holder / "Contents/MacOS/Fields"
+    exe.parent.mkdir(parents=True)
+    (holder / "Contents/Info.plist").write_bytes(plistlib.dumps(dict(CFBundleIdentifier="com.holdsnow.nearpane.test-fields",
+        CFBundleExecutable="Fields", CFBundleName="Fields", CFBundlePackageType="APPL", NSPrincipalClass="NSApplication")))
+    subprocess.run(["xcrun", "swiftc", Path(__file__).with_name("focus-fields.swift"), "-o", exe], check=True)
+    subprocess.run(["codesign","--force","-s","-",holder], check=True)
+    if "voice-copy" not in nodes():
+        control("click","nearpane-domain-com.holdsnow.nearpane.saytile")
+    button = "voice-capture-toggle"
+    wait_for("voice board", lambda: nodes().get(button))
+    target = subprocess.Popen([exe])
+
+    def fields(op="tree", name=""):
+        assert target.poll() is None
+        f = work / "fields.json"
+        f.write_text(json.dumps(dict(operation=op, identifier=name, pid=target.pid, bundlePath=str(holder))))
+        reply = subprocess.check_output([helper, f], timeout=5)
+        if op == "tree":
+            rows = {r["id"]:r for r in json.loads(reply) if r["id"] in ("field-A","field-B")}
+            assert all(r["value"] == "untouched-" + key for key, r in rows.items())
+            return rows
+
+    def focus(letter):
+        key = "field-" + letter
+        fields("click",key)
+        wait_for("focus " + key, lambda: fields().get(key,{}).get("AXFocused"))
+
+    def state():
+        c = sqlite3.connect(db.as_uri()+"?mode=ro",uri=True,timeout=1)
+        try:
+            return [r[0] for r in c.execute("select active from bindings order by rowid")]
+        finally:
+            c.close()
+
+    def bind():
+        anchor = nodes()[button]["frame"]
+        control("rightClick",button)
+        time.sleep(.25)
+        control("ownedMenuChoice",title="\u7ed1\u5b9a\u5f53\u524d\u8349\u7a3f\u5e76\u76f4\u63a5\u8f93\u5165",anchor=anchor)
+
+    try:
+        time.sleep(1)
+        focus("A")
+        record("focused A", control=nodes()[button], bindings=state())
+        assert state() == []
+        bind()
+        wait_for("binding active in A", lambda: state() == [1])
+        assert fields()["field-A"]["AXFocused"]
+        record("bound A", control=nodes()[button])
+        focus("B")
+        wait_for("binding invalidated", lambda: state() == [0])
+        record("B remains untouched", bindings=state())
+        focus("A")
+        # Hold only this synthetic database's writer. The actual bind action
+        # must remain attached to A across a suspension, even in the same window.
+        lock = sqlite3.connect(db)
+        try:
+            lock.execute("begin immediate")
+            bind()
+            focus("B")
+        finally:
+            lock.rollback()
+            lock.close()
+        wait_for("expired pending binding", lambda: state() == [0,0])
+        assert fields()["field-B"]["AXFocused"]
+        record("pending A cannot become B", bindings=state())
+        bind()
+        wait_for("fresh explicit binding to B", lambda: state() == [0,0,1])
+        focus("A")
+        wait_for("second detach", lambda: state() == [0,0,0])
+        assert len(fields()) == 2
+        record("detached with both fields intact", bindings=state())
+    finally:
+        if target.poll() is None:
+            fields("quit")
+        assert target.wait(timeout=10) == 0
+
+
 expected = original
-for phase in ("initialize", "edit", "conflict", "board", "draft", "resume", "reopen"):
+phases = ("focus",) if os.environ.get("SUITE") == "voice-focus" else ("initialize", "edit", "conflict", "board", "draft", "resume", "reopen")
+for phase in phases:
     with (work / (phase + ".log")).open("wb") as log:
         child = subprocess.Popen([app / "Contents/MacOS/NearpaneHost"], stdout=log, stderr=log,
                                  env=dict(os.environ, CFFIXED_USER_HOME=str(work), NEARPANE_DEVELOPMENT_APP=str(app)))
@@ -294,7 +376,10 @@ for phase in ("initialize", "edit", "conflict", "board", "draft", "resume", "reo
         wait_for("private writer", lambda: subprocess.run(["lsof", "-a", "-p", str(child.pid), "-t", root / "writer.lock"],
                  capture_output=True).stdout.strip() == str(child.pid).encode())
         archive()
-        if phase == "initialize":
+        if phase == "focus":
+            wait_for("empty store", db.is_file)
+            focus_trial()
+        elif phase == "initialize":
             wait_for("empty store", db.is_file)
         elif phase == "edit":
             replay()
@@ -311,6 +396,8 @@ for phase in ("initialize", "edit", "conflict", "board", "draft", "resume", "reo
         control("quit")
         assert child.wait(timeout=30) == 0
         record(phase + " normal exit")
+        if phase == "focus":
+            continue
         if phase == "initialize":
             seed(db)
         elif phase == "draft":
@@ -323,7 +410,7 @@ for phase in ("initialize", "edit", "conflict", "board", "draft", "resume", "reo
                 print("visible identifiers", list(nodes())[:80], "editor", editor(), flush=True)
                 if phase in ("board", "draft", "resume"):
                     print("text areas", [n for n in control("tree") if n["role"] == "AXTextArea"], flush=True)
-                if phase != "initialize":
+                if phase not in ("initialize", "focus"):
                     print("stored", saved(), flush=True)
             finally:
                 child.terminate()
