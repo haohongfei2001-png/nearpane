@@ -12,17 +12,17 @@ import Testing
 @MainActor @Suite(.serialized)
 struct ArchiveNativeTransferTests {
     @MainActor private final class ControlSource: NSView, NSDraggingSource {
-        var urls: [URL] = []
+        var files: [(URL, NSImage)] = []
         private var down: NSEvent?
         override func mouseDown(with event: NSEvent) { down = event }
         override func mouseDragged(with event: NSEvent) {
             guard let down else { return }
             self.down = nil
             let point = convert(event.locationInWindow, from: nil)
-            let items = urls.map { url in
+            let items = files.map { url, icon in
                 let item = NSDraggingItem(pasteboardWriter: url as NSURL)
                 item.setDraggingFrame(CGRect(x: point.x - 10, y: point.y - 10, width: 20, height: 20),
-                    contents: NSWorkspace.shared.icon(forFile: url.path))
+                    contents: icon)
                 return item
             }
             beginDraggingSession(with: items, event: down, source: self)
@@ -150,7 +150,10 @@ struct ArchiveNativeTransferTests {
         let controlURLs = sources
         let fileHashes = try controlURLs.map { hash(try Data(contentsOf: $0)) }
         let control = ControlSource(frame: CGRect(origin: .zero, size: rect.size))
-        control.urls = controlURLs
+        // The positive control measures receiver entry while the button is
+        // held. Resolve file icons before mouse-down so a cold LaunchServices
+        // lookup cannot consume the gesture in the control's mouseDragged.
+        control.files = controlURLs.map { ($0, NSWorkspace.shared.icon(forFile: $0.path)) }
         window.contentView = control
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
