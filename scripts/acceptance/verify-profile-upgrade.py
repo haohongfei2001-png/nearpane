@@ -124,11 +124,14 @@ def projection(report):
 def verify_read_errors(app):
     """Run the installed Host's read-only profile gate on disposable SQLite failures."""
     host = binary(app, "com.holdsnow.nearpane.alpha")
+    tray, voice = "Riftlet/queue.sqlite", "Nearpane/Voice/Saytile.sqlite"
+    future = {"future-schema": tray, "future-voice": voice,
+              "future-schema-wal": tray, "future-voice-wal": voice}
     cases = (("missing-wal-sidecars", "Nearpane.Profile.SQLite", 14, "只读"),
              ("locked", "Nearpane.Profile.SQLite", 5, "正在使用"),
              ("not-a-database", "Nearpane.Profile.SQLite", 26, "无法识别"),
              ("damaged-page", "Nearpane.Profile.SQLite", 11, "结构损坏"),
-             ("future-schema", "Nearpane.Profile", 4, "不兼容"))
+             *((name, "Nearpane.Profile", 4, "不兼容") for name in future))
     results = []
     for case, domain, code, text in cases:
         session = prepare(host, True)
@@ -137,17 +140,19 @@ def verify_read_errors(app):
         generation = Path(initial["path"])
         require(generation == session/"Nearpane Alpha Profiles"/"generations"/str(uuid.UUID(initial["generation"])),
                 "Unexpected fixture generation")
-        db = generation/"Riftlet/queue.sqlite"
+        relative = future.get(case, tray)
+        db = generation / relative
+        wal = Path(str(db) + "-wal")
+        in_wal = case.endswith("-wal")
         if case == "missing-wal-sidecars":
             # Reproduce the system SQLite read of a clean WAL-mode main file without sidecars.
             require(db.read_bytes()[18:20] == bytes((2,2)), "Expected WAL format")
-            wal = Path(str(db)+"-wal")
             require(not wal.exists() or wal.stat().st_size == 0, "Refusing to remove committed fixture frames")
             for suffix in ("-wal", "-shm"):
                 Path(str(db)+suffix).unlink(missing_ok=True)
-        else:
+        elif not in_wal:
             run(["/usr/bin/sqlite3", db, "PRAGMA journal_mode=DELETE;"])
-            if case == "future-schema":
+            if case in future:
                 run(["/usr/bin/sqlite3", db, "PRAGMA user_version=91;"])
             elif case == "not-a-database":
                 db.write_bytes(b"synthetic non-database " * 100)
@@ -155,20 +160,33 @@ def verify_read_errors(app):
                 with db.open("r+b") as file:
                     file.seek(100)  # First schema B-tree page type is no longer valid.
                     file.write(bytes((0xff,)))
-        before = sha(db.read_bytes())
-        lock_context = closing(sqlite3.connect(db)) if case == "locked" else nullcontext()
-        with lock_context as lock:
-            if lock is not None:
-                lock.execute("BEGIN EXCLUSIVE")
+        live = closing(sqlite3.connect(db)) if in_wal or case == "locked" else nullcontext()
+        with live as connection:
+            if case == "locked":
+                connection.execute("BEGIN EXCLUSIVE")
+            if in_wal:
+                # Keep the connection open so the new version is committed only in the WAL.
+                connection.execute("PRAGMA journal_mode=WAL")
+                connection.execute("PRAGMA wal_autocheckpoint=0")
+                connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                compatible = sha(db.read_bytes())
+                connection.execute("PRAGMA user_version=91")
+                require(wal.stat().st_size > 0 and sha(db.read_bytes()) == compatible, "Expected a WAL-only change")
+                journal = sha(wal.read_bytes())
+            before = sha(db.read_bytes())
             refused = subprocess.run(SANDBOX + list(map(str, entry)), cwd=ROOT, capture_output=True, text=True, timeout=25)
+            # Last-close checkpointing would change both files, so compare before closing.
+            require(sha(db.read_bytes()) == before, case + ": read-only refusal modified database")
+            if in_wal:
+                require(sha(wal.read_bytes()) == journal, case + ": read-only refusal modified WAL")
         require(refused.returncode == 3 and refused.stderr.startswith("Isolated profile open failed:")
                 and f"Domain={domain} Code={code} " in refused.stderr
                 and text in refused.stderr, f"{case}: unexpected refusal: {refused.stderr[:300]}")
-        require(sha(db.read_bytes()) == before, case + ": read-only refusal modified database")
         if case == "missing-wal-sidecars":
             require(all(not Path(str(db)+s).exists() for s in ("-wal", "-shm")), "Refusal created SQLite sidecars")
         results.append(dict(case=case, session=session.name, domain=domain, code=code, output=refused.stderr.strip(),
-                            databaseSHA256BeforeAndAfter=before))
+                            database=relative, databaseSHA256BeforeAndAfter=before,
+                            walSHA256BeforeAndAfter=journal if in_wal else None))
     print(json.dumps({"hostSHA256":sha(host.read_bytes()), "refusals":results}, ensure_ascii=False, indent=2))
 
 def archived_fixture(receipt):

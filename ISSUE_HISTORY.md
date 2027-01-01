@@ -3857,3 +3857,10 @@ macOS 26.7.3，ARM64。[首次整包复验](https://github.com/haohongfei2001-pn
 - <a id="np-022-voice-undo"></a>[NP-022-VOICE-UNDO](https://github.com/haohongfei2001-png/nearpane/blob/51937ed9fe3c0b79899f6eb9ec7836bb2e741949/ISSUE_CENTER.md#L202)　在可见仓库中跨三条录音剪切，实际剪贴板含中文、肤色修饰的组合表情和组合音标。搜索到无结果，清空搜索，再撤销、重做、再撤销。逐段核对原录音标识及文本，正常退出后在新进程按同一组录音回读。
 
 - <a id="np-022-voice-conflict"></a>[NP-022-VOICE-CONFLICT](https://github.com/haohongfei2001-png/nearpane/blob/51937ed9fe3c0b79899f6eb9ec7836bb2e741949/ISSUE_CENTER.md#L203)　[修复前](https://github.com/haohongfei2001-png/nearpane/actions/runs/53100420449)侧栏核对后保存 BOARD，数据库已提交，仍持有焦点的仓库却停在 saved-2Q。`8eb1ad77` 在保存成功时推进已有版本号，更新没有本地改动且插入点明确的仓库，不覆盖选区和组字。原序列复测后下一键写成 BOARD!，退出重开一致。另验外部连改两次、退出被拒后继续编辑、旧核对失效、重新核对后采用。带未确认的侧栏草稿退出，重开恢复到原录音，取消后正文仍为 BOARD!，再次重开无残稿。
+
+## 2027-01-01 · 0.0.24 开发分支降级回读
+
+- <a id="np-020-downgrade"></a>[NP-020-DOWNGRADE](https://github.com/haohongfei2001-png/nearpane/blob/c1de6feb409134d2f1c885d30a2e6841d4f3c00e/ISSUE_CENTER.md#L114)　[历史签名包](https://github.com/haohongfei2001-png/nearpane/actions/runs/52965951891)已验证 140 和 141 不会改写受保护的外部编辑。本轮在 macOS 27.0 核对 23 版 147（`335b951a`）与 24 版 149（`2ee0c254`）的开发宿主，使用同一 Developer ID 本地签名并双向核验，内嵌组件及资源未变。
+- 用历史隔离样本导入，验证重复导入、恢复旧资料和再次升级。两版宿主打开同一代资料，使用对应版本的语音存储组件写入、读取三轮包含中文、组合字符和表情的草稿。逐字节比对通过，原录音正文、五张图片、顺序、附件及操作队列未变，无发送或上传。
+- [开库回归](scripts/acceptance/verify-profile-upgrade.py)覆盖缺少日志文件、占用、非法库、页损坏，以及截图和语音库分别在主文件或仅在 WAL 中出现未来版本。两版各 8 项通过。另以有草稿和截图的资料复测后四种情况，逐文件核对主库、WAL、原件和配置，排除 SQLite 共享内存。独立截图索引的只读和可写入口另见[组件实测](Tests/NearpaneTrayTests/DomainTests.swift)。
+- 本机 `build/maturity-evidence/local-pair-2ee0c254/` 留存签名摘要、迁移回执路径、三轮回读及异常库结果。仅覆盖开发宿主的资料兼容性。内部组件沿用原签名，没有执行发行签名、公证或安装。
