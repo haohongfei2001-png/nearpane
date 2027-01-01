@@ -516,6 +516,7 @@ import NearpaneUI
                     "verifiedBrowser": final.map { NSStringFromRect($0.frame) } ?? "unavailable",
                     "enabled": boundary.enabled, "managed": boundary.managedCount, "journal": journal
                 ] as [String: Any]
+                receipt["ordinaryBoundary"] = ordinaryStates
                 try require("real-browser-ordinary-" + edge.rawValue + "-disable-preserves-current",
                     !boundary.enabled && boundary.managedCount == 0 && !journal && retained
                     && final.map { !$0.fullscreen && near($0.frame, current) } == true)
