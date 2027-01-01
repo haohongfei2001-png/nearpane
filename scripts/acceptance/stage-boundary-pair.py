@@ -165,6 +165,32 @@ def main():
         stage["write"](out / (label + ".json"), value)
         return value
 
+    runner_type = probe["Runner"]
+    if os.environ.get("SUITE") == "stage-button":
+        control_source = Path(__file__).parent / "stable-maturity/native-control.m"
+        click = helper.with_name("click-button")
+        subprocess.run(["xcrun", "clang", "-fobjc-arc", "-framework", "Cocoa", "-framework",
+                        "Carbon", "-framework", "ApplicationServices", control_source, "-o", click], check=True)
+
+        class NativeClick(runner_type):
+            def target_action(self, action):
+                if action != "minimize-first":
+                    return super().target_action(action)
+                value = self.send_target_action("front-first")
+                first = value["windows"][0]
+                assert value["pid"] == self.target.pid and value["canMinimizeFirst"]
+                request = self.stage / "button.json"
+                request.write_text(json.dumps(dict(operation="click", pid=self.target.pid,
+                    bundlePath=str(self.target_binary.parents[2]), windowIdentifier=first["identifier"],
+                    identifier="AXMinimizeButton")))
+                result = subprocess.run([click, request], timeout=10, capture_output=True, text=True)
+                print("Native minimize click", first["identifier"], result.returncode, result.stdout, flush=True)
+                result.check_returncode()
+                self.record("native-minimize-click", dict(window=first, control=json.loads(result.stdout)))
+                return value
+
+        runner_type = NativeClick
+
     active = os.environ["SCENARIO"] == "stage-on"
     state = control(active, "setup")
     original = state.get("original")
@@ -174,13 +200,13 @@ def main():
                        version=os.environ["USAGE_VERSION"], expected_source=os.environ["USAGE_SOURCE"],
                        engineering_candidate=True, fixture_identity="-", temporarily_hide_other_apps=True,
                        fullscreen_quit=None)
-        unmanaged(probe["Runner"](SimpleNamespace(output=out / "without-host", **options)), probe)
+        unmanaged(runner_type(SimpleNamespace(output=out / "without-host", **options)), probe)
         assert stage["confirmed_state"](control(active, "before-host"), active)
         if os.environ.get("SUITE") == "overview":
             ordinary_exit(probe["Runner"](SimpleNamespace(output=out / "ordinary-exit", **options)), probe)
             return
         # Keep the original per-window, journal, minimization and exit checks strict.
-        status = probe["Runner"](SimpleNamespace(output=out / "with-host", **options)).run()
+        status = runner_type(SimpleNamespace(output=out / "with-host", **options)).run()
         if status:
             raise SystemExit(status)
     finally:

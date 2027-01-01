@@ -228,8 +228,12 @@ int main(int argc, const char **argv) { @autoreleasepool {
             [operation isEqual:@"type"] ? request[@"text"] : nil); return 0;
     }
     rows = [NSMutableArray new]; matches = [NSMutableArray new]; wanted = request[@"identifier"];
-    for (id window in children(root, kAXWindowsAttribute)) walk((__bridge AXUIElementRef)window, 0);
-    if (![operation isEqual:@"tree"] || [request[@"includeMenus"] boolValue]) {
+    NSString *windowID = request[@"windowIdentifier"];
+    for (id window in children(root, kAXWindowsAttribute)) {
+        AXUIElementRef candidate = (__bridge AXUIElementRef)window;
+        if (!windowID || [attr(candidate, kAXIdentifierAttribute) isEqual:windowID]) walk(candidate, 0);
+    }
+    if (!windowID && (![operation isEqual:@"tree"] || [request[@"includeMenus"] boolValue])) {
         for (NSString *name in @[@"AXMenuBar", @"AXExtrasMenuBar"]) {
             id bar = attr(root, (__bridge CFStringRef)name); if (bar) walk((__bridge AXUIElementRef)bar, 0);
         }
