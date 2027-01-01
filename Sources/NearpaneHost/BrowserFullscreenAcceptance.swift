@@ -174,15 +174,18 @@ import NearpaneUI
             guard case let .native(window) = observation() else { return false }
             return window.pid == target.pid && window.number == number
         }
+        func windowServerFrame() -> CGRect? {
+            guard let live = CGWindowListCopyWindowInfo(.optionIncludingWindow, number) as? [[String: Any]],
+                  live.count == 1, (live[0][kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == target.pid,
+                  live[0][kCGWindowIsOnscreen as String] as? Bool == true,
+                  let raw = live[0][kCGWindowBounds as String] as? NSDictionary else { return nil }
+            return CGRect(dictionaryRepresentation: raw)
+        }
         func browserState() -> (fullscreen: Bool, frame: CGRect)? {
             guard !browser.isTerminated, browser.executableURL?.resolvingSymlinksInPath().path == target.executablePath,
                   (attribute(element, kAXTitleAttribute) as? String)?.contains(target.pageTitle) == true,
                   let fullscreen = attribute(element, "AXFullScreen") as? Bool, let ax = frame(element),
-                  let live = CGWindowListCopyWindowInfo(.optionIncludingWindow, number) as? [[String: Any]],
-                  live.count == 1, (live[0][kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == target.pid,
-                  live[0][kCGWindowIsOnscreen as String] as? Bool == true,
-                  let raw = live[0][kCGWindowBounds as String] as? NSDictionary,
-                  let cg = CGRect(dictionaryRepresentation: raw), near(ax, cg) else { return nil }
+                  let cg = windowServerFrame(), near(ax, cg) else { return nil }
             return (fullscreen, cg)
         }
         func evidence(_ name: String) {
@@ -496,10 +499,27 @@ import NearpaneUI
                 }
                 guard let current = browserState()?.frame else { throw Failure("Missing ordinary browser frame") }
                 boundary.setEnabled(false)
-                try await Task.sleep(for: .milliseconds(450))
+                // Observe the whole retention interval. A single delayed AX read
+                // cannot distinguish missing metadata from an actual window move.
+                var samples: [String] = []
+                var retained = true
+                for _ in 0..<3 {
+                    try await Task.sleep(for: .milliseconds(150))
+                    let rect = windowServerFrame()
+                    samples.append(rect.map { NSStringFromRect($0) } ?? "unavailable")
+                    guard let rect, near(rect, current) else { retained = false; break }
+                }
+                let final = browserState()
+                let journal = FileManager.default.fileExists(atPath: journalURL.path)
+                ordinaryStates[ordinaryStates.count - 1]["disabled"] = [
+                    "before": NSStringFromRect(current), "windowServer": samples,
+                    "verifiedBrowser": final.map { NSStringFromRect($0.frame) } ?? "unavailable",
+                    "enabled": boundary.enabled, "managed": boundary.managedCount, "journal": journal
+                ] as [String: Any]
+                receipt["ordinaryBoundary"] = ordinaryStates
                 try require("real-browser-ordinary-" + edge.rawValue + "-disable-preserves-current",
-                    !boundary.enabled && boundary.managedCount == 0 && !FileManager.default.fileExists(atPath: journalURL.path)
-                    && browserState().map { !$0.fullscreen && near($0.frame, current) } == true)
+                    !boundary.enabled && boundary.managedCount == 0 && !journal && retained
+                    && final.map { !$0.fullscreen && near($0.frame, current) } == true)
             }
             boundaryFinished = await boundary.finish()
             try require("ordinary-avoidance-stopped-before-native-fullscreen", boundaryFinished)

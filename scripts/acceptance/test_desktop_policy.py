@@ -11,7 +11,7 @@ class DesktopTests(unittest.TestCase):
         policy.check_swift(["--filter", "CopyBetweenModulesTests|QuickNotesShutdownTests"])
         policy.check_swift(["--filter", "LaunchRecoveryTests"])
         policy.check_swift(["--filter", "ManualVoiceInsertionTests|VoiceArchiveUndoTests"])
-        for args in ([], ["--filter", "NearpaneUITests"], ["--filter", "VoiceArchiveTests"], ["--filter", "CopyBetweenModulesTests|.*"], ["--filter", "CopyBetweenModulesTests|"], ["-Xswiftc", "-h"], ["--", "--list-tests"], ["--filter", policy.BACKGROUND, "--filter=Other"]):
+        for args in ([], ["--filter", "NearpaneUITests"], ["--filter", "VoiceArchiveTests"], ["--filter", "ScreenshotArchiveScrollTests"], ["--filter", "CopyBetweenModulesTests|.*"], ["--filter", "CopyBetweenModulesTests|"], ["-Xswiftc", "-h"], ["--", "--list-tests"], ["--filter", policy.BACKGROUND, "--filter=Other"]):
             with self.assertRaises(SystemExit) as stopped:
                 policy.check_swift(args)
             self.assertEqual(stopped.exception.code, policy.DEFERRED)
