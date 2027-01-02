@@ -2,7 +2,7 @@
 
 ## 1. 当前未关闭的 Stable 问题
 
-**当前正式版**　[0.0.24（149）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.24) 于 2026-12-31 发布。验收限安装和升级，未完成完整产品验收。[验收范围](docs/release/0.0.24/UPDATE-RELEASE.json) · [成品与更新源](docs/release/0.0.24/PUBLICATION.json) · [使用说明](docs/release/0.0.24/INSTALL.md) · [隐私说明](docs/release/0.0.24/PRIVACY.md)
+**当前正式版**　[0.0.24（151）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.24-b151) 于 2027-01-02 发布。验收限安装、草稿、升级和中断恢复，未完成完整产品验收。[验收范围](docs/release/0.0.24/151/UPDATE-RELEASE.json) · [成品与更新源](docs/release/0.0.24/151/PUBLICATION.json) · [使用说明](docs/release/0.0.24/INSTALL.md) · [隐私说明](docs/release/0.0.24/PRIVACY.md)
 
 **范围**　编号只表首次登记。142、144、146、148 为隔离构建。按[24 版定义](PRODUCT_DEFINITION.md)与上版实物核验，已撤行为只作升级样本。发行以 [Releases](https://github.com/haohongfei2001-png/nearpane/releases) 与成品回执为准。
 

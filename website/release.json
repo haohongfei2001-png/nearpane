@@ -2,17 +2,17 @@
   "schemaVersion": 1,
   "product": "Nearpane",
   "version": "0.0.24",
-  "build": 149,
+  "build": 151,
   "status": "GO",
-  "publishedAt": "2026-12-31T15:09:33Z",
-  "sourceCommit": "da3c0bea319958d6f3bc9835824c507f446faa7a",
+  "publishedAt": "2027-01-01T23:02:23Z",
+  "sourceCommit": "4cd22b35b23f231b460cf4ced467a466ce5c5d90",
   "minimumMacOS": "26.0",
   "architecture": "arm64",
-  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.24",
+  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.24-b151",
   "download": {
-    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.24/Nearpane-0.0.24-149-arm64.dmg",
-    "bytes": 210775729,
-    "sha256": "61942f9e386c8d5ffbeda558534efaecf6dde52e3ece6d4175a1b85db5699968"
+    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.24-b151/Nearpane-0.0.24-151-arm64.dmg",
+    "bytes": 210952180,
+    "sha256": "c21086aff12cf95eb4d38e00b8dea4c40dcd83d19f8571327eed6a3046fa69fd"
   },
   "verification": {
     "signed": true,
@@ -42,6 +42,6 @@
   "acceptanceScope": {
     "result": "GO_UPDATE_QUALIFIED",
     "fullProductAcceptance": "INCOMPLETE",
-    "limitation": "11 项高优先级问题尚未关闭。草稿保留、退出保存、语音冲突恢复、Dot 账号续用和附件、真实麦克风与权限撤回、跨屏、满盘和长时间使用仍有未验场景。语音转写可能误识别编号、金额和术语。"
+    "limitation": "尚未完成实测的场景包括 Dot 真实账号升级后续聊及附件、首次使用麦克风和切换设备、录音中断后的侧栏操作、升级后撤回并恢复录屏权限、台前调度下最小化后退出，以及不同缩放比例的实体屏幕之间切换。满盘、长时间运行、真实封面和歌词也未完整验证。语音转写中的编号、金额和术语请对照原音核实。"
   }
 }

@@ -219,7 +219,7 @@ for (const change of [
 ]) assert.equal(qualifiedRelease({...signed147, ...change}),null);
 console.log("PASS: 147 exact signed download, scoped results and explicit limitations");
 
-if (manifest.build === 149) {
+if ([149, 151].includes(manifest.build)) {
   assert.equal(manifest.version, "0.0.24");
   assert(qualifiedRelease({...manifest, status:"READY_FOR_PUBLIC_READBACK"}));
   for (const key of Object.keys(manifest.verification)) {
@@ -234,5 +234,22 @@ if (manifest.build === 149) {
     {acceptanceScope:{...manifest.acceptanceScope, limitation:" "}},
     {acceptanceScope:{...manifest.acceptanceScope, fullProductAcceptance:"PASS"}}
   ]) assert.equal(qualifiedRelease({...manifest, ...change}), null);
-  console.log("PASS: 149 scoped manifest, prior build mixups and disclosure");
+  console.log("PASS: 24 scoped manifest, prior build mixups and disclosure");
+}
+
+if (manifest.build === 151) {
+  const oldTag = manifest.releaseURL.replace(/-b151$/, "");
+  assert.notEqual(oldTag, manifest.releaseURL);
+  const oldURL = manifest.download.url.replace("-b151/", "/").replace("-151-arm64", "-149-arm64");
+  const original = {...manifest, build:149, releaseURL:oldTag,
+    sourceCommit:"da3c0bea319958d6f3bc9835824c507f446faa7a",
+    download:{url:oldURL,bytes:210775729,sha256:"61942f9e386c8d5ffbeda558534efaecf6dde52e3ece6d4175a1b85db5699968"}};
+  assert(qualifiedRelease(original));
+  for (const change of [
+    {releaseURL:oldTag}, {sourceCommit:original.sourceCommit}, {build:149},
+    {download:{...manifest.download,url:oldURL}}, {download:original.download},
+    {build:152,verification:{...manifest.verification,realScreenshotAttachment:true},
+     releaseURL:oldTag,download:{...manifest.download,url:oldURL.replace("-149-","-152-")}}
+  ]) assert.equal(qualifiedRelease({...manifest,...change}), null);
+  console.log("PASS: independent 149 and 151 downloads and rejection of mixed tags");
 }

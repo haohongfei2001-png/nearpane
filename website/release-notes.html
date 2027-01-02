@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#fbfbfd"><meta name="description" content="Nearpane 0.0.24 修复跨窗口编辑待办时的误删问题，改进选区和撤销。查看下载、系统要求与已知问题。"><title>Nearpane 0.0.24 — Nearpane</title><link rel="canonical" href="https://nearpane.com/release-notes.html"><link rel="icon" href="assets/favicon.svg?v=20261205" type="image/svg+xml" sizes="any"><link rel="icon" href="assets/favicon.png" type="image/png" sizes="64x64"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png" sizes="180x180"><meta name="application-name" content="Nearpane"><link rel="stylesheet" href="assets/styles.css">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#fbfbfd"><meta name="description" content="Nearpane 0.0.24 改进语音草稿、退出保存和 Dot 菜单粘贴。查看下载、系统要求与已知问题。"><title>Nearpane 0.0.24 — Nearpane</title><link rel="canonical" href="https://nearpane.com/release-notes.html"><link rel="icon" href="assets/favicon.svg?v=20261205" type="image/svg+xml" sizes="any"><link rel="icon" href="assets/favicon.png" type="image/png" sizes="64x64"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png" sizes="180x180"><meta name="application-name" content="Nearpane"><link rel="stylesheet" href="assets/styles.css">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Nearpane">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:title" content="Nearpane 0.0.24 — Nearpane">
-<meta property="og:description" content="Nearpane 0.0.24 修复跨窗口编辑待办时的误删问题，改进选区和撤销。查看下载、系统要求与已知问题。">
+<meta property="og:description" content="Nearpane 0.0.24 改进语音草稿、退出保存和 Dot 菜单粘贴。查看下载、系统要求与已知问题。">
 <meta property="og:url" content="https://nearpane.com/release-notes.html">
 <meta property="og:image" content="https://nearpane.com/assets/brand/nearpane-social.png">
 <meta property="og:image:width" content="1200">
@@ -13,19 +13,23 @@
 <meta property="og:image:alt" content="Nearpane 蓝色图形、App 图标与字标">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Nearpane 0.0.24 — Nearpane">
-<meta name="twitter:description" content="Nearpane 0.0.24 修复跨窗口编辑待办时的误删问题，改进选区和撤销。查看下载、系统要求与已知问题。">
+<meta name="twitter:description" content="Nearpane 0.0.24 改进语音草稿、退出保存和 Dot 菜单粘贴。查看下载、系统要求与已知问题。">
 <meta name="twitter:image" content="https://nearpane.com/assets/brand/nearpane-social.png">
 <meta name="twitter:image:alt" content="Nearpane 蓝色图形、App 图标与字标">
 </head>
 <body class="document-page"><a class="skip" href="#main">跳转至主要内容</a>
 <header class="document-header"><div class="header-inner"><a class="wordmark" href="./" aria-label="Nearpane 首页"><img src="assets/brand/nearpane-logo.png" alt="" width="736" height="112"></a><nav class="document-nav" aria-label="网站导航"><a href="./#music">音乐板</a><a href="help.html">帮助</a><a href="release-notes.html">发行状态</a></nav></div></header>
-<main class="document-main" id="main"><p class="kicker">NEARPANE / 发行说明</p><h1>Nearpane 0.0.24</h1><p class="document-lead">在侧栏和仓库之间编辑同一条待办时，另一处改过正文，旧选区就不会再删掉新内容。</p><div class="document-body">
-<div class="document-notice"><p><strong>0.0.24（149）· 安装与使用</strong></p><p>适用于 Apple 芯片 Mac、macOS 26 或更新版本。<a href="help.html">安装与使用说明</a>。</p></div>
+<main class="document-main" id="main"><p class="kicker">NEARPANE / 发行说明</p><h1>Nearpane 0.0.24</h1><p class="document-lead">这次更新改进了语音草稿的保存与恢复。写入受阻时，编辑中的文字会留在原处，方便核对后继续。</p><div class="document-body">
+<div class="document-notice"><p><strong>0.0.24（151）· 安装与使用</strong></p><p>适用于 Apple 芯片 Mac、macOS 26 或更新版本。<a href="help.html">安装与使用说明</a>。</p></div>
 <h2 id="download">当前正式下载</h2>
 <div class="document-notice"><p><strong data-release-status>下载状态暂未载入</strong></p><p data-hold-only>若下载信息未显示，请稍后刷新页面。</p><p data-release-only hidden>发布日期：<span data-release-date></span>。</p><p data-release-acceptance></p></div>
 <div class="release-download"><a class="button button-dark" href="https://github.com/haohongfei2001-png/nearpane" data-download-link><span data-download-label>查看发行记录</span><span aria-hidden="true">↗</span></a><a href="help.html">安装与首次使用帮助</a></div>
 <div class="release-integrity" data-release-only hidden><p><strong data-release-filename></strong> · <span data-release-bytes></span></p><p>SHA-256 <code data-release-sha256></code></p><p>构建号 <span data-release-build></span> · 源码 <code data-release-source></code></p><p><a href="https://github.com/haohongfei2001-png/nearpane" data-release-url>打开本产品的正式 GitHub Release ↗</a></p></div>
-<h2 id="changes">0.0.24 主要改进</h2>
+<h2 id="changes">151 修订内容</h2>
+<p><strong>语音草稿</strong>　同一条录音在两处编辑时，重试或取消只处理当前编辑的草稿。遇到冲突时，请先核对已存文字。</p>
+<p><strong>保存与退出</strong>　切换资料前先保存设置和草稿。保存受阻时保留当前资料，处理后可再次尝试。</p>
+<p><strong>Dot</strong>　在同一对话中跳转到另一条消息后，仍可从菜单粘贴。换到其他对话或输入框后，请重新打开菜单。</p>
+<h2>0.0.24 其他改进</h2>
 <p><strong>待办</strong>　修复在两个窗口编辑同一条待办时，旧选区可能误删其他文字的问题。正文在另一处更新后，请重新选中要删除的文字。</p>
 <p><strong>查找与编辑</strong>　记事本、待办和语音仓库可以在搜索命中处直接修改。语音转写修订后保留原音。</p>
 <p><strong>侧栏</strong>　可把不常用的入口移到菜单栏，移回时保留原顺序。播放音乐时，空闲的工作区会自动显示音乐板。</p>
@@ -39,11 +43,12 @@
 <h2>安装与自动更新</h2>
 <p>已有用户可以在菜单栏中选择“检查更新”。更新下载完成后，可正常退出安装，或选择立即安装并重新打开。手动替换应用前请先正常退出。详见<a href="help.html#updates">更新帮助</a>。</p>
 <h2>验证范围与已知问题</h2>
-<p>已验证首次安装、启动和重开。在隔离环境使用 Sparkle 从 0.0.23 升到本版，再从本版升到测试后继。两个方向均实测立即安装、退出时安装、取消和下载失败后重试，测试笔记可读回。自动更新按批次推送。</p>
-<p>已实测部分中文输入、撤销、普通桌面整屏截图和 Apple Music 播放控制。音乐测试使用两段本地合成音频。封面和歌词功能尚未完整验证。</p>
-<p>11 项高优先级问题尚未关闭。草稿保留、退出保存、语音冲突恢复、Dot 账号续用和附件、真实麦克风与权限撤回、跨屏、满盘和长时间使用仍有未验场景。语音转写可能误识别编号、金额和术语。 请对照原音核实。<a href="https://github.com/haohongfei2001-png/nearpane/blob/main/ISSUE_CENTER.md">查看问题和验证进展</a>。</p>
+<p>已实测首次安装、启动、重开和草稿恢复。在隔离的 Mac 上用 Sparkle 从 149 升到 151，再由 151 升到仅用于测试的后继版本。两个方向都验证了立即安装、退出时安装、取消下载和下载失败后重试，升级后均能读回测试笔记。自动更新按批次推送。</p>
+<p>Apple Music 播放测试使用本地合成音频。浏览器兼容记录沿用此前实测结果。</p>
+<p>尚未完成实测的场景包括 Dot 真实账号升级后续聊及附件、首次使用麦克风和切换设备、录音中断后的侧栏操作、升级后撤回并恢复录屏权限、台前调度下最小化后退出，以及不同缩放比例的实体屏幕之间切换。满盘、长时间运行、真实封面和歌词也未完整验证。语音转写中的编号、金额和术语请对照原音核实。 <a href="https://github.com/haohongfei2001-png/nearpane/blob/main/ISSUE_CENTER.md">查看问题和验证进展</a>。</p>
 <p>升级前请先备份。遇到保存冲突时，请先另存重要文字并核对已有资料。旧版可能无法读取新版资料，回退前请保留原始备份。</p>
 <h2>历史正式版本</h2>
+<p><a href="https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.24">Nearpane 0.0.24（149）</a></p>
 <p><a href="https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.23">Nearpane 0.0.23（147）</a></p>
 <p><a href="https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.22">Nearpane 0.0.22（145）</a></p>
 <p><a href="https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.21">Nearpane 0.0.21（143）</a></p>

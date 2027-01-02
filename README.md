@@ -4,17 +4,17 @@ Nearpane 是 macOS 桌面伴随式工作台。在主应用旁记事、处理待�
 
 ## 使用与发行
 
-当前正式版为 [0.0.24（149）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.24)，适用于 Apple 芯片 Mac 和 macOS 26 或更高版本。可在应用内检查更新或从[官网](https://nearpane.com/)下载。
+当前正式版为 [0.0.24（151）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.24-b151)，适用于 Apple 芯片 Mac 和 macOS 26 或更高版本。可在应用内检查更新或从[官网](https://nearpane.com/)下载。
 
-本次按已核验的安装和升级范围分阶段推送，完整产品验收尚未完成。升级前请先备份并保存重要草稿。[安装与升级](docs/release/0.0.24/INSTALL.md) · [验收范围](docs/release/0.0.24/UPDATE-RELEASE.json) · [成品与更新源](docs/release/0.0.24/PUBLICATION.json) · [上线回读](docs/verification/0.0.24/READBACK.json) · [发行源码](https://github.com/haohongfei2001-png/nearpane/commit/da3c0bea319958d6f3bc9835824c507f446faa7a)
+本次按已核验的安装、草稿恢复、升级和中断恢复范围分阶段推送，完整产品验收尚未完成。升级前请先备份并保存重要草稿。[安装与升级](docs/release/0.0.24/INSTALL.md) · [验收范围](docs/release/0.0.24/151/UPDATE-RELEASE.json) · [成品与更新源](docs/release/0.0.24/151/PUBLICATION.json) · [发行源码](https://github.com/haohongfei2001-png/nearpane/commit/4cd22b35b23f231b460cf4ced467a466ce5c5d90)
 
-上一正式版为 [0.0.23（147）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.23)。回退前请先备份资料。
+上一正式版为 [0.0.24（149）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.24)。回退前请先备份资料。
 
 ## 开发导航
 
 当前开发统一在 [dev/stable-024](https://github.com/haohongfei2001-png/nearpane/tree/dev/stable-024)，沿用[24 版视觉基准](design/NEARPANE-VISUAL-AUTHORITY.md#全产品统一设计)。以下为目标行为。
 
-**24 版已按安装和升级范围发行。** [产品定义](PRODUCT_DEFINITION.md)与[实际进度](ISSUE_CENTER.md)分开查看。内置能力随应用更新。新资料的按钮板依次为记事本、待办、语音、截图。音乐随播放自动显示。Dot 与其他入口在「模块」管理。横向至少四键宽，竖向至少两键高。沿按钮板滑动，或把入口移到状态栏菜单。窗口行为统一在[空间管理](design/INTERACTION-SPEC.md#空间管理)选择。
+**24 版已按限定范围发行。** [产品定义](PRODUCT_DEFINITION.md)与[实际进度](ISSUE_CENTER.md)分开查看。内置能力随应用更新。新资料的按钮板依次为记事本、待办、语音、截图。音乐随播放自动显示。Dot 与其他入口在「模块」管理。横向至少四键宽，竖向至少两键高。沿按钮板滑动，或把入口移到状态栏菜单。窗口行为统一在[空间管理](design/INTERACTION-SPEC.md#空间管理)选择。
 
 使用 macOS 台前调度时，侧栏优先避开缩略图。原边连两键高的按钮板都放不下时，侧栏会临时悬浮在缩略图上方。可沿原边拖开，空位恢复后自动避让。
 

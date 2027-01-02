@@ -49,7 +49,8 @@ function updateQualified021(value) {
 const scopedDownloads = [
   { version: "0.0.22", build: 145, source: "c4e072a1e3e29460c840c0157d0ecb43e63fedf4", bytes: 209772585, sha256: "1d3c6798034690065a941be17630b673e4d3cff9595601e77c5f00eb78975f6c" },
   { version: "0.0.23", build: 147, source: "f4367346a46922f7f3a110ff86d48797f13732e1", bytes: 210947254, sha256: "7260b521b5bf866f185e280b52c0009ff771a19f64bfa021a7dea4c718490135" },
-  { version: "0.0.24", build: 149, source: "da3c0bea319958d6f3bc9835824c507f446faa7a", bytes: 210775729, sha256: "61942f9e386c8d5ffbeda558534efaecf6dde52e3ece6d4175a1b85db5699968" }
+  { version: "0.0.24", build: 149, source: "da3c0bea319958d6f3bc9835824c507f446faa7a", bytes: 210775729, sha256: "61942f9e386c8d5ffbeda558534efaecf6dde52e3ece6d4175a1b85db5699968" },
+  { version: "0.0.24", build: 151, source: "4cd22b35b23f231b460cf4ced467a466ce5c5d90", bytes: 210952180, sha256: "c21086aff12cf95eb4d38e00b8dea4c40dcd83d19f8571327eed6a3046fa69fd", tag: "nearpane-v0.0.24-b151" }
 ];
 
 function matchesScopedDownload(value, pin) {
@@ -71,15 +72,17 @@ export function qualifiedRelease(value) {
   if (!/^\d+\.\d+\.\d+$/.test(value.version || "") || !Number.isSafeInteger(value.build) || value.build < 100) return null;
   if (value.architecture !== "arm64" || !/^\d+\.\d+(?:\.\d+)?$/.test(value.minimumMacOS || "")) return null;
   if (!/^[a-f\d]{40}$/.test(value.sourceCommit || "") || !Number.isFinite(Date.parse(value.publishedAt || ""))) return null;
-  const pin = scopedDownloads.find(item => item.version === value.version || item.build === value.build);
+  const pin = scopedDownloads.find(item => item.build === value.build);
   if (pin) {
     if (!matchesScopedDownload(value, pin)) return null;
+  } else if (scopedDownloads.some(item => item.version === value.version)) {
+    return null;
   } else if (value.version === "0.0.21" || value.build === 143) {
     if (!updateQualified021(value)) return null;
   } else if (value.version === "0.0.20" && value.build === 141) {
     if (!updateQualified020(value)) return null;
   } else if (!requiredChecks.every(name => value.verification?.[name] === true) && !updateQualified012(value)) return null;
-  const tag = `nearpane-v${value.version}`;
+  const tag = pin?.tag ?? `nearpane-v${value.version}`;
   if (value.releaseURL !== `${repository}/releases/tag/${tag}`) return null;
   const asset = value.download;
   if (!asset || !Number.isSafeInteger(asset.bytes) || asset.bytes < 1 || !/^[a-f\d]{64}$/.test(asset.sha256 || "")) return null;
