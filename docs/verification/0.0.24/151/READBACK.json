@@ -1,0 +1,106 @@
+{
+  "result": "PASS_PUBLIC_READBACK",
+  "files": {
+    "release.json": {
+      "sha256": "5f4800748504b5cfb2b6935817f5e9aaef02e7b1716f9bed3507a782b823a46c",
+      "default": true
+    },
+    "updates/nearpane/appcast.xml": {
+      "sha256": "6c98af678478dee7ddeb75db3c856ab4c7310038568240cd5058a7e13f5f2d70",
+      "default": true
+    },
+    "index.html": {
+      "sha256": "c2edfac98bb961a657f85f33bc5fb319539c05b501573d48ed30ce2072bd631e",
+      "default": true
+    },
+    "assets/release.js": {
+      "sha256": "7f72d29062bcceed2a0897730d6e1fa210ed076d22f8d14990e9e5eb001d78e9",
+      "default": true
+    },
+    "release-notes.html": {
+      "sha256": "4544db8617e64518c75809f2853d3ca0e19e0b81983bad573e88a484f954f670",
+      "default": true
+    },
+    "help.html": {
+      "sha256": "2f1e7c4ed4055fd488061d018143afda70d8359430a4aef1aa8466c8956b1e3e",
+      "default": true
+    },
+    "privacy.html": {
+      "sha256": "bdf211e81a42784ba6daf4a918c127b4a69bbb4d70e9a46adc2798438837e7f7",
+      "default": true
+    },
+    "assets/home.js": {
+      "sha256": "339e966247dce8aeeddc3bdbc1b73f97598b3609fe56960da02aa7a33a61f998",
+      "default": true
+    }
+  },
+  "transition": {
+    "scope": "offline_feed_comparison",
+    "action": "release",
+    "rollout": "phased",
+    "checkedUpgradeModes": [
+      "immediate",
+      "on-quit",
+      "recovery"
+    ],
+    "currentSHA256": "2fa0df631abd396f875463f791345c0eaab8196f25dead90dbea031dab4b9285",
+    "nextSHA256": "6c98af678478dee7ddeb75db3c856ab4c7310038568240cd5058a7e13f5f2d70",
+    "readback": "MATCH"
+  },
+  "latest": "nearpane-v0.0.24-b151",
+  "version": "0.0.24",
+  "build": 151,
+  "sourceRevision": "4cd22b35b23f231b460cf4ced467a466ce5c5d90",
+  "websiteRevision": "7443323ff37dceb8aca1444351ee2b8c552184fb",
+  "readbackAt": "2027-01-02T09:25:34+00:00",
+  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.24-b151",
+  "feedURL": "https://nearpane.com/updates/nearpane/appcast.xml",
+  "phasedRolloutInterval": 86400,
+  "signatureVerification": {
+    "appcast": "PASS",
+    "hostArchive": "PASS"
+  },
+  "downloadVerificationRun": 53213364839,
+  "publicationSHA256": "5c64847bbc25215f23fb38a776511608edc2e30f82088ff8f643c60dcde671ab",
+  "checks": {
+    "pages": {
+      "run": 53278018397,
+      "conclusion": "success"
+    },
+    "websiteVisualRegression": {
+      "run": 53278018403,
+      "conclusion": "success"
+    },
+    "mainReview": {
+      "run": 53278018359,
+      "conclusion": "success"
+    },
+    "stableReview": {
+      "run": 53278016406,
+      "conclusion": "success"
+    },
+    "publicDistribution": {
+      "run": 53278054337,
+      "conclusion": "success"
+    }
+  },
+  "fullProductAcceptance": "INCOMPLETE",
+  "scope": "线上直接读取官网默认地址并比对 8 个文件。Sparkle 更新源和目标 ZIP 验签通过。分阶段投放已生效，未统计终端安装或到达情况。完整产品验收仍为 HOLD。",
+  "liveBrowser": {
+    "build": 151,
+    "browser": "Chrome/159.0.8154.113",
+    "checkedAt": "2027-01-02T09:26:19.339Z",
+    "results": [
+      {
+        "url": "https://nearpane.com/",
+        "links": 2,
+        "matched": true
+      },
+      {
+        "url": "https://nearpane.com/release-notes.html",
+        "links": 1,
+        "matched": true
+      }
+    ]
+  }
+}
